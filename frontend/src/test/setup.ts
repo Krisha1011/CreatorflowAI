@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
 import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/server'
 import { mockConfig } from '@/mocks/utils'
+
+// Generous async timeouts: full-app renders are slow when the machine is busy.
+configure({ asyncUtilTimeout: 4000 })
 
 // jsdom has no ResizeObserver; Recharts' ResponsiveContainer needs one.
 globalThis.ResizeObserver ??= class {

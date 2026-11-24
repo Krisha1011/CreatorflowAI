@@ -1,6 +1,7 @@
 """One error shape for every response: {"error": {code, message, details, trace_id}}."""
 
 import logging
+from collections.abc import Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -35,6 +36,19 @@ def error_body(code: str, message: str, details: Any | None = None) -> dict[str,
     }
 
 
+def _clean(errors: Sequence[Any]) -> list[dict[str, Any]]:
+    """Keep only JSON-safe fields. Drops `input` (could echo a password back) and
+    `ctx` (may hold exception objects that aren't JSON serializable)."""
+    return [
+        {
+            "loc": [str(p) for p in e.get("loc", ())],
+            "msg": str(e.get("msg", "")).removeprefix("Value error, "),
+            "type": str(e.get("type", "")),
+        }
+        for e in errors
+    ]
+
+
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError) -> JSONResponse:
@@ -51,7 +65,7 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         return JSONResponse(
-            error_body("validation_error", "Request validation failed", exc.errors()), 422
+            error_body("validation_error", "Request validation failed", _clean(exc.errors())), 422
         )
 
     @app.exception_handler(Exception)

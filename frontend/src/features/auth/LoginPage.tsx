@@ -55,7 +55,7 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      {import.meta.env.VITE_USE_MOCKS !== 'false' && (
+      {(import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'false') && (
         <Button
           variant="light"
           className="mt-2 w-full"

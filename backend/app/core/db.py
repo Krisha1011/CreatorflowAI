@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -18,7 +19,12 @@ class Base(DeclarativeBase):
 
 @lru_cache
 def get_engine() -> AsyncEngine:
-    return create_async_engine(get_settings().database_url, pool_pre_ping=True)
+    s = get_settings()
+    if s.app_env == "test":
+        # Tests run each case on its own event loop; pooled asyncpg connections
+        # can't cross loops, so don't pool.
+        return create_async_engine(s.database_url, poolclass=NullPool)
+    return create_async_engine(s.database_url, pool_pre_ping=True)
 
 
 @lru_cache
