@@ -219,6 +219,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Knowledge */
+        get: operations["list_knowledge_api_v1_brands__brand_id__knowledge_get"];
+        put?: never;
+        /** Upload Knowledge */
+        post: operations["upload_knowledge_api_v1_brands__brand_id__knowledge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/{doc_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Knowledge */
+        delete: operations["delete_knowledge_api_v1_knowledge__doc_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/knowledge/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Knowledge */
+        post: operations["search_knowledge_api_v1_brands__brand_id__knowledge_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/ping": {
         parameters: {
             query?: never;
@@ -273,6 +325,17 @@ export interface components {
             segments: string[];
             /** Pain Points */
             pain_points: string[];
+        };
+        /** Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post */
+        Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post: {
+            /** File */
+            file: string;
+            /**
+             * Doc Type
+             * @default guideline
+             * @enum {string}
+             */
+            doc_type: "guideline" | "product" | "faq" | "past_post";
         };
         /** BrandCreate */
         BrandCreate: {
@@ -480,6 +543,53 @@ export interface components {
              */
             updated_at: string;
         };
+        /** KnowledgeDocumentRead */
+        KnowledgeDocumentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Filename */
+            filename: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "guideline" | "product" | "faq" | "past_post";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploaded" | "extracting" | "chunking" | "embedding" | "ready" | "failed";
+            /** Chunk Count */
+            chunk_count: number;
+            /** Error */
+            error: string | null;
+            /** Flagged Injection */
+            flagged_injection: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** KnowledgeList */
+        KnowledgeList: {
+            /** Items */
+            items: components["schemas"]["KnowledgeDocumentRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -576,11 +686,56 @@ export interface components {
             /** Refresh Token */
             refresh_token: string;
         };
+        /** RetrievedChunkRead */
+        RetrievedChunkRead: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Document Id
+             * Format: uuid
+             */
+            document_id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Doc Type
+             * @enum {string}
+             */
+            doc_type: "guideline" | "product" | "faq" | "past_post";
+            /** Section */
+            section: string | null;
+            /** Page */
+            page: number | null;
+            /** Score */
+            score: number;
+            /** Text */
+            text: string;
+        };
         /**
          * Role
          * @enum {string}
          */
         Role: "owner" | "editor" | "reviewer" | "viewer";
+        /** SearchIn */
+        SearchIn: {
+            /** Query */
+            query: string;
+            /**
+             * K
+             * @default 5
+             */
+            k: number;
+            /** Doc Types */
+            doc_types?: ("guideline" | "product" | "faq" | "past_post")[] | null;
+        };
+        /** SearchOut */
+        SearchOut: {
+            /** Items */
+            items: components["schemas"]["RetrievedChunkRead"][];
+        };
         /** SignupIn */
         SignupIn: {
             /** Name */
@@ -1170,6 +1325,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuidelinesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_knowledge_api_v1_brands__brand_id__knowledge_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_knowledge_api_v1_brands__brand_id__knowledge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDocumentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_knowledge_api_v1_knowledge__doc_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_knowledge_api_v1_brands__brand_id__knowledge_search_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Validation Error */

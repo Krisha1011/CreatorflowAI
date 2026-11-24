@@ -29,6 +29,23 @@ class Settings(BaseSettings):
     rate_limit_backend: Literal["redis", "memory"] = "redis"
     auth_rate_limit_per_min: int = 10
 
+    # --- object storage (S3 API: SeaweedFS locally) ---
+    s3_endpoint_url: str = "http://localhost:9000"
+    s3_access_key: str = "creatorflow"
+    s3_secret_key: str = "creatorflow-dev-secret"  # noqa: S105 - dev default
+    s3_bucket: str = "creatorflow"
+    s3_region: str = "us-east-1"
+
+    # --- embeddings (ADR 0004) ---
+    # auto = gemini when GEMINI_API_KEY is set, else a deterministic offline fake.
+    embedding_provider: Literal["auto", "gemini", "fake"] = "auto"
+    embedding_model: str = "gemini-embedding-001"
+    embedding_dim: int = 768
+    gemini_api_key: str = ""
+
+    # --- knowledge ingestion ---
+    knowledge_max_bytes: int = 10 * 1024 * 1024
+
     llm_provider: str = "anthropic"
     llm_model: str = "claude-sonnet-5-5"
 

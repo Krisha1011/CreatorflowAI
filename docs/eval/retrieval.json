@@ -1,0 +1,163 @@
+{
+  "run_at": "2026-11-24T12:00:59+00:00",
+  "embedding_model": "gemini-embedding-001",
+  "dim": 768,
+  "documents": [
+    "ember-and-wick-guidelines.md",
+    "ember-and-wick-product-catalog.md",
+    "ember-and-wick-faq.txt"
+  ],
+  "chunks": 20,
+  "questions": 20,
+  "metrics": {
+    "hit@1": 0.85,
+    "hit@3": 1.0,
+    "hit@5": 1.0,
+    "mrr": 0.917
+  },
+  "target": {
+    "hit@5": 0.8
+  },
+  "results": [
+    {
+      "question": "What claims must we never make about our candles?",
+      "expect": "cures anxiety",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Words and claims we never use"
+    },
+    {
+      "question": "How long does the Jasmine Courtyard candle burn?",
+      "expect": "Jasmine Courtyard",
+      "rank": 2,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "How long does a jar candle burn?"
+    },
+    {
+      "question": "How much does the Kesar Mithai candle cost?",
+      "expect": "Kesar Mithai",
+      "rank": 1,
+      "top_file": "ember-and-wick-product-catalog.md",
+      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026) > Scented jar candles (220 g, amber glass with wooden lid)"
+    },
+    {
+      "question": "What wax are the candles made from?",
+      "expect": "soy and coconut wax",
+      "rank": 1,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "What wax do you use?"
+    },
+    {
+      "question": "How many days does delivery take?",
+      "expect": "working days",
+      "rank": 1,
+      "top_file": "ember-and-wick-product-catalog.md",
+      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026) > Shipping"
+    },
+    {
+      "question": "Can customers outside India order?",
+      "expect": "pan-India only",
+      "rank": 1,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "Do you ship outside India?"
+    },
+    {
+      "question": "What is the minimum order for a cafe or hotel?",
+      "expect": "Minimum order is 25",
+      "rank": 1,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "Do you make custom or bulk orders?"
+    },
+    {
+      "question": "What is the return policy?",
+      "expect": "within 7 days",
+      "rank": 1,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "Can I return a candle?"
+    },
+    {
+      "question": "My candle is tunnelling, what should I do?",
+      "expect": "tunnelling",
+      "rank": 1,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "Why is my candle tunnelling?"
+    },
+    {
+      "question": "What safety reminder must burning-tips posts include?",
+      "expect": "Trim the wick to 5 mm",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Safety line (required on burning-tips posts)"
+    },
+    {
+      "question": "How many emojis can a post use?",
+      "expect": "Light emoji use",
+      "rank": 3,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Hashtags"
+    },
+    {
+      "question": "Which hashtags should every post include?",
+      "expect": "#EmberAndWick",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Hashtags"
+    },
+    {
+      "question": "What calls to action do we use?",
+      "expect": "Gift a glow",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Calls to action"
+    },
+    {
+      "question": "What should our photos look like?",
+      "expect": "terracotta",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Visual style"
+    },
+    {
+      "question": "What comes in the Diya Glow Festive Box?",
+      "expect": "floating diyas",
+      "rank": 1,
+      "top_file": "ember-and-wick-product-catalog.md",
+      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026) > Gift sets"
+    },
+    {
+      "question": "Do you sell candles without fragrance?",
+      "expect": "Lotus Bloom",
+      "rank": 2,
+      "top_file": "ember-and-wick-faq.txt",
+      "top_section": "Can I return a candle?"
+    },
+    {
+      "question": "When is shipping free?",
+      "expect": "Free shipping above",
+      "rank": 1,
+      "top_file": "ember-and-wick-product-catalog.md",
+      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026) > Shipping"
+    },
+    {
+      "question": "What is the last date to order for the festive season?",
+      "expect": "order by 20 December",
+      "rank": 1,
+      "top_file": "ember-and-wick-product-catalog.md",
+      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026) > Shipping"
+    },
+    {
+      "question": "Who started the company?",
+      "expect": "founded by two friends",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Who we are"
+    },
+    {
+      "question": "Which words are banned in our captions?",
+      "expect": "toxic-free",
+      "rank": 1,
+      "top_file": "ember-and-wick-guidelines.md",
+      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1) > Words and claims we never use"
+    }
+  ]
+}

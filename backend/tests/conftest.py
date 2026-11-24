@@ -22,6 +22,8 @@ os.environ.update(
     APP_ENV="test",
     DATABASE_URL=TEST_DB_URL,
     RATE_LIMIT_BACKEND="memory",
+    EMBEDDING_PROVIDER="fake",
+    GEMINI_API_KEY="",
     JWT_SECRET="test-secret-at-least-32-bytes-long-xx",
 )
 
@@ -78,6 +80,36 @@ async def db(migrated_db: None) -> AsyncIterator[None]:
     if isinstance(limiter, MemoryLimiter):
         limiter.reset()
     yield
+
+
+class FakePool:
+    """Stands in for the ARQ/Redis queue; records what was enqueued."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
+
+    async def enqueue_job(self, function: str, *args: Any, **kw: Any) -> None:
+        self.calls.append((function, args, kw))
+
+
+@pytest.fixture(autouse=True)
+def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
+    """No network in tests: memory object store, offline embedder, fake queue."""
+    from app.ai.rag.embeddings import HashEmbedder, set_embedder
+    from app.core.storage import MemoryStore, set_store
+    from app.modules.jobs import service as jobs_service
+
+    pool = FakePool()
+
+    async def get_pool() -> FakePool:
+        return pool
+
+    monkeypatch.setattr(jobs_service, "get_pool", get_pool)
+    set_store(MemoryStore())
+    set_embedder(HashEmbedder(768))
+    yield pool
+    set_store(None)
+    set_embedder(None)
 
 
 @pytest.fixture

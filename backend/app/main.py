@@ -10,6 +10,7 @@ from app.core.middleware import RequestIdMiddleware
 from app.modules.auth.router import router as auth_router
 from app.modules.brands.router import router as brands_router
 from app.modules.jobs.router import router as jobs_router
+from app.modules.knowledge.router import router as knowledge_router
 from app.modules.workspaces.router import router as workspaces_router
 
 API_PREFIX = "/api/v1"
@@ -30,7 +31,14 @@ def create_app() -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     register_error_handlers(app)
-    for r in (health_router, auth_router, workspaces_router, brands_router, jobs_router):
+    for r in (
+        health_router,
+        auth_router,
+        workspaces_router,
+        brands_router,
+        knowledge_router,
+        jobs_router,
+    ):
         app.include_router(r, prefix=API_PREFIX)
     return app
 

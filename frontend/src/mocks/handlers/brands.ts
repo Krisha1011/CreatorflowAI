@@ -185,6 +185,7 @@ export const brandHandlers = [
           chunk_id: `${d.id}_ch${j}`,
           document_id: d.id,
           filename: d.filename,
+          doc_type: d.doc_type,
           section: j === 0 ? 'Guardrails' : 'Voice',
           page: j + 2,
           score: Math.round((0.91 - i * 0.07 - j * 0.04) * 100) / 100,

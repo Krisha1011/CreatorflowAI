@@ -2,7 +2,7 @@
 
 An AI content command center for creators and brands. A multi-agent LangGraph workflow turns a brief into on-brand drafts, using the brand's own documents (RAG). A human approves every draft before it can be scheduled.
 
-> Status: **Phase 1 — UI shell on mock data.** Every screen runs against an in-browser mock API (MSW, `frontend/src/mocks`) until the backend endpoints land in Phase 2+. Demo login: "Try the demo workspace" on /login. Set `VITE_USE_MOCKS=false` to hit the real API.
+> Status: **Phase 3 — brand knowledge (RAG).** Login, workspaces, brands and Brand Studio → Knowledge (upload, ingestion, per-brand search) use the real backend; other screens still use sample data (MSW) until their phase. Demo login: "Try the demo workspace" on /login.
 
 ## Stack
 React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · S3-compatible storage (SeaweedFS locally) · LangGraph + Claude (behind an `LLMProvider` adapter).
@@ -42,6 +42,11 @@ cd frontend && npm install && npm run dev
 cd backend  && uv run ruff check . && uv run mypy app && uv run pytest
 cd frontend && npm run lint && npm run typecheck && npm test
 ```
+
+## Brand knowledge (RAG)
+Upload PDF/DOCX/TXT/MD in Brand Studio → Knowledge. The worker extracts text, scans for prompt-injection phrases, chunks by heading (FAQ `Q:` lines count as headings), embeds with Gemini (`GEMINI_API_KEY` in `.env`) and indexes in pgvector. Search is always filtered by workspace and brand inside the SQL query.
+
+Retrieval eval (20 questions over `docs/demo`): `cd backend && uv run python -m app.ai.evals.retrieval_eval` → `docs/eval/retrieval.md`.
 
 ## Decisions
 See [docs/adr](docs/adr): MVP scope, tenancy, simulated publishing, LLM provider + pgvector.
