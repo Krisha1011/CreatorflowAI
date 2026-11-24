@@ -17,11 +17,13 @@ dependencies = [
     "pyjwt>=2.10",
     "email-validator>=2.2",
     "pgvector>=0.3",
-    "pypdf>=5.1",
     "python-docx>=1.1",
     "boto3>=1.35",
     "httpx>=0.28",
     "python-multipart>=0.0.20",
+    "langchain-core>=0.3",
+    "langchain-text-splitters>=0.3",
+    "pymupdf>=1.24",
 ]
 
 [dependency-groups]

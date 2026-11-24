@@ -84,11 +84,11 @@ async def test_upload_ingest_list_and_search(
         await client.get(f"{API}/brands/{alice.brand_id}/knowledge", headers=alice.headers)
     ).json()["items"]
     assert listed["status"] == "ready"
-    assert listed["chunk_count"] == 3  # 3 sections (title-only chunk dropped)
+    assert listed["chunk_count"] == 1  # ~60 words: well under the 300-word chunk size
     assert listed["flagged_injection"] is False
 
     [top, *_] = await search(client, alice, "which claims must we never use cures anxiety")
-    assert top["section"].endswith("Claims we never use")
+    assert top["section"] == "Ember & Wick guidelines"
     assert "cures anxiety" in top["text"]
     assert top["filename"] == "guide.md" and 0 < top["score"] <= 1
 
@@ -119,7 +119,7 @@ async def test_worker_job_marks_job_done(client: AsyncClient, alice: Account) ->
     assert job_row is not None
     assert await ingest_document_job({}, str(job_row.id), doc["id"]) == "ready"
     res = await client.get(f"{API}/jobs/{job_row.id}", headers=alice.headers)
-    assert res.json()["status"] == "done" and res.json()["result"] == {"chunks": 3}
+    assert res.json()["status"] == "done" and res.json()["result"] == {"chunks": 1}
 
 
 # ---------- tenancy: no cross-brand leakage (exit checklist) ----------

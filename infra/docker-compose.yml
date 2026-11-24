@@ -86,7 +86,7 @@ services:
     healthcheck:
       test: ['CMD', 'arq', '--check', 'app.workers.worker.WorkerSettings']
       interval: 30s
-      timeout: 10s
+      timeout: 30s # starting Python + importing LangChain takes >10s on small machines
       retries: 5
       start_period: 60s
 

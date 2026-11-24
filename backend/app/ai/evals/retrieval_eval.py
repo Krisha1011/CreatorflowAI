@@ -16,9 +16,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.ai.rag.chunking import Chunk, chunk_sections
-from app.ai.rag.embeddings import get_embedder
-from app.ai.rag.extract import detect_kind, extract
+from langchain_core.documents import Document
+
+from app.ai.rag.extract import detect_kind
+from app.ai.rag.pipeline import (
+    CHUNK_OVERLAP_WORDS,
+    CHUNK_SIZE_WORDS,
+    BrandFileLoader,
+    GeminiLangChainEmbeddings,
+    split_documents,
+)
 
 ROOT = Path(__file__).resolve().parents[4]  # repo root (creatorflow/)
 DOCS = ROOT / "docs" / "demo"
@@ -66,15 +73,15 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 
 async def run(k_values: tuple[int, ...] = (1, 3, 5)) -> dict[str, object]:
-    chunks: list[tuple[str, Chunk]] = []
+    chunks: list[tuple[str, Document]] = []
     for name in FILES:
         data = (DOCS / name).read_bytes()
-        for c in chunk_sections(extract(detect_kind(name, data), data)):
-            chunks.append((name, c))
+        pages = BrandFileLoader(detect_kind(name, data), data).load()
+        chunks.extend((name, c) for c in split_documents(pages))
 
-    embedder = get_embedder()
-    chunk_vecs = await embedder.embed([c.text for _, c in chunks], task="document")
-    query_vecs = await embedder.embed([c.question for c in CASES], task="query")
+    embedder = GeminiLangChainEmbeddings()
+    chunk_vecs = await embedder.aembed_documents([c.page_content for _, c in chunks])
+    query_vecs = await embedder.embedder.embed([c.question for c in CASES], task="query")
 
     results = []
     for case, qv in zip(CASES, query_vecs, strict=True):
@@ -83,7 +90,7 @@ async def run(k_values: tuple[int, ...] = (1, 3, 5)) -> dict[str, object]:
             (
                 pos + 1
                 for pos, i in enumerate(ranked)
-                if case.expect.lower() in chunks[i][1].text.lower()
+                if case.expect.lower() in chunks[i][1].page_content.lower()
             ),
             None,
         )
@@ -94,7 +101,7 @@ async def run(k_values: tuple[int, ...] = (1, 3, 5)) -> dict[str, object]:
                 "expect": case.expect,
                 "rank": rank,
                 "top_file": top[0],
-                "top_section": top[1].section,
+                "top_section": top[1].metadata.get("section"),
             }
         )
 
@@ -105,7 +112,11 @@ async def run(k_values: tuple[int, ...] = (1, 3, 5)) -> dict[str, object]:
     return {
         "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "embedding_model": embedder.model_name,
-        "dim": embedder.dim,
+        "dim": embedder.embedder.dim,
+        "pipeline": (
+            f"LangChain RecursiveCharacterTextSplitter, {CHUNK_SIZE_WORDS} words, "
+            f"{CHUNK_OVERLAP_WORDS} overlap; PyMuPDF for PDF; dense retrieval"
+        ),
         "documents": list(FILES),
         "chunks": len(chunks),
         "questions": n,
@@ -124,6 +135,8 @@ def to_markdown(report: dict[str, object]) -> str:
         f"Run {report['run_at']} · model `{report['embedding_model']}` ({report['dim']} dims) · "
         f"{report['chunks']} chunks from {len(report['documents'])} demo documents · "  # type: ignore[arg-type]
         f"{report['questions']} questions.",
+        "",
+        f"Pipeline: {report['pipeline']}.",
         "",
         "| Metric | Value | Target |",
         "| --- | --- | --- |",

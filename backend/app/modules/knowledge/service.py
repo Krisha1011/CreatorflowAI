@@ -6,14 +6,20 @@ import re
 import uuid
 from datetime import UTC, datetime
 
+from langchain_core.documents import Document
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.guardrails.injection import find_injection
-from app.ai.rag.chunking import chunk_sections
-from app.ai.rag.embeddings import EmbeddingError, get_embedder
-from app.ai.rag.extract import ALLOWED, UnsupportedFile, detect_kind, extract
-from app.ai.rag.retrieval import Retrieved, retrieve
+from app.ai.rag.embeddings import EmbeddingError
+from app.ai.rag.extract import ALLOWED, UnsupportedFile, detect_kind
+from app.ai.rag.pipeline import (
+    BrandFileLoader,
+    BrandRetriever,
+    GeminiLangChainEmbeddings,
+    approx_tokens,
+    split_documents,
+)
 from app.core.audit import audit
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -166,8 +172,8 @@ async def run_ingestion(session: AsyncSession, doc_id: uuid.UUID) -> KnowledgeDo
         await _set_status(session, doc, "extracting")
         data = await get_store().get(doc.storage_key)
         kind = detect_kind(doc.filename, data)
-        sections = extract(kind, data)
-        full_text = "\n\n".join(s.text for s in sections).strip()
+        pages = BrandFileLoader(kind, data, {"filename": doc.filename}).load()
+        full_text = "\n\n".join(p.page_content for p in pages).strip()
         if not full_text:
             raise UnsupportedFile(
                 "No text found. Scanned PDFs (images of text) aren't supported yet."
@@ -176,27 +182,28 @@ async def run_ingestion(session: AsyncSession, doc_id: uuid.UUID) -> KnowledgeDo
         doc.flagged_injection = find_injection(full_text) is not None
 
         await _set_status(session, doc, "chunking")
-        chunks = chunk_sections(sections)
+        chunks = split_documents(pages)
 
         await _set_status(session, doc, "embedding")
-        embedder = get_embedder()
-        vectors = await embedder.embed([c.text for c in chunks], task="document")
+        embeddings = GeminiLangChainEmbeddings()
+        vectors = await embeddings.aembed_documents([c.page_content for c in chunks])
 
         await session.execute(delete(KnowledgeChunk).where(KnowledgeChunk.document_id == doc.id))
         for i, (c, v) in enumerate(zip(chunks, vectors, strict=True)):
+            section = c.metadata.get("section")
             session.add(
                 KnowledgeChunk(
                     workspace_id=doc.workspace_id,
                     brand_id=doc.brand_id,
                     document_id=doc.id,
                     chunk_index=i,
-                    text=c.text,
-                    section=c.section[:300] if c.section else None,
-                    page=c.page,
+                    text=c.page_content,
+                    section=str(section)[:300] if section else None,
+                    page=c.metadata.get("page"),
                     doc_type=doc.doc_type,
-                    token_count=c.token_count,
+                    token_count=approx_tokens(c.page_content),
                     embedding=v,
-                    embedding_model=embedder.model_name,
+                    embedding_model=embeddings.model_name,
                 )
             )
         doc.chunk_count = len(chunks)
@@ -222,16 +229,17 @@ async def search(
     query: str,
     k: int,
     doc_types: list[str] | None,
-) -> list[Retrieved]:
+) -> list[Document]:
+    """Semantic search through the LangChain retriever (brand-scoped in SQL)."""
     await get_brand(session, workspace_id, brand_id)
+    retriever = BrandRetriever(
+        session=session,
+        workspace_id=workspace_id,
+        brand_id=brand_id,
+        k=k,
+        doc_types=doc_types or None,
+    )
     try:
-        return await retrieve(
-            session,
-            workspace_id=workspace_id,
-            brand_id=brand_id,
-            query=query,
-            k=k,
-            doc_types=doc_types,
-        )
+        return await retriever.ainvoke(query)
     except EmbeddingError as exc:
         raise AppError(503, "embeddings_unavailable", str(exc)) from None
