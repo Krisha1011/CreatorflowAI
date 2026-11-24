@@ -25,6 +25,12 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      - name: No real API keys in .env.example
+        working-directory: .
+        run: |
+          if grep -nE '^[A-Z_]*API_KEY=.+' .env.example; then
+            echo "::error file=.env.example::API keys must be blank in .env.example (put them in .env)"; exit 1
+          fi
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: '3.12'

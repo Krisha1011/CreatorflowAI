@@ -8,7 +8,7 @@ import { planningHandlers } from './planning'
 import { settingsHandlers } from './settings'
 
 /**
- * Routes the real backend serves (Phase 2). In 'partial' mode they bypass the
+ * Routes the real backend serves (Phases 2-3). In 'partial' mode they bypass the
  * mocks. First matching handler wins, so these go first.
  */
 const REAL_ROUTES = [
@@ -21,6 +21,10 @@ const REAL_ROUTES = [
   `${API}/brands`,
   `${API}/brands/:id`,
   `${API}/brands/:id/guidelines`,
+  // Phase 3: brand knowledge (upload, ingestion status, search)
+  `${API}/brands/:id/knowledge`,
+  `${API}/brands/:id/knowledge/search`,
+  `${API}/knowledge/:id`,
   `${API}/jobs/ping`,
 ]
 

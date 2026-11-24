@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.logging import configure_logging
 from app.modules.jobs.models import Job
+from app.modules.knowledge import service as knowledge
 
 
 async def _set(job_id: str, **fields: Any) -> None:
@@ -28,11 +29,24 @@ async def ping_job(_ctx: dict[str, Any], job_id: str) -> str:
     return "pong"
 
 
+async def ingest_document_job(_ctx: dict[str, Any], job_id: str, document_id: str) -> str:
+    """Extract → chunk → embed → index one uploaded brand document."""
+    await _set(job_id, status="running", progress=10)
+    async with get_sessionmaker()() as session:
+        doc = await knowledge.run_ingestion(session, uuid.UUID(document_id))
+        status, error, chunks = doc.status, doc.error, doc.chunk_count
+    if status == "ready":
+        await _set(job_id, status="done", progress=100, result={"chunks": chunks})
+    else:
+        await _set(job_id, status="failed", error=error)
+    return status
+
+
 async def startup(_ctx: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping_job]
+    functions: ClassVar[list[Any]] = [ping_job, ingest_document_job]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

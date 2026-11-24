@@ -27,33 +27,11 @@ export type Brand = Schemas['BrandRead']
 export type BrandGuidelines = Schemas['GuidelinesRead']
 export type GuidelinesInput = Schemas['GuidelinesIn']
 
-export type KnowledgeStatus =
-  'uploaded' | 'extracting' | 'chunking' | 'embedding' | 'ready' | 'failed'
-export type DocType = 'guideline' | 'product' | 'faq' | 'past_post'
-
-export interface KnowledgeDocument {
-  id: ID
-  brand_id: ID
-  filename: string
-  mime_type: string
-  size_bytes: number
-  doc_type: DocType
-  status: KnowledgeStatus
-  chunk_count: number
-  error: string | null
-  flagged_injection: boolean
-  created_at: ISODate
-}
-
-export interface RetrievedChunk {
-  chunk_id: ID
-  document_id: ID
-  filename: string
-  section: string | null
-  page: number | null
-  score: number
-  text: string
-}
+// Knowledge (generated, Phase 3)
+export type KnowledgeDocument = Schemas['KnowledgeDocumentRead']
+export type KnowledgeStatus = KnowledgeDocument['status']
+export type DocType = KnowledgeDocument['doc_type']
+export type RetrievedChunk = Schemas['RetrievedChunkRead']
 
 // ---------- content ----------
 export const CONTENT_STATUSES = [
