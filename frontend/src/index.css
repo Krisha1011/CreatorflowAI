@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+/* Design tokens extracted from the prototype (creatorflow_ai_product.html :root). */
+@theme {
+  --color-bg: #f7f7fb;
+  --color-paper: #ffffff;
+  --color-ink: #202033;
+  --color-muted: #85869a;
+  --color-line: #ececf3;
+  --color-nav: #201d35;
+  --color-violet: #7657e8;
+  --color-pink: #e96b9c;
+  --color-teal: #23a99a;
+
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 15px;
+  --radius-xl: 18px;
+
+  --shadow-card: 0 12px 32px rgba(34, 26, 68, 0.06);
+
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font: 14px/1.5 var(--font-sans);
+}
