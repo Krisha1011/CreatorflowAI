@@ -1,8 +1,33 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { resetDb } from '@/mocks/db'
+import { server } from '@/mocks/server'
+import { mockConfig } from '@/mocks/utils'
 
+// jsdom has no ResizeObserver; Recharts' ResponsiveContainer needs one.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+// Freeze "now" (Date only — real timers keep running) to the seeded demo week,
+// so tests don't start failing once Nov 2026 is in the past.
+export const TEST_NOW = new Date('2026-11-24T06:00:00Z')
+vi.useFakeTimers({ toFake: ['Date'], now: TEST_NOW })
+
+mockConfig.latencyMs = 0
+mockConfig.streamStepMs = 0
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+beforeEach(() => {
+  resetDb()
+  localStorage.clear()
+})
 afterEach(() => {
   cleanup()
+  server.resetHandlers()
   vi.restoreAllMocks()
 })
+afterAll(() => server.close())

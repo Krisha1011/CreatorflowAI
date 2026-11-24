@@ -5,12 +5,29 @@
   --color-bg: #f7f7fb;
   --color-paper: #ffffff;
   --color-ink: #202033;
-  --color-muted: #85869a;
+  /* Prototype used #85869a (≈3.6:1 on white); darkened to pass WCAG AA 4.5:1. */
+  --color-muted: #6b6c80;
   --color-line: #ececf3;
+  --color-field: #e2e1eb;
   --color-nav: #201d35;
+  --color-nav-hover: #393252;
+  --color-nav-text: #bcb7d0;
+  --color-nav-cap: #8d86aa;
+
   --color-violet: #7657e8;
+  --color-violet-ink: #6749d4;
+  --color-violet-soft: #f0edff;
+  --color-violet-wash: #f7f5ff;
   --color-pink: #e96b9c;
+  --color-pink-ink: #b94c78;
+  --color-pink-soft: #fff0f5;
   --color-teal: #23a99a;
+  --color-green-ink: #16856a;
+  --color-green-soft: #e9f8f2;
+  --color-orange-ink: #a66a1a;
+  --color-orange-soft: #fff4e5;
+  --color-red-ink: #b9403a;
+  --color-red-soft: #fdecea;
 
   --radius-sm: 9px;
   --radius-md: 13px;
@@ -18,8 +35,21 @@
   --radius-xl: 18px;
 
   --shadow-card: 0 12px 32px rgba(34, 26, 68, 0.06);
+  --shadow-btn: 0 5px 14px #7657e82b;
 
   --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --animate-fade: fade 0.22s ease-out;
+  @keyframes fade {
+    from {
+      opacity: 0.5;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 body {
@@ -27,4 +57,14 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   font: 14px/1.5 var(--font-sans);
+}
+
+/* Visible focus ring everywhere (accessibility requirement in Phase 1). */
+:focus-visible {
+  outline: 2px solid var(--color-violet);
+  outline-offset: 2px;
+}
+
+button {
+  cursor: pointer;
 }

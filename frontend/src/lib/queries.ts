@@ -1,0 +1,471 @@
+/**
+ * Shared TanStack Query hooks. Every feature uses these so cache keys and
+ * invalidation stay consistent. Keys start with the workspace id, so switching
+ * workspace never shows another workspace's cached data.
+ */
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useWorkspaceStore } from '@/app/workspace'
+import { api, qs } from './api'
+import type {
+  Brand,
+  BrandGuidelines,
+  Campaign,
+  CampaignCreate,
+  ChannelPerformance,
+  ConnectedAccount,
+  ContentDetail,
+  ContentItem,
+  ContentStatus,
+  DashboardSummary,
+  DraftPayload,
+  FormatPerformance,
+  GenerateRequest,
+  Insight,
+  JobRef,
+  KnowledgeDocument,
+  Kpi,
+  Member,
+  Notification,
+  Page,
+  RetrievedChunk,
+  TimeseriesPoint,
+  Usage,
+  User,
+  WorkflowRun,
+  WorkflowRunDetail,
+} from './types'
+
+function useWs() {
+  return useWorkspaceStore((s) => s.workspaceId)
+}
+
+export const keys = {
+  all: (ws: string | null) => ['ws', ws] as const,
+  brands: (ws: string | null) => ['ws', ws, 'brands'] as const,
+  brand: (ws: string | null, id: string) => ['ws', ws, 'brands', id] as const,
+  guidelines: (ws: string | null, id: string) => ['ws', ws, 'brands', id, 'guidelines'] as const,
+  knowledge: (ws: string | null, id: string) => ['ws', ws, 'brands', id, 'knowledge'] as const,
+  content: (ws: string | null) => ['ws', ws, 'content'] as const,
+  contentList: (ws: string | null, f: object) => ['ws', ws, 'content', 'list', f] as const,
+  contentItem: (ws: string | null, id: string) => ['ws', ws, 'content', 'item', id] as const,
+  calendar: (ws: string | null, f: object) => ['ws', ws, 'content', 'calendar', f] as const,
+  campaigns: (ws: string | null) => ['ws', ws, 'campaigns'] as const,
+  campaign: (ws: string | null, id: string) => ['ws', ws, 'campaigns', id] as const,
+  dashboard: (ws: string | null) => ['ws', ws, 'dashboard'] as const,
+  analytics: (ws: string | null, part: string, f?: object) =>
+    ['ws', ws, 'analytics', part, f] as const,
+  runs: (ws: string | null) => ['ws', ws, 'runs'] as const,
+  run: (ws: string | null, id: string) => ['ws', ws, 'runs', id] as const,
+  notifications: (ws: string | null) => ['ws', ws, 'notifications'] as const,
+  members: (ws: string | null) => ['ws', ws, 'members'] as const,
+  integrations: (ws: string | null) => ['ws', ws, 'integrations'] as const,
+  usage: (ws: string | null) => ['ws', ws, 'usage'] as const,
+}
+
+// ---------------- brands ----------------
+export function useBrands() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.brands(ws),
+    queryFn: () => api.get<Page<Brand>>('/brands').then((p) => p.items),
+    enabled: !!ws,
+  })
+}
+
+/** The active brand: the one picked in the store, else the workspace's first. */
+export function useActiveBrand() {
+  const brandId = useWorkspaceStore((s) => s.brandId)
+  const brands = useBrands()
+  const brand = brands.data?.find((b) => b.id === brandId) ?? brands.data?.[0] ?? null
+  return { ...brands, brand }
+}
+
+export function useBrand(id: string | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.brand(ws, id ?? ''),
+    queryFn: () => api.get<Brand>(`/brands/${id}`),
+    enabled: !!ws && !!id,
+  })
+}
+
+export function useUpdateBrand(id: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Partial<Brand>) => api.put<Brand>(`/brands/${id}`, body),
+    onSuccess: (b) => {
+      qc.setQueryData(keys.brand(ws, id), b)
+      void qc.invalidateQueries({ queryKey: keys.brands(ws) })
+    },
+  })
+}
+
+export function useGuidelines(brandId: string | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.guidelines(ws, brandId ?? ''),
+    queryFn: () => api.get<BrandGuidelines>(`/brands/${brandId}/guidelines`),
+    enabled: !!ws && !!brandId,
+  })
+}
+
+export type GuidelinesInput = Omit<BrandGuidelines, 'id' | 'brand_id' | 'version' | 'created_at'>
+
+export function useSaveGuidelines(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: GuidelinesInput) =>
+      api.put<BrandGuidelines>(`/brands/${brandId}/guidelines`, body),
+    onSuccess: (g) => qc.setQueryData(keys.guidelines(ws, brandId), g),
+  })
+}
+
+export function useKnowledge(brandId: string | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.knowledge(ws, brandId ?? ''),
+    queryFn: () =>
+      api.get<Page<KnowledgeDocument>>(`/brands/${brandId}/knowledge`).then((p) => p.items),
+    enabled: !!ws && !!brandId,
+    // Poll while any document is still being ingested.
+    refetchInterval: (q) =>
+      q.state.data?.some((d) => !['ready', 'failed'].includes(d.status)) ? 1500 : false,
+  })
+}
+
+export function useUploadKnowledge(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ file, docType }: { file: File; docType: KnowledgeDocument['doc_type'] }) => {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('doc_type', docType)
+      return api.post<KnowledgeDocument>(`/brands/${brandId}/knowledge`, form)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.knowledge(ws, brandId) }),
+  })
+}
+
+export function useDeleteKnowledge(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (docId: string) => api.delete(`/knowledge/${docId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.knowledge(ws, brandId) }),
+  })
+}
+
+export function useKnowledgeSearch(brandId: string) {
+  return useMutation({
+    mutationFn: (query: string) =>
+      api
+        .post<{ items: RetrievedChunk[] }>(`/brands/${brandId}/knowledge/search`, { query })
+        .then((r) => r.items),
+  })
+}
+
+// ---------------- content ----------------
+export interface ContentFilter {
+  status?: ContentStatus[]
+  campaign_id?: string
+  brand_id?: string
+}
+
+export function useContentList(filter: ContentFilter = {}) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.contentList(ws, filter),
+    queryFn: () =>
+      api
+        .get<Page<ContentItem>>(
+          `/content${qs({ status: filter.status?.join(','), campaign_id: filter.campaign_id, brand_id: filter.brand_id })}`,
+        )
+        .then((p) => p.items),
+    enabled: !!ws,
+  })
+}
+
+export function useContent(id: string | null | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.contentItem(ws, id ?? ''),
+    queryFn: () => api.get<ContentDetail>(`/content/${id}`),
+    enabled: !!ws && !!id,
+  })
+}
+
+/** Invalidate everything that shows content (lists, calendar, dashboard, campaigns). */
+function useInvalidateContent() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return (item?: ContentDetail | ContentItem) => {
+    if (item) qc.setQueryData(keys.contentItem(ws, item.id), item)
+    void qc.invalidateQueries({ queryKey: keys.content(ws) })
+    void qc.invalidateQueries({ queryKey: keys.dashboard(ws) })
+    void qc.invalidateQueries({ queryKey: keys.campaigns(ws) })
+  }
+}
+
+export function useEditContent(id: string) {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: (body: { title?: string; payload?: DraftPayload }) =>
+      api.patch<ContentDetail>(`/content/${id}`, body),
+    onSuccess: invalidate,
+  })
+}
+
+export type ContentAction =
+  'submit' | 'approve' | 'request-changes' | 'schedule' | 'unschedule' | 'retry'
+
+export function useContentAction() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: ({
+      id,
+      action,
+      comment,
+    }: {
+      id: string
+      action: ContentAction
+      comment?: string
+    }) => api.post<ContentDetail>(`/content/${id}/${action}`, comment ? { comment } : {}),
+    onSuccess: invalidate,
+  })
+}
+
+export function useGenerate() {
+  return useMutation({
+    mutationFn: (req: GenerateRequest) => api.post<JobRef>('/content/generate', req),
+  })
+}
+
+// ---------------- calendar ----------------
+export interface CalendarFilter {
+  from: string
+  to: string
+  platform?: string
+  campaign_id?: string
+}
+
+export function useCalendar(filter: CalendarFilter) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.calendar(ws, filter),
+    queryFn: () => api.get<Page<ContentItem>>(`/calendar${qs({ ...filter })}`).then((p) => p.items),
+    enabled: !!ws,
+  })
+}
+
+export function useReschedule() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: ({ id, scheduled_at }: { id: string; scheduled_at: string }) =>
+      api.patch<ContentItem>(`/calendar/${id}`, { scheduled_at }),
+    onSuccess: (item) => invalidate(item),
+  })
+}
+
+export function useAddCalendarItem() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: (body: {
+      brand_id: string
+      title: string
+      platform: ContentItem['platform']
+      format: ContentItem['format']
+      scheduled_at: string
+      campaign_id?: string | null
+    }) => api.post<ContentItem>('/calendar', body),
+    onSuccess: () => invalidate(),
+  })
+}
+
+// ---------------- campaigns ----------------
+export function useCampaigns() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.campaigns(ws),
+    queryFn: () => api.get<Page<Campaign>>('/campaigns').then((p) => p.items),
+    enabled: !!ws,
+  })
+}
+
+export function useCampaign(id: string | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.campaign(ws, id ?? ''),
+    queryFn: () => api.get<Campaign>(`/campaigns/${id}`),
+    enabled: !!ws && !!id,
+  })
+}
+
+export function useCreateCampaign() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: CampaignCreate) => api.post<Campaign>('/campaigns', body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.campaigns(ws) })
+      void qc.invalidateQueries({ queryKey: keys.content(ws) })
+      void qc.invalidateQueries({ queryKey: keys.dashboard(ws) })
+    },
+  })
+}
+
+// ---------------- dashboard & analytics ----------------
+export function useDashboard() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.dashboard(ws),
+    queryFn: () => api.get<DashboardSummary>('/dashboard/summary'),
+    enabled: !!ws,
+  })
+}
+
+export function useAnalyticsOverview() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.analytics(ws, 'overview'),
+    queryFn: () => api.get<{ kpis: Kpi[]; source: 'seeded' | 'api' }>('/analytics/overview'),
+    enabled: !!ws,
+  })
+}
+
+export function useAnalyticsByFormat() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.analytics(ws, 'by-format'),
+    queryFn: () =>
+      api.get<{ items: FormatPerformance[] }>('/analytics/by-format').then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+export function useAnalyticsByChannel() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.analytics(ws, 'by-channel'),
+    queryFn: () =>
+      api.get<{ items: ChannelPerformance[] }>('/analytics/by-channel').then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+export function useTimeseries(days: number) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.analytics(ws, 'timeseries', { days }),
+    queryFn: () =>
+      api
+        .get<{ items: TimeseriesPoint[] }>(`/analytics/timeseries${qs({ days })}`)
+        .then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+export function useInsights() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.analytics(ws, 'insights'),
+    queryFn: () => api.get<{ items: Insight[] }>('/analytics/insights').then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+export function useTopContent() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.analytics(ws, 'top-content'),
+    queryFn: () =>
+      api
+        .get<{ items: { content: ContentItem; reach: number; engagement_rate: number }[] }>(
+          '/analytics/top-content',
+        )
+        .then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+// ---------------- agents ----------------
+export function useRuns() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.runs(ws),
+    queryFn: () => api.get<Page<WorkflowRun>>('/workflows/runs').then((p) => p.items),
+    enabled: !!ws,
+  })
+}
+
+export function useRun(id: string | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.run(ws, id ?? ''),
+    queryFn: () => api.get<WorkflowRunDetail>(`/workflows/runs/${id}`),
+    enabled: !!ws && !!id,
+  })
+}
+
+// ---------------- notifications & settings ----------------
+export function useNotifications() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.notifications(ws),
+    queryFn: () => api.get<{ items: Notification[]; unread: number }>('/notifications'),
+    enabled: !!ws,
+    refetchInterval: 60_000,
+  })
+}
+
+export function useMarkNotificationsRead() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post('/notifications/read'),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.notifications(ws) }),
+  })
+}
+
+export function useMembers() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.members(ws),
+    queryFn: () => api.get<{ items: Member[] }>('/workspace/members').then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+export function useUpdateProfile() {
+  return useMutation({ mutationFn: (body: { name: string }) => api.patch<User>('/me', body) })
+}
+
+export function useIntegrations() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.integrations(ws),
+    queryFn: () => api.get<{ items: ConnectedAccount[] }>('/integrations').then((r) => r.items),
+    enabled: !!ws,
+  })
+}
+
+export function useToggleIntegration() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ platform, connect }: { platform: string; connect: boolean }) =>
+      api.post<ConnectedAccount>(`/integrations/${platform}/${connect ? 'connect' : 'disconnect'}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.integrations(ws) }),
+  })
+}
+
+export function useUsage() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.usage(ws),
+    queryFn: () => api.get<Usage>('/usage'),
+    enabled: !!ws,
+  })
+}

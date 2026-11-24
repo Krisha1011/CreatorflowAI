@@ -1,0 +1,205 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { useActiveWorkspace } from '@/app/auth'
+import {
+  Card,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  ProgressBar,
+  RowItem,
+  SkeletonCard,
+  StatusBadge,
+  Tag,
+} from '@/components/ui'
+import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { ApiError } from '@/lib/api'
+import {
+  DEFAULT_TZ,
+  FORMAT_ICON,
+  FORMAT_LABEL,
+  PLATFORM_LABEL,
+  STATUS_LABEL,
+  formatDate,
+  formatDateTime,
+} from '@/lib/format'
+import { useCampaign, useContentList } from '@/lib/queries'
+import { CONTENT_STATUSES, type ContentItem } from '@/lib/types'
+import { CampaignStatusTag, campaignProgress } from './shared'
+
+const BackLink = () => (
+  <Link to="/campaigns" className="text-[12px] font-bold text-violet-ink no-underline">
+    ← All campaigns
+  </Link>
+)
+
+function ContentRow({ item, onOpen, tz }: { item: ContentItem; onOpen: () => void; tz: string }) {
+  return (
+    <button type="button" onClick={onOpen} className="block w-full text-left hover:bg-violet-wash">
+      <RowItem
+        icon={FORMAT_ICON[item.format]}
+        title={item.title}
+        subtitle={`${PLATFORM_LABEL[item.platform]} · ${FORMAT_LABEL[item.format]}${
+          item.scheduled_at ? ` · ${formatDateTime(item.scheduled_at, tz)}` : ''
+        }`}
+        trailing={<StatusBadge status={item.status} />}
+      />
+    </button>
+  )
+}
+
+export function CampaignDetailPage() {
+  const { id } = useParams()
+  const ws = useActiveWorkspace()
+  const tz = ws?.timezone ?? DEFAULT_TZ
+  const campaign = useCampaign(id)
+  const content = useContentList({ campaign_id: id })
+  const [openId, setOpenId] = useState<string | null>(null)
+
+  if (campaign.isPending) return <SkeletonCard lines={5} />
+
+  if (campaign.error) {
+    if (campaign.error instanceof ApiError && campaign.error.status === 404) {
+      return (
+        <EmptyState
+          icon="🧭"
+          title="Campaign not found"
+          description="It may have been deleted, or it belongs to another workspace."
+          action={<BackLink />}
+        />
+      )
+    }
+    return <ErrorState error={campaign.error} onRetry={() => void campaign.refetch()} />
+  }
+
+  const c = campaign.data
+  const items = content.data ?? []
+  const scheduled = items
+    .filter((i) => i.scheduled_at)
+    .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))
+  const mix = c.strategy ? Object.entries(c.strategy.content_mix) : []
+  const mixTotal = mix.reduce((s, [, n]) => s + n, 0)
+  const pct = campaignProgress(c)
+
+  return (
+    <>
+      <div className="mb-2">
+        <BackLink />
+      </div>
+      <PageHeader
+        eyebrow={c.objective}
+        title={c.name}
+        subtitle={`${formatDate(c.start_date, tz)} – ${formatDate(c.end_date, tz)}`}
+        action={<CampaignStatusTag status={c.status} />}
+      />
+
+      <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
+        <Card>
+          <CardTitle title="Brief" />
+          <p className="m-0 text-[12px]">{c.audience_message}</p>
+          <div className="mt-3 flex flex-wrap gap-1">
+            {c.channels.map((ch) => (
+              <Tag key={ch} tone="gray">
+                {PLATFORM_LABEL[ch]}
+              </Tag>
+            ))}
+          </div>
+          <ProgressBar
+            label="Campaign progress"
+            value={pct}
+            valueLabel={`${c.approved_count} of ${c.planned_count} approved`}
+          />
+        </Card>
+
+        <Card>
+          <CardTitle
+            title="Strategy"
+            action={c.strategy && <Tag tone="pink">Strategy Agent</Tag>}
+          />
+          {c.strategy ? (
+            <>
+              <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Content pillars</div>
+              <div className="flex flex-wrap gap-1">
+                {c.strategy.pillars.map((p) => (
+                  <Tag key={p}>{p}</Tag>
+                ))}
+              </div>
+              <div className="mt-3 text-[10px] font-bold text-[#55546b]">Content mix</div>
+              {mix.map(([kind, n]) => (
+                <ProgressBar
+                  key={kind}
+                  label={kind.replace(/_/g, ' ').replace(/^\w/, (s) => s.toUpperCase())}
+                  value={mixTotal ? (n / mixTotal) * 100 : 0}
+                  valueLabel={`${n}`}
+                />
+              ))}
+            </>
+          ) : (
+            <EmptyState
+              icon="✳"
+              title="Strategy Agent hasn't run yet"
+              description="Pillars and a content mix appear here once the campaign outline is generated."
+            />
+          )}
+        </Card>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
+        <Card>
+          <CardTitle title={`Linked content (${items.length})`} />
+          {content.isPending ? (
+            <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />
+          ) : content.error ? (
+            <ErrorState error={content.error} onRetry={() => void content.refetch()} />
+          ) : !items.length ? (
+            <EmptyState
+              title="No content linked yet"
+              description="Drafts created for this campaign show up here."
+            />
+          ) : (
+            CONTENT_STATUSES.filter((s) => items.some((i) => i.status === s)).map((status) => (
+              <section key={status} aria-label={STATUS_LABEL[status]} className="mb-2">
+                <h4 className="mt-2 mb-0 text-[10px] tracking-wider text-muted uppercase">
+                  {STATUS_LABEL[status]} · {items.filter((i) => i.status === status).length}
+                </h4>
+                {items
+                  .filter((i) => i.status === status)
+                  .map((i) => (
+                    <ContentRow key={i.id} item={i} tz={tz} onOpen={() => setOpenId(i.id)} />
+                  ))}
+              </section>
+            ))
+          )}
+        </Card>
+
+        <Card>
+          <CardTitle title="Schedule" />
+          {!scheduled.length ? (
+            <p className="m-0 text-[11px] text-muted">
+              Nothing on the calendar yet. Approved pieces can be placed on the{' '}
+              <Link to="/calendar" className="text-violet-ink">
+                Content Calendar
+              </Link>
+              .
+            </p>
+          ) : (
+            <ol className="m-0 grid list-none gap-2 p-0">
+              {scheduled.map((i) => (
+                <li key={i.id} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="min-w-0">
+                    <b className="block truncate">{i.title}</b>
+                    <span className="text-muted">{formatDateTime(i.scheduled_at!, tz)}</span>
+                  </span>
+                  <StatusBadge status={i.status} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
+
+      <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />
+    </>
+  )
+}
