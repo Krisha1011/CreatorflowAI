@@ -1,11 +1,16 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import models as _models  # noqa: F401 - register every model
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
+from app.modules.auth.router import router as auth_router
+from app.modules.brands.router import router as brands_router
+from app.modules.jobs.router import router as jobs_router
+from app.modules.workspaces.router import router as workspaces_router
 
 API_PREFIX = "/api/v1"
 
@@ -25,7 +30,8 @@ def create_app() -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     register_error_handlers(app)
-    app.include_router(health_router, prefix=API_PREFIX)
+    for r in (health_router, auth_router, workspaces_router, brands_router, jobs_router):
+        app.include_router(r, prefix=API_PREFIX)
     return app
 
 

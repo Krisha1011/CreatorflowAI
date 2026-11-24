@@ -1,82 +1,31 @@
 /**
- * Hand-written API types. They mirror the backend contract in the build plan
- * and are replaced by OpenAPI-generated types in Phase 2.
+ * API types. Auth, workspaces and brands come from the backend's OpenAPI spec
+ * (`npm run gen:api` -> api-schema.d.ts). The rest are hand-written until their
+ * backend modules land; then they switch to generated types the same way.
  */
+import type { components } from './api-schema'
+
+type Schemas = components['schemas']
 
 export type ID = string
 export type ISODate = string
 
-// ---------- auth & tenancy ----------
-export type Role = 'owner' | 'editor' | 'reviewer' | 'viewer'
+// ---------- auth & tenancy (generated) ----------
+export type Role = Schemas['Role']
+export type User = Schemas['UserRead']
+export type WorkspaceSummary = Schemas['WorkspaceSummary']
+export type Me = Schemas['MeOut']
+export type AuthTokens = Omit<Schemas['LoginOut'], 'user'>
+export type LoginResponse = Schemas['LoginOut']
+export type Member = Schemas['MemberRead']
 
-export interface User {
-  id: ID
-  name: string
-  email: string
-  avatar_url: string | null
-}
-
-export interface WorkspaceSummary {
-  id: ID
-  name: string
-  slug: string
-  role: Role
-  timezone: string
-}
-
-export interface Me {
-  user: User
-  workspaces: WorkspaceSummary[]
-}
-
-export interface AuthTokens {
-  access_token: string
-  refresh_token: string
-  token_type: 'bearer'
-}
-
-export interface LoginResponse extends AuthTokens {
-  user: User
-}
-
-export interface Member {
-  user: User
-  role: Role
-  joined_at: ISODate
-}
-
-// ---------- brands & knowledge ----------
+// ---------- brands (generated) & knowledge ----------
 export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'facebook'] as const
 export type Platform = (typeof PLATFORMS)[number]
 
-export interface Brand {
-  id: ID
-  workspace_id: ID
-  name: string
-  description: string
-  industry: string | null
-  website: string | null
-  primary_platform: Platform
-  created_at: ISODate
-  updated_at: ISODate
-}
-
-export interface BrandGuidelines {
-  id: ID
-  brand_id: ID
-  version: number
-  voice: { tone: string; traits: string[] }
-  audience: { segments: string[]; pain_points: string[] }
-  words_to_use: string[]
-  words_to_avoid: string[]
-  claims_to_avoid: string[]
-  platforms: Platform[]
-  cta_style: string
-  emoji_policy: 'none' | 'light' | 'expressive'
-  hashtag_policy: string
-  notes: string
-  created_at: ISODate
-}
+export type Brand = Schemas['BrandRead']
+export type BrandGuidelines = Schemas['GuidelinesRead']
+export type GuidelinesInput = Schemas['GuidelinesIn']
 
 export type KnowledgeStatus =
   'uploaded' | 'extracting' | 'chunking' | 'embedding' | 'ready' | 'failed'

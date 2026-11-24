@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "creatorflow-dev",
+      "credentials": [{ "accessKey": "creatorflow", "secretKey": "creatorflow-dev-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

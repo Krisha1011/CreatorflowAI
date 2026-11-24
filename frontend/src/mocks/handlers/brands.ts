@@ -1,13 +1,15 @@
 import { http, HttpResponse } from 'msw'
 import type { Brand, BrandGuidelines, KnowledgeDocument, RetrievedChunk } from '@/lib/types'
 import { db } from '../db'
-import { API, apiError, guarded, newId, notFound, sleep } from '../utils'
+import { API, MOCK_MODE, apiError, guarded, newId, notFound, sleep } from '../utils'
 
 type IdParams = { id: string }
 
 function findBrand(id: string, brandIds: Set<string>) {
   // Tenancy: a brand outside the caller's workspace is a 404, never a 403.
-  return brandIds.has(id) ? db.brands.find((b) => b.id === id) : undefined
+  if (!brandIds.has(id)) return undefined
+  // Partial mode: real brand ids (UUIDs) map onto the demo brand's sample data.
+  return db.brands.find((b) => b.id === id) ?? (MOCK_MODE === 'partial' ? db.brands[0] : undefined)
 }
 
 function latestGuidelines(brandId: string) {

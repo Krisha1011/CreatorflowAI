@@ -1,15 +1,30 @@
 """ARQ worker. Run with: arq app.workers.worker.WorkerSettings"""
 
+import uuid
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
 
+from app import models as _models  # noqa: F401 - register every model
 from app.core.config import get_settings
+from app.core.db import get_sessionmaker
 from app.core.logging import configure_logging
+from app.modules.jobs.models import Job
 
 
-async def ping_job(_ctx: dict[str, Any]) -> str:
-    """Proves the API -> Redis -> worker round-trip (expanded in Phase 2)."""
+async def _set(job_id: str, **fields: Any) -> None:
+    async with get_sessionmaker()() as session:
+        job = await session.get(Job, uuid.UUID(job_id))
+        if job:
+            for k, v in fields.items():
+                setattr(job, k, v)
+            await session.commit()
+
+
+async def ping_job(_ctx: dict[str, Any], job_id: str) -> str:
+    """Proves the API -> Redis -> worker -> DB round-trip."""
+    await _set(job_id, status="running", progress=50)
+    await _set(job_id, status="done", progress=100, result={"pong": True})
     return "pong"
 
 

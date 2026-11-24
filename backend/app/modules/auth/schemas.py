@@ -1,0 +1,56 @@
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from app.modules.workspaces.schemas import WorkspaceSummary
+
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    email: EmailStr
+    avatar_url: str | None
+
+
+class SignupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+    workspace_name: str = Field(min_length=1, max_length=120)
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=1, max_length=200)
+
+
+class LogoutIn(BaseModel):
+    refresh_token: str | None = Field(default=None, max_length=200)
+
+
+class TokenPair(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    access_token: str
+    refresh_token: str
+    token_type: Literal["bearer"] = "bearer"  # noqa: S105 - not a secret
+
+
+class LoginOut(TokenPair):
+    user: UserRead
+
+
+class MeOut(BaseModel):
+    user: UserRead
+    workspaces: list[WorkspaceSummary]
+
+
+class ProfileUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)

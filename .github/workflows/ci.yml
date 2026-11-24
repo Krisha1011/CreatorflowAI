@@ -7,6 +7,19 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: creatorflow
+          POSTGRES_PASSWORD: creatorflow
+          POSTGRES_DB: creatorflow
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U creatorflow" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://creatorflow:creatorflow@localhost:5432/creatorflow_test
     defaults:
       run:
         working-directory: backend
@@ -19,7 +32,11 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy app
-      - run: uv run pytest -q --cov=app
+      - run: uv run pytest -q --cov --cov-fail-under=80
+      - name: Migrations match models
+        env:
+          DATABASE_URL: postgresql+asyncpg://creatorflow:creatorflow@localhost:5432/creatorflow_test
+        run: uv run alembic check
 
   frontend:
     runs-on: ubuntu-latest
@@ -34,6 +51,16 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+      - run: uv sync --frozen
+        working-directory: backend
+      - name: Generated API types are up to date
+        run: |
+          cd ../backend && uv run python -m app.scripts.export_openapi ../frontend/openapi.json
+          cd ../frontend && npx -y openapi-typescript@7.13.0 openapi.json -o src/lib/api-schema.d.ts
+          git diff --exit-code -- openapi.json src/lib/api-schema.d.ts
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck

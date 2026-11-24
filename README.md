@@ -5,7 +5,7 @@ An AI content command center for creators and brands. A multi-agent LangGraph wo
 > Status: **Phase 1 — UI shell on mock data.** Every screen runs against an in-browser mock API (MSW, `frontend/src/mocks`) until the backend endpoints land in Phase 2+. Demo login: "Try the demo workspace" on /login. Set `VITE_USE_MOCKS=false` to hit the real API.
 
 ## Stack
-React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · MinIO · LangGraph + Claude (behind an `LLMProvider` adapter).
+React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · S3-compatible storage (SeaweedFS locally) · LangGraph + Claude (behind an `LLMProvider` adapter).
 
 ## Layout
 ```
@@ -23,7 +23,13 @@ docker compose -f infra/docker-compose.yml --env-file .env up --build
 ```
 - Frontend: http://localhost:5173 (shows the live API status)
 - API: http://localhost:8000/api/v1/health · readiness: `/api/v1/health/ready` · docs: http://localhost:8000/docs
-- MinIO console: http://localhost:9001
+- S3 storage (SeaweedFS): http://localhost:9000
+
+### Notes for Windows
+- The frontend container polls for file changes, so edits under `frontend/src` show up live.
+- File-change events don't reach the backend containers through Windows bind mounts, so after
+  editing backend code run `docker compose -f infra/docker-compose.yml --env-file .env restart backend worker`.
+- Docker Postgres is published on host port **55432** (5432/5433 are often taken by a local Postgres).
 
 ## Local dev without Docker
 ```

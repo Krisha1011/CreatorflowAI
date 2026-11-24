@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "gen:api": "cd ../backend && python -m uv run python -m app.scripts.export_openapi ../frontend/openapi.json && cd ../frontend && npx -y openapi-typescript@7.13.0 openapi.json -o src/lib/api-schema.d.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.8",

@@ -4,6 +4,14 @@ import { db } from './db'
 
 export const API = `${API_BASE_URL}/api/v1`
 
+/**
+ * 'all': every endpoint is mocked (no backend needed).
+ * 'partial': endpoints the real backend already serves (auth, workspaces, brands,
+ * jobs) pass through to it; the rest stay mocked until their phase lands.
+ */
+export const MOCK_MODE: 'all' | 'partial' =
+  import.meta.env.VITE_USE_MOCKS === 'partial' ? 'partial' : 'all'
+
 /** Tunables for the mock backend (tests set the delays to 0). */
 export const mockConfig = { latencyMs: 250, streamStepMs: 700 }
 
@@ -36,6 +44,7 @@ export class HttpError extends Error {
 export function requireAuth(request: Request) {
   const auth = request.headers.get('Authorization') ?? ''
   const token = auth.replace(/^Bearer\s+/i, '')
+  if (MOCK_MODE === 'partial') return bridgeCtx(token)
   const userId = token.startsWith('mock-access.') ? token.slice('mock-access.'.length) : null
   const user = userId ? db.users.find((u) => u.id === userId) : undefined
   if (!user) throw new HttpError(apiError(401, 'unauthorized', 'Not authenticated'))
@@ -47,6 +56,25 @@ export function requireAuth(request: Request) {
   const role = ws.members.find((m) => m.user_id === user.id)!.role
   const brandIds = new Set(db.brands.filter((b) => b.workspace_id === ws.id).map((b) => b.id))
   return { user, workspace: ws, role, brandIds }
+}
+
+/** Accepts every brand id (real backend UUIDs included). */
+class AnyBrandIds extends Set<string> {
+  override has(): boolean {
+    return true
+  }
+}
+
+/**
+ * Partial mode: the real backend issued the JWT and owns workspaces/brands, so
+ * the still-mocked endpoints serve the demo workspace's sample data to any
+ * signed-in caller. Transitional until those modules exist server-side.
+ */
+function bridgeCtx(token: string) {
+  if (!token) throw new HttpError(apiError(401, 'unauthorized', 'Not authenticated'))
+  const user = db.users.find((u) => u.id === 'u_demo')!
+  const workspace = db.workspaces.find((w) => w.id === 'ws_violet')!
+  return { user, workspace, role: 'owner' as const, brandIds: new AnyBrandIds() as Set<string> }
 }
 
 export type Ctx = ReturnType<typeof requireAuth>

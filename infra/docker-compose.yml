@@ -7,13 +7,15 @@ x-backend-env: &backend-env
   CORS_ORIGINS: '["http://localhost:5173"]'
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-creatorflow}:${POSTGRES_PASSWORD:-creatorflow}@postgres:5432/${POSTGRES_DB:-creatorflow}
   REDIS_URL: redis://redis:6379/0
-  S3_ENDPOINT_URL: http://minio:9000
-  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-  S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+  S3_ENDPOINT_URL: http://storage:8333
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-creatorflow}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-creatorflow-dev-secret}
   S3_BUCKET: ${S3_BUCKET:-creatorflow}
   LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
   LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  RATE_LIMIT_BACKEND: redis
 
 services:
   postgres:
@@ -22,7 +24,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-creatorflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-creatorflow}
       POSTGRES_DB: ${POSTGRES_DB:-creatorflow}
-    ports: ['5432:5432']
+    ports: ['55432:5432']  # host 5432/5433 are often taken by a local Postgres install
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
@@ -39,30 +41,32 @@ services:
       timeout: 3s
       retries: 20
 
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
-    ports: ['9000:9000', '9001:9001']
-    volumes: [miniodata:/data]
+  # Local S3-compatible object storage. MinIO no longer publishes community images,
+  # so dev uses SeaweedFS (Apache-2.0); the app only speaks the S3 API, so any
+  # S3 store (R2, AWS S3) works in deployment. Keys must match infra/seaweedfs/s3.json.
+  storage:
+    image: chrislusf/seaweedfs:4.50
+    command: server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports: ['9000:8333']
+    volumes:
+      - storagedata:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:9333/cluster/status']
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
 
   backend:
     build: ../backend
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && python -m app.scripts.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     environment: *backend-env
     ports: ['8000:8000']
     volumes: ['../backend/app:/app/app', '../backend/alembic:/app/alembic']
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-      minio: { condition: service_healthy }
+      storage: { condition: service_healthy }
     healthcheck:
       test: ['CMD', 'python', '-c', "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status==200 else 1)"]
       interval: 10s
@@ -88,16 +92,18 @@ services:
     build: ../frontend
     environment:
       VITE_API_BASE_URL: http://localhost:8000
+      VITE_USE_MOCKS: partial
+      VITE_USE_POLLING: 'true' # file events don't cross Windows bind mounts
     ports: ['5173:5173']
     volumes: ['../frontend/src:/app/src']
     depends_on:
       backend: { condition: service_healthy }
     healthcheck:
-      test: ['CMD', 'wget', '-qO-', 'http://localhost:5173']
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:5173']
       interval: 10s
       timeout: 5s
       retries: 10
 
 volumes:
   pgdata:
-  miniodata:
+  storagedata:
