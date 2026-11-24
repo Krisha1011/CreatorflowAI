@@ -68,6 +68,4 @@ async def search_knowledge(
     hits = await service.search(
         session, ctx.workspace_id, brand_id, data.query, data.k, list(data.doc_types or [])
     )
-    return SearchOut(
-        items=[RetrievedChunkRead.model_validate(h, from_attributes=True) for h in hits]
-    )
+    return SearchOut(items=[RetrievedChunkRead(text=h.page_content, **h.metadata) for h in hits])
