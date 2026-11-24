@@ -2,7 +2,7 @@
 
 An AI content command center for creators and brands. A multi-agent LangGraph workflow turns a brief into on-brand drafts, using the brand's own documents (RAG). A human approves every draft before it can be scheduled.
 
-> Status: **Phase 0 — foundations** (see the 28-day phased build plan).
+> Status: **Phase 1 — UI shell on mock data.** Every screen runs against an in-browser mock API (MSW, `frontend/src/mocks`) until the backend endpoints land in Phase 2+. Demo login: "Try the demo workspace" on /login. Set `VITE_USE_MOCKS=false` to hit the real API.
 
 ## Stack
 React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · MinIO · LangGraph + Claude (behind an `LLMProvider` adapter).

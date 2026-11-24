@@ -1,0 +1,176 @@
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { api, configureApiSession } from '@/lib/api'
+import type { LoginResponse, Me } from '@/lib/types'
+import { useWorkspaceStore } from './workspace'
+
+const REFRESH_KEY = 'cf-refresh'
+
+function readRefresh(): string | null {
+  try {
+    return localStorage.getItem(REFRESH_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeRefresh(token: string | null) {
+  try {
+    if (token) localStorage.setItem(REFRESH_KEY, token)
+    else localStorage.removeItem(REFRESH_KEY)
+  } catch {
+    /* storage unavailable: session lasts for this tab only */
+  }
+}
+
+type Status = 'loading' | 'authenticated' | 'anonymous'
+
+interface AuthContextValue {
+  status: Status
+  me: Me | null
+  login: (email: string, password: string) => Promise<void>
+  signup: (input: {
+    name: string
+    email: string
+    password: string
+    workspace_name: string
+  }) => Promise<void>
+  logout: () => Promise<void>
+  reloadMe: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+/**
+ * Access token lives in memory only; the refresh token is kept in localStorage
+ * for the mock phase (Phase 2/9 moves it to an HttpOnly cookie).
+ */
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const qc = useQueryClient()
+  const accessRef = useRef<string | null>(null)
+  const refreshing = useRef<Promise<string | null> | null>(null)
+  const [status, setStatus] = useState<Status>('loading')
+  const [me, setMe] = useState<Me | null>(null)
+
+  const signOutLocal = useCallback(() => {
+    accessRef.current = null
+    writeRefresh(null)
+    setMe(null)
+    setStatus('anonymous')
+    qc.clear()
+  }, [qc])
+
+  const refresh = useCallback(async (): Promise<string | null> => {
+    // De-duplicate concurrent refreshes (several 401s at once).
+    refreshing.current ??= (async () => {
+      const token = readRefresh()
+      if (!token) return null
+      try {
+        const res = await api.post<LoginResponse>('/auth/refresh', { refresh_token: token })
+        accessRef.current = res.access_token
+        writeRefresh(res.refresh_token)
+        return res.access_token
+      } catch {
+        signOutLocal()
+        return null
+      } finally {
+        refreshing.current = null
+      }
+    })()
+    return refreshing.current
+  }, [signOutLocal])
+
+  useEffect(() => {
+    configureApiSession({
+      getAccessToken: () => accessRef.current,
+      getWorkspaceId: () => useWorkspaceStore.getState().workspaceId,
+      refresh,
+    })
+  }, [refresh])
+
+  const loadMe = useCallback(async () => {
+    const data = await api.get<Me>('/me')
+    const ws = useWorkspaceStore.getState()
+    if (!data.workspaces.some((w) => w.id === ws.workspaceId) && data.workspaces[0]) {
+      ws.setWorkspace(data.workspaces[0].id)
+    }
+    setMe(data)
+    setStatus('authenticated')
+  }, [])
+
+  // Restore a session on first load.
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      configureApiSession({
+        getAccessToken: () => accessRef.current,
+        getWorkspaceId: () => useWorkspaceStore.getState().workspaceId,
+        refresh,
+      })
+      const token = await refresh()
+      if (cancelled) return
+      if (!token) {
+        setStatus('anonymous')
+        return
+      }
+      try {
+        await loadMe()
+      } catch {
+        if (!cancelled) signOutLocal()
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [refresh, loadMe, signOutLocal])
+
+  const accept = useCallback(
+    async (res: LoginResponse) => {
+      accessRef.current = res.access_token
+      writeRefresh(res.refresh_token)
+      await loadMe()
+    },
+    [loadMe],
+  )
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      status,
+      me,
+      login: async (email, password) =>
+        accept(await api.post<LoginResponse>('/auth/login', { email, password })),
+      signup: async (input) => accept(await api.post<LoginResponse>('/auth/signup', input)),
+      logout: async () => {
+        await api.post('/auth/logout', { refresh_token: readRefresh() }).catch(() => undefined)
+        useWorkspaceStore.getState().clear()
+        signOutLocal()
+      },
+      reloadMe: loadMe,
+    }),
+    [status, me, accept, loadMe, signOutLocal],
+  )
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>')
+  return ctx
+}
+
+/** The active workspace summary (role, timezone) for the signed-in user. */
+export function useActiveWorkspace() {
+  const { me } = useAuth()
+  const workspaceId = useWorkspaceStore((s) => s.workspaceId)
+  return me?.workspaces.find((w) => w.id === workspaceId) ?? me?.workspaces[0] ?? null
+}

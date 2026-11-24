@@ -1,0 +1,114 @@
+import { http, HttpResponse } from 'msw'
+import type { LoginResponse, Me, WorkspaceSummary } from '@/lib/types'
+import { db } from '../db'
+import { API, accessTokenFor, apiError, guarded, mockConfig, newId, sleep } from '../utils'
+
+const revoked = new Set<string>()
+
+function issue(userId: string): LoginResponse {
+  const refresh = `mock-refresh.${userId}.${Date.now()}`
+  db.refreshTokens.set(refresh, userId)
+  const { password: _pw, ...user } = db.users.find((u) => u.id === userId)!
+  return {
+    access_token: accessTokenFor(userId),
+    refresh_token: refresh,
+    token_type: 'bearer',
+    user,
+  }
+}
+
+export const authHandlers = [
+  http.post(`${API}/auth/login`, async ({ request }) => {
+    await sleep(mockConfig.latencyMs)
+    const { email, password } = (await request.json()) as { email: string; password: string }
+    const user = db.users.find((u) => u.email.toLowerCase() === email?.toLowerCase())
+    if (!user || user.password !== password) {
+      return apiError(401, 'invalid_credentials', 'Email or password is incorrect')
+    }
+    return HttpResponse.json(issue(user.id))
+  }),
+
+  http.post(`${API}/auth/signup`, async ({ request }) => {
+    await sleep(mockConfig.latencyMs)
+    const body = (await request.json()) as {
+      name: string
+      email: string
+      password: string
+      workspace_name: string
+    }
+    if (db.users.some((u) => u.email.toLowerCase() === body.email.toLowerCase())) {
+      return apiError(409, 'email_taken', 'An account with this email already exists', {
+        field: 'email',
+      })
+    }
+    const id = newId('u')
+    db.users.push({
+      id,
+      name: body.name,
+      email: body.email,
+      avatar_url: null,
+      password: body.password,
+    })
+    const wsId = newId('ws')
+    db.workspaces.push({
+      id: wsId,
+      name: body.workspace_name,
+      slug: body.workspace_name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      timezone: 'Asia/Kolkata',
+      members: [{ user_id: id, role: 'owner', joined_at: new Date().toISOString() }],
+    })
+    db.brands.push({
+      id: newId('b'),
+      workspace_id: wsId,
+      name: body.workspace_name,
+      description: '',
+      industry: null,
+      website: null,
+      primary_platform: 'instagram',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+    return HttpResponse.json(issue(id), { status: 201 })
+  }),
+
+  http.post(`${API}/auth/refresh`, async ({ request }) => {
+    const { refresh_token } = (await request.json()) as { refresh_token: string }
+    // The mock DB is in-memory and re-seeds on every page load, so also accept a
+    // well-formed token for a seeded user (unless it was revoked by logout).
+    const parsed = /^mock-refresh\.([^.]+)\./.exec(refresh_token ?? '')?.[1]
+    const userId =
+      db.refreshTokens.get(refresh_token) ??
+      (parsed && !revoked.has(refresh_token) && db.users.some((u) => u.id === parsed)
+        ? parsed
+        : undefined)
+    if (!userId) return apiError(401, 'invalid_refresh', 'Session expired')
+    db.refreshTokens.delete(refresh_token)
+    return HttpResponse.json(issue(userId))
+  }),
+
+  http.post(`${API}/auth/logout`, async ({ request }) => {
+    const body = (await request.json().catch(() => ({}))) as { refresh_token?: string }
+    if (body.refresh_token) {
+      db.refreshTokens.delete(body.refresh_token)
+      revoked.add(body.refresh_token)
+    }
+    return new HttpResponse(null, { status: 204 })
+  }),
+
+  http.get(
+    `${API}/me`,
+    guarded(({ ctx }) => {
+      const { password: _pw, ...user } = ctx.user
+      const workspaces: WorkspaceSummary[] = db.workspaces
+        .filter((w) => w.members.some((m) => m.user_id === user.id))
+        .map((w) => ({
+          id: w.id,
+          name: w.name,
+          slug: w.slug,
+          timezone: w.timezone,
+          role: w.members.find((m) => m.user_id === user.id)!.role,
+        }))
+      return HttpResponse.json<Me>({ user, workspaces })
+    }),
+  ),
+]

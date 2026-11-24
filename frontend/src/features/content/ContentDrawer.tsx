@@ -1,0 +1,370 @@
+import { useState } from 'react'
+import {
+  AIHighlight,
+  Button,
+  ConfirmDialog,
+  Drawer,
+  ErrorState,
+  Field,
+  Input,
+  SkeletonCard,
+  StatusBadge,
+  Tag,
+  Textarea,
+  toast,
+} from '@/components/ui'
+import { useActiveWorkspace } from '@/app/auth'
+import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/cn'
+import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { useContent, useContentAction, useEditContent, type ContentAction } from '@/lib/queries'
+import type { ContentDetail, DraftPayload } from '@/lib/types'
+
+/** Read-only list of validation errors (block review) and warnings (shown to user). */
+export function ValidationList({ report }: { report: ContentDetail['validation'] }) {
+  if (!report.errors.length && !report.warnings.length) {
+    return (
+      <Tag tone="green">
+        ✓ All checks passed{report.voice_score ? ` · voice ${report.voice_score}/5` : ''}
+      </Tag>
+    )
+  }
+  return (
+    <ul className="m-0 grid list-none gap-1.5 p-0">
+      {report.errors.map((e, i) => (
+        <li key={`e${i}`} className="rounded-sm bg-red-soft px-2.5 py-1.5 text-[11px] text-red-ink">
+          ✕ {e.message}
+        </li>
+      ))}
+      {report.warnings.map((w, i) => (
+        <li
+          key={`w${i}`}
+          className="rounded-sm bg-orange-soft px-2.5 py-1.5 text-[11px] text-orange-ink"
+        >
+          ⚠ {w.message}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function SourceChips({ sources }: { sources: ContentDetail['sources'] }) {
+  if (!sources.length) return <span className="text-[11px] text-muted">No sources</span>
+  return (
+    <div className="flex flex-wrap gap-1">
+      {sources.map((s) => (
+        <Tag key={s.chunk_id} tone="gray" title={s.chunk_id}>
+          📄 from {s.label}
+        </Tag>
+      ))}
+    </div>
+  )
+}
+
+/** Editable draft fields. Hashtags are edited as a space-separated string. */
+export function DraftFields({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: DraftPayload
+  onChange: (v: DraftPayload) => void
+  disabled?: boolean
+}) {
+  const set = (patch: Partial<DraftPayload>) => onChange({ ...value, ...patch })
+  return (
+    <>
+      <Field label="Hook">
+        <Input
+          value={value.hook}
+          disabled={disabled}
+          onChange={(e) => set({ hook: e.target.value })}
+        />
+      </Field>
+      <Field label="Body" hint={`${value.body.length} characters`}>
+        <Textarea
+          value={value.body}
+          disabled={disabled}
+          rows={7}
+          onChange={(e) => set({ body: e.target.value })}
+        />
+      </Field>
+      <Field label="Call to action">
+        <Input
+          value={value.cta}
+          disabled={disabled}
+          onChange={(e) => set({ cta: e.target.value })}
+        />
+      </Field>
+      <Field label="Hashtags" hint="Separate with spaces">
+        <Input
+          value={value.hashtags.join(' ')}
+          disabled={disabled}
+          onChange={(e) =>
+            set({
+              hashtags: e.target.value
+                .split(/\s+/)
+                .filter(Boolean)
+                .map((t) => (t.startsWith('#') ? t : `#${t}`)),
+            })
+          }
+        />
+      </Field>
+      <Field label="Visual brief">
+        <Textarea
+          value={value.visual_brief}
+          disabled={disabled}
+          rows={3}
+          className="min-h-0"
+          onChange={(e) => set({ visual_brief: e.target.value })}
+        />
+      </Field>
+      {value.slides && value.slides.length > 0 && (
+        <div className="my-3">
+          <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Carousel slides</div>
+          <ol className="m-0 grid gap-1.5 pl-5 text-[11px]">
+            {value.slides.map((s, i) => (
+              <li key={i}>
+                <b>{s.heading}</b> — {s.text} <span className="text-muted">({s.visual_note})</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  )
+}
+
+const ACTION_LABEL: Record<ContentAction, string> = {
+  submit: 'Send for review',
+  approve: 'Approve',
+  'request-changes': 'Request changes',
+  schedule: 'Schedule',
+  unschedule: 'Unschedule',
+  retry: 'Retry publish',
+}
+
+function actionsFor(item: ContentDetail, canReview: boolean): ContentAction[] {
+  switch (item.status) {
+    case 'draft':
+      return ['submit']
+    case 'in_review':
+      return canReview ? ['request-changes', 'approve'] : []
+    case 'approved':
+      return item.scheduled_at ? ['schedule'] : []
+    case 'scheduled':
+      return ['unschedule']
+    case 'failed':
+      return ['retry']
+    default:
+      return []
+  }
+}
+
+export interface ContentDrawerProps {
+  contentId: string | null
+  onClose: () => void
+}
+
+/**
+ * Draft editor drawer: editable fields, validation, sources, version list and
+ * the status actions allowed by the status machine. Used by Studio, Calendar,
+ * Approvals and Campaign detail.
+ */
+export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
+  const ws = useActiveWorkspace()
+  const { data: item, isPending, error, refetch } = useContent(contentId)
+  const edit = useEditContent(contentId ?? '')
+  const act = useContentAction()
+  // Local edits are keyed to the server version they started from, so a refetch
+  // (or opening another item) resets the editor without an effect.
+  const itemKey = item ? `${item.id}:${item.updated_at}` : null
+  const [edits, setEdits] = useState<{ key: string; payload: DraftPayload } | null>(null)
+  const draft = item ? (edits?.key === itemKey ? edits.payload : item.current) : null
+  const setDraft = (payload: DraftPayload) => itemKey && setEdits({ key: itemKey, payload })
+  const [tabState, setTabState] = useState<{ id: string | null; tab: 'edit' | 'versions' }>({
+    id: null,
+    tab: 'edit',
+  })
+  const tab = tabState.id === contentId ? tabState.tab : 'edit'
+  const setTab = (t: 'edit' | 'versions') => setTabState({ id: contentId, tab: t })
+  const [changesOpen, setChangesOpen] = useState(false)
+  const [comment, setComment] = useState('')
+
+  const canReview = ws?.role === 'owner' || ws?.role === 'reviewer'
+  const readOnly = !item || item.status === 'published' || ws?.role === 'viewer'
+  const dirty = !!item && !!draft && JSON.stringify(draft) !== JSON.stringify(item.current)
+
+  async function run(action: ContentAction, c?: string) {
+    if (!item) return
+    try {
+      await act.mutateAsync({ id: item.id, action, comment: c })
+      toast.success(`${ACTION_LABEL[action]} — done`)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Action failed')
+    }
+  }
+
+  async function save() {
+    if (!draft) return
+    try {
+      await edit.mutateAsync({ payload: draft })
+      toast.success('Saved as a new version')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Save failed')
+    }
+  }
+
+  return (
+    <Drawer
+      open={!!contentId}
+      onOpenChange={(o) => !o && onClose()}
+      title={item?.title ?? 'Content'}
+      description={
+        item
+          ? `${FORMAT_LABEL[item.format]} · ${PLATFORM_LABEL[item.platform]}${
+              item.scheduled_at ? ` · ${formatDateTime(item.scheduled_at, ws?.timezone)}` : ''
+            }`
+          : undefined
+      }
+      footer={
+        item && (
+          <>
+            {dirty && (
+              <Button variant="light" onClick={save} loading={edit.isPending}>
+                Save edits
+              </Button>
+            )}
+            {actionsFor(item, canReview).map((a) =>
+              a === 'request-changes' ? (
+                <Button key={a} variant="ghost" onClick={() => setChangesOpen(true)}>
+                  {ACTION_LABEL[a]}
+                </Button>
+              ) : (
+                <Button
+                  key={a}
+                  onClick={() => run(a)}
+                  loading={act.isPending && act.variables?.action === a}
+                  disabled={dirty || (a === 'submit' && item.validation.errors.length > 0)}
+                  title={dirty ? 'Save your edits first' : undefined}
+                >
+                  {ACTION_LABEL[a]}
+                </Button>
+              ),
+            )}
+          </>
+        )
+      }
+    >
+      {isPending && <SkeletonCard lines={6} />}
+      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
+      {item && draft && (
+        <>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <StatusBadge status={item.status} />
+            {item.published_url && (
+              <a
+                href={item.published_url}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-violet-ink"
+              >
+                View post (simulated) ↗
+              </a>
+            )}
+          </div>
+
+          {item.review_comment && item.status === 'draft' && (
+            <AIHighlight title="Reviewer asked for changes:">{item.review_comment}</AIHighlight>
+          )}
+
+          <section aria-label="Validation" className="mb-3">
+            <ValidationList report={item.validation} />
+          </section>
+
+          <div role="tablist" className="mb-2 flex gap-1 border-b border-line">
+            {(['edit', 'versions'] as const).map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  '-mb-px border-b-2 px-3 py-2 text-[12px] font-semibold',
+                  tab === t ? 'border-violet text-violet-ink' : 'border-transparent text-muted',
+                )}
+              >
+                {t === 'edit' ? 'Content' : `Versions (${item.versions.length})`}
+              </button>
+            ))}
+          </div>
+
+          {tab === 'edit' ? (
+            <>
+              <DraftFields value={draft} onChange={setDraft} disabled={readOnly} />
+              {(item.status === 'approved' || item.status === 'scheduled') && dirty && (
+                <p className="text-[11px] text-orange-ink">
+                  Saving edits sends this item back to review.
+                </p>
+              )}
+              <div className="mt-3">
+                <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Sources used</div>
+                <SourceChips sources={item.sources} />
+              </div>
+            </>
+          ) : (
+            <ol className="m-0 grid list-none gap-2 p-0">
+              {item.versions.map((v) => (
+                <li key={v.id} className="rounded-md border border-line p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <b className="text-[12px]">v{v.version}</b>
+                    <span className="text-[10px] text-muted">
+                      {formatDateTime(v.created_at, ws?.timezone)}
+                    </span>
+                  </div>
+                  <p className="mt-1 mb-0 text-[11px] text-muted">
+                    {v.edited_by_user
+                      ? `Edited by ${v.author}`
+                      : `${v.author} · ${v.model} · ${v.prompt_version}`}
+                    {v.guideline_version ? ` · guidelines v${v.guideline_version}` : ''}
+                  </p>
+                  <p className="mt-1.5 mb-0 line-clamp-2 text-[11px]">{v.payload.hook}</p>
+                  {!readOnly && v.version !== item.versions[0]?.version && (
+                    <Button
+                      size="sm"
+                      variant="light"
+                      className="mt-2"
+                      onClick={() => {
+                        setDraft(v.payload)
+                        setTab('edit')
+                      }}
+                    >
+                      Restore into editor
+                    </Button>
+                  )}
+                </li>
+              ))}
+              {!item.versions.length && <p className="text-[11px] text-muted">No versions yet.</p>}
+            </ol>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog
+        open={changesOpen}
+        onOpenChange={setChangesOpen}
+        title="Request changes"
+        description="The draft goes back to the author with your comment."
+        confirmLabel="Send back"
+        onConfirm={async () => {
+          await run('request-changes', comment.trim() || undefined)
+          setComment('')
+        }}
+      >
+        <Field label="What should change?">
+          <Textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
+        </Field>
+      </ConfirmDialog>
+    </Drawer>
+  )
+}
