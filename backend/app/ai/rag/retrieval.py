@@ -34,6 +34,7 @@ async def retrieve(
     query: str,
     k: int = 6,
     doc_types: list[str] | None = None,
+    exclude_flagged: bool = False,
 ) -> list[Retrieved]:
     [vector] = await get_embedder().embed([query], task="query")
     # HNSW + a WHERE filter can return fewer than k rows; pgvector >= 0.8 iterative
@@ -56,6 +57,8 @@ async def retrieve(
     )
     if doc_types:
         stmt = stmt.where(KnowledgeChunk.doc_type.in_(doc_types))
+    if exclude_flagged:
+        stmt = stmt.where(KnowledgeDocument.flagged_injection.is_(False))
     rows = (await session.execute(stmt)).all()
     return [
         Retrieved(

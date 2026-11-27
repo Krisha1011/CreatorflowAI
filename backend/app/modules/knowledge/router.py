@@ -8,6 +8,9 @@ from app.core.config import get_settings
 from app.core.errors import AppError
 from app.modules.knowledge import service
 from app.modules.knowledge.schemas import (
+    AskIn,
+    AskOut,
+    AskSource,
     DocType,
     KnowledgeDocumentRead,
     KnowledgeList,
@@ -69,3 +72,30 @@ async def search_knowledge(
         session, ctx.workspace_id, brand_id, data.query, data.k, list(data.doc_types or [])
     )
     return SearchOut(items=[RetrievedChunkRead(text=h.page_content, **h.metadata) for h in hits])
+
+
+@router.post("/brands/{brand_id}/knowledge/ask", response_model=AskOut)
+async def ask_knowledge(brand_id: uuid.UUID, data: AskIn, session: SessionDep, ctx: Ctx) -> AskOut:
+    """Answer a question using only this brand's documents, with cited sources."""
+    a = await service.ask(session, ctx.workspace_id, brand_id, data.question, data.k)
+    return AskOut(
+        answer=a.answer,
+        found=a.found,
+        model=a.model,
+        prompt_version=a.prompt_version,
+        sources=[
+            AskSource(
+                n=i,
+                cited=i in a.cited,
+                chunk_id=p.chunk_id,
+                document_id=p.document_id,
+                filename=p.filename,
+                doc_type=p.doc_type,
+                section=p.section,
+                page=p.page,
+                score=p.score,
+                text=p.text,
+            )
+            for i, p in enumerate(a.passages, 1)
+        ],
+    )

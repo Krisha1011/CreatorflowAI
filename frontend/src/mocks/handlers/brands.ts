@@ -195,4 +195,45 @@ export const brandHandlers = [
       return HttpResponse.json({ items: items.slice(0, 5) })
     }),
   ),
+  /** Mock of the grounded answer endpoint (real one: retrieve + Gemini). */
+  http.post(
+    `${API}/brands/:id/knowledge/ask`,
+    guarded<IdParams>(async ({ request, params, ctx }) => {
+      if (!findBrand(params.id, ctx.brandIds)) return notFound('Brand')
+      const { question } = (await request.json()) as { question: string }
+      const g = latestGuidelines(params.id)
+      const ready = db.knowledge.filter((d) => d.brand_id === params.id && d.status === 'ready')
+      if (!ready.length) {
+        return HttpResponse.json({
+          answer: 'This brand has no ready documents yet. Upload files in the Knowledge tab first.',
+          found: false,
+          model: null,
+          prompt_version: 'knowledge_answer/v1',
+          sources: [],
+        })
+      }
+      const found = /claim|avoid|word/i.test(question)
+      const sources = ready.slice(0, 2).map((d, i) => ({
+        n: i + 1,
+        cited: found && i === 0,
+        chunk_id: `${d.id}_ch0`,
+        document_id: d.id,
+        filename: d.filename,
+        doc_type: d.doc_type,
+        section: 'Guardrails',
+        page: null,
+        score: Math.round((0.82 - i * 0.06) * 100) / 100,
+        text: `Claims to avoid: ${g?.claims_to_avoid.join(', ')}. Words to avoid: ${g?.words_to_avoid.join(', ')}.`,
+      }))
+      return HttpResponse.json({
+        answer: found
+          ? `Avoid claims like ${g?.claims_to_avoid.join(' and ')} [S1].`
+          : "I couldn't find that in this brand's documents.",
+        found,
+        model: 'mock',
+        prompt_version: 'knowledge_answer/v1',
+        sources,
+      })
+    }),
+  ),
 ]

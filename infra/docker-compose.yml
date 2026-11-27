@@ -11,8 +11,8 @@ x-backend-env: &backend-env
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:-creatorflow}
   S3_SECRET_KEY: ${S3_SECRET_KEY:-creatorflow-dev-secret}
   S3_BUCKET: ${S3_BUCKET:-creatorflow}
-  LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
-  LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+  LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-auto}

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import {
+  AIHighlight,
   Button,
   Card,
   CardTitle,
@@ -20,10 +21,10 @@ import { ApiError } from '@/lib/api'
 import {
   useDeleteKnowledge,
   useKnowledge,
-  useKnowledgeSearch,
+  useKnowledgeAsk,
   useUploadKnowledge,
 } from '@/lib/queries'
-import type { DocType, KnowledgeDocument } from '@/lib/types'
+import type { AnswerSource, DocType, KnowledgeDocument } from '@/lib/types'
 import { checkFile, formatBytes } from './helpers'
 
 const DOC_TYPE_LABEL: Record<DocType, string> = {
@@ -178,51 +179,95 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
   )
 }
 
-function RetrievalTester({ brandId }: { brandId: string }) {
-  const search = useKnowledgeSearch(brandId)
-  const [query, setQuery] = useState('What claims must we avoid?')
+function sourceLabel(s: AnswerSource) {
+  return `${s.filename}${s.section ? ` · ${s.section}` : ''}${s.page ? ` · p.${s.page}` : ''}`
+}
+
+/** Ask a question; Gemini answers from this brand's documents only, citing them. */
+function BrandMemory({ brandId }: { brandId: string }) {
+  const ask = useKnowledgeAsk(brandId)
+  const [question, setQuestion] = useState('What claims must we avoid?')
+  const [showPassages, setShowPassages] = useState(false)
+  const result = ask.data
+  const cited = result?.sources.filter((s) => s.cited) ?? []
 
   return (
     <Card>
-      <CardTitle title="Test retrieval" />
+      <CardTitle title="Ask brand memory" />
       <form
         className="flex flex-col gap-2 sm:flex-row sm:items-end"
         onSubmit={(e) => {
           e.preventDefault()
-          if (query.trim()) search.mutate(query.trim())
+          if (question.trim().length >= 3) {
+            setShowPassages(false)
+            ask.mutate(question.trim())
+          }
         }}
       >
-        <Field label="Ask brand memory" className="my-0 flex-1">
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Field label="Your question" className="my-0 flex-1">
+          <Input value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} />
         </Field>
-        <Button type="submit" loading={search.isPending}>
-          Search
+        <Button type="submit" loading={ask.isPending}>
+          Ask
         </Button>
       </form>
-      {search.error && <ErrorState error={search.error} className="mt-3" />}
-      {search.data && (
-        <ol className="mt-3 grid list-none gap-2 p-0" aria-label="Retrieved chunks">
-          {search.data.length === 0 && (
-            <li className="text-[11px] text-muted">
-              No matching chunks. Is a file still indexing?
-            </li>
+
+      {ask.error && <ErrorState error={ask.error} className="mt-3" />}
+
+      {result && (
+        <section aria-label="Answer" aria-live="polite" className="mt-3">
+          <AIHighlight className={result.found ? undefined : 'border-line bg-bg'}>
+            <span className="text-[12px] text-ink">{result.answer}</span>
+          </AIHighlight>
+          {cited.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1">
+              <span className="text-[10px] text-muted">Based on</span>
+              {cited.map((s) => (
+                <Tag key={s.chunk_id} tone="gray" title={`S${s.n}`}>
+                  S{s.n} · {sourceLabel(s)}
+                </Tag>
+              ))}
+            </div>
           )}
-          {search.data.map((c) => (
-            <li key={c.chunk_id} className="rounded-md border border-line p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <b className="text-[11px]">
-                  {c.filename}
-                  {c.section && ` · ${c.section}`}
-                  {c.page && ` · p.${c.page}`}
-                </b>
-                <Tag tone="violet">score {c.score.toFixed(2)}</Tag>
-              </div>
-              <p className="mt-1.5 mb-0 text-[11px] text-muted">{c.text}</p>
-            </li>
-          ))}
-        </ol>
+          {result.sources.length > 0 && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-2 px-0"
+                aria-expanded={showPassages}
+                onClick={() => setShowPassages((v) => !v)}
+              >
+                {showPassages ? 'Hide' : 'Show'} retrieved passages ({result.sources.length})
+              </Button>
+              {showPassages && (
+                <ol className="mt-1 grid list-none gap-2 p-0" aria-label="Retrieved passages">
+                  {result.sources.map((s) => (
+                    <li key={s.chunk_id} className="rounded-md border border-line p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <b className="text-[11px]">
+                          S{s.n} · {sourceLabel(s)}
+                        </b>
+                        <span className="flex gap-1">
+                          {s.cited && <Tag tone="green">cited</Tag>}
+                          <Tag tone="violet">score {s.score.toFixed(2)}</Tag>
+                        </span>
+                      </div>
+                      <p className="mt-1.5 mb-0 line-clamp-6 text-[11px] whitespace-pre-line text-muted">
+                        {s.text}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          )}
+        </section>
       )}
-      <Note>Results are filtered to this brand at the database level.</Note>
+      <Note>
+        Answers use only this brand's documents (filtered in the database); flagged files are left
+        out.{result?.model ? ` Model: ${result.model}.` : ''}
+      </Note>
     </Card>
   )
 }
@@ -233,7 +278,7 @@ export function KnowledgePanel({ brandId, readOnly }: { brandId: string; readOnl
       <DocumentList brandId={brandId} readOnly={readOnly} />
       <div className="grid content-start gap-4">
         <UploadCard brandId={brandId} readOnly={readOnly} />
-        <RetrievalTester brandId={brandId} />
+        <BrandMemory brandId={brandId} />
       </div>
     </div>
   )

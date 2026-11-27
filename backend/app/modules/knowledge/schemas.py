@@ -48,3 +48,21 @@ class RetrievedChunkRead(BaseModel):
 
 class SearchOut(BaseModel):
     items: list[RetrievedChunkRead]
+
+
+class AskIn(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    k: int = Field(default=5, ge=1, le=10)
+
+
+class AskSource(RetrievedChunkRead):
+    n: int  # passage number, as cited in the answer: [S1], [S2] ...
+    cited: bool
+
+
+class AskOut(BaseModel):
+    answer: str
+    found: bool
+    model: str | None
+    prompt_version: str
+    sources: list[AskSource]

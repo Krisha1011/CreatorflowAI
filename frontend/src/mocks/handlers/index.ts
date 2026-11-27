@@ -24,6 +24,7 @@ const REAL_ROUTES = [
   // Phase 3: brand knowledge (upload, ingestion status, search)
   `${API}/brands/:id/knowledge`,
   `${API}/brands/:id/knowledge/search`,
+  `${API}/brands/:id/knowledge/ask`,
   `${API}/knowledge/:id`,
   `${API}/jobs/ping`,
 ]

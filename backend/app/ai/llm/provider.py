@@ -1,0 +1,178 @@
+"""Generation LLM behind one interface (ADR 0004).
+
+`GeminiLLM` calls the Gemini REST API (`generateContent`) with a separate system
+instruction and JSON-schema structured output. `FakeLLM` returns canned output for
+tests. Agent/feature code depends only on `LLM`, so Claude can be added as another
+adapter without touching callers.
+"""
+
+import asyncio
+import json
+import logging
+import time
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any, Protocol
+
+import httpx
+
+from app.core.config import get_settings
+
+log = logging.getLogger(__name__)
+
+
+class LLMError(RuntimeError):
+    pass
+
+
+@dataclass
+class LLMResult:
+    data: dict[str, Any]
+    model: str
+    tokens_in: int
+    tokens_out: int
+    latency_ms: int
+
+
+class LLM(Protocol):
+    model_name: str
+
+    async def generate_json(
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        temperature: float = 0.2,
+        max_tokens: int = 1024,
+    ) -> LLMResult: ...
+
+
+class GeminiLLM:
+    BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+    def __init__(self, api_key: str, model: str, timeout_s: int) -> None:
+        self._key = api_key
+        self.model_name = model
+        self._timeout = timeout_s
+
+    async def generate_json(
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        temperature: float = 0.2,
+        max_tokens: int = 1024,
+    ) -> LLMResult:
+        body = {
+            # The system instruction is separate from user content: retrieved text
+            # never lands in it.
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {
+                "temperature": temperature,
+                "maxOutputTokens": max_tokens,
+                "responseMimeType": "application/json",
+                "responseSchema": schema,
+                # Short factual answers don't need "thinking" tokens: faster, cheaper.
+                "thinkingConfig": {"thinkingBudget": 0},
+            },
+        }
+        url = f"{self.BASE}/models/{self.model_name}:generateContent"
+        t0 = time.perf_counter()
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            data = await self._post(client, url, body)
+        latency = int((time.perf_counter() - t0) * 1000)
+        try:
+            cand = data["candidates"][0]
+            text = "".join(p.get("text", "") for p in cand["content"]["parts"])
+            parsed = json.loads(text)
+        except (KeyError, IndexError, json.JSONDecodeError) as exc:
+            reason = (data.get("candidates") or [{}])[0].get("finishReason", "unknown")
+            raise LLMError(
+                f"The model returned no usable answer (finish reason: {reason})"
+            ) from exc
+        usage = data.get("usageMetadata", {})
+        result = LLMResult(
+            data=parsed,
+            model=self.model_name,
+            tokens_in=int(usage.get("promptTokenCount", 0)),
+            tokens_out=int(usage.get("candidatesTokenCount", 0)),
+            latency_ms=latency,
+        )
+        log.info(
+            "llm call model=%s tokens_in=%s tokens_out=%s latency_ms=%s",
+            result.model,
+            result.tokens_in,
+            result.tokens_out,
+            result.latency_ms,
+        )
+        return result
+
+    async def _post(
+        self, client: httpx.AsyncClient, url: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        for attempt in range(3):
+            try:
+                res = await client.post(url, json=body, headers={"x-goog-api-key": self._key})
+            except httpx.HTTPError as exc:
+                if attempt == 2:
+                    raise LLMError(f"LLM request failed: {exc.__class__.__name__}") from exc
+            else:
+                if res.status_code == 200:
+                    out: dict[str, Any] = res.json()
+                    return out
+                if res.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
+                    msg = res.json().get("error", {}).get("message", res.text[:200])
+                    raise LLMError(f"LLM API error {res.status_code}: {msg}")
+            await asyncio.sleep(2**attempt)
+        raise LLMError("LLM request failed")
+
+
+class FakeLLM:
+    """Deterministic stand-in for tests: records prompts, returns a fixed payload."""
+
+    def __init__(self, data: dict[str, Any] | None = None, error: str | None = None) -> None:
+        self.model_name = "fake-llm"
+        self.data = data or {"found": True, "answer": "Fake answer [S1].", "sources": [1]}
+        self.error = error
+        self.calls: list[dict[str, Any]] = []
+
+    async def generate_json(
+        self,
+        *,
+        system: str,
+        user: str,
+        schema: dict[str, Any],
+        temperature: float = 0.2,
+        max_tokens: int = 1024,
+    ) -> LLMResult:
+        self.calls.append({"system": system, "user": user, "schema": schema})
+        if self.error:
+            raise LLMError(self.error)
+        return LLMResult(
+            data=self.data, model=self.model_name, tokens_in=0, tokens_out=0, latency_ms=0
+        )
+
+
+_override: LLM | None = None
+
+
+def set_llm(llm: LLM | None) -> None:
+    global _override
+    _override = llm
+
+
+@lru_cache
+def _default_llm() -> LLM:
+    s = get_settings()
+    if s.llm_provider == "fake":
+        return FakeLLM()
+    if not s.gemini_api_key:
+        raise LLMError("No LLM is configured: set GEMINI_API_KEY in .env")
+    return GeminiLLM(s.gemini_api_key, s.gemini_model, s.llm_timeout_s)
+
+
+def get_llm() -> LLM:
+    return _override or _default_llm()

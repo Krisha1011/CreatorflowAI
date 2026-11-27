@@ -32,6 +32,8 @@ export type KnowledgeDocument = Schemas['KnowledgeDocumentRead']
 export type KnowledgeStatus = KnowledgeDocument['status']
 export type DocType = KnowledgeDocument['doc_type']
 export type RetrievedChunk = Schemas['RetrievedChunkRead']
+export type KnowledgeAnswer = Schemas['AskOut']
+export type AnswerSource = Schemas['AskSource']
 
 // ---------- content ----------
 export const CONTENT_STATUSES = [
