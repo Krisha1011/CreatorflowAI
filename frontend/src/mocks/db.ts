@@ -53,7 +53,7 @@ function payload(
   hashtags: string[],
   visual: string,
 ): DraftPayload {
-  return { hook, body, cta, hashtags, visual_brief: visual, alt_text: visual }
+  return { hook, body, cta, hashtags, visual_brief: visual, alt_text: visual, slides: null }
 }
 
 function item(

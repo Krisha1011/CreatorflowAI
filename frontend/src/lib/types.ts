@@ -73,80 +73,17 @@ export const GOALS = [
   'Education',
 ] as const
 
-export interface DraftPayload {
-  hook: string
-  body: string
-  cta: string
-  hashtags: string[]
-  visual_brief: string
-  alt_text?: string
-  slides?: { heading: string; text: string; visual_note: string }[]
-}
-
-export interface ValidationIssue {
-  code: string
-  message: string
-  field?: string
-}
-
-export interface ValidationReport {
-  errors: ValidationIssue[]
-  warnings: ValidationIssue[]
-  voice_score: number | null
-}
-
-export interface SourceRef {
-  chunk_id: ID
-  label: string
-}
-
-export interface ContentVersion {
-  id: ID
-  version: number
-  payload: DraftPayload
-  edited_by_user: boolean
-  author: string
-  model: string | null
-  prompt_version: string | null
-  guideline_version: number | null
-  created_at: ISODate
-}
-
-export interface ContentItem {
-  id: ID
-  brand_id: ID
-  campaign_id: ID | null
-  title: string
-  format: ContentFormat
-  platform: Platform
-  status: ContentStatus
-  scheduled_at: ISODate | null
-  published_url: string | null
-  current: DraftPayload
-  validation: ValidationReport
-  sources: SourceRef[]
-  review_comment: string | null
-  updated_at: ISODate
-  created_at: ISODate
-}
-
-export interface ContentDetail extends ContentItem {
-  versions: ContentVersion[]
-}
-
-export interface GenerateRequest {
-  brand_id: ID
-  brief: string
-  format: ContentFormat
-  platform: Platform
-  tone: string
-  goal: string
-}
-
-export interface JobRef {
-  job_id: ID
-  run_id: ID
-}
+// Content (generated, Phase 4)
+export type DraftPayload = Schemas['DraftPayload-Output']
+export type DraftPayloadInput = Schemas['DraftPayload-Input']
+export type ValidationIssue = Schemas['ValidationIssue']
+export type ValidationReport = Schemas['ValidationReport']
+export type SourceRef = Schemas['SourceRef']
+export type ContentVersion = Schemas['ContentVersionRead']
+export type ContentItem = Schemas['ContentRead']
+export type ContentDetail = Schemas['ContentDetail']
+export type GenerateRequest = Schemas['GenerateIn']
+export type JobRef = Schemas['JobRef']
 
 /** One server-sent event from /jobs/{id}/events. */
 export interface JobEvent {

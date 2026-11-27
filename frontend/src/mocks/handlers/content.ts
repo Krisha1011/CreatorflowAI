@@ -58,10 +58,14 @@ export function validate(brandId: string, p: DraftPayload, platform: string): Va
   const limit = platform === 'linkedin' ? 3000 : 2200
   const len = `${p.hook}\n\n${p.body}\n\n${p.cta}`.length
   if (len > limit) {
-    errors.push({ code: 'too_long', message: `${len} characters; ${platform} allows ${limit}.` })
+    errors.push({
+      code: 'too_long',
+      message: `${len} characters; ${platform} allows ${limit}.`,
+      field: 'body',
+    })
   }
   if (p.hashtags.length > 30)
-    errors.push({ code: 'hashtag_limit', message: 'More than 30 hashtags.' })
+    errors.push({ code: 'hashtag_limit', message: 'More than 30 hashtags.', field: 'hashtags' })
   if (p.hashtags.length < 3) {
     warnings.push({
       code: 'hashtag_count',
@@ -83,6 +87,7 @@ function generatePayload(req: GenerateRequest): DraftPayload {
     visual_brief:
       'Bright flat-lay on a soft lavender backdrop, product centred, blush accents, 4:5 crop, space for a short headline.',
     alt_text: 'Flat-lay of a product on a lavender background with soft daylight.',
+    slides: null,
   }
   if (req.format === 'carousel_outline') {
     base.slides = [

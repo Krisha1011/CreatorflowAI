@@ -9,6 +9,7 @@ from app import models as _models  # noqa: F401 - register every model
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.logging import configure_logging
+from app.modules.content.generation import run_generation
 from app.modules.jobs.models import Job
 from app.modules.knowledge import service as knowledge
 
@@ -42,11 +43,18 @@ async def ingest_document_job(_ctx: dict[str, Any], job_id: str, document_id: st
     return status
 
 
+async def generate_content_job(_ctx: dict[str, Any], job_id: str) -> str:
+    """Brief -> brand context -> Gemini draft -> validation -> saved draft."""
+    async with get_sessionmaker()() as session:
+        asset = await run_generation(session, uuid.UUID(job_id))
+    return "done" if asset else "failed"
+
+
 async def startup(_ctx: dict[str, Any]) -> None:
     configure_logging(get_settings().log_level)
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping_job, ingest_document_job]
+    functions: ClassVar[list[Any]] = [ping_job, ingest_document_job, generate_content_job]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

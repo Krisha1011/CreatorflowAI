@@ -1,0 +1,143 @@
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.modules.brands.schemas import Platform
+
+ContentFormat = Literal[
+    "social_caption",
+    "carousel_outline",
+    "linkedin_post",
+    "video_script",
+    "blog_outline",
+    "campaign_ideas",
+]
+# ADR 0001: the MVP generates these three; the rest are Stretch.
+MVP_FORMATS: tuple[str, ...] = ("social_caption", "carousel_outline", "linkedin_post")
+ContentStatus = Literal["draft", "in_review", "approved", "scheduled", "published", "failed"]
+
+_REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class Slide(BaseModel):
+    model_config = _REQUIRED
+
+    heading: str = Field(default="", max_length=200)
+    text: str = Field(default="", max_length=1000)
+    visual_note: str = Field(default="", max_length=500)
+
+
+class DraftPayload(BaseModel):
+    """One shape for every MVP format; carousels add `slides`."""
+
+    model_config = _REQUIRED
+
+    hook: str = Field(default="", max_length=500)
+    body: str = Field(default="", max_length=10_000)
+    cta: str = Field(default="", max_length=500)
+    hashtags: list[str] = Field(default_factory=list, max_length=60)
+    visual_brief: str = Field(default="", max_length=2000)
+    alt_text: str | None = Field(default=None, max_length=1000)
+    slides: list[Slide] | None = Field(default=None, max_length=30)
+
+    @field_validator("hashtags")
+    @classmethod
+    def normalise_tags(cls, v: list[str]) -> list[str]:
+        out: list[str] = []
+        for t in (x.strip() for x in v):
+            if not t:
+                continue
+            tag = t if t.startswith("#") else f"#{t}"
+            tag = tag.replace(" ", "")
+            if tag.lower() not in (o.lower() for o in out):
+                out.append(tag)
+        return out
+
+
+class ValidationIssue(BaseModel):
+    model_config = _REQUIRED
+
+    code: str
+    message: str
+    field: str | None = None
+
+
+class ValidationReport(BaseModel):
+    model_config = _REQUIRED
+
+    errors: list[ValidationIssue] = Field(default_factory=list)  # block review
+    warnings: list[ValidationIssue] = Field(default_factory=list)  # shown to the user
+    voice_score: float | None = None  # LLM-judge score (Stretch); null until then
+
+
+class SourceRef(BaseModel):
+    chunk_id: str
+    label: str
+
+
+class ContentVersionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    version: int
+    payload: DraftPayload
+    edited_by_user: bool
+    author: str
+    model: str | None
+    prompt_version: str | None
+    guideline_version: int | None
+    created_at: datetime
+
+
+class ContentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    brand_id: uuid.UUID
+    campaign_id: uuid.UUID | None
+    title: str
+    format: ContentFormat
+    platform: Platform
+    status: ContentStatus
+    scheduled_at: datetime | None
+    published_url: str | None
+    current: DraftPayload
+    validation: ValidationReport
+    sources: list[SourceRef]
+    review_comment: str | None
+    updated_at: datetime
+    created_at: datetime
+
+
+class ContentDetail(ContentRead):
+    versions: list[ContentVersionRead]
+
+
+class ContentList(BaseModel):
+    items: list[ContentRead]
+    next_cursor: str | None = None
+
+
+class GenerateIn(BaseModel):
+    brand_id: uuid.UUID
+    brief: str = Field(min_length=10, max_length=2000)
+    format: ContentFormat
+    platform: Platform
+    tone: str = Field(default="Friendly and engaging", max_length=60)
+    goal: str = Field(default="Engagement", max_length=60)
+
+
+class JobRef(BaseModel):
+    job_id: uuid.UUID
+    run_id: uuid.UUID  # the workflow run (Phase 5); the job id until then
+
+
+class ContentPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    payload: DraftPayload | None = None
+
+
+class ReviewIn(BaseModel):
+    comment: str | None = Field(default=None, max_length=2000)

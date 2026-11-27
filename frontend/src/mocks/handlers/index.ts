@@ -29,8 +29,33 @@ const REAL_ROUTES = [
   `${API}/jobs/ping`,
 ]
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const isUuid = (v: unknown) => typeof v === 'string' && UUID.test(v)
+
+/**
+ * Phase 4: content lives in the real backend (UUID ids). Calendar and Campaign
+ * screens still show sample items (ids like "c3") until Phase 6, so those keep
+ * falling through to the mocks: returning undefined lets the next handler answer.
+ */
+const contentRoutes = [
+  http.post(`${API}/content/generate`, () => passthrough()),
+  http.get(`${API}/content`, ({ request }) => {
+    const campaign = new URL(request.url).searchParams.get('campaign_id')
+    return !campaign || isUuid(campaign) ? passthrough() : undefined
+  }),
+  http.all(`${API}/content/:id`, ({ params }) => (isUuid(params.id) ? passthrough() : undefined)),
+  http.all(`${API}/content/:id/:action`, ({ params }) =>
+    isUuid(params.id) ? passthrough() : undefined,
+  ),
+  http.all(`${API}/jobs/:id/events`, ({ params }) =>
+    isUuid(params.id) ? passthrough() : undefined,
+  ),
+]
+
 const passthroughHandlers =
-  MOCK_MODE === 'partial' ? REAL_ROUTES.map((path) => http.all(path, () => passthrough())) : []
+  MOCK_MODE === 'partial'
+    ? [...REAL_ROUTES.map((path) => http.all(path, () => passthrough())), ...contentRoutes]
+    : []
 
 export const handlers = [
   ...passthroughHandlers,

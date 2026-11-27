@@ -20,6 +20,8 @@ from app.core.config import get_settings
 
 log = logging.getLogger(__name__)
 
+RETRIES = 4  # attempts per call, for transient errors
+
 
 class LLMError(RuntimeError):
     pass
@@ -113,20 +115,22 @@ class GeminiLLM:
     async def _post(
         self, client: httpx.AsyncClient, url: str, body: dict[str, Any]
     ) -> dict[str, Any]:
-        for attempt in range(3):
+        # Overload (429/503) is usually brief: back off 2s, 4s, 8s before giving up.
+        last = RETRIES - 1
+        for attempt in range(RETRIES):
             try:
                 res = await client.post(url, json=body, headers={"x-goog-api-key": self._key})
             except httpx.HTTPError as exc:
-                if attempt == 2:
+                if attempt == last:
                     raise LLMError(f"LLM request failed: {exc.__class__.__name__}") from exc
             else:
                 if res.status_code == 200:
                     out: dict[str, Any] = res.json()
                     return out
-                if res.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
+                if res.status_code not in (429, 500, 502, 503, 504) or attempt == last:
                     msg = res.json().get("error", {}).get("message", res.text[:200])
                     raise LLMError(f"LLM API error {res.status_code}: {msg}")
-            await asyncio.sleep(2**attempt)
+            await asyncio.sleep(2 ** (attempt + 1))
         raise LLMError("LLM request failed")
 
 
