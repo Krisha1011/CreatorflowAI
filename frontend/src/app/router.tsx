@@ -5,6 +5,7 @@ import { RunDetailPage } from '@/features/agents/RunDetailPage'
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage'
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { ContentLibraryPage } from '@/features/library/ContentLibraryPage'
 import { SignupPage } from '@/features/auth/SignupPage'
 import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
@@ -77,6 +78,7 @@ export const routes = [
       { path: 'brands', element: <BrandsIndex />, handle: h('Brand Studio') },
       { path: 'brands/:id', element: <BrandStudioPage />, handle: h('Brand Studio') },
       { path: 'studio', element: <StudioPage />, handle: h('AI Content Studio') },
+      { path: 'content', element: <ContentLibraryPage />, handle: h('Content Library') },
       { path: 'calendar', element: <CalendarPage />, handle: h('Content Calendar') },
       { path: 'campaigns', element: <CampaignsPage />, handle: h('Campaign Manager') },
       { path: 'campaigns/:id', element: <CampaignDetailPage />, handle: h('Campaign') },

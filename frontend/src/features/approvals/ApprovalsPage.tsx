@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
   Button,
@@ -41,6 +42,7 @@ function ValidationSummary({ item }: { item: ContentItem }) {
 
 export function ApprovalsPage() {
   const ws = useActiveWorkspace()
+  const navigate = useNavigate()
   const { data, isPending, error, refetch } = useContentList({ status: ['in_review'] })
   const act = useContentAction()
   const [openId, setOpenId] = useState<string | null>(null)
@@ -52,7 +54,10 @@ export function ApprovalsPage() {
   async function approve(item: ContentItem) {
     try {
       await act.mutateAsync({ id: item.id, action: 'approve' })
-      toast.success(`Approved "${item.title}"`)
+      toast.success(`Approved "${item.title}"`, {
+        description: 'It is now in Content Library → Ready to post.',
+        action: { label: 'View', onClick: () => void navigate('/content') },
+      })
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Approve failed')
     }
