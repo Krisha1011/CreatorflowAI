@@ -53,3 +53,26 @@ describe('BriefForm', () => {
     })
   })
 })
+
+describe('AgentTimeline', () => {
+  it('marks the running step failed when the run fails', async () => {
+    const { toSteps } = await import('./AgentTimeline')
+    const ev = (node: string, status: 'started' | 'completed' | 'failed', message: string) => ({
+      run_id: 'r',
+      node,
+      status,
+      message,
+      ts: '2026-11-27T00:00:00Z',
+    })
+    const steps = toSteps([
+      ev('brand_intelligence', 'completed', 'Brand context retrieved'),
+      ev('content_creation', 'started', 'Drafting the post'),
+      ev('end', 'failed', 'LLM API error 503: overloaded'),
+    ])
+    expect(steps.map((s) => [s.node, s.status])).toEqual([
+      ['brand_intelligence', 'completed'],
+      ['content_creation', 'failed'],
+    ])
+    expect(steps[1]!.message).toContain('overloaded')
+  })
+})

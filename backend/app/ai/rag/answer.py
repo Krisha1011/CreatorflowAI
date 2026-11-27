@@ -52,7 +52,8 @@ def _neutralise(text: str) -> str:
     return text.replace("<", "&lt;").replace(">", "&gt;")
 
 
-def build_user_prompt(question: str, passages: list[Retrieved]) -> str:
+def context_block(passages: list[Retrieved]) -> str:
+    """Numbered passages (S1, S2...) inside <retrieved_context>, markup neutralised."""
     blocks = []
     for i, p in enumerate(passages, 1):
         where = p.section or "-"
@@ -62,12 +63,11 @@ def build_user_prompt(question: str, passages: list[Retrieved]) -> str:
             f'<source id="S{i}" file="{_neutralise(p.filename)}" section="{_neutralise(where)}">\n'
             f"{_neutralise(p.text)}\n</source>"
         )
-    return (
-        "<retrieved_context>\n"
-        + "\n".join(blocks)
-        + "\n</retrieved_context>\n\n"
-        + f"Question: {question.strip()}"
-    )
+    return "<retrieved_context>\n" + "\n".join(blocks) + "\n</retrieved_context>"
+
+
+def build_user_prompt(question: str, passages: list[Retrieved]) -> str:
+    return f"{context_block(passages)}\n\nQuestion: {question.strip()}"
 
 
 async def answer_question(

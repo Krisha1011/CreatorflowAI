@@ -76,7 +76,10 @@ function CreativePreview({ draft }: { draft: DraftPayload | null }) {
         title="Visual direction"
         subtitle="Creative brief for a designer or image-generation tool."
       />
-      <Note>Mock agent run (MSW) — real LLM arrives in Phase 4.</Note>
+      <Note>
+        Drafts are written by Gemini from this brand's profile and documents, checked against its
+        rules, and need a reviewer's approval before anything is published.
+      </Note>
     </Card>
   )
 }
@@ -252,7 +255,10 @@ export function StudioPage() {
           )}
 
           {stream.done?.content_id && (
-            <ResultPanel contentId={stream.done.content_id} runId={job?.run_id ?? null} />
+            <ResultPanel
+              contentId={stream.done.content_id} // Agent run pages arrive in Phase 5; until then the run id is just the job id.
+              runId={job && job.run_id !== job.job_id ? job.run_id : null}
+            />
           )}
         </Card>
         <div className="min-w-0">

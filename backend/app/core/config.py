@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     llm_provider: Literal["gemini", "fake"] = "gemini"
     gemini_model: str = "gemini-2.5-flash"
     llm_timeout_s: int = 45
+    # USD per 1M tokens, for cost estimates in llm_calls. Check current Gemini pricing.
+    llm_price_in_per_m: float = 0.30
+    llm_price_out_per_m: float = 2.50
 
 
 @lru_cache

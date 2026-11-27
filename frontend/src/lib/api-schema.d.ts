@@ -291,6 +291,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate
+         * @description Queue a draft generation; follow progress on GET /jobs/{job_id}/events.
+         */
+        post: operations["generate_api_v1_content_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Content */
+        get: operations["list_content_api_v1_content_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/{content_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Content */
+        get: operations["get_content_api_v1_content__content_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Content */
+        patch: operations["edit_content_api_v1_content__content_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/content/{content_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Content Action
+         * @description submit | approve | request-changes (scheduling arrives in Phase 6).
+         */
+        post: operations["content_action_api_v1_content__content_id___action__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/ping": {
         parameters: {
             query?: never;
@@ -320,6 +395,29 @@ export interface paths {
         };
         /** Get Job */
         get: operations["get_job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job Events
+         * @description Server-Sent Events: replays every progress event of the job, then tails it.
+         *
+         *     Each message is `data: {run_id, node, status, message, ts, content_id?}`; the
+         *     stream ends after a `done` or `failed` event.
+         */
+        get: operations["job_events_api_v1_jobs__job_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -484,6 +582,245 @@ export interface components {
             /** Primary Platform */
             primary_platform?: ("instagram" | "linkedin" | "youtube" | "facebook") | null;
         };
+        /** ContentDetail */
+        ContentDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Campaign Id */
+            campaign_id: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "in_review" | "approved" | "scheduled" | "published" | "failed";
+            /** Scheduled At */
+            scheduled_at: string | null;
+            /** Published Url */
+            published_url: string | null;
+            current: components["schemas"]["DraftPayload-Output"];
+            validation: components["schemas"]["ValidationReport"];
+            /** Sources */
+            sources: components["schemas"]["SourceRef"][];
+            /** Review Comment */
+            review_comment: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Versions */
+            versions: components["schemas"]["ContentVersionRead"][];
+        };
+        /** ContentList */
+        ContentList: {
+            /** Items */
+            items: components["schemas"]["ContentRead"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** ContentPatch */
+        ContentPatch: {
+            /** Title */
+            title?: string | null;
+            payload?: components["schemas"]["DraftPayload-Input"] | null;
+        };
+        /** ContentRead */
+        ContentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Campaign Id */
+            campaign_id: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "in_review" | "approved" | "scheduled" | "published" | "failed";
+            /** Scheduled At */
+            scheduled_at: string | null;
+            /** Published Url */
+            published_url: string | null;
+            current: components["schemas"]["DraftPayload-Output"];
+            validation: components["schemas"]["ValidationReport"];
+            /** Sources */
+            sources: components["schemas"]["SourceRef"][];
+            /** Review Comment */
+            review_comment: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ContentVersionRead */
+        ContentVersionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: number;
+            payload: components["schemas"]["DraftPayload-Output"];
+            /** Edited By User */
+            edited_by_user: boolean;
+            /** Author */
+            author: string;
+            /** Model */
+            model: string | null;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Guideline Version */
+            guideline_version: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * DraftPayload
+         * @description One shape for every MVP format; carousels add `slides`.
+         */
+        "DraftPayload-Input": {
+            /**
+             * Hook
+             * @default
+             */
+            hook: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Cta
+             * @default
+             */
+            cta: string;
+            /** Hashtags */
+            hashtags?: string[];
+            /**
+             * Visual Brief
+             * @default
+             */
+            visual_brief: string;
+            /** Alt Text */
+            alt_text?: string | null;
+            /** Slides */
+            slides?: components["schemas"]["Slide-Input"][] | null;
+        };
+        /**
+         * DraftPayload
+         * @description One shape for every MVP format; carousels add `slides`.
+         */
+        "DraftPayload-Output": {
+            /**
+             * Hook
+             * @default
+             */
+            hook: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Cta
+             * @default
+             */
+            cta: string;
+            /** Hashtags */
+            hashtags: string[];
+            /**
+             * Visual Brief
+             * @default
+             */
+            visual_brief: string;
+            /** Alt Text */
+            alt_text: string | null;
+            /** Slides */
+            slides: components["schemas"]["Slide-Output"][] | null;
+        };
+        /** GenerateIn */
+        GenerateIn: {
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Brief */
+            brief: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /**
+             * Tone
+             * @default Friendly and engaging
+             */
+            tone: string;
+            /**
+             * Goal
+             * @default Engagement
+             */
+            goal: string;
+        };
         /** GuidelinesIn */
         GuidelinesIn: {
             voice?: components["schemas"]["Voice-Input"];
@@ -617,6 +954,19 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** JobRef */
+        JobRef: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
         };
         /** KnowledgeDocumentRead */
         KnowledgeDocumentRead: {
@@ -789,6 +1139,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ReviewIn */
+        ReviewIn: {
+            /** Comment */
+            comment?: string | null;
+        };
         /**
          * Role
          * @enum {string}
@@ -825,6 +1180,49 @@ export interface components {
             /** Workspace Name */
             workspace_name: string;
         };
+        /** Slide */
+        "Slide-Input": {
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Visual Note
+             * @default
+             */
+            visual_note: string;
+        };
+        /** Slide */
+        "Slide-Output": {
+            /**
+             * Heading
+             * @default
+             */
+            heading: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Visual Note
+             * @default
+             */
+            visual_note: string;
+        };
+        /** SourceRef */
+        SourceRef: {
+            /** Chunk Id */
+            chunk_id: string;
+            /** Label */
+            label: string;
+        };
         /** UserRead */
         UserRead: {
             /**
@@ -854,6 +1252,24 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValidationIssue */
+        ValidationIssue: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Field */
+            field: string | null;
+        };
+        /** ValidationReport */
+        ValidationReport: {
+            /** Errors */
+            errors: components["schemas"]["ValidationIssue"][];
+            /** Warnings */
+            warnings: components["schemas"]["ValidationIssue"][];
+            /** Voice Score */
+            voice_score: number | null;
         };
         /** Voice */
         "Voice-Input": {
@@ -1588,6 +2004,186 @@ export interface operations {
             };
         };
     };
+    generate_api_v1_content_generate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_content_api_v1_content_get: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated statuses */
+                status?: string | null;
+                brand_id?: string | null;
+                campaign_id?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_content_api_v1_content__content_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_content_api_v1_content__content_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    content_action_api_v1_content__content_id___action__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+                action: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ping_api_v1_jobs_ping_post: {
         parameters: {
             query?: never;
@@ -1639,6 +2235,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_events_api_v1_jobs__job_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

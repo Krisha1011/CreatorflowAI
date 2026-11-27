@@ -7,6 +7,7 @@ export const NODE_LABEL: Record<string, string> = {
   content_creation: 'Content Creation',
   creative_asset: 'Creative Asset',
   validation: 'Validation',
+  end: 'Result',
 }
 
 interface StepRow {
@@ -20,6 +21,16 @@ export function toSteps(events: JobEvent[]): StepRow[] {
   const rows: StepRow[] = []
   for (const e of events) {
     if (e.status === 'done') continue
+    // A run-level failure stops whichever step was still running: mark it failed
+    // with the reason instead of leaving its spinner going.
+    if (e.node === 'end' && e.status === 'failed') {
+      const running = rows.filter((r) => r.status === 'started')
+      running.forEach((r) => {
+        r.status = 'failed'
+        r.message = e.message
+      })
+      if (running.length) continue
+    }
     const row = rows.find((r) => r.node === e.node)
     if (row) {
       row.status = e.status

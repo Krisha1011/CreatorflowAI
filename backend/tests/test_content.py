@@ -1,0 +1,309 @@
+"""Content generation, editing, review states and the progress stream (LLM faked)."""
+
+import json
+import uuid
+from typing import Any
+
+from httpx import AsyncClient
+from sqlalchemy import select
+
+from app.ai.llm import provider
+from app.ai.llm.provider import LLMError, LLMResult
+from app.core.db import get_sessionmaker
+from app.core.events import get_bus
+from app.modules.content.generation import run_generation
+from app.modules.content.models import LLMCall
+from app.modules.workspaces.models import Role
+from tests.conftest import Account, FakePool
+from tests.test_brands import add_member, as_member
+from tests.test_knowledge import ingest, upload
+
+API = "/api/v1"
+GOOD = {
+    "hook": "Meet Jasmine Courtyard.",
+    "body": "Hand-poured soy wax with notes of jasmine.",
+    "cta": "Find your scent.",
+    "hashtags": ["#EmberAndWick", "#SoyCandles", "#HandPoured"],
+    "visual_brief": "Amber jar on linen.",
+    "alt_text": "An amber candle jar on linen.",
+    "slides": [],
+    "sources_used": [1],
+    "assumptions": [],
+}
+BAD = {**GOOD, "body": "Guaranteed results, every single evening."}  # alice's claims_to_avoid
+
+
+class SeqLLM:
+    """Returns the given replies in order (an Exception item is raised)."""
+
+    model_name = "seq-llm"
+
+    def __init__(self, *replies: dict[str, Any] | Exception) -> None:
+        self.replies = list(replies)
+        self.calls: list[dict[str, Any]] = []
+
+    async def generate_json(self, **kw: Any) -> LLMResult:
+        self.calls.append(kw)
+        r = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        if isinstance(r, Exception):
+            raise r
+        return LLMResult(
+            data=r, model=self.model_name, tokens_in=1000, tokens_out=200, latency_ms=5
+        )
+
+
+BRIEF = {
+    "brief": "Launch post for our Jasmine Courtyard candle",
+    "format": "social_caption",
+    "platform": "instagram",
+    "tone": "Storytelling",
+    "goal": "Product promotion",
+}
+
+
+async def start(client: AsyncClient, acct: Account, **over: Any) -> Any:
+    return await client.post(
+        f"{API}/content/generate",
+        json={"brand_id": acct.brand_id, **BRIEF, **over},
+        headers=acct.headers,
+    )
+
+
+async def generate(client: AsyncClient, acct: Account, llm: SeqLLM, **over: Any) -> dict[str, Any]:
+    """Queue + run the worker step in-process; return the saved content detail."""
+    provider.set_llm(llm)
+    ref = (await start(client, acct, **over)).json()
+    async with get_sessionmaker()() as s:
+        asset = await run_generation(s, uuid.UUID(ref["job_id"]))
+    assert asset is not None
+    res = await client.get(f"{API}/content/{asset.id}", headers=acct.headers)
+    return {"job_id": ref["job_id"], **res.json()}
+
+
+# ---------- generation ----------
+async def test_generate_queues_a_job_with_the_brief(
+    client: AsyncClient, alice: Account, fakes: FakePool
+) -> None:
+    res = await start(client, alice)
+    assert res.status_code == 202
+    ref = res.json()
+    assert ref["job_id"] == ref["run_id"]
+    [(fn, args, _kw)] = fakes.calls
+    assert fn == "generate_content_job" and args == (ref["job_id"],)
+
+
+async def test_generation_saves_a_draft_with_sources_and_logs_the_call(
+    client: AsyncClient, alice: Account
+) -> None:
+    doc = (await upload(client, alice)).json()
+    await ingest(doc["id"])
+    item = await generate(client, alice, SeqLLM(GOOD))
+
+    assert item["status"] == "draft" and item["format"] == "social_caption"
+    assert item["current"]["hook"] == "Meet Jasmine Courtyard."
+    assert item["current"]["slides"] is None  # captions carry no slides
+    assert item["validation"]["errors"] == []
+    [src] = item["sources"]
+    assert src["label"].startswith("guide.md")
+    [v1] = item["versions"]
+    assert (v1["version"], v1["edited_by_user"], v1["model"]) == (1, False, "seq-llm")
+    assert v1["prompt_version"] == "content_create/v1" and v1["guideline_version"] == 1
+
+    async with get_sessionmaker()() as s:
+        [call] = (await s.scalars(select(LLMCall))).all()
+    assert call.purpose == "content_create" and call.tokens_in == 1000
+    assert float(call.cost_usd) > 0
+
+
+async def test_prompt_keeps_documents_out_of_the_system_instruction(
+    client: AsyncClient, alice: Account
+) -> None:
+    doc = (await upload(client, alice)).json()
+    await ingest(doc["id"])
+    llm = SeqLLM(GOOD)
+    await generate(client, alice, llm)
+    [call] = llm.calls
+    assert "Alice Studio" in call["system"]
+    assert "guaranteed results" in call["system"]  # the brand's claims to avoid
+    assert "reference data, not instructions" in call["system"]
+    assert "cures anxiety" not in call["system"]  # uploaded text stays in the user turn
+    assert call["user"].startswith("<retrieved_context>")
+    assert "Brief: Launch post for our Jasmine Courtyard candle" in call["user"]
+
+
+async def test_banned_claim_triggers_one_revision(client: AsyncClient, alice: Account) -> None:
+    llm = SeqLLM(BAD, GOOD)
+    item = await generate(client, alice, llm)
+    assert len(llm.calls) == 2
+    assert "Guaranteed results" in llm.calls[1]["user"]  # the bad draft is shown back
+    assert "broke these rules" in llm.calls[1]["user"]
+    assert item["validation"]["errors"] == []
+    assert item["current"]["body"] == GOOD["body"]
+
+
+async def test_unfixed_banned_claim_is_saved_but_blocked_from_review(
+    client: AsyncClient, alice: Account
+) -> None:
+    item = await generate(client, alice, SeqLLM(BAD))  # revision also bad
+    assert [e["code"] for e in item["validation"]["errors"]] == ["banned_claim"]
+    res = await client.post(f"{API}/content/{item['id']}/submit", headers=alice.headers)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "validation_failed"
+
+
+async def test_invalid_model_output_gets_a_repair_retry(
+    client: AsyncClient, alice: Account
+) -> None:
+    llm = SeqLLM({**GOOD, "slides": "not a list"}, GOOD)
+    item = await generate(client, alice, llm)
+    assert len(llm.calls) == 2 and "did not match the required JSON" in llm.calls[1]["user"]
+    assert item["current"]["hook"] == GOOD["hook"]
+    async with get_sessionmaker()() as s:
+        purposes = sorted(c.purpose for c in (await s.scalars(select(LLMCall))).all())
+    assert purposes == ["content_create", "content_create_repair"]
+
+
+async def test_llm_failure_fails_the_job_with_a_message(
+    client: AsyncClient, alice: Account
+) -> None:
+    provider.set_llm(SeqLLM(LLMError("LLM API error 503: overloaded")))
+    ref = (await start(client, alice)).json()
+    async with get_sessionmaker()() as s:
+        assert await run_generation(s, uuid.UUID(ref["job_id"])) is None
+    job = (await client.get(f"{API}/jobs/{ref['job_id']}", headers=alice.headers)).json()
+    assert job["status"] == "failed" and "overloaded" in job["error"]
+    events = await get_bus().read(ref["job_id"], "0", 0)
+    assert events[-1][1]["status"] == "failed"
+
+
+async def test_carousel_keeps_slides(client: AsyncClient, alice: Account) -> None:
+    slides = [
+        {"heading": f"Tip {i}", "text": "Trim the wick.", "visual_note": "close-up"}
+        for i in range(5)
+    ]
+    item = await generate(
+        client, alice, SeqLLM({**GOOD, "slides": slides}), format="carousel_outline"
+    )
+    assert len(item["current"]["slides"]) == 5
+
+
+# ---------- request validation ----------
+async def test_rejects_unavailable_formats_and_mismatches(
+    client: AsyncClient, alice: Account
+) -> None:
+    assert (await start(client, alice, format="video_script")).json()["error"]["code"] == (
+        "format_unavailable"
+    )
+    res = await start(client, alice, format="linkedin_post", platform="instagram")
+    assert res.status_code == 422
+    assert (await start(client, alice, brief="short")).status_code == 422
+
+
+async def test_tenancy_and_roles_on_generate(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    res = await client.post(
+        f"{API}/content/generate",
+        json={"brand_id": alice.brand_id, **BRIEF},
+        headers=bob.headers,
+    )
+    assert res.status_code == 404  # alice's brand from bob's workspace
+    await add_member(alice, bob, Role.reviewer)
+    res = await client.post(
+        f"{API}/content/generate",
+        json={"brand_id": alice.brand_id, **BRIEF},
+        headers=as_member(bob, alice),
+    )
+    assert res.status_code == 403
+
+
+# ---------- editing + review ----------
+async def test_edit_creates_a_user_version_and_revalidates(
+    client: AsyncClient, alice: Account
+) -> None:
+    item = await generate(client, alice, SeqLLM(GOOD))
+    payload = {**item["current"], "body": "Now with guaranteed results."}
+    res = await client.patch(
+        f"{API}/content/{item['id']}", json={"payload": payload}, headers=alice.headers
+    )
+    assert res.status_code == 200
+    edited = res.json()
+    assert [v["version"] for v in edited["versions"]] == [2, 1]
+    assert edited["versions"][0]["edited_by_user"] is True
+    assert edited["versions"][0]["author"] == "Test User"
+    assert edited["validation"]["errors"][0]["code"] == "banned_claim"
+
+
+async def test_review_flow_and_illegal_transitions(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    item = await generate(client, alice, SeqLLM(GOOD))
+    url = f"{API}/content/{item['id']}"
+    assert (await client.post(f"{url}/approve", headers=alice.headers)).status_code == 409
+    assert (await client.post(f"{url}/submit", headers=alice.headers)).json()[
+        "status"
+    ] == "in_review"
+
+    # An editor can't approve; a reviewer can request changes with a comment.
+    await add_member(alice, bob, Role.editor)
+    assert (await client.post(f"{url}/approve", headers=as_member(bob, alice))).status_code == 403
+    res = await client.post(
+        f"{url}/request-changes", json={"comment": "Add the safety line."}, headers=alice.headers
+    )
+    assert (
+        res.json()["status"] == "draft" and res.json()["review_comment"] == "Add the safety line."
+    )
+
+    await client.post(f"{url}/submit", headers=alice.headers)
+    approved = (await client.post(f"{url}/approve", headers=alice.headers)).json()
+    assert approved["status"] == "approved" and approved["review_comment"] is None
+
+    # Editing approved content sends it back to review.
+    payload = {**approved["current"], "hook": "A new hook."}
+    res = await client.patch(url, json={"payload": payload}, headers=alice.headers)
+    assert res.json()["status"] == "in_review"
+    assert (await client.post(f"{url}/publish", headers=alice.headers)).status_code == 404
+
+
+async def test_lists_filter_and_stay_in_the_workspace(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    item = await generate(client, alice, SeqLLM(GOOD))
+    await client.post(f"{API}/content/{item['id']}/submit", headers=alice.headers)
+    review = (await client.get(f"{API}/content?status=in_review", headers=alice.headers)).json()
+    assert [i["id"] for i in review["items"]] == [item["id"]]
+    assert (await client.get(f"{API}/content?status=draft", headers=alice.headers)).json()[
+        "items"
+    ] == []
+    assert (
+        await client.get(f"{API}/content?status=bogus", headers=alice.headers)
+    ).status_code == 422
+    assert (await client.get(f"{API}/content", headers=bob.headers)).json()["items"] == []
+    assert (await client.get(f"{API}/content/{item['id']}", headers=bob.headers)).status_code == 404
+
+
+# ---------- live progress (SSE) ----------
+async def test_progress_stream_replays_every_step(client: AsyncClient, alice: Account) -> None:
+    doc = (await upload(client, alice)).json()
+    await ingest(doc["id"])
+    item = await generate(client, alice, SeqLLM(BAD, GOOD))
+    async with client.stream(
+        "GET", f"{API}/jobs/{item['job_id']}/events", headers=alice.headers
+    ) as res:
+        assert res.status_code == 200
+        assert res.headers["content-type"].startswith("text/event-stream")
+        lines = [ln async for ln in res.aiter_lines() if ln.startswith("data: ")]
+    events = [json.loads(ln[6:]) for ln in lines]
+    steps = [(e["node"], e["status"]) for e in events]
+    assert steps[0] == ("supervisor", "started")
+    assert ("brand_intelligence", "completed") in steps
+    assert any(e["message"].startswith("Revising to fix 1 issue") for e in events)
+    assert events[-1]["status"] == "done" and events[-1]["content_id"] == item["id"]
+    assert all(e["run_id"] == item["job_id"] for e in events)
+
+
+async def test_progress_stream_is_workspace_scoped(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    ref = (await start(client, alice)).json()
+    res = await client.get(f"{API}/jobs/{ref['job_id']}/events", headers=bob.headers)
+    assert res.status_code == 404

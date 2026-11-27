@@ -94,13 +94,13 @@ async def test_client_errors_are_not_retried(
     assert len(seen) == 1
 
 
-async def test_gives_up_after_three_server_errors(
+async def test_gives_up_after_four_server_errors(
     mock_http: Callable[..., list[httpx.Request]],
 ) -> None:
     seen = mock_http(lambda _r: httpx.Response(503, json={"error": {"message": "overloaded"}}))
     with pytest.raises(LLMError, match="503: overloaded"):
         await GeminiLLM("k", "m", 5).generate_json(system="s", user="u", schema=SCHEMA)
-    assert len(seen) == 3
+    assert len(seen) == 4
 
 
 async def test_blocked_or_empty_output_is_a_clear_error(

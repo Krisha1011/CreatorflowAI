@@ -26,10 +26,17 @@ async def enqueue(
     user_id: uuid.UUID,
     job_type: str,
     function: str,
+    input: dict[str, Any] | None = None,
     **kwargs: Any,
 ) -> Job:
     """Insert a jobs row, commit, then hand it to the ARQ worker (keyed by job id)."""
-    job = Job(workspace_id=workspace_id, created_by=user_id, type=job_type, status="queued")
+    job = Job(
+        workspace_id=workspace_id,
+        created_by=user_id,
+        type=job_type,
+        status="queued",
+        input=input,
+    )
     session.add(job)
     await session.commit()
     await session.refresh(job)

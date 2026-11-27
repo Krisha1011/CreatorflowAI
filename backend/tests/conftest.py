@@ -98,6 +98,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     """No network in tests: memory object store, offline embedder, fake queue."""
     from app.ai.llm.provider import FakeLLM, set_llm
     from app.ai.rag.embeddings import HashEmbedder, set_embedder
+    from app.core.events import MemoryEventBus, set_bus
     from app.core.storage import MemoryStore, set_store
     from app.modules.jobs import service as jobs_service
 
@@ -110,10 +111,12 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     set_store(MemoryStore())
     set_embedder(HashEmbedder(768))
     set_llm(FakeLLM())
+    set_bus(MemoryEventBus())
     yield pool
     set_store(None)
     set_embedder(None)
     set_llm(None)
+    set_bus(None)
 
 
 @pytest.fixture
