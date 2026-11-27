@@ -55,6 +55,7 @@ export function Sidebar() {
     { to: '/', label: 'Overview', icon: '▦', end: true },
     { to: brand ? `/brands/${brand.id}` : '/brands', label: 'Brand Studio', icon: '◈' },
     { to: '/studio', label: 'AI Content Studio', icon: '✧' },
+    { to: '/content', label: 'Content Library', icon: '▥' },
     { to: '/calendar', label: 'Content Calendar', icon: '▤' },
     { to: '/campaigns', label: 'Campaign Manager', icon: '◉' },
     { to: '/approvals', label: 'Approvals', icon: '✓', badge: review.data?.length },

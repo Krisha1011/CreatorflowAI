@@ -17,6 +17,7 @@ import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { copyText, postText } from '@/lib/postText'
 import { useContent, useContentAction, useEditContent, type ContentAction } from '@/lib/queries'
 import type { ContentDetail, DraftPayload } from '@/lib/types'
 
@@ -230,6 +231,18 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
       footer={
         item && (
           <>
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              title="Copy the caption (and slides) to paste into your social app"
+              onClick={async () => {
+                const ok = await copyText(postText(draft ?? item.current, item.format))
+                if (ok) toast.success('Post copied')
+                else toast.error('Your browser blocked copying')
+              }}
+            >
+              Copy post
+            </Button>
             {dirty && (
               <Button variant="light" onClick={save} loading={edit.isPending}>
                 Save edits
