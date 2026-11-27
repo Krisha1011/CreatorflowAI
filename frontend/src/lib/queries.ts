@@ -22,6 +22,7 @@ import type {
   GenerateRequest,
   Insight,
   JobRef,
+  KnowledgeAnswer,
   KnowledgeDocument,
   Kpi,
   Member,
@@ -164,6 +165,14 @@ export function useKnowledgeSearch(brandId: string) {
       api
         .post<{ items: RetrievedChunk[] }>(`/brands/${brandId}/knowledge/search`, { query })
         .then((r) => r.items),
+  })
+}
+
+/** Grounded answer from the brand's documents (retrieve + Gemini), with cited sources. */
+export function useKnowledgeAsk(brandId: string) {
+  return useMutation({
+    mutationFn: (question: string) =>
+      api.post<KnowledgeAnswer>(`/brands/${brandId}/knowledge/ask`, { question }),
   })
 }
 

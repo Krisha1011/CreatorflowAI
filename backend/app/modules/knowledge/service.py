@@ -11,6 +11,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.guardrails.injection import find_injection
+from app.ai.llm.provider import LLMError
+from app.ai.rag.answer import Answer, answer_question
 from app.ai.rag.embeddings import EmbeddingError
 from app.ai.rag.extract import ALLOWED, UnsupportedFile, detect_kind
 from app.ai.rag.pipeline import (
@@ -243,3 +245,27 @@ async def search(
         return await retriever.ainvoke(query)
     except EmbeddingError as exc:
         raise AppError(503, "embeddings_unavailable", str(exc)) from None
+
+
+async def ask(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    brand_id: uuid.UUID,
+    question: str,
+    k: int,
+) -> Answer:
+    """Grounded answer from this brand's documents (retrieve, then Gemini)."""
+    brand = await get_brand(session, workspace_id, brand_id)
+    try:
+        return await answer_question(
+            session,
+            workspace_id=workspace_id,
+            brand_id=brand_id,
+            brand_name=brand.name,
+            question=question,
+            k=k,
+        )
+    except EmbeddingError as exc:
+        raise AppError(503, "embeddings_unavailable", str(exc)) from None
+    except LLMError as exc:
+        raise AppError(503, "llm_unavailable", str(exc)) from None

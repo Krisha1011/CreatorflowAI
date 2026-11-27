@@ -46,8 +46,10 @@ class Settings(BaseSettings):
     # --- knowledge ingestion ---
     knowledge_max_bytes: int = 10 * 1024 * 1024
 
-    llm_provider: str = "anthropic"
-    llm_model: str = "claude-sonnet-5-5"
+    # --- generation LLM (ADR 0004): Gemini now, Claude later behind the same interface ---
+    llm_provider: Literal["gemini", "fake"] = "gemini"
+    gemini_model: str = "gemini-2.5-flash"
+    llm_timeout_s: int = 45
 
 
 @lru_cache

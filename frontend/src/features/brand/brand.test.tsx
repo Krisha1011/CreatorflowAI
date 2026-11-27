@@ -45,15 +45,35 @@ describe('BrandStudioPage', () => {
     expect(await screen.findByText('Brand not found')).toBeInTheDocument()
   })
 
-  it('lists knowledge files and runs a retrieval test', async () => {
+  it('lists knowledge files and answers a question with cited sources', async () => {
     signInAsDemo()
     renderRoute('/brands/b_violet')
     await userEvent.click(await screen.findByRole('tab', { name: 'Knowledge' }))
     expect(await screen.findByText('brand-guidelines.pdf')).toBeInTheDocument()
     expect(screen.getByText('CSV ingestion is not enabled yet (Stretch).')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
-    const results = await screen.findByRole('list', { name: 'Retrieved chunks' })
-    expect(results).toHaveTextContent('Claims to avoid')
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    const answer = await screen.findByRole('region', { name: 'Answer' })
+    expect(answer).toHaveTextContent('Avoid claims like')
+    expect(answer).toHaveTextContent('Based on')
+    // Raw passages are tucked behind a toggle.
+    expect(screen.queryByRole('list', { name: 'Retrieved passages' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Show retrieved passages/ }))
+    expect(await screen.findByRole('list', { name: 'Retrieved passages' })).toHaveTextContent(
+      'Claims to avoid',
+    )
+  })
+
+  it('says when the answer is not in the documents', async () => {
+    signInAsDemo()
+    renderRoute('/brands/b_violet')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Knowledge' }))
+    const input = await screen.findByLabelText('Your question')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'What is the CEO phone number?')
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByRole('region', { name: 'Answer' })).toHaveTextContent(
+      "I couldn't find that in this brand's documents.",
+    )
   })
 
   it('deletes a knowledge file after confirming', async () => {
