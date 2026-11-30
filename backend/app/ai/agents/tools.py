@@ -34,7 +34,8 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "content_strategy": frozenset({"get_brand_profile"}),
     "content_creation": frozenset({"get_brand_profile"}),
     "validation": frozenset({"get_brand_profile"}),
-    "save_drafts": frozenset({"save_draft"}),
+    "supervisor": frozenset({"load_content"}),
+    "save_drafts": frozenset({"save_draft", "save_revision"}),
     "human_approval": frozenset({"set_review_status"}),
     "calendar": frozenset({"propose_slots"}),
 }
@@ -145,6 +146,96 @@ async def save_draft(
         )
         await s.commit()
         return asset.id
+
+
+async def load_content(node: str, workspace_id: uuid.UUID, content_id: uuid.UUID) -> ContentAsset:
+    check(node, "load_content")
+    async with get_sessionmaker()() as s:
+        asset = await s.scalar(
+            select(ContentAsset).where(
+                ContentAsset.id == content_id,
+                ContentAsset.workspace_id == workspace_id,
+                ContentAsset.deleted_at.is_(None),
+            )
+        )
+    if asset is None:
+        from app.core.errors import AppError
+
+        raise AppError(404, "not_found", "Content not found")
+    return asset
+
+
+async def save_revision(
+    node: str,
+    *,
+    workspace_id: uuid.UUID,
+    content_id: uuid.UUID,
+    run_id: uuid.UUID,
+    draft: dict[str, Any],
+    feedback: str,
+    author: str,
+    prompt_version: str,
+    guideline_version: int,
+) -> int:
+    """Save an AI rewrite as the next version of the same post (it stays a draft for the
+    editor to check). Idempotent per run. Returns the version number."""
+    from sqlalchemy import func
+
+    check(node, "save_revision")
+    async with get_sessionmaker()() as s:
+        asset = await s.scalar(
+            select(ContentAsset)
+            .where(ContentAsset.id == content_id, ContentAsset.workspace_id == workspace_id)
+            .with_for_update()
+        )
+        if asset is None:
+            from app.core.errors import AppError
+
+            raise AppError(404, "not_found", "Content not found")
+        done = (asset.brief or {}).get("ai_revision") or {}
+        if done.get("run_id") == str(run_id):
+            return int(done.get("version", 0))
+        if asset.status != "draft":
+            from app.core.errors import AppError
+
+            raise AppError(
+                409, "invalid_transition", f"The post is {asset.status} now, so it wasn't changed"
+            )
+        latest = await s.scalar(
+            select(func.max(ContentVersion.version)).where(ContentVersion.content_id == asset.id)
+        )
+        version = (latest or 0) + 1
+        asset.current = draft["payload"]
+        asset.validation = draft["validation"]
+        asset.sources = draft["sources"]
+        asset.brief = {
+            **(asset.brief or {}),
+            "ai_revision": {
+                "run_id": str(run_id),
+                "version": version,
+                "feedback": feedback[:2000],
+                "at": datetime.now().astimezone().isoformat(),
+            },
+        }
+        asset.updated_at = datetime.now().astimezone()
+        s.add(
+            ContentVersion(
+                workspace_id=workspace_id,
+                content_id=asset.id,
+                version=version,
+                payload=draft["payload"],
+                validation=draft["validation"],
+                sources=draft["sources"],
+                assumptions=draft.get("assumptions", [])[:20],
+                edited_by_user=False,
+                author=author,
+                model=draft.get("model"),
+                prompt_version=prompt_version,
+                guideline_version=guideline_version,
+            )
+        )
+        await s.commit()
+        return version
 
 
 async def set_review_status(

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -18,7 +19,12 @@ import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import { useRunDecision, useScheduleRun } from '@/lib/queries'
+import {
+  useInvalidateContent,
+  useReviseWithAI,
+  useRunDecision,
+  useScheduleRun,
+} from '@/lib/queries'
 import type { WorkflowRunDetail } from '@/lib/types'
 
 /** Paused campaign: approve every draft (resumes to scheduling) or send them back. */
@@ -164,18 +170,85 @@ export function DraftsCard({ run }: { run: WorkflowRunDetail }) {
   )
 }
 
+/** Campaign run sent back: the AI revises every returned draft from the comment. */
+function SentBackPanel({ run }: { run: WorkflowRunDetail }) {
+  const ws = useActiveWorkspace()
+  const revise = useReviseWithAI()
+  const refresh = useInvalidateContent()
+  const [started, setStarted] = useState(0)
+  const pending = run.drafts.filter(
+    (d) => d.status === 'draft' && d.review_comment && !d.ai_revision,
+  )
+  const revised = run.drafts.filter((d) => d.status === 'draft' && d.ai_revision).length
+  const qc = useQueryClient()
+  const waiting = started > 0 && pending.length > 0
+  // While the AI revises, re-read the run every few seconds (up to a minute).
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => {
+      refresh()
+      void qc.invalidateQueries({ queryKey: ['ws', ws?.id ?? null, 'runs'] })
+    }, 3000)
+    const stop = window.setTimeout(() => window.clearInterval(timer), 60_000)
+    return () => {
+      window.clearInterval(timer)
+      window.clearTimeout(stop)
+    }
+  }, [waiting, refresh, qc, ws?.id])
+
+  async function reviseAll() {
+    let ok = 0
+    for (const d of pending) {
+      try {
+        await revise.mutateAsync({ id: d.id })
+        ok++
+      } catch (e) {
+        toast.error(e instanceof ApiError ? e.message : `Could not revise “${d.title}”`)
+      }
+    }
+    setStarted(ok)
+    if (ok) toast.success(`The AI is revising ${ok} draft${ok === 1 ? '' : 's'}`)
+  }
+
+  return (
+    <Card className="mt-4">
+      <CardTitle title="Changes requested" />
+      <p className="mt-0 text-[12px]">
+        {run.review_comment ? `“${run.review_comment}”` : 'The reviewer sent the drafts back.'}
+      </p>
+      {revised > 0 && (
+        <p className="text-[11px] text-green-ink">
+          ✓ {revised} draft{revised === 1 ? '' : 's'} revised by AI: check them in{' '}
+          <Link to="/content?tab=changes" className="font-bold text-violet-ink">
+            Content Library → Changes requested
+          </Link>{' '}
+          and send them for review.
+        </p>
+      )}
+      {can(ws?.role, 'content.submit') && pending.length > 0 && (
+        <Button
+          onClick={() => void reviseAll()}
+          loading={revise.isPending || waiting}
+          disabled={started > 0}
+        >
+          {started > 0
+            ? `Revising ${started}…`
+            : `Revise ${pending.length} draft${pending.length === 1 ? '' : 's'} with AI ✦`}
+        </Button>
+      )}
+      <Note>
+        Each draft is rewritten from the comment and saved as a new version. Nothing goes back to
+        review until someone checks it and clicks Send for review.
+      </Note>
+    </Card>
+  )
+}
+
 export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
   const ws = useActiveWorkspace()
   const schedule = useScheduleRun()
   if (!run.schedule_proposal.length) {
-    if (run.approval_status === 'changes_requested') {
-      return (
-        <Note className="mt-4">
-          Changes were requested{run.review_comment ? `: “${run.review_comment}”` : ''}. The drafts
-          are back with their authors in the Content Library.
-        </Note>
-      )
-    }
+    if (run.approval_status === 'changes_requested') return <SentBackPanel run={run} />
     return null
   }
   const inProposal = new Set(run.schedule_proposal.map((p) => p.content_id))

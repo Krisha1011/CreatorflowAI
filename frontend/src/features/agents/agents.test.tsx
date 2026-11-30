@@ -115,10 +115,15 @@ describe('RunDetailPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('What should change?'), 'Shorter hooks')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }))
-    expect(await screen.findByText(/Changes were requested/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Changes requested' })).toBeInTheDocument()
     const c7 = db.content.find((c) => c.id === 'c7')!
     expect(c7.status).toBe('draft')
     expect(c7.review_comment).toBe('Shorter hooks')
+
+    // The editor lets the AI revise every sent-back draft from the comment.
+    await userEvent.click(screen.getByRole('button', { name: 'Revise 2 drafts with AI ✦' }))
+    await waitFor(() => expect(c7.ai_revision?.feedback).toBe('Shorter hooks'))
+    expect(c7.status).toBe('draft') // still waits for a person to check and resubmit
   })
 
   it('editors see the paused run but cannot approve it', async () => {

@@ -215,7 +215,7 @@ export function useContent(id: string | null | undefined) {
 }
 
 /** Invalidate everything that shows content (lists, calendar, dashboard, campaigns). */
-function useInvalidateContent() {
+export function useInvalidateContent() {
   const ws = useWs()
   const qc = useQueryClient()
   return (item?: ContentDetail | ContentItem) => {
@@ -253,6 +253,14 @@ export function useContentAction() {
       comment?: string
     }) => api.post<ContentDetail>(`/content/${id}/${action}`, comment ? { comment } : {}),
     onSuccess: invalidate,
+  })
+}
+
+/** Editor: let the AI rewrite a sent-back draft from the reviewer's comment. */
+export function useReviseWithAI() {
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      api.post<JobRef>(`/content/${id}/revise`, note ? { note } : {}),
   })
 }
 

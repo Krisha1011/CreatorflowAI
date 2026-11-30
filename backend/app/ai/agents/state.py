@@ -6,7 +6,7 @@ from workspace_id / brand_id.
 
 from typing import Any, Literal, TypedDict
 
-Intent = Literal["single_post", "campaign"]
+Intent = Literal["single_post", "campaign", "revise"]
 ApprovalStatus = Literal["none", "pending", "approved", "changes_requested"]
 
 
@@ -57,3 +57,6 @@ class WorkflowState(TypedDict, total=False):
     review_comment: str | None
     errors: list[dict[str, Any]]
     revision_count: int
+    # revise intent: what the reviewer (and editor) asked to change, applied once.
+    feedback: str | None
+    feedback_done: bool

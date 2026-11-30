@@ -3,6 +3,7 @@ import type { WorkflowRun } from '@/lib/types'
 export const INTENT_LABEL: Record<WorkflowRun['intent'], string> = {
   single_post: 'Single post',
   campaign: 'Campaign',
+  revise: 'Revision',
 }
 
 export const NODE_LABEL: Record<string, string> = {

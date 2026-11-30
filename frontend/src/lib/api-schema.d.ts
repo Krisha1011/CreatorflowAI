@@ -462,6 +462,27 @@ export interface paths {
         patch: operations["edit_content_api_v1_content__content_id__patch"];
         trace?: never;
     };
+    "/api/v1/content/{content_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise With Ai
+         * @description Rewrite a sent-back draft from the reviewer's comment (an agent run). The result is
+         *     saved as a new version and stays a draft until the editor sends it for review.
+         */
+        post: operations["revise_with_ai_api_v1_content__content_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/content/{content_id}/{action}": {
         parameters: {
             query?: never;
@@ -798,6 +819,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AIRevision
+         * @description The AI rewrote this draft from a reviewer's request; the editor still checks it.
+         */
+        AIRevision: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Version */
+            version: number;
+            /** Feedback */
+            feedback: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
         /** AskIn */
         AskIn: {
             /** Question */
@@ -1168,6 +1209,7 @@ export interface components {
             sources: components["schemas"]["SourceRef"][];
             /** Review Comment */
             review_comment: string | null;
+            ai_revision?: components["schemas"]["AIRevision"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -1239,6 +1281,7 @@ export interface components {
             sources: components["schemas"]["SourceRef"][];
             /** Review Comment */
             review_comment: string | null;
+            ai_revision?: components["schemas"]["AIRevision"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -1861,6 +1904,14 @@ export interface components {
             comment?: string | null;
         };
         /**
+         * ReviseIn
+         * @description Optional extra instruction from the editor, added to the reviewer's request.
+         */
+        ReviseIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /**
          * Role
          * @enum {string}
          */
@@ -1876,7 +1927,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign";
+            intent: "single_post" | "campaign" | "revise";
             /**
              * Status
              * @enum {string}
@@ -1943,7 +1994,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign";
+            intent: "single_post" | "campaign" | "revise";
             /**
              * Status
              * @enum {string}
@@ -3326,6 +3377,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_with_ai_api_v1_content__content_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReviseIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             /** @description Validation Error */

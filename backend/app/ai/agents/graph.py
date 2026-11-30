@@ -44,7 +44,7 @@ STARTED = {
 def _input_summary(node: str, state: WorkflowState) -> str:
     req = state.get("request", {})
     if node == "supervisor":
-        return (req.get("brief") or req.get("objective") or "")[:200]
+        return (req.get("brief") or req.get("objective") or req.get("feedback") or "")[:200]
     if node == "brand_intelligence":
         return f"brand {state.get('brand_id', '')[:8]} · {len(state.get('slots', []))} post(s)"
     if node == "content_strategy":

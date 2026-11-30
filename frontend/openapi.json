@@ -1951,6 +1951,88 @@
         }
       }
     },
+    "/api/v1/content/{content_id}/revise": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Revise With Ai",
+        "description": "Rewrite a sent-back draft from the reviewer's comment (an agent run). The result is\nsaved as a new version and stays a draft until the editor sends it for review.",
+        "operationId": "revise_with_ai_api_v1_content__content_id__revise_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviseIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRef"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/content/{content_id}/{action}": {
       "post": {
         "tags": [
@@ -3447,6 +3529,37 @@
   },
   "components": {
     "schemas": {
+      "AIRevision": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "version",
+          "feedback",
+          "at"
+        ],
+        "title": "AIRevision",
+        "description": "The AI rewrote this draft from a reviewer's request; the editor still checks it."
+      },
       "AskIn": {
         "properties": {
           "question": {
@@ -4491,6 +4604,16 @@
             ],
             "title": "Review Comment"
           },
+          "ai_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AIRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -4719,6 +4842,16 @@
               }
             ],
             "title": "Review Comment"
+          },
+          "ai_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AIRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updated_at": {
             "type": "string",
@@ -6160,6 +6293,25 @@
         "type": "object",
         "title": "ReviewIn"
       },
+      "ReviseIn": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "title": "ReviseIn",
+        "description": "Optional extra instruction from the editor, added to the reviewer's request."
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -6180,7 +6332,8 @@
             "type": "string",
             "enum": [
               "single_post",
-              "campaign"
+              "campaign",
+              "revise"
             ],
             "title": "Intent"
           },
@@ -6367,7 +6520,8 @@
             "type": "string",
             "enum": [
               "single_post",
-              "campaign"
+              "campaign",
+              "revise"
             ],
             "title": "Intent"
           },

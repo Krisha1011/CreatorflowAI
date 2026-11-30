@@ -30,6 +30,7 @@ from app.modules.content.generation import (
     DraftOutput,
     build_brief,
     build_system_prompt,
+    feedback_prompt,
     revision_prompt,
     source_label,
     write_draft,
@@ -102,8 +103,59 @@ def plan_slots(request: dict[str, Any], intent: str) -> list[Slot]:
 
 
 # ---------- supervisor (rules-based router) ----------
+async def _revision_intake(state: WorkflowState) -> Out:
+    """Revise intent: start from the saved post and the reviewer's request."""
+    ws, _ = _ids(state)
+    req = state["request"]
+    asset = await tools.load_content("supervisor", ws, uuid.UUID(req["content_id"]))
+    brief = asset.brief or {}
+    slot = Slot(
+        key="p1",
+        format=asset.format,
+        platform=asset.platform,
+        brief=str(brief.get("brief") or asset.title),
+        tone=str(brief.get("tone") or "Friendly and engaging"),
+        goal=str(brief.get("goal") or "Engagement"),
+        angle="",
+    )
+    prior = Draft(
+        key="p1",
+        format=asset.format,
+        platform=asset.platform,
+        request=dict(brief),
+        payload=asset.current,
+        assumptions=[],
+        sources_used=[],
+        sources=list(asset.sources or []),
+        model="",
+        validation=asset.validation,
+        revisions=0,
+        content_id=str(asset.id),
+    )
+    feedback = str(req.get("feedback") or "").strip()
+    constraints = {
+        "channels": [asset.platform],
+        "formats": [asset.format],
+        "tone": slot["tone"],
+        "goal": slot["goal"],
+        "posts": 1,
+    }
+    short = feedback if len(feedback) <= 80 else feedback[:77] + "..."
+    summary = f"Revision of {FORMAT_LABEL[asset.format]}: “{short}”"
+    return {
+        "slots": [slot],
+        "drafts": [prior],
+        "constraints": constraints,
+        "revision_count": 0,
+        "feedback": feedback,
+        "feedback_done": False,
+    }, summary
+
+
 async def supervisor(state: WorkflowState) -> Out:
     intent = state["intent"]
+    if intent == "revise":
+        return await _revision_intake(state)
     slots = plan_slots(state["request"], intent)
     if intent == "single_post":
         s = slots[0]
@@ -275,7 +327,12 @@ def _request(state: WorkflowState, slot: Slot) -> GenerateIn:
 
 
 async def _write_one(
-    state: WorkflowState, slot: Slot, brand: Any, g: Any, prior: Draft | None
+    state: WorkflowState,
+    slot: Slot,
+    brand: Any,
+    g: Any,
+    prior: Draft | None,
+    feedback: str | None = None,
 ) -> Draft:
     req = _request(state, slot)
     passages = _passages(state)
@@ -295,13 +352,21 @@ async def _write_one(
                 "assumptions": prior.get("assumptions", []),
             }
         )
-        report = ValidationReport.model_validate(prior["validation"])
-        draft, res = await write_draft(
-            node="content_creation",
-            purpose="content_revise",
-            system=system,
-            user=revision_prompt(user, before, report),
-        )
+        if feedback:
+            draft, res = await write_draft(
+                node="content_creation",
+                purpose="content_feedback",
+                system=system,
+                user=feedback_prompt(user, before, feedback),
+            )
+        else:
+            report = ValidationReport.model_validate(prior["validation"])
+            draft, res = await write_draft(
+                node="content_creation",
+                purpose="content_revise",
+                system=system,
+                user=revision_prompt(user, before, report),
+            )
         revisions = prior.get("revisions", 0) + 1
     payload = DraftPayload.model_validate(draft.model_dump())
     if req.format != "carousel_outline":
@@ -319,6 +384,7 @@ async def _write_one(
         model=res.model,
         validation={"errors": [], "warnings": [], "voice_score": None},
         revisions=revisions,
+        **({"content_id": prior["content_id"]} if prior and prior.get("content_id") else {}),
     )
 
 
@@ -328,6 +394,16 @@ async def content_creation(state: WorkflowState) -> Out:
     ctx = current()
     existing = {d["key"]: d for d in state.get("drafts") or []}
     slots = {s["key"]: s for s in state["slots"]}
+    feedback = state.get("feedback")
+    if feedback and not state.get("feedback_done"):
+        # Revise intent: rewrite the saved post the way the reviewer asked (once).
+        await ctx.emit("content_creation", "progress", "Rewriting with the reviewer's request")
+        written = await asyncio.gather(
+            *(_write_one(state, slots[k], brand, g, d, feedback) for k, d in existing.items())
+        )
+        return {"drafts": list(written), "feedback_done": True}, (
+            f"Rewrote {_plural(len(written), 'draft')} from the reviewer's request"
+        )
     if not existing:
         todo: list[tuple[Slot, Draft | None]] = [(s, None) for s in state["slots"]]
         revision_count = state.get("revision_count", 0)
@@ -382,6 +458,36 @@ async def save_drafts(state: WorkflowState) -> Out:
     ws, brand_id = _ids(state)
     run_id = uuid.UUID(state["run_id"])
     user_id = uuid.UUID(state["user_id"]) if state.get("user_id") else None
+    if state["intent"] == "revise":
+        saved: list[Draft] = []
+        for d in state["drafts"]:
+            version = await tools.save_revision(
+                "save_drafts",
+                workspace_id=ws,
+                content_id=uuid.UUID(d["content_id"]),
+                run_id=run_id,
+                draft=dict(d),
+                feedback=state.get("feedback") or "",
+                author=AUTHOR,
+                prompt_version=PROMPT_VERSION,
+                guideline_version=state["brand_context"]["guideline_version"],
+            )
+            saved.append(d)
+        async with get_sessionmaker()() as s:
+            run = await s.get(WorkflowRun, run_id)
+            if run:
+                run.result = {**(run.result or {}), "content_ids": [d["content_id"] for d in saved]}
+            audit(
+                s,
+                actor_id=user_id,
+                workspace_id=ws,
+                action="ai_revise",
+                entity="content",
+                entity_id=uuid.UUID(saved[0]["content_id"]),
+                diff={"run_id": state["run_id"], "version": version},
+            )
+            await s.commit()
+        return {"drafts": saved}, f"Saved as version {version} for the editor to check"
     campaign = state["intent"] == "campaign"
     drafts: list[Draft] = []
     for_review = 0

@@ -91,6 +91,15 @@ class ContentVersionRead(BaseModel):
     created_at: datetime
 
 
+class AIRevision(BaseModel):
+    """The AI rewrote this draft from a reviewer's request; the editor still checks it."""
+
+    run_id: uuid.UUID
+    version: int
+    feedback: str
+    at: datetime
+
+
 class ContentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -109,6 +118,7 @@ class ContentRead(BaseModel):
     validation: ValidationReport
     sources: list[SourceRef]
     review_comment: str | None
+    ai_revision: AIRevision | None = None
     updated_at: datetime
     created_at: datetime
 
@@ -139,6 +149,12 @@ class JobRef(BaseModel):
 class ContentPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     payload: DraftPayload | None = None
+
+
+class ReviseIn(BaseModel):
+    """Optional extra instruction from the editor, added to the reviewer's request."""
+
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class ReviewIn(BaseModel):

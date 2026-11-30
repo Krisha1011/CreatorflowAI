@@ -43,6 +43,8 @@ def initial_state(run: WorkflowRun) -> WorkflowState:
         drafts=[],
         errors=[],
         revision_count=0,
+        feedback=None,
+        feedback_done=False,
         approval_status="none",
         strategy=None,
     )
@@ -127,7 +129,10 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
         extra: dict[str, Any] = {}
         if drafts and drafts[0].get("content_id"):
             extra["content_id"] = drafts[0]["content_id"]
-        done = "Draft saved" if intent == "single_post" else "Campaign run finished"
+        done = {
+            "single_post": "Draft saved",
+            "revise": "Revision saved: check it and send it for review",
+        }.get(intent, "Campaign run finished")
         await bus.publish(key, event(key, "end", "done", done, **extra))
         return "completed"
     except NodeCancelledError as exc:

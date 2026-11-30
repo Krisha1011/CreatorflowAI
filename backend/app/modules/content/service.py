@@ -187,6 +187,35 @@ async def edit(
     return asset
 
 
+async def request_revision(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user: User,
+    content_id: uuid.UUID,
+    note: str | None,
+) -> WorkflowRun:
+    """Editor: let the AI rewrite a sent-back draft from the reviewer's comment."""
+    from app.modules.workflows import service as workflows
+
+    asset = await get_content(session, workspace_id, content_id)
+    if asset.status != "draft":
+        raise AppError(
+            409,
+            "invalid_transition",
+            "Only drafts can be revised with AI. Request changes on it first.",
+        )
+    parts = [p.strip() for p in (asset.review_comment, note) if p and p.strip()]
+    if not parts:
+        raise AppError(
+            422,
+            "nothing_to_revise",
+            "Say what should change: there is no reviewer comment on this draft",
+            {"field": "note"},
+        )
+    feedback = parts[0] if len(parts) == 1 else f"{parts[0]}\nEditor's note: {parts[1]}"
+    return await workflows.create_revision_run(session, workspace_id, user.id, asset, feedback)
+
+
 async def transition(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -238,6 +267,9 @@ async def transition(
     asset.review_comment = (
         ((comment or "").strip() or None) if action == "request-changes" else None
     )
+    if action == "request-changes" and (asset.brief or {}).get("ai_revision"):
+        # A new request: the previous AI rewrite no longer answers it.
+        asset.brief = {k: v for k, v in asset.brief.items() if k != "ai_revision"}
     set_status(session, asset, to, actor_id=user.id, note=asset.review_comment)
     if action == "submit":
         await notifications.notify_reviewers(

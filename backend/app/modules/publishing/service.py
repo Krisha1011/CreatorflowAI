@@ -102,4 +102,3 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
     if done or failed:
         log.info("publisher tick", extra={"published": done, "failed": failed})
     return {"published": done, "failed": failed}
-

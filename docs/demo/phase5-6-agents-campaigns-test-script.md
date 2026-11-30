@@ -51,7 +51,21 @@ Tick each row ✅ / ❌.
 | E2 | Scheduled post → **Unschedule** | Back to **Approved** (keeps its time) | |
 | E3 | Submit a draft as an editor | Reviewers get "“…” needs review" in the bell | |
 
-## F. Database (optional, pgAdmin on port 55432)
+## F. Change requests → Revise with AI (4 min)
+
+| # | Do this | Expected | ✅/❌ |
+|---|---|---|---|
+| F1 | As owner/reviewer: Approvals → **Request changes** on a draft, e.g. `Make it shorter and end with a question about their brand colour` | Draft leaves the queue | |
+| F2 | As the editor (or owner): Content Library → **Changes requested** tab | The draft with an orange "Reviewer asked" box showing the comment | |
+| F3 | Click **Revise with AI ✦** | "Rewriting with the reviewer's request…", then **✓ AI revised (v2)** (~10 s) | |
+| F4 | **Check & send** | Editor shows "The AI rewrote this from the request (version 2)"; the text follows the request; Versions tab has v1 and v2 | |
+| F5 | Optionally edit, then **Send for review** | Back in Approvals; the tab count drops | |
+| F6 | Open a sent-back draft → type an **Extra note for the AI** → Revise with AI | The rewrite follows the reviewer's comment and your note | |
+| F7 | Agent run → **Request changes** → on the run page click **Revise N drafts with AI** | All sent-back drafts get "AI revised"; check them in the Changes requested tab | |
+| F8 | As **Ana (reviewer)** | No Changes requested tab and no Revise button (reviewers ask, editors revise) | |
+| F9 | AI Agents → Run history | Each revision is a **Revision** run with its steps, tokens and cost | |
+
+## G. Database (optional, pgAdmin on port 55432)
 
 ```sql
 -- every status change of the newest post
