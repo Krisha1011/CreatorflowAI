@@ -3,6 +3,7 @@
 import uuid
 from typing import Any, ClassVar
 
+from arq import cron
 from arq.connections import RedisSettings
 from sqlalchemy import select
 
@@ -13,6 +14,7 @@ from app.core.db import get_sessionmaker
 from app.core.logging import configure_logging
 from app.modules.jobs.models import Job
 from app.modules.knowledge import service as knowledge
+from app.modules.publishing.service import publish_due
 from app.modules.workflows.models import WorkflowRun
 
 
@@ -52,6 +54,11 @@ async def run_workflow_job(
     return await run_workflow(uuid.UUID(run_id), resume=resume)
 
 
+async def publish_due_job(_ctx: dict[str, Any]) -> dict[str, int]:
+    """Every minute: publish scheduled posts whose time has come (simulated publisher)."""
+    return await publish_due()
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     """Pick up runs that were mid-flight when the worker last stopped.
 
@@ -87,6 +94,7 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 class WorkerSettings:
     functions: ClassVar[list[Any]] = [ping_job, ingest_document_job, run_workflow_job]
+    cron_jobs: ClassVar[list[Any]] = [cron(publish_due_job, second=0, run_at_startup=True)]  # type: ignore[arg-type]
     on_startup = startup
     job_timeout = 600  # a campaign run drafts several posts, with retries
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

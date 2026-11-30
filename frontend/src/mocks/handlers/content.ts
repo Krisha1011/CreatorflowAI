@@ -288,6 +288,8 @@ export const contentHandlers = [
           status: 'draft',
           scheduled_at: null,
           published_url: null,
+          published_at: null,
+          publish_error: null,
           current: payload,
           validation,
           sources: [

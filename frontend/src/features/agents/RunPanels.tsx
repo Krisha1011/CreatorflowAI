@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
   AIHighlight,
@@ -17,7 +18,7 @@ import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import { useRunDecision } from '@/lib/queries'
+import { useRunDecision, useScheduleRun } from '@/lib/queries'
 import type { WorkflowRunDetail } from '@/lib/types'
 
 /** Paused campaign: approve every draft (resumes to scheduling) or send them back. */
@@ -165,6 +166,7 @@ export function DraftsCard({ run }: { run: WorkflowRunDetail }) {
 
 export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
   const ws = useActiveWorkspace()
+  const schedule = useScheduleRun()
   if (!run.schedule_proposal.length) {
     if (run.approval_status === 'changes_requested') {
       return (
@@ -176,11 +178,34 @@ export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
     }
     return null
   }
+  const inProposal = new Set(run.schedule_proposal.map((p) => p.content_id))
+  const drafts = run.drafts.filter((d) => inProposal.has(d.id))
+  const waiting = drafts.filter((d) => d.status === 'approved').length
+  const onCalendar = drafts.filter((d) =>
+    ['scheduled', 'published', 'failed'].includes(d.status),
+  ).length
+  const canSchedule = can(ws?.role, 'content.submit')
+
+  async function accept() {
+    try {
+      await schedule.mutateAsync(run.id)
+      toast.success('Scheduled: the posts are on the Content Calendar')
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not schedule these posts')
+    }
+  }
+
   return (
     <Card className="mt-4">
       <CardTitle
         title="Proposed schedule"
-        action={<Tag tone="gray">Scheduling arrives in Phase 6</Tag>}
+        action={
+          onCalendar ? (
+            <Link to="/calendar" className="text-[12px] font-bold text-violet-ink no-underline">
+              {onCalendar} on the calendar →
+            </Link>
+          ) : undefined
+        }
       />
       <ol aria-label="Proposed schedule" className="m-0 grid list-none gap-2 p-0">
         {run.schedule_proposal.map((p) => (
@@ -194,9 +219,15 @@ export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
           </li>
         ))}
       </ol>
+      {canSchedule && waiting > 0 && (
+        <Button className="mt-3" onClick={() => void accept()} loading={schedule.isPending}>
+          Schedule {waiting} post{waiting === 1 ? '' : 's'}
+        </Button>
+      )}
       <Note>
         One post a day from tomorrow, at each platform&apos;s usual best time in your workspace time
-        zone.
+        zone. You can drag them to other days on the calendar; the publisher posts them (simulated)
+        at their time.
       </Note>
     </Card>
   )

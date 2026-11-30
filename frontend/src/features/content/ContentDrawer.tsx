@@ -17,6 +17,7 @@ import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { can } from '@/lib/permissions'
+import { SchedulePanel } from './SchedulePanel'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { copyText, postText } from '@/lib/postText'
 import { useContent, useContentAction, useEditContent, type ContentAction } from '@/lib/queries'
@@ -153,7 +154,7 @@ function actionsFor(item: ContentDetail, canReview: boolean, canSubmit: boolean)
     case 'in_review':
       return canReview ? ['request-changes', 'approve'] : []
     case 'approved':
-      return item.scheduled_at ? ['schedule'] : []
+      return [] // scheduled from the Schedule panel (pick a slot + schedule)
     case 'scheduled':
       return ['unschedule']
     case 'failed':
@@ -288,6 +289,19 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
               </a>
             )}
           </div>
+
+          {item.status === 'failed' && item.publish_error && (
+            <p
+              role="alert"
+              className="mt-0 mb-3 rounded-sm bg-red-soft px-2.5 py-1.5 text-[11px] text-red-ink"
+            >
+              Publishing failed: {item.publish_error}. Fix it, then click Retry publish.
+            </p>
+          )}
+
+          {item.status === 'approved' && canSubmit && (
+            <SchedulePanel key={item.updated_at} item={item} tz={ws?.timezone ?? 'Asia/Kolkata'} />
+          )}
 
           {item.review_comment && item.status === 'draft' && (
             <AIHighlight title="Reviewer asked for changes:">{item.review_comment}</AIHighlight>

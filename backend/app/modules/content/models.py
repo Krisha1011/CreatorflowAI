@@ -18,6 +18,7 @@ class ContentAsset(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     __table_args__ = (
         Index("ix_content_assets_ws_status", "workspace_id", "status"),
         Index("ix_content_assets_ws_updated", "workspace_id", "updated_at"),
+        Index("ix_content_assets_status_scheduled", "status", "scheduled_at"),
     )
 
     brand_id: Mapped[uuid.UUID] = mapped_column(
@@ -41,6 +42,30 @@ class ContentAsset(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # Publishing (Phase 6). external_id doubles as the idempotency guard: once set,
+    # a retry never calls the publisher again for the same item.
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    publish_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    publish_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class ContentStatusHistory(UUIDPk, Timestamps, WorkspaceScoped, Base):
+    """Every status change of a content item: who/what moved it, from where to where."""
+
+    __tablename__ = "content_status_history"
+
+    content_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("content_assets.id", ondelete="CASCADE"), index=True
+    )
+    from_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(16))
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    # "user", "agent" (a workflow node), "publisher"
+    source: Mapped[str] = mapped_column(String(16), default="user")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class ContentVersion(UUIDPk, Timestamps, WorkspaceScoped, Base):

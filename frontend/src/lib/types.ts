@@ -108,33 +108,10 @@ export const CAMPAIGN_OBJECTIVES = [
   'Lead generation',
   'Sales / conversion',
 ] as const
-export type CampaignStatus = 'planning' | 'active' | 'needs_review' | 'completed' | 'archived'
-
-export interface Campaign {
-  id: ID
-  brand_id: ID
-  name: string
-  objective: (typeof CAMPAIGN_OBJECTIVES)[number]
-  audience_message: string
-  start_date: ISODate
-  end_date: ISODate
-  channels: Platform[]
-  status: CampaignStatus
-  planned_count: number
-  approved_count: number
-  strategy: { pillars: string[]; content_mix: Record<string, number> } | null
-  created_at: ISODate
-}
-
-export interface CampaignCreate {
-  brand_id: ID
-  name: string
-  objective: Campaign['objective']
-  audience_message: string
-  start_date: ISODate
-  end_date: ISODate
-  channels: Platform[]
-}
+export type Campaign = Schemas['CampaignRead']
+export type CampaignStatus = Campaign['status']
+export type CampaignCreate = Schemas['CampaignCreate']
+export type CampaignUpdate = Schemas['CampaignUpdate']
 
 // ---------- analytics ----------
 export interface Kpi {
@@ -201,13 +178,8 @@ export type CampaignRunRequest = Schemas['CampaignRunIn']
 export type SlotProposal = Schemas['SlotProposal']
 
 // ---------- misc ----------
-export interface Notification {
-  id: ID
+export type Notification = Omit<Schemas['NotificationRead'], 'kind'> & {
   kind: 'review_needed' | 'published' | 'publish_failed' | 'ingestion_ready'
-  message: string
-  link: string | null
-  read: boolean
-  created_at: ISODate
 }
 
 export interface ConnectedAccount {

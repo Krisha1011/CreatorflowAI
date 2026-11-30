@@ -9,9 +9,12 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
 from app.modules.auth.router import router as auth_router
 from app.modules.brands.router import router as brands_router
+from app.modules.campaigns.router import router as campaigns_router
+from app.modules.content.calendar import router as calendar_router
 from app.modules.content.router import router as content_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.knowledge.router import router as knowledge_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.workflows.router import router as workflows_router
 from app.modules.workspaces.router import router as workspaces_router
 
@@ -42,6 +45,9 @@ def create_app() -> FastAPI:
         content_router,
         jobs_router,
         workflows_router,
+        campaigns_router,
+        calendar_router,
+        notifications_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

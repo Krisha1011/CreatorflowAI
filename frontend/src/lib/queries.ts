@@ -219,7 +219,9 @@ function useInvalidateContent() {
   const ws = useWs()
   const qc = useQueryClient()
   return (item?: ContentDetail | ContentItem) => {
-    if (item) qc.setQueryData(keys.contentItem(ws, item.id), item)
+    // Only a full detail (with versions) may replace the editor's cached item; list-shaped
+    // responses (e.g. from the calendar) just trigger the refetch below.
+    if (item && 'versions' in item) qc.setQueryData(keys.contentItem(ws, item.id), item)
     void qc.invalidateQueries({ queryKey: keys.content(ws) })
     void qc.invalidateQueries({ queryKey: keys.dashboard(ws) })
     void qc.invalidateQueries({ queryKey: keys.campaigns(ws) })
@@ -316,7 +318,38 @@ export function useCampaign(id: string | undefined) {
   return useQuery({
     queryKey: keys.campaign(ws, id ?? ''),
     queryFn: () => api.get<Campaign>(`/campaigns/${id}`),
+    // Follow the agents while they draft this campaign's posts.
+    refetchInterval: (q) =>
+      q.state.data?.run_status === 'queued' || q.state.data?.run_status === 'running'
+        ? 2000
+        : false,
     enabled: !!ws && !!id,
+  })
+}
+
+export function useGenerateOutline() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, posts = 5 }: { id: string; posts?: number }) =>
+      api.post<Campaign>(`/campaigns/${id}/generate`, { posts }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.campaigns(ws) })
+      void qc.invalidateQueries({ queryKey: keys.runs(ws) })
+    },
+  })
+}
+
+export function useScheduleRun() {
+  const invalidate = useInvalidateContent()
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.post<WorkflowRunDetail>(`/workflows/runs/${id}/schedule`),
+    onSuccess: () => {
+      invalidate()
+      void qc.invalidateQueries({ queryKey: keys.runs(ws) })
+    },
   })
 }
 

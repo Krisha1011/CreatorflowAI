@@ -3,9 +3,16 @@
 from app.core.audit import AuditLog
 from app.modules.auth.models import RefreshToken, User
 from app.modules.brands.models import Brand, BrandGuidelines
-from app.modules.content.models import ContentAsset, ContentVersion, LLMCall
+from app.modules.campaigns.models import Campaign
+from app.modules.content.models import (
+    ContentAsset,
+    ContentStatusHistory,
+    ContentVersion,
+    LLMCall,
+)
 from app.modules.jobs.models import Job
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeDocument
+from app.modules.notifications.models import Notification
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
 from app.modules.workspaces.models import Role, Workspace, WorkspaceInvitation, WorkspaceMember
 
@@ -13,12 +20,15 @@ __all__ = [
     "AuditLog",
     "Brand",
     "BrandGuidelines",
+    "Campaign",
     "ContentAsset",
+    "ContentStatusHistory",
     "ContentVersion",
     "Job",
     "KnowledgeChunk",
     "KnowledgeDocument",
     "LLMCall",
+    "Notification",
     "RefreshToken",
     "Role",
     "User",

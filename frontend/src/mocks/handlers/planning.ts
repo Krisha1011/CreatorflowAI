@@ -68,6 +68,8 @@ export const planningHandlers = [
         status: 'draft',
         scheduled_at: body.scheduled_at,
         published_url: null,
+        published_at: null,
+        publish_error: null,
         current: {
           hook: '',
           body: '',
@@ -129,6 +131,17 @@ export const planningHandlers = [
     }),
   ),
 
+  http.post(
+    `${API}/campaigns/:id/generate`,
+    guarded<IdParams>(({ params, ctx }) => {
+      const c = db.campaigns.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
+      if (!c) return notFound('Campaign')
+      c.run_id = 'run_2'
+      c.run_status = 'running'
+      return HttpResponse.json(withProgress(c), { status: 202 })
+    }),
+  ),
+
   /** Create a campaign; the mock "Strategy Agent" fills pillars + content mix and linked drafts. */
   http.post(
     `${API}/campaigns`,
@@ -143,13 +156,18 @@ export const planningHandlers = [
       }
       const id = newId('cp')
       const mix = { educational: 2, behind_the_scenes: 1, product: 1, community: 1 }
+      const { generate: _g, posts: _p, ...fields } = body
       const c: Campaign = {
-        ...body,
+        ...fields,
         id,
         status: 'planning',
         planned_count: 5,
         approved_count: 0,
+        in_review_count: 0,
+        run_id: null,
+        run_status: null,
         strategy: {
+          theme: `${body.name}`,
           pillars: ['Educate', 'Show the process', 'Invite the community'],
           content_mix: mix,
         },
@@ -170,6 +188,8 @@ export const planningHandlers = [
             status: 'draft',
             scheduled_at: null,
             published_url: null,
+            published_at: null,
+            publish_error: null,
             current: {
               hook: `${kind.replace(/_/g, ' ')} idea for ${body.name}`,
               body: body.audience_message,

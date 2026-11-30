@@ -21,6 +21,7 @@ from app.ai.rag.answer import context_block
 from app.ai.rag.retrieval import Retrieved
 from app.core.audit import audit
 from app.core.db import get_sessionmaker
+from app.modules.campaigns.models import Campaign
 from app.modules.content.generation import (
     AUTHOR,
     FORMAT_LABEL,
@@ -46,6 +47,11 @@ Out = tuple[dict[str, Any], str]
 
 def _plural(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def _campaign_id(state: WorkflowState) -> uuid.UUID | None:
+    cid = state.get("request", {}).get("campaign_id")
+    return uuid.UUID(cid) if cid else None
 
 
 def _ids(state: WorkflowState) -> tuple[uuid.UUID, uuid.UUID]:
@@ -238,6 +244,21 @@ async def content_strategy(state: WorkflowState) -> Out:
         "posts": [{"key": s["key"], "angle": s["angle"]} for s in planned],
     }
     summary = f"Plan: {strategy['theme'] or 'campaign'} · {_plural(len(planned), 'post')}"
+    cid = _campaign_id(state)
+    if cid:
+        mix: dict[str, int] = {}
+        for sl in planned:
+            label = FORMAT_LABEL[sl["format"]]
+            mix[label] = mix.get(label, 0) + 1
+        async with get_sessionmaker()() as db:
+            camp = await db.get(Campaign, cid)
+            if camp and camp.workspace_id == ws:
+                camp.strategy = {
+                    "theme": strategy["theme"],
+                    "pillars": strategy["pillars"],
+                    "content_mix": mix,
+                }
+                await db.commit()
     return {"slots": planned, "strategy": strategy}, summary
 
 
@@ -374,6 +395,7 @@ async def save_drafts(state: WorkflowState) -> Out:
             brand_id=brand_id,
             run_id=run_id,
             user_id=user_id,
+            campaign_id=_campaign_id(state),
             draft=dict(d),
             status=status,
             author=AUTHOR,
@@ -432,6 +454,7 @@ async def human_approval(state: WorkflowState) -> Out:
             content_ids=ids,
             from_status="in_review",
             to_status="approved",
+            actor_id=actor,
         )
         status, summary = "approved", f"Approved · {_plural(len(moved), 'post')} ready to schedule"
         action = "approve"
@@ -443,6 +466,7 @@ async def human_approval(state: WorkflowState) -> Out:
             from_status="in_review",
             to_status="draft",
             comment=comment,
+            actor_id=actor,
         )
         status = "changes_requested"
         summary = f"Changes requested · {_plural(len(moved), 'draft')} sent back"
@@ -495,7 +519,9 @@ async def calendar(state: WorkflowState) -> Out:
         for cid in ids
         if (a := by_id.get(cid))
     ]
-    proposal = await tools.propose_slots("calendar", workspace_id=ws, items=items)
+    proposal = await tools.propose_slots(
+        "calendar", workspace_id=ws, items=items, campaign_id=_campaign_id(state)
+    )
     async with get_sessionmaker()() as s:
         run = await s.get(WorkflowRun, uuid.UUID(state["run_id"]))
         if run:

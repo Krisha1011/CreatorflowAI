@@ -35,6 +35,14 @@ const REAL_ROUTES = [
   `${API}/brands/:id/knowledge/ask`,
   `${API}/knowledge/:id`,
   `${API}/jobs/ping`,
+  // Phase 6: campaigns, calendar, notifications
+  `${API}/campaigns`,
+  `${API}/campaigns/:id`,
+  `${API}/campaigns/:id/generate`,
+  `${API}/calendar`,
+  `${API}/calendar/:id`,
+  `${API}/notifications`,
+  `${API}/notifications/read`,
   // Phase 5: agent workflow runs
   `${API}/workflows/runs`,
   `${API}/workflows/runs/:id`,

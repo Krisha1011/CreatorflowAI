@@ -23,6 +23,7 @@ from app.ai.rag.embeddings import EmbeddingError
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.events import event, get_bus
+from app.modules.notifications.service import notify_reviewers
 from app.modules.workflows.models import WorkflowRun
 
 log = logging.getLogger(__name__)
@@ -102,6 +103,15 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
         snapshot = await graph.aget_state(cfg)
         if snapshot.next:  # paused at an interrupt
             await _update(run_id, status="awaiting_approval", approval_status="pending")
+            async with get_sessionmaker()() as s:
+                await notify_reviewers(
+                    s,
+                    workspace_id=ctx.workspace_id,
+                    message=f"Campaign run “{start['request'].get('objective', '')[:60]}” "
+                    "is waiting for approval",
+                    link=f"/agents/runs/{key}",
+                )
+                await s.commit()
             await bus.publish(
                 key, event(key, "end", "awaiting_approval", "Waiting for a reviewer to approve")
             )

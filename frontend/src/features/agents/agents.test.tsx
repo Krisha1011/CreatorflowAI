@@ -97,6 +97,14 @@ describe('RunDetailPage', () => {
     expect(await screen.findByRole('list', { name: 'Proposed schedule' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Approval' })).not.toBeInTheDocument()
     expect(db.content.find((c) => c.id === 'c4')!.status).toBe('approved')
+
+    // Accept the proposal: the approved posts land on the calendar.
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule 2 posts' }))
+    expect(await screen.findByRole('link', { name: /2 on the calendar/ })).toHaveAttribute(
+      'href',
+      '/calendar',
+    )
+    expect(db.content.find((c) => c.id === 'c4')!.status).toBe('scheduled')
   })
 
   it('request changes sends the drafts back with the comment', async () => {
