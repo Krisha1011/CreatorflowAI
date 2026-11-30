@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -26,6 +26,7 @@ import {
 } from '@/lib/format'
 import { useCampaign, useContentList } from '@/lib/queries'
 import { CONTENT_STATUSES, type ContentItem } from '@/lib/types'
+import { AgentRunCard } from './AgentRunCard'
 import { CampaignStatusTag, campaignProgress } from './shared'
 
 const BackLink = () => (
@@ -56,6 +57,16 @@ export function CampaignDetailPage() {
   const campaign = useCampaign(id)
   const content = useContentList({ campaign_id: id })
   const [openId, setOpenId] = useState<string | null>(null)
+  // The campaign is polled while its agent run works; reload the linked posts whenever
+  // the run finishes or the counts move, so drafts appear without a page refresh.
+  const d = campaign.data
+  const signature = d
+    ? `${d.run_status}|${d.planned_count}|${d.in_review_count}|${d.approved_count}`
+    : ''
+  const { refetch: refetchContent } = content
+  useEffect(() => {
+    if (signature) void refetchContent()
+  }, [signature, refetchContent])
 
   if (campaign.isPending) return <SkeletonCard lines={5} />
 
@@ -94,7 +105,9 @@ export function CampaignDetailPage() {
         action={<CampaignStatusTag status={c.status} />}
       />
 
-      <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
+      <AgentRunCard campaign={c} />
+
+      <div className="mt-4 grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
         <Card>
           <CardTitle title="Brief" />
           <p className="m-0 text-[12px]">{c.audience_message}</p>
@@ -119,6 +132,9 @@ export function CampaignDetailPage() {
           />
           {c.strategy ? (
             <>
+              {c.strategy.theme && (
+                <p className="mt-0 mb-2 text-[12px] font-bold">{c.strategy.theme}</p>
+              )}
               <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Content pillars</div>
               <div className="flex flex-wrap gap-1">
                 {c.strategy.pillars.map((p) => (

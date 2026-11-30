@@ -21,6 +21,7 @@ class SinglePostRunIn(GenerateIn):
 class CampaignRunIn(BaseModel):
     intent: Literal["campaign"] = "campaign"
     brand_id: uuid.UUID
+    campaign_id: uuid.UUID | None = None  # link the drafts to a Campaign (Phase 6)
     objective: str = Field(min_length=10, max_length=2000)
     channels: list[Channel] = Field(min_length=1, max_length=3)
     posts: int = Field(default=3, ge=2, le=5)

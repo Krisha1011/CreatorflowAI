@@ -63,6 +63,12 @@ async def create_run(
         if data.format == "linkedin_post" and data.platform != "linkedin":
             raise AppError(422, "validation_error", "LinkedIn posts must target LinkedIn.")
     await get_brand(session, workspace_id, data.brand_id)  # 404 for another workspace's brand
+    if isinstance(data, CampaignRunIn) and data.campaign_id:
+        from app.modules.campaigns.service import get_campaign
+
+        camp = await get_campaign(session, workspace_id, data.campaign_id)
+        if camp.brand_id != data.brand_id:
+            raise AppError(422, "validation_error", "The campaign belongs to another brand")
     run = WorkflowRun(
         workspace_id=workspace_id,
         brand_id=data.brand_id,
@@ -173,6 +179,54 @@ async def detail(session: AsyncSession, run: WorkflowRun) -> RunDetail:
             SlotProposal.model_validate(p) for p in result.get("schedule_proposal", [])
         ],
     )
+
+
+async def accept_schedule(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, run_id: uuid.UUID
+) -> WorkflowRun:
+    """Turn the Calendar agent's proposal into real slots: approved -> scheduled."""
+    from datetime import UTC, datetime
+
+    from app.modules.content.service import set_status
+
+    run = await get_run(session, workspace_id, run_id)
+    proposal = (run.result or {}).get("schedule_proposal") or []
+    if not proposal:
+        raise AppError(409, "no_proposal", "This run has no schedule to accept")
+    now = datetime.now(UTC)
+    by_id = {uuid.UUID(p["content_id"]): datetime.fromisoformat(p["slot"]) for p in proposal}
+    rows = (
+        await session.scalars(
+            select(ContentAsset).where(
+                ContentAsset.workspace_id == workspace_id,
+                ContentAsset.id.in_(list(by_id)),
+                ContentAsset.deleted_at.is_(None),
+            )
+        )
+    ).all()
+    scheduled = 0
+    for a in rows:
+        slot = by_id[a.id].astimezone(UTC)
+        if a.status != "approved" or slot <= now or a.validation.get("errors"):
+            continue  # edited since, already scheduled, or the slot has passed
+        a.scheduled_at = slot
+        set_status(session, a, "scheduled", actor_id=user_id, note="accepted agent schedule")
+        scheduled += 1
+    if not scheduled:
+        raise AppError(409, "nothing_to_schedule", "None of these posts can be scheduled now")
+    run.result = {**(run.result or {}), "scheduled": scheduled}
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="schedule",
+        entity="workflow_run",
+        entity_id=run.id,
+        diff={"scheduled": scheduled},
+    )
+    await session.commit()
+    await session.refresh(run)
+    return run
 
 
 async def decide(

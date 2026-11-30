@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { postText } from '@/lib/postText'
+import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('Content Library', () => {
@@ -49,6 +50,24 @@ describe('Content Library', () => {
     const text = writeText.mock.calls[0]![0] as string
     expect(text.startsWith('Client spotlight')).toBe(true)
     expect(text).toContain('#CreativeTips #BrandBuilding')
+  })
+
+  it('schedules an approved post from the editor', async () => {
+    const c11 = db.content.find((c) => c.id === 'c11')!
+    c11.campaign_id = null // no campaign date limits for this check
+    renderRoute('/content')
+    const list = await screen.findByRole('list', { name: 'Posts' })
+    const row = within(list).getByText('Client spotlight').closest('li')!
+    await userEvent.click(within(row).getByRole('button', { name: 'Open' }))
+    const panel = await screen.findByRole('region', { name: 'Schedule' })
+    const date = within(panel).getByLabelText('Date')
+    await userEvent.clear(date)
+    await userEvent.type(date, '2030-01-15')
+    await userEvent.click(within(panel).getByRole('button', { name: 'Schedule post' }))
+    await waitFor(() => expect(c11.status).toBe('scheduled'))
+    expect(c11.scheduled_at!.startsWith('2030-01-15')).toBe(true)
+    // Regression: the editor kept working after the calendar update (no crash).
+    expect(await screen.findByRole('tab', { name: /Versions/ })).toBeInTheDocument()
   })
 
   it('opens a post in the editor drawer', async () => {

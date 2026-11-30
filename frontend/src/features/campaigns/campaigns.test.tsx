@@ -105,4 +105,16 @@ describe('CampaignDetailPage', () => {
     expect(await screen.findByText('Campaign not found')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '← All campaigns' })).toBeInTheDocument()
   })
+
+  it('starts an AI outline for a campaign without one', async () => {
+    signInAsDemo()
+    renderRoute('/campaigns/cp_education')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Create AI campaign outline ✦' }),
+    )
+    expect(await screen.findByRole('link', { name: 'View agent run →' })).toHaveAttribute(
+      'href',
+      '/agents/runs/run_2',
+    )
+  })
 })

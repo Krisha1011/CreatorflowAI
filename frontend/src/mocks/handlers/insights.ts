@@ -155,6 +155,19 @@ export const insightHandlers = [
     guarded<{ id: string; action: string }>(async ({ request, params, ctx }) => {
       const r = db.runs.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
       if (!r) return notFound('Run')
+      if (params.action === 'schedule') {
+        let n = 0
+        for (const p of r.schedule_proposal) {
+          const c = db.content.find((x) => x.id === p.content_id)
+          if (c && c.status === 'approved') {
+            c.scheduled_at = p.slot
+            c.status = 'scheduled'
+            n++
+          }
+        }
+        if (!n) return apiError(409, 'nothing_to_schedule', 'Nothing to schedule')
+        return HttpResponse.json(withLiveDrafts(r))
+      }
       if (ctx.role === 'editor') {
         return apiError(403, 'forbidden', 'Only reviewers and owners can approve runs')
       }

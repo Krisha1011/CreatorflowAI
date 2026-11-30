@@ -103,6 +103,8 @@ class ContentRead(BaseModel):
     status: ContentStatus
     scheduled_at: datetime | None
     published_url: str | None
+    published_at: datetime | None
+    publish_error: str | None
     current: DraftPayload
     validation: ValidationReport
     sources: list[SourceRef]

@@ -82,6 +82,13 @@ async def run_events(run_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> Stream
     return event_stream(key, fallback)
 
 
+@router.post("/runs/{run_id}/schedule", response_model=RunDetail)
+async def schedule(run_id: uuid.UUID, session: SessionDep, ctx: Editor) -> RunDetail:
+    """Accept the proposed slots: the approved posts become scheduled on the calendar."""
+    run = await service.accept_schedule(session, ctx.workspace_id, ctx.user.id, run_id)
+    return await service.detail(session, run)
+
+
 @router.post("/runs/{run_id}/approve", response_model=RunDetail, status_code=202)
 async def approve(
     run_id: uuid.UUID,

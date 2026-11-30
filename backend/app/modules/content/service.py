@@ -1,10 +1,12 @@
-"""Content business rules: generation requests, editing (new versions), review states.
+"""Content business rules: generation requests, editing (new versions), status machine.
 
-Status machine (Phase 4 part; scheduling/publishing arrive in Phase 6):
-    draft --submit--> in_review --approve--> approved
-      ^                   |
-      +--request-changes--+
+    draft --submit--> in_review --approve--> approved --schedule--> scheduled --publisher--> published
+      ^                   |                     ^                      |
+      +--request-changes--+                     +------unschedule------+
+    publisher fails --> failed --retry--> scheduled
+
 Editing an approved/scheduled item sends it back to in_review. Anything else: 409.
+Every change is written to content_status_history and audit_logs.
 """
 
 import uuid
@@ -18,11 +20,12 @@ from app.core.audit import audit
 from app.core.errors import AppError
 from app.modules.auth.models import User
 from app.modules.brands.service import latest_guidelines
-from app.modules.content.models import ContentAsset, ContentVersion
+from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion
 from app.modules.content.schemas import (
     ContentPatch,
     GenerateIn,
 )
+from app.modules.notifications import service as notifications
 from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW, Role
 
@@ -32,7 +35,37 @@ TRANSITIONS: dict[str, tuple[set[str], str, frozenset[Role]]] = {
     "submit": ({"draft"}, "in_review", CAN_EDIT),
     "approve": ({"in_review"}, "approved", CAN_REVIEW),
     "request-changes": ({"in_review"}, "draft", CAN_REVIEW),
+    "schedule": ({"approved"}, "scheduled", CAN_EDIT),
+    "unschedule": ({"scheduled"}, "approved", CAN_EDIT),
+    "retry": ({"failed"}, "scheduled", CAN_EDIT),
 }
+
+
+def set_status(
+    session: AsyncSession,
+    asset: ContentAsset,
+    to: str,
+    *,
+    actor_id: uuid.UUID | None,
+    source: str = "user",
+    note: str | None = None,
+) -> None:
+    """The one place a content status changes: also writes the history row."""
+    if asset.status == to:
+        return
+    session.add(
+        ContentStatusHistory(
+            workspace_id=asset.workspace_id,
+            content_id=asset.id,
+            from_status=asset.status,
+            to_status=to,
+            actor_id=actor_id,
+            source=source,
+            note=note,
+        )
+    )
+    asset.status = to
+    asset.updated_at = datetime.now(UTC)
 
 
 async def request_generation(
@@ -137,7 +170,8 @@ async def edit(
             )
         )
         if asset.status in ("approved", "scheduled"):
-            asset.status = "in_review"  # edits after approval need a fresh review
+            # Edits after approval need a fresh review.
+            set_status(session, asset, "in_review", actor_id=user.id, note="edited after approval")
     asset.updated_at = datetime.now(UTC)
     audit(
         session,
@@ -180,17 +214,39 @@ async def transition(
             "invalid_transition",
             f"Can't {action.replace('-', ' ')} content that is {asset.status}",
         )
-    if action == "submit" and asset.validation.get("errors"):
+    if action in ("submit", "schedule") and asset.validation.get("errors"):
         raise AppError(
-            409, "validation_failed", "Fix the validation errors before sending for review"
+            409,
+            "validation_failed",
+            "Fix the validation errors before sending for review"
+            if action == "submit"
+            else "Fix the validation errors before scheduling",
         )
+    now = datetime.now(UTC)
+    if action == "schedule":
+        # Publishing checklist: approved (status), validation passed (above), a slot.
+        if not asset.scheduled_at:
+            raise AppError(409, "no_slot", "Pick a date on the calendar first")
+        if asset.scheduled_at <= now:
+            raise AppError(409, "in_past", "That time has passed. Pick a new slot first")
+    if action == "retry":
+        asset.publish_error = None
+        if not asset.scheduled_at or asset.scheduled_at < now:
+            asset.scheduled_at = now  # publish on the publisher's next tick
     before = asset.status
-    asset.status = to
     # A reviewer's note is kept only while the draft is sent back for changes.
     asset.review_comment = (
         ((comment or "").strip() or None) if action == "request-changes" else None
     )
-    asset.updated_at = datetime.now(UTC)
+    set_status(session, asset, to, actor_id=user.id, note=asset.review_comment)
+    if action == "submit":
+        await notifications.notify_reviewers(
+            session,
+            workspace_id=workspace_id,
+            message=f"“{asset.title}” needs review",
+            link="/approvals",
+            skip=user.id,
+        )
     audit(
         session,
         actor_id=user.id,

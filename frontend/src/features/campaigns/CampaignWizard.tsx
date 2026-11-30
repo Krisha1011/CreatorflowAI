@@ -34,6 +34,9 @@ const base = z.object({
     .trim()
     .min(10, 'Describe the audience and key message (at least 10 characters)')
     .max(2000, 'Keep it under 2,000 characters'),
+  // Start the agents right away: strategy + drafts for this campaign.
+  generate: z.boolean(),
+  posts: z.coerce.number().int().min(2).max(5),
 })
 const dates = base.pick({ start_date: true, end_date: true })
 
@@ -44,7 +47,8 @@ const schema = base.refine((v) => v.end_date >= v.start_date, {
   when: (payload) => dates.safeParse(payload.value).success,
 })
 
-export type CampaignWizardValues = z.infer<typeof schema>
+export type CampaignWizardValues = z.input<typeof schema>
+type Parsed = z.output<typeof schema>
 
 const STEP1 = ['name', 'objective', 'start_date', 'end_date', 'channels'] as const
 
@@ -60,6 +64,8 @@ export function defaultWizardValues(
     end_date: civilDayToInput(today + 30 * DAY_MS),
     channels: ['instagram'],
     audience_message: '',
+    generate: true,
+    posts: 5,
     ...prefill,
   }
 }
@@ -102,7 +108,8 @@ function WizardForm({
     handleSubmit,
     trigger,
     formState: { errors, isSubmitting },
-  } = useForm<CampaignWizardValues>({
+    watch,
+  } = useForm<CampaignWizardValues, unknown, Parsed>({
     resolver: zodResolver(schema),
     defaultValues: defaultWizardValues(tz, prefill),
   })
@@ -118,8 +125,12 @@ function WizardForm({
         start_date: zonedToUtc(civilDayFromInput(v.start_date), 0, 0, tz).toISOString(),
         end_date: zonedToUtc(civilDayFromInput(v.end_date), 23, 59, tz).toISOString(),
         channels: v.channels,
+        generate: v.generate,
+        posts: v.posts,
       })
-      toast.success('Campaign outline created')
+      toast.success(
+        v.generate ? 'Campaign created: the agents are drafting its posts' : 'Campaign created',
+      )
       onDone()
       void navigate(`/campaigns/${c.id}`)
     } catch (e) {
@@ -185,6 +196,21 @@ function WizardForm({
             {...register('audience_message')}
           />
         </Field>
+        <label className="my-2 flex items-center gap-2 text-[12px]">
+          <input type="checkbox" className="size-4 accent-violet" {...register('generate')} />
+          Draft the posts with AI agents (strategy, drafts, validation)
+        </label>
+        {watch('generate') && (
+          <Field label="Posts to draft" className="max-w-[160px]">
+            <Select {...register('posts')}>
+              {[2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n} posts
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
 
       <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -207,7 +233,7 @@ function WizardForm({
               ← Back
             </Button>
             <Button type="submit" loading={isSubmitting} disabled={!brand}>
-              Create AI campaign outline
+              {watch('generate') ? 'Create AI campaign outline' : 'Create campaign'}
             </Button>
           </>
         )}

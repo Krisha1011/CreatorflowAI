@@ -8,7 +8,7 @@ can't make an agent read or write another tenant's data. Every use is logged.
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, TypeVar
 from zoneinfo import ZoneInfo
 
@@ -19,7 +19,9 @@ from app.core.db import get_sessionmaker
 from app.modules.brands.models import Brand
 from app.modules.brands.schemas import GuidelinesRead
 from app.modules.brands.service import get_brand, latest_guidelines
-from app.modules.content.models import ContentAsset, ContentVersion
+from app.modules.campaigns.models import Campaign
+from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion
+from app.modules.content.service import set_status
 from app.modules.workspaces.models import Workspace
 
 log = logging.getLogger(__name__)
@@ -76,6 +78,7 @@ async def save_draft(
     brand_id: uuid.UUID,
     run_id: uuid.UUID,
     user_id: uuid.UUID | None,
+    campaign_id: uuid.UUID | None = None,
     draft: dict[str, Any],
     status: str,
     author: str,
@@ -100,6 +103,7 @@ async def save_draft(
             workspace_id=workspace_id,
             brand_id=brand_id,
             run_id=run_id,
+            campaign_id=campaign_id,
             title=title,
             format=draft["format"],
             platform=draft["platform"],
@@ -128,6 +132,17 @@ async def save_draft(
                 guideline_version=guideline_version,
             )
         )
+        s.add(
+            ContentStatusHistory(
+                workspace_id=workspace_id,
+                content_id=asset.id,
+                from_status=None,
+                to_status=status,
+                actor_id=user_id,
+                source="agent",
+                note=f"written by run {run_id}",
+            )
+        )
         await s.commit()
         return asset.id
 
@@ -140,6 +155,7 @@ async def set_review_status(
     from_status: str,
     to_status: str,
     comment: str | None = None,
+    actor_id: uuid.UUID | None = None,
 ) -> list[uuid.UUID]:
     """Move this run's drafts between review states (only those still in `from_status`)."""
     check(node, "set_review_status")
@@ -154,9 +170,8 @@ async def set_review_status(
             )
         ).all()
         for a in rows:
-            a.status = to_status
             a.review_comment = comment if to_status == "draft" else None
-            a.updated_at = datetime.now(UTC)
+            set_status(s, a, to_status, actor_id=actor_id, source="agent", note=comment)
         await s.commit()
         return [a.id for a in rows]
 
@@ -172,14 +187,23 @@ BEST_TIME = {
 
 
 async def propose_slots(
-    node: str, *, workspace_id: uuid.UUID, items: list[dict[str, Any]], start: date | None = None
+    node: str,
+    *,
+    workspace_id: uuid.UUID,
+    items: list[dict[str, Any]],
+    start: date | None = None,
+    campaign_id: uuid.UUID | None = None,
 ) -> list[dict[str, Any]]:
-    """One post per day from tomorrow, at the platform's usual best local time."""
+    """One post per day from tomorrow (or the campaign's first day, if later), at the
+    platform's usual best local time."""
     check(node, "propose_slots")
     async with get_sessionmaker()() as s:
         ws = await s.get(Workspace, workspace_id)
+        camp = await s.get(Campaign, campaign_id) if campaign_id else None
     tz = ZoneInfo(ws.timezone if ws else "UTC")
     first = start or (datetime.now(tz).date() + timedelta(days=1))
+    if camp and camp.workspace_id == workspace_id:
+        first = max(first, camp.start_date.astimezone(tz).date())
     out = []
     for i, it in enumerate(items):
         local = datetime.combine(
