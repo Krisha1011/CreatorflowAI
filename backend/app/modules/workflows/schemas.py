@@ -8,7 +8,7 @@ from app.modules.content.schemas import ContentRead, GenerateIn
 
 RunStatus = Literal["queued", "running", "awaiting_approval", "completed", "failed"]
 StepStatus = Literal["running", "completed", "failed", "skipped"]
-Intent = Literal["single_post", "campaign"]
+Intent = Literal["single_post", "campaign", "revise"]
 Channel = Literal["instagram", "linkedin", "facebook"]
 
 _REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)

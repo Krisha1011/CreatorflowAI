@@ -49,6 +49,12 @@ class ContentAsset(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     publish_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     publish_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
+    @property
+    def ai_revision(self) -> dict[str, Any] | None:
+        """The last AI rewrite made from a reviewer's request (kept in `brief`)."""
+        value = (self.brief or {}).get("ai_revision")
+        return value if isinstance(value, dict) else None
+
 
 class ContentStatusHistory(UUIDPk, Timestamps, WorkspaceScoped, Base):
     """Every status change of a content item: who/what moved it, from where to where."""

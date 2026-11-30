@@ -116,7 +116,49 @@ function sse(events: AsyncIterable<JobEvent>) {
 /** job id -> pending generation */
 const jobs = new Map<string, { req: GenerateRequest; runId: string; userName: string }>()
 
+/** run id -> content id of an AI revision (mock applies it instantly). */
+const revisions = new Map<string, string>()
+
 export const contentHandlers = [
+  http.post(
+    `${API}/content/:id/revise`,
+    guarded<IdParams>(async ({ request, params, ctx }) => {
+      const c = findContent(params.id, ctx.brandIds)
+      if (!c) return notFound('Content')
+      if (ctx.role === 'reviewer') return apiError(403, 'forbidden', 'Only owners and editors')
+      if (c.status !== 'draft') {
+        return apiError(409, 'invalid_transition', 'Only drafts can be revised with AI')
+      }
+      const body = (await request.json().catch(() => ({}))) as { note?: string }
+      const feedback = [c.review_comment, body.note].filter(Boolean).join('\nEditor note: ')
+      if (!feedback) return apiError(422, 'nothing_to_revise', 'Say what should change')
+      const runId = newId('run')
+      const versions = (db.versions[c.id] ??= [])
+      const payload = { ...c.current, body: `${c.current.body}\n\n(Revised: ${feedback})` }
+      versions.push({
+        id: newId('ver'),
+        version: versions.length + 1,
+        payload,
+        edited_by_user: false,
+        author: 'Content Creation Agent',
+        model: 'mock-llm',
+        prompt_version: 'content_create/v1',
+        guideline_version: null,
+        created_at: new Date().toISOString(),
+      })
+      c.current = payload
+      c.ai_revision = {
+        run_id: runId,
+        version: versions.length,
+        feedback,
+        at: new Date().toISOString(),
+      }
+      c.updated_at = new Date().toISOString()
+      revisions.set(runId, c.id)
+      return HttpResponse.json({ job_id: runId, run_id: runId }, { status: 202 })
+    }),
+  ),
+
   http.get(
     `${API}/content`,
     guarded(({ request, ctx }) => {
@@ -241,6 +283,30 @@ export const contentHandlers = [
   http.get(
     `${API}/workflows/runs/:id/events`,
     guarded<IdParams>(({ params }) => {
+      const revised = revisions.get(params.id)
+      if (revised) {
+        const runId = params.id
+        return sse(
+          (async function* () {
+            const ts = new Date().toISOString()
+            yield {
+              run_id: runId,
+              node: 'content_creation',
+              status: 'completed',
+              message: 'Rewrote 1 draft',
+              ts,
+            }
+            yield {
+              run_id: runId,
+              node: 'end',
+              status: 'done',
+              message: 'Revision saved',
+              ts,
+              content_id: revised,
+            }
+          })(),
+        )
+      }
       const job = jobs.get(params.id)
       if (!job) return notFound('Job')
       const { req, runId } = job

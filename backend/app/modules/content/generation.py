@@ -190,6 +190,18 @@ async def write_draft(
     raise GenerationFailed("Generation failed")
 
 
+def feedback_prompt(user: str, draft: DraftOutput, feedback: str) -> str:
+    """Rewrite a draft the way a human reviewer asked."""
+    return (
+        f"{user}\n\nA human reviewer read your draft and asked for these changes:\n"
+        f"<reviewer_feedback>\n{feedback.strip()}\n</reviewer_feedback>\n\n"
+        f"Current draft (JSON):\n{draft.model_dump_json()}\n\n"
+        "Rewrite the draft so it does what the reviewer asked. Keep everything they didn't "
+        "ask to change, stay on brand, and still follow every rule above. Facts still come "
+        "only from the retrieved passages."
+    )
+
+
 def revision_prompt(user: str, draft: DraftOutput, report: ValidationReport) -> str:
     problems = "\n".join(f"- {e.message}" for e in report.errors)
     return (

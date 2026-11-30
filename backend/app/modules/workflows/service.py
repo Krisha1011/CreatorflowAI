@@ -103,6 +103,58 @@ async def create_run(
     return run
 
 
+async def create_revision_run(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    asset: ContentAsset,
+    feedback: str,
+) -> WorkflowRun:
+    """An agent run that rewrites one sent-back draft from the reviewer's request."""
+    busy = await session.scalar(
+        select(WorkflowRun.id).where(
+            WorkflowRun.workspace_id == workspace_id,
+            WorkflowRun.intent == "revise",
+            WorkflowRun.status.in_(["queued", "running"]),
+            WorkflowRun.request["content_id"].astext == str(asset.id),
+        )
+    )
+    if busy:
+        raise AppError(409, "revision_running", "The AI is already revising this post")
+    run = WorkflowRun(
+        workspace_id=workspace_id,
+        brand_id=asset.brand_id,
+        created_by=user_id,
+        intent="revise",
+        title=f"Revision: {asset.title}"[:200],
+        status="queued",
+        approval_status="none",
+        request={"content_id": str(asset.id), "feedback": feedback},
+        result={"content_ids": [str(asset.id)]},
+        trace_id=request_id_ctx.get() or uuid.uuid4().hex,
+    )
+    session.add(run)
+    await session.flush()
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="start",
+        entity="workflow_run",
+        entity_id=run.id,
+        diff={"intent": "revise", "content_id": str(asset.id)},
+    )
+    await session.commit()
+    await session.refresh(run)
+    try:
+        await _enqueue(run, f"run:{run.id}")
+    except Exception as exc:
+        run.status, run.error = "failed", "Queue unavailable"
+        await session.commit()
+        raise AppError(503, "queue_unavailable", "Background queue is unavailable") from exc
+    return run
+
+
 async def get_run(session: AsyncSession, workspace_id: uuid.UUID, run_id: uuid.UUID) -> WorkflowRun:
     run = await session.scalar(
         select(WorkflowRun).where(

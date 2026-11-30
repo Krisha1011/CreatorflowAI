@@ -17,6 +17,7 @@ from app.modules.content.schemas import (
     GenerateIn,
     JobRef,
     ReviewIn,
+    ReviseIn,
 )
 from app.modules.workspaces.models import CAN_EDIT, CAN_EDIT_CONTENT
 
@@ -80,6 +81,18 @@ async def edit_content(
 ) -> ContentDetail:
     asset = await service.edit(session, ctx.workspace_id, ctx.user, content_id, data)
     return await _detail(session, asset)
+
+
+@router.post("/{content_id}/revise", response_model=JobRef, status_code=202)
+async def revise_with_ai(
+    content_id: uuid.UUID, session: SessionDep, ctx: Editor, data: ReviseIn | None = None
+) -> JobRef:
+    """Rewrite a sent-back draft from the reviewer's comment (an agent run). The result is
+    saved as a new version and stays a draft until the editor sends it for review."""
+    run = await service.request_revision(
+        session, ctx.workspace_id, ctx.user, content_id, data.note if data else None
+    )
+    return JobRef(job_id=run.id, run_id=run.id)
 
 
 @router.post("/{content_id}/{action}", response_model=ContentDetail)

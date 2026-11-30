@@ -17,6 +17,7 @@ import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { can } from '@/lib/permissions'
+import { ReviseWithAI } from './ReviseWithAI'
 import { SchedulePanel } from './SchedulePanel'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { copyText, postText } from '@/lib/postText'
@@ -304,7 +305,21 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
           )}
 
           {item.review_comment && item.status === 'draft' && (
-            <AIHighlight title="Reviewer asked for changes:">{item.review_comment}</AIHighlight>
+            <AIHighlight title="Reviewer asked for changes:">
+              {item.review_comment}
+              {item.ai_revision ? (
+                <span className="mt-2 block text-[11px] text-green-ink">
+                  ✓ The AI rewrote this from the request (version {item.ai_revision.version}). Check
+                  it below, edit if needed, then click Send for review.
+                </span>
+              ) : (
+                canSubmit && (
+                  <span className="mt-2 block">
+                    <ReviseWithAI item={item} withNote />
+                  </span>
+                )
+              )}
+            </AIHighlight>
           )}
 
           <section aria-label="Validation" className="mb-3">
