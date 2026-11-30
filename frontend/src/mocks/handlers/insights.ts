@@ -1,8 +1,19 @@
 /** Dashboard, analytics, agent runs. */
 import { http, HttpResponse } from 'msw'
-import type { ChannelPerformance, DashboardSummary, Kpi } from '@/lib/types'
-import { db, formatPerformance, insights, timeseries } from '../db'
-import { API, guarded, notFound } from '../utils'
+import type {
+  CampaignRunRequest,
+  ChannelPerformance,
+  DashboardSummary,
+  Kpi,
+  WorkflowRunDetail,
+} from '@/lib/types'
+import { db, formatPerformance, insights, run, timeseries } from '../db'
+import { API, apiError, guarded, newId, notFound } from '../utils'
+
+/** Drafts are live content rows (their status changes after approval). */
+function withLiveDrafts(r: WorkflowRunDetail): WorkflowRunDetail {
+  return { ...r, drafts: r.drafts.map((d) => db.content.find((c) => c.id === d.id) ?? d) }
+}
 
 const channels: ChannelPerformance[] = [
   { platform: 'instagram', engagement_rate: 7.8, posts: 31 },
@@ -91,17 +102,98 @@ export const insightHandlers = [
     `${API}/workflows/runs`,
     guarded(({ ctx }) =>
       HttpResponse.json({
-        items: db.runs.filter((r) => ctx.brandIds.has(r.brand_id)).map(({ steps: _s, ...r }) => r),
+        items: db.runs
+          .filter((r) => ctx.brandIds.has(r.brand_id))
+          .map(
+            ({
+              steps: _s,
+              drafts: _d,
+              strategy: _st,
+              schedule_proposal: _sp,
+              request: _r,
+              error: _e,
+              review_comment: _c,
+              llm_calls: _l,
+              ...r
+            }) => r,
+          ),
         next_cursor: null,
       }),
     ),
+  ),
+
+  http.post(
+    `${API}/workflows/runs`,
+    guarded(async ({ request, ctx }) => {
+      const body = (await request.json()) as CampaignRunRequest
+      if (ctx.role === 'reviewer') {
+        return apiError(403, 'forbidden', 'Only owners and editors can start agent runs')
+      }
+      if (!ctx.brandIds.has(body.brand_id)) return notFound('Brand')
+      if (!body.objective || body.objective.trim().length < 10) {
+        return apiError(422, 'validation_error', 'Objective must be at least 10 characters')
+      }
+      const r = run(
+        newId('run'),
+        'campaign',
+        'awaiting_approval',
+        `Campaign · ${body.posts} posts: ${body.objective.slice(0, 40)}`,
+        new Date().toISOString(),
+        0,
+        3600,
+      )
+      r.brand_id = body.brand_id
+      r.request = body as unknown as Record<string, unknown>
+      r.drafts = db.content.filter((c) => c.status === 'in_review').slice(0, body.posts)
+      db.runs.unshift(r)
+      return HttpResponse.json(withLiveDrafts(r), { status: 202 })
+    }),
+  ),
+
+  http.post(
+    `${API}/workflows/runs/:id/:action`,
+    guarded<{ id: string; action: string }>(async ({ request, params, ctx }) => {
+      const r = db.runs.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
+      if (!r) return notFound('Run')
+      if (ctx.role === 'editor') {
+        return apiError(403, 'forbidden', 'Only reviewers and owners can approve runs')
+      }
+      if (r.status !== 'awaiting_approval') {
+        return apiError(409, 'invalid_transition', `This run is ${r.status}`)
+      }
+      const body = (await request.json().catch(() => ({}))) as { comment?: string }
+      const approve = params.action === 'approve'
+      for (const d of r.drafts) {
+        const c = db.content.find((x) => x.id === d.id)
+        if (c && c.status === 'in_review') {
+          c.status = approve ? 'approved' : 'draft'
+          c.review_comment = approve ? null : (body.comment ?? null)
+        }
+      }
+      r.status = 'completed'
+      r.approval_status = approve ? 'approved' : 'changes_requested'
+      r.review_comment = body.comment ?? null
+      r.steps = r.steps.map((s) =>
+        s.node === 'human_approval' ? { ...s, status: 'completed' } : s,
+      )
+      if (approve) {
+        r.schedule_proposal = r.drafts.map((d, i) => ({
+          content_id: d.id,
+          title: d.title,
+          platform: d.platform,
+          format: d.format,
+          slot: new Date(Date.UTC(2026, 10, 26 + i, 13, 0)).toISOString(),
+        }))
+      }
+      return HttpResponse.json(withLiveDrafts(r), { status: 202 })
+    }),
   ),
 
   http.get(
     `${API}/workflows/runs/:id`,
     guarded<{ id: string }>(({ params, ctx }) => {
       const r = db.runs.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
-      return r ? HttpResponse.json(r) : notFound('Run')
+      return r ? HttpResponse.json(withLiveDrafts(r)) : notFound('Run')
     }),
   ),
 ]

@@ -18,6 +18,7 @@ from app.core.security import (
 from app.modules.auth.models import RefreshToken, User
 from app.modules.auth.schemas import LoginOut, SignupIn, UserRead
 from app.modules.brands import service as brand_service
+from app.modules.workspaces import invitations
 from app.modules.workspaces import service as ws_service
 
 
@@ -38,7 +39,8 @@ async def _issue(session: AsyncSession, user: User) -> LoginOut:
 
 
 async def signup(session: AsyncSession, data: SignupIn) -> LoginOut:
-    """Create user + workspace (owner) + a first brand with default guidelines."""
+    """Create a user, then either join the inviting workspace (invite_token) or create
+    their own workspace (owner) with a first brand and default guidelines."""
     email = data.email.lower()
     exists = await session.scalar(select(User.id).where(func.lower(User.email) == email))
     if exists:
@@ -52,10 +54,16 @@ async def signup(session: AsyncSession, data: SignupIn) -> LoginOut:
     except IntegrityError:  # concurrent signup with the same email
         await session.rollback()
         raise AppError(409, "email_taken", "An account with this email already exists") from None
-    ws = await ws_service.create_workspace(session, owner=user, name=data.workspace_name.strip())
-    await brand_service.create_brand_with_defaults(
-        session, workspace_id=ws.id, actor_id=user.id, name=data.workspace_name.strip()
-    )
+    if data.invite_token:
+        # Validates expiry and that the invite was sent to this email; raises otherwise
+        # (the whole signup rolls back, so no orphan account is left behind).
+        ws = await invitations.join(session, user, data.invite_token)
+    else:
+        name = (data.workspace_name or "").strip()
+        ws = await ws_service.create_workspace(session, owner=user, name=name)
+        await brand_service.create_brand_with_defaults(
+            session, workspace_id=ws.id, actor_id=user.id, name=name
+        )
     audit(
         session,
         actor_id=user.id,

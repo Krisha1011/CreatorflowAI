@@ -21,7 +21,7 @@ interface Tracked {
 const IDLE: JobStream = { events: [], done: null, error: null, running: false }
 
 /**
- * Subscribe to /jobs/{id}/events (Server-Sent Events) for live agent progress.
+ * Subscribe to /workflows/runs/{id}/events (Server-Sent Events) for live agent progress.
  * Pass null to stay idle. The stream is aborted on unmount or when jobId changes.
  */
 export function useJobEvents(jobId: string | null): JobStream {
@@ -39,7 +39,7 @@ export function useJobEvents(jobId: string | null): JobStream {
         ),
       )
     streamEvents(
-      `/jobs/${jobId}/events`,
+      `/workflows/runs/${jobId}/events`,
       (e) =>
         update((t) => ({
           ...t,

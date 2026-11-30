@@ -11,8 +11,10 @@ import {
 } from '@/components/ui'
 import { useActiveWorkspace } from '@/app/auth'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { can } from '@/lib/permissions'
 import { useRuns } from '@/lib/queries'
 import { RunStatusTag } from './RunStatusTag'
+import { StartCampaign } from './StartCampaign'
 import { INTENT_LABEL, formatCost, formatDuration } from './runStatus'
 
 const AGENTS = [
@@ -79,7 +81,7 @@ function RunHistory() {
       {data && !data.length && (
         <EmptyState
           title="No runs yet"
-          description="Generate content in the AI Content Studio to see agent runs here."
+          description="Start a campaign run above, or generate a post in the AI Content Studio."
           action={
             <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
               Open studio →
@@ -136,6 +138,7 @@ function RunHistory() {
 }
 
 export function AgentsPage() {
+  const ws = useActiveWorkspace()
   return (
     <>
       <PageHeader
@@ -162,6 +165,7 @@ export function AgentsPage() {
         Brand context → strategy → content draft → policy and quality checks → human approval →
         scheduling → performance analysis.
       </AIHighlight>
+      {can(ws?.role, 'content.create') && <StartCampaign />}
       <RunHistory />
     </>
   )

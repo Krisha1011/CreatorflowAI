@@ -54,6 +54,27 @@ class Settings(BaseSettings):
     llm_price_in_per_m: float = 0.30
     llm_price_out_per_m: float = 2.50
 
+    # --- agent workflow (Phase 5) ---
+    # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.
+    checkpointer: Literal["postgres", "memory"] = "postgres"
+
+    # --- email (team invitations) ---
+    # auto = real SMTP (e.g. Gmail) when SMTP_PASSWORD is set, else the local Mailpit
+    # catcher (nothing leaves the machine). memory = tests.
+    email_provider: Literal["auto", "smtp", "mailpit", "memory"] = "auto"
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    mailpit_host: str = "localhost"
+    mailpit_port: int = 1025
+    email_from: str = "CreatorFlow AI <no-reply@creatorflow.local>"
+    email_timeout_s: int = 15
+    # Where invite links point (the frontend).
+    app_base_url: str = "http://localhost:5173"
+    invite_ttl_days: int = 7
+
 
 @lru_cache
 def get_settings() -> Settings:

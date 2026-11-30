@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import type { LoginResponse, Me, WorkspaceSummary } from '@/lib/types'
 import { db } from '../db'
+import { joinWithInvite } from './team'
 import { API, accessTokenFor, apiError, guarded, mockConfig, newId, sleep } from '../utils'
 
 const revoked = new Set<string>()
@@ -34,7 +35,8 @@ export const authHandlers = [
       name: string
       email: string
       password: string
-      workspace_name: string
+      workspace_name?: string
+      invite_token?: string
     }
     if (db.users.some((u) => u.email.toLowerCase() === body.email.toLowerCase())) {
       return apiError(409, 'email_taken', 'An account with this email already exists', {
@@ -49,18 +51,27 @@ export const authHandlers = [
       avatar_url: null,
       password: body.password,
     })
+    if (body.invite_token) {
+      const joined = joinWithInvite(body.invite_token, id, body.email)
+      if (joined instanceof Response) {
+        db.users = db.users.filter((u) => u.id !== id)
+        return joined
+      }
+      return HttpResponse.json(issue(id), { status: 201 })
+    }
+    const workspaceName = body.workspace_name ?? 'My workspace'
     const wsId = newId('ws')
     db.workspaces.push({
       id: wsId,
-      name: body.workspace_name,
-      slug: body.workspace_name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      name: workspaceName,
+      slug: workspaceName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       timezone: 'Asia/Kolkata',
       members: [{ user_id: id, role: 'owner', joined_at: new Date().toISOString() }],
     })
     db.brands.push({
       id: newId('b'),
       workspace_id: wsId,
-      name: body.workspace_name,
+      name: workspaceName,
       description: '',
       industry: null,
       website: null,

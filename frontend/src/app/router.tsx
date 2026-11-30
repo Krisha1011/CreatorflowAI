@@ -4,6 +4,7 @@ import { AgentsPage } from '@/features/agents/AgentsPage'
 import { RunDetailPage } from '@/features/agents/RunDetailPage'
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage'
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
+import { InvitePage } from '@/features/auth/InvitePage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ContentLibraryPage } from '@/features/library/ContentLibraryPage'
 import { SignupPage } from '@/features/auth/SignupPage'
@@ -16,6 +17,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage'
 import { StudioPage } from '@/features/studio/StudioPage'
 import { useActiveBrand } from '@/lib/queries'
 import { AppLayout, PublicOnly } from './layout/AppLayout'
+import { RoleGate } from './layout/RoleGate'
 import type { RouteHandle } from './layout/TopBar'
 
 /** /brands → the active brand's studio. */
@@ -70,6 +72,8 @@ export const routes = [
       </PublicOnly>
     ),
   },
+  // Works signed in or out: shows the invite, then sign up / log in / accept.
+  { path: '/invite/:token', element: <InvitePage /> },
   {
     path: '/',
     element: <AppLayout />,
@@ -77,15 +81,44 @@ export const routes = [
       { index: true, element: <OverviewPage />, handle: h('Overview') },
       { path: 'brands', element: <BrandsIndex />, handle: h('Brand Studio') },
       { path: 'brands/:id', element: <BrandStudioPage />, handle: h('Brand Studio') },
-      { path: 'studio', element: <StudioPage />, handle: h('AI Content Studio') },
+      {
+        path: 'studio',
+        element: (
+          <RoleGate area="studio">
+            <StudioPage />
+          </RoleGate>
+        ),
+        handle: h('AI Content Studio'),
+      },
       { path: 'content', element: <ContentLibraryPage />, handle: h('Content Library') },
       { path: 'calendar', element: <CalendarPage />, handle: h('Content Calendar') },
       { path: 'campaigns', element: <CampaignsPage />, handle: h('Campaign Manager') },
       { path: 'campaigns/:id', element: <CampaignDetailPage />, handle: h('Campaign') },
-      { path: 'approvals', element: <ApprovalsPage />, handle: h('Approvals') },
+      {
+        path: 'approvals',
+        element: (
+          <RoleGate area="approvals">
+            <ApprovalsPage />
+          </RoleGate>
+        ),
+        handle: h('Approvals'),
+      },
       { path: 'analytics', element: <AnalyticsPage />, handle: h('AI Analytics') },
-      { path: 'agents', element: <AgentsPage />, handle: h('AI Agents') },
-      { path: 'agents/runs/:id', element: <RunDetailPage />, handle: h('Agent run') },
+      {
+        path: 'agents',
+        element: (
+          <RoleGate area="agents">
+            <AgentsPage />
+          </RoleGate>
+        ),
+        handle: h('AI Agents'),
+      },
+      {
+        // Reviewers open runs from Approvals to approve them, so no role gate here.
+        path: 'agents/runs/:id',
+        element: <RunDetailPage />,
+        handle: h('Agent run'),
+      },
       { path: 'settings', element: <SettingsPage />, handle: h('Settings') },
       { path: '*', element: <NotFound />, handle: h('Not found') },
     ],

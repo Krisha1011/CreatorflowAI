@@ -5,6 +5,7 @@ import { useActiveWorkspace } from '@/app/auth'
 import { useWorkspaceStore } from '@/app/workspace'
 import { EmptyState, ErrorState, PageHeader, SkeletonCard, Tag } from '@/components/ui'
 import { ApiError } from '@/lib/api'
+import { can } from '@/lib/permissions'
 import { useBrand, useGuidelines } from '@/lib/queries'
 import { BrandProfileForm } from './BrandProfileForm'
 import { KnowledgePanel } from './KnowledgePanel'
@@ -18,7 +19,8 @@ export function BrandStudioPage() {
   const setBrand = useWorkspaceStore((s) => s.setBrand)
   const brand = useBrand(id)
   const guidelines = useGuidelines(brand.data ? id : undefined)
-  const readOnly = ws?.role === 'viewer'
+  // Reviewers read the brand rules to judge drafts, but don't change them.
+  const readOnly = !can(ws?.role, 'brand.edit')
 
   useEffect(() => {
     if (brand.data) setBrand(brand.data.id)

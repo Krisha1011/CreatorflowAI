@@ -25,6 +25,8 @@ class ContentAsset(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     )
     # Campaigns arrive in Phase 6; the column exists now so drafts can be linked later.
     campaign_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    # The agent run that wrote it (Phase 5).
+    run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(200))
     format: Mapped[str] = mapped_column(String(32))
     platform: Mapped[str] = mapped_column(String(32))
@@ -77,6 +79,8 @@ class LLMCall(UUIDPk, Timestamps, Base):
         Uuid, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=True
     )
     job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True, index=True)
+    node: Mapped[str | None] = mapped_column(String(48), nullable=True)
     purpose: Mapped[str] = mapped_column(String(64))  # e.g. content_create, content_revise
     model: Mapped[str] = mapped_column(String(100))
     prompt_version: Mapped[str] = mapped_column(String(100))

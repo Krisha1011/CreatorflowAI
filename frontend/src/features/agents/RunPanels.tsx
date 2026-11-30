@@ -1,0 +1,203 @@
+import { useState } from 'react'
+import { useActiveWorkspace } from '@/app/auth'
+import {
+  AIHighlight,
+  Button,
+  Card,
+  CardTitle,
+  ConfirmDialog,
+  Field,
+  Note,
+  StatusBadge,
+  Tag,
+  Textarea,
+  toast,
+} from '@/components/ui'
+import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { ApiError } from '@/lib/api'
+import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { can } from '@/lib/permissions'
+import { useRunDecision } from '@/lib/queries'
+import type { WorkflowRunDetail } from '@/lib/types'
+
+/** Paused campaign: approve every draft (resumes to scheduling) or send them back. */
+export function ApprovalPanel({ run }: { run: WorkflowRunDetail }) {
+  const ws = useActiveWorkspace()
+  const decide = useRunDecision()
+  const [changesOpen, setChangesOpen] = useState(false)
+  const [comment, setComment] = useState('')
+  const canReview = can(ws?.role, 'content.review')
+  if (run.status !== 'awaiting_approval') return null
+
+  async function send(action: 'approve' | 'request-changes', note?: string) {
+    try {
+      await decide.mutateAsync({ id: run.id, action, comment: note })
+      toast.success(
+        action === 'approve'
+          ? 'Approved: the agents are proposing a schedule'
+          : 'Sent back to the authors',
+      )
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not send your decision')
+    }
+  }
+
+  const clean = run.drafts.filter((d) => d.status === 'in_review').length
+  return (
+    <section
+      aria-label="Approval"
+      className="mt-4 rounded-lg border border-orange-ink/30 bg-orange-soft p-4"
+    >
+      <h2 className="m-0 text-[14px] font-bold text-orange-ink">Waiting for your approval</h2>
+      <p className="mt-1 mb-3 text-[12px]">
+        The agents drafted {run.drafts.length} post{run.drafts.length === 1 ? '' : 's'}
+        {clean < run.drafts.length
+          ? ` (${run.drafts.length - clean} still have validation errors and stay as drafts)`
+          : ''}
+        . Read them below, then approve to continue to scheduling.
+      </p>
+      {canReview ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() => void send('approve')}
+            loading={decide.isPending && decide.variables?.action === 'approve'}
+          >
+            Approve all &amp; continue
+          </Button>
+          <Button variant="ghost" onClick={() => setChangesOpen(true)}>
+            Request changes
+          </Button>
+        </div>
+      ) : (
+        <p className="m-0 text-[11px] text-muted">
+          Only reviewers and owners can approve. A reviewer will see this in Approvals.
+        </p>
+      )}
+      <ConfirmDialog
+        open={changesOpen}
+        onOpenChange={setChangesOpen}
+        title="Request changes"
+        description="Every draft goes back to its author with your comment, and this run ends."
+        confirmLabel="Send back"
+        onConfirm={async () => {
+          await send('request-changes', comment.trim() || undefined)
+          setComment('')
+        }}
+      >
+        <Field label="What should change?">
+          <Textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
+        </Field>
+      </ConfirmDialog>
+    </section>
+  )
+}
+
+export function StrategyCard({ run }: { run: WorkflowRunDetail }) {
+  if (!run.strategy) return null
+  const { theme, pillars = [], posts = [] } = run.strategy
+  return (
+    <AIHighlight title="Content strategy:" className="mt-4">
+      <b>{theme || 'Campaign plan'}</b>
+      {pillars.length > 0 && (
+        <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+          {pillars.map((p) => (
+            <Tag key={p}>{p}</Tag>
+          ))}
+        </span>
+      )}
+      {posts.length > 0 && (
+        <span className="mt-1 block text-[11px]">
+          Angles: {posts.map((p) => String(p.angle || '—')).join(' · ')}
+        </span>
+      )}
+    </AIHighlight>
+  )
+}
+
+export function DraftsCard({ run }: { run: WorkflowRunDetail }) {
+  const ws = useActiveWorkspace()
+  const [openId, setOpenId] = useState<string | null>(null)
+  if (!run.drafts.length) return null
+  return (
+    <Card className="mt-4">
+      <CardTitle
+        title="Drafts from this run"
+        action={<span className="text-[10px] text-muted">{run.drafts.length} posts</span>}
+      />
+      <ul aria-label="Run drafts" className="m-0 list-none p-0">
+        {run.drafts.map((d) => {
+          const errors = d.validation.errors.length
+          return (
+            <li
+              key={d.id}
+              className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0"
+            >
+              <span
+                aria-hidden
+                className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[#f1efff] text-base"
+              >
+                {FORMAT_ICON[d.format]}
+              </span>
+              <div className="min-w-0 flex-1">
+                <b className="block truncate text-[12px]">{d.title}</b>
+                <span className="block text-[10px] text-muted">
+                  {FORMAT_LABEL[d.format]} · {PLATFORM_LABEL[d.platform]} · updated{' '}
+                  {formatDateTime(d.updated_at, ws?.timezone)}
+                </span>
+              </div>
+              <StatusBadge status={d.status} />
+              {errors > 0 && (
+                <Tag tone="red">
+                  {errors} error{errors > 1 ? 's' : ''}
+                </Tag>
+              )}
+              <Button size="sm" variant="ghost" onClick={() => setOpenId(d.id)}>
+                Open
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+      <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />
+    </Card>
+  )
+}
+
+export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
+  const ws = useActiveWorkspace()
+  if (!run.schedule_proposal.length) {
+    if (run.approval_status === 'changes_requested') {
+      return (
+        <Note className="mt-4">
+          Changes were requested{run.review_comment ? `: “${run.review_comment}”` : ''}. The drafts
+          are back with their authors in the Content Library.
+        </Note>
+      )
+    }
+    return null
+  }
+  return (
+    <Card className="mt-4">
+      <CardTitle
+        title="Proposed schedule"
+        action={<Tag tone="gray">Scheduling arrives in Phase 6</Tag>}
+      />
+      <ol aria-label="Proposed schedule" className="m-0 grid list-none gap-2 p-0">
+        {run.schedule_proposal.map((p) => (
+          <li
+            key={p.content_id}
+            className="flex flex-wrap items-center gap-3 rounded-md bg-bg px-3 py-2 text-[12px]"
+          >
+            <b className="w-[170px] shrink-0">{formatDateTime(p.slot, ws?.timezone)}</b>
+            <span className="min-w-0 flex-1 truncate">{p.title}</span>
+            <Tag>{PLATFORM_LABEL[p.platform as keyof typeof PLATFORM_LABEL] ?? p.platform}</Tag>
+          </li>
+        ))}
+      </ol>
+      <Note>
+        One post a day from tomorrow, at each platform&apos;s usual best time in your workspace time
+        zone.
+      </Note>
+    </Card>
+  )
+}

@@ -24,6 +24,9 @@ dependencies = [
     "langchain-core>=0.3",
     "langchain-text-splitters>=0.3",
     "pymupdf>=1.24",
+    "langgraph>=0.6",
+    "langgraph-checkpoint-postgres>=2.0",
+    "psycopg[binary]>=3.2",
 ]
 
 [dependency-groups]

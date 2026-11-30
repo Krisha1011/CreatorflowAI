@@ -24,6 +24,7 @@ os.environ.update(
     RATE_LIMIT_BACKEND="memory",
     EMBEDDING_PROVIDER="fake",
     LLM_PROVIDER="fake",
+    CHECKPOINTER="memory",
     GEMINI_API_KEY="",
     JWT_SECRET="test-secret-at-least-32-bytes-long-xx",
 )
@@ -96,8 +97,12 @@ class FakePool:
 @pytest.fixture(autouse=True)
 def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     """No network in tests: memory object store, offline embedder, fake queue."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from app.ai.agents.graph import set_checkpointer
     from app.ai.llm.provider import FakeLLM, set_llm
     from app.ai.rag.embeddings import HashEmbedder, set_embedder
+    from app.core.email import MemoryMailer, set_mailer
     from app.core.events import MemoryEventBus, set_bus
     from app.core.storage import MemoryStore, set_store
     from app.modules.jobs import service as jobs_service
@@ -112,7 +117,11 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     set_embedder(HashEmbedder(768))
     set_llm(FakeLLM())
     set_bus(MemoryEventBus())
+    set_mailer(MemoryMailer())
+    set_checkpointer(InMemorySaver())
     yield pool
+    set_checkpointer(None)
+    set_mailer(None)
     set_store(None)
     set_embedder(None)
     set_llm(None)

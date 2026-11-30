@@ -21,9 +21,11 @@ import {
   formatDateTime,
   formatPct,
 } from '@/lib/format'
+import { can } from '@/lib/permissions'
 import { useActiveBrand, useDashboard } from '@/lib/queries'
+import { NeedsAttention } from './NeedsAttention'
 
-function Hero() {
+function Hero({ canCreate }: { canCreate: boolean }) {
   return (
     <div className="relative flex items-center justify-between gap-5 overflow-hidden rounded-xl bg-linear-[112deg] from-[#29213f] via-[#6349bb] via-58% to-[#d66c9a] p-5 text-white sm:px-[29px] sm:py-[27px]">
       <span
@@ -42,10 +44,10 @@ function Hero() {
           all in one creative workspace.
         </p>
         <Link
-          to="/studio"
+          to={canCreate ? '/studio' : '/approvals'}
           className="inline-flex items-center rounded-sm bg-white px-[15px] py-2.5 text-[12px] font-bold text-[#5a3da9] no-underline"
         >
-          Create content ✦
+          {canCreate ? 'Create content ✦' : 'Review drafts ✓'}
         </Link>
       </div>
       <div aria-hidden className="relative z-[1] mx-6 hidden text-[78px] min-[650px]:block">
@@ -71,6 +73,13 @@ const MODULES = [
     to: '/studio',
   },
   {
+    eyebrow: '02 · Review',
+    title: 'Approvals',
+    text: 'Check drafts against the brand rules, polish them, and approve.',
+    cta: 'Open approvals →',
+    to: '/approvals',
+  },
+  {
     eyebrow: '03 · Growth',
     title: 'AI Analytics',
     text: 'Turn content performance into practical next steps.',
@@ -83,10 +92,16 @@ export function OverviewPage() {
   const { data, isPending, error, refetch } = useDashboard()
   const { brand } = useActiveBrand()
   const ws = useActiveWorkspace()
+  const canCreate = can(ws?.role, 'content.create')
+  // Creators see the studio card; reviewers see the approvals card in its place.
+  const modules = MODULES.filter((m) =>
+    m.to === '/studio' ? canCreate : m.to === '/approvals' ? !canCreate : true,
+  )
 
   return (
     <>
-      <Hero />
+      <Hero canCreate={canCreate} />
+      <NeedsAttention />
 
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} className="my-[18px]" />
@@ -166,9 +181,11 @@ export function OverviewPage() {
                     title="Nothing scheduled yet"
                     description="Approved posts you schedule show up here."
                     action={
-                      <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
-                        Create content →
-                      </Link>
+                      canCreate ? (
+                        <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
+                          Create content →
+                        </Link>
+                      ) : undefined
                     }
                   />
                 )}
@@ -203,7 +220,7 @@ export function OverviewPage() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 min-[650px]:grid-cols-3">
-        {MODULES.map((m) => (
+        {modules.map((m) => (
           <Card key={m.title}>
             <Eyebrow>{m.eyebrow}</Eyebrow>
             <h3 className="my-2 text-[15px] font-bold">{m.title}</h3>

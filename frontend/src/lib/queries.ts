@@ -21,11 +21,16 @@ import type {
   FormatPerformance,
   GenerateRequest,
   Insight,
+  Invitation,
+  InvitationIssued,
+  InvitationPreview,
+  InviteRole,
   JobRef,
   KnowledgeAnswer,
   KnowledgeDocument,
   Kpi,
   Member,
+  Role,
   Notification,
   Page,
   RetrievedChunk,
@@ -34,6 +39,8 @@ import type {
   User,
   WorkflowRun,
   WorkflowRunDetail,
+  RunStatus,
+  CampaignRunRequest,
 } from './types'
 
 function useWs() {
@@ -59,6 +66,7 @@ export const keys = {
   run: (ws: string | null, id: string) => ['ws', ws, 'runs', id] as const,
   notifications: (ws: string | null) => ['ws', ws, 'notifications'] as const,
   members: (ws: string | null) => ['ws', ws, 'members'] as const,
+  invitations: (ws: string | null) => ['ws', ws, 'invitations'] as const,
   integrations: (ws: string | null) => ['ws', ws, 'integrations'] as const,
   usage: (ws: string | null) => ['ws', ws, 'usage'] as const,
 }
@@ -400,12 +408,20 @@ export function useTopContent() {
 }
 
 // ---------------- agents ----------------
-export function useRuns() {
+const ACTIVE_RUN: RunStatus[] = ['queued', 'running']
+
+export function useRuns(filter: { status?: RunStatus[] } = {}) {
   const ws = useWs()
   return useQuery({
-    queryKey: keys.runs(ws),
-    queryFn: () => api.get<Page<WorkflowRun>>('/workflows/runs').then((p) => p.items),
+    queryKey: [...keys.runs(ws), filter.status?.join(',') ?? 'all'],
+    queryFn: () =>
+      api
+        .get<Page<WorkflowRun>>(`/workflows/runs${qs({ status: filter.status?.join(',') })}`)
+        .then((p) => p.items),
     enabled: !!ws,
+    // Keep the history fresh while something is still running.
+    refetchInterval: (q) =>
+      q.state.data?.some((r) => ACTIVE_RUN.includes(r.status)) ? 3000 : false,
   })
 }
 
@@ -415,6 +431,45 @@ export function useRun(id: string | undefined) {
     queryKey: keys.run(ws, id ?? ''),
     queryFn: () => api.get<WorkflowRunDetail>(`/workflows/runs/${id}`),
     enabled: !!ws && !!id,
+    // Poll while the agents work; stop once it finishes or pauses for approval.
+    refetchInterval: (q) =>
+      q.state.data && ACTIVE_RUN.includes(q.state.data.status) ? 1500 : false,
+  })
+}
+
+function useInvalidateRuns() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.runs(ws) }),
+      qc.invalidateQueries({ queryKey: ['ws', ws, 'content'] }),
+    ])
+}
+
+export function useStartCampaign() {
+  const invalidate = useInvalidateRuns()
+  return useMutation({
+    mutationFn: (body: CampaignRunRequest) =>
+      api.post<WorkflowRunDetail>('/workflows/runs', { ...body, intent: 'campaign' }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRunDecision() {
+  const invalidate = useInvalidateRuns()
+  return useMutation({
+    mutationFn: ({
+      id,
+      action,
+      comment,
+    }: {
+      id: string
+      action: 'approve' | 'request-changes'
+      comment?: string
+    }) =>
+      api.post<WorkflowRunDetail>(`/workflows/runs/${id}/${action}`, comment ? { comment } : {}),
+    onSuccess: invalidate,
   })
 }
 
@@ -444,6 +499,77 @@ export function useMembers() {
     queryKey: keys.members(ws),
     queryFn: () => api.get<{ items: Member[] }>('/workspace/members').then((r) => r.items),
     enabled: !!ws,
+  })
+}
+
+// ---------------- team: invitations & members ----------------
+export function useInvitations(enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.invitations(ws),
+    queryFn: () => api.get<{ items: Invitation[] }>('/workspace/invitations').then((r) => r.items),
+    enabled: !!ws && enabled,
+  })
+}
+
+function useInvalidateTeam() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: keys.invitations(ws) }),
+      qc.invalidateQueries({ queryKey: keys.members(ws) }),
+    ])
+}
+
+export function useInvite() {
+  const invalidate = useInvalidateTeam()
+  return useMutation({
+    mutationFn: (body: { email: string; role: InviteRole }) =>
+      api.post<InvitationIssued>('/workspace/invitations', body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useResendInvite() {
+  const invalidate = useInvalidateTeam()
+  return useMutation({
+    mutationFn: (id: string) => api.post<InvitationIssued>(`/workspace/invitations/${id}/resend`),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRevokeInvite() {
+  const invalidate = useInvalidateTeam()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/workspace/invitations/${id}`),
+    onSuccess: invalidate,
+  })
+}
+
+export function useChangeRole() {
+  const invalidate = useInvalidateTeam()
+  return useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: Role }) =>
+      api.patch<Member>(`/workspace/members/${userId}`, { role }),
+    onSuccess: invalidate,
+  })
+}
+
+export function useRemoveMember() {
+  const invalidate = useInvalidateTeam()
+  return useMutation({
+    mutationFn: (userId: string) => api.delete(`/workspace/members/${userId}`),
+    onSuccess: invalidate,
+  })
+}
+
+/** Public: what an invite link is for (works signed in or out). */
+export function useInvitePreview(token: string) {
+  return useQuery({
+    queryKey: ['invite', token],
+    queryFn: () => api.get<InvitationPreview>(`/invitations/${token}`),
+    retry: false,
   })
 }
 

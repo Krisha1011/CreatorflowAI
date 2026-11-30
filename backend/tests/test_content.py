@@ -7,11 +7,11 @@ from typing import Any
 from httpx import AsyncClient
 from sqlalchemy import select
 
+from app.ai.agents.runner import run_workflow
 from app.ai.llm import provider
 from app.ai.llm.provider import LLMError, LLMResult
 from app.core.db import get_sessionmaker
 from app.core.events import get_bus
-from app.modules.content.generation import run_generation
 from app.modules.content.models import LLMCall
 from app.modules.workspaces.models import Role
 from tests.conftest import Account, FakePool
@@ -38,14 +38,14 @@ class SeqLLM:
 
     model_name = "seq-llm"
 
-    def __init__(self, *replies: dict[str, Any] | Exception) -> None:
+    def __init__(self, *replies: dict[str, Any] | BaseException) -> None:
         self.replies = list(replies)
         self.calls: list[dict[str, Any]] = []
 
     async def generate_json(self, **kw: Any) -> LLMResult:
         self.calls.append(kw)
         r = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
-        if isinstance(r, Exception):
+        if isinstance(r, BaseException):
             raise r
         return LLMResult(
             data=r, model=self.model_name, tokens_in=1000, tokens_out=200, latency_ms=5
@@ -70,13 +70,13 @@ async def start(client: AsyncClient, acct: Account, **over: Any) -> Any:
 
 
 async def generate(client: AsyncClient, acct: Account, llm: SeqLLM, **over: Any) -> dict[str, Any]:
-    """Queue + run the worker step in-process; return the saved content detail."""
+    """Queue + run the agent workflow in-process; return the saved content detail."""
     provider.set_llm(llm)
     ref = (await start(client, acct, **over)).json()
-    async with get_sessionmaker()() as s:
-        asset = await run_generation(s, uuid.UUID(ref["job_id"]))
-    assert asset is not None
-    res = await client.get(f"{API}/content/{asset.id}", headers=acct.headers)
+    assert await run_workflow(uuid.UUID(ref["run_id"])) == "completed"
+    run = (await client.get(f"{API}/workflows/runs/{ref['run_id']}", headers=acct.headers)).json()
+    [draft] = run["drafts"]
+    res = await client.get(f"{API}/content/{draft['id']}", headers=acct.headers)
     return {"job_id": ref["job_id"], **res.json()}
 
 
@@ -89,7 +89,9 @@ async def test_generate_queues_a_job_with_the_brief(
     ref = res.json()
     assert ref["job_id"] == ref["run_id"]
     [(fn, args, _kw)] = fakes.calls
-    assert fn == "generate_content_job" and args == (ref["job_id"],)
+    assert fn == "run_workflow_job" and args == (ref["run_id"],)
+    run = (await client.get(f"{API}/workflows/runs/{ref['run_id']}", headers=alice.headers)).json()
+    assert run["intent"] == "single_post" and run["status"] == "queued"
 
 
 async def test_generation_saves_a_draft_with_sources_and_logs_the_call(
@@ -144,7 +146,9 @@ async def test_banned_claim_triggers_one_revision(client: AsyncClient, alice: Ac
 async def test_unfixed_banned_claim_is_saved_but_blocked_from_review(
     client: AsyncClient, alice: Account
 ) -> None:
-    item = await generate(client, alice, SeqLLM(BAD))  # revision also bad
+    llm = SeqLLM(BAD)
+    item = await generate(client, alice, llm)  # both revisions also bad
+    assert len(llm.calls) == 3  # first draft + at most 2 revisions
     assert [e["code"] for e in item["validation"]["errors"]] == ["banned_claim"]
     res = await client.post(f"{API}/content/{item['id']}/submit", headers=alice.headers)
     assert res.status_code == 409 and res.json()["error"]["code"] == "validation_failed"
@@ -167,10 +171,11 @@ async def test_llm_failure_fails_the_job_with_a_message(
 ) -> None:
     provider.set_llm(SeqLLM(LLMError("LLM API error 503: overloaded")))
     ref = (await start(client, alice)).json()
-    async with get_sessionmaker()() as s:
-        assert await run_generation(s, uuid.UUID(ref["job_id"])) is None
-    job = (await client.get(f"{API}/jobs/{ref['job_id']}", headers=alice.headers)).json()
-    assert job["status"] == "failed" and "overloaded" in job["error"]
+    assert await run_workflow(uuid.UUID(ref["run_id"])) == "failed"
+    run = (await client.get(f"{API}/workflows/runs/{ref['run_id']}", headers=alice.headers)).json()
+    assert run["status"] == "failed" and "overloaded" in run["error"]
+    failed = [s for s in run["steps"] if s["status"] == "failed"]
+    assert [s["node"] for s in failed] == ["content_creation"]
     events = await get_bus().read(ref["job_id"], "0", 0)
     assert events[-1][1]["status"] == "failed"
 
@@ -287,7 +292,7 @@ async def test_progress_stream_replays_every_step(client: AsyncClient, alice: Ac
     await ingest(doc["id"])
     item = await generate(client, alice, SeqLLM(BAD, GOOD))
     async with client.stream(
-        "GET", f"{API}/jobs/{item['job_id']}/events", headers=alice.headers
+        "GET", f"{API}/workflows/runs/{item['job_id']}/events", headers=alice.headers
     ) as res:
         assert res.status_code == 200
         assert res.headers["content-type"].startswith("text/event-stream")
@@ -305,5 +310,23 @@ async def test_progress_stream_is_workspace_scoped(
     client: AsyncClient, alice: Account, bob: Account
 ) -> None:
     ref = (await start(client, alice)).json()
-    res = await client.get(f"{API}/jobs/{ref['job_id']}/events", headers=bob.headers)
+    res = await client.get(f"{API}/workflows/runs/{ref['run_id']}/events", headers=bob.headers)
     assert res.status_code == 404
+
+
+async def test_reviewer_can_polish_a_draft_but_not_create_or_submit(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    item = await generate(client, alice, SeqLLM(GOOD))
+    url = f"{API}/content/{item['id']}"
+    await add_member(alice, bob, Role.reviewer)
+    reviewer = as_member(bob, alice)
+    assert (await client.post(f"{url}/submit", headers=reviewer)).status_code == 403
+    await client.post(f"{url}/submit", headers=alice.headers)
+    payload = {**item["current"], "hook": "A sharper hook."}
+    res = await client.patch(url, json={"payload": payload}, headers=reviewer)
+    assert res.status_code == 200
+    assert res.json()["status"] == "in_review"  # polishing during review keeps it in review
+    assert res.json()["versions"][0]["author"] == "Test User"
+    approved = await client.post(f"{url}/approve", headers=reviewer)
+    assert approved.json()["status"] == "approved"

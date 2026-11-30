@@ -4,14 +4,16 @@ import uuid
 from typing import Any, ClassVar
 
 from arq.connections import RedisSettings
+from sqlalchemy import select
 
 from app import models as _models  # noqa: F401 - register every model
+from app.ai.agents.runner import run_workflow
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.logging import configure_logging
-from app.modules.content.generation import run_generation
 from app.modules.jobs.models import Job
 from app.modules.knowledge import service as knowledge
+from app.modules.workflows.models import WorkflowRun
 
 
 async def _set(job_id: str, **fields: Any) -> None:
@@ -43,18 +45,48 @@ async def ingest_document_job(_ctx: dict[str, Any], job_id: str, document_id: st
     return status
 
 
-async def generate_content_job(_ctx: dict[str, Any], job_id: str) -> str:
-    """Brief -> brand context -> Gemini draft -> validation -> saved draft."""
-    async with get_sessionmaker()() as session:
-        asset = await run_generation(session, uuid.UUID(job_id))
-    return "done" if asset else "failed"
+async def run_workflow_job(
+    _ctx: dict[str, Any], run_id: str, resume: dict[str, Any] | None = None
+) -> str:
+    """Run the agent graph for one run (or resume it after an approval decision)."""
+    return await run_workflow(uuid.UUID(run_id), resume=resume)
 
 
-async def startup(_ctx: dict[str, Any]) -> None:
+async def startup(ctx: dict[str, Any]) -> None:
+    """Pick up runs that were mid-flight when the worker last stopped.
+
+    Their LangGraph checkpoint lets them continue from the last finished node. The
+    ARQ job id matches the original one, so a run ARQ is already retrying isn't
+    enqueued twice.
+    """
     configure_logging(get_settings().log_level)
+    async with get_sessionmaker()() as session:
+        stuck = (
+            await session.scalars(
+                select(WorkflowRun).where(WorkflowRun.status.in_(["queued", "running"]))
+            )
+        ).all()
+    redis = ctx.get("redis")
+    if redis is None:
+        return
+    for run in stuck:
+        if run.approval_status in ("approved", "changes_requested"):
+            # A reviewer already decided: replay that decision.
+            action = "approve" if run.approval_status == "approved" else "request-changes"
+            decision = {
+                "action": action,
+                "comment": run.review_comment,
+                "user_id": str(run.reviewed_by) if run.reviewed_by else None,
+            }
+            await redis.enqueue_job(
+                "run_workflow_job", str(run.id), _job_id=f"run:{run.id}:resume", resume=decision
+            )
+        else:
+            await redis.enqueue_job("run_workflow_job", str(run.id), _job_id=f"run:{run.id}")
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping_job, ingest_document_job, generate_content_job]
+    functions: ClassVar[list[Any]] = [ping_job, ingest_document_job, run_workflow_job]
     on_startup = startup
+    job_timeout = 600  # a campaign run drafts several posts, with retries
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

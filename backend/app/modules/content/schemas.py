@@ -131,7 +131,7 @@ class GenerateIn(BaseModel):
 
 class JobRef(BaseModel):
     job_id: uuid.UUID
-    run_id: uuid.UUID  # the workflow run (Phase 5); the job id until then
+    run_id: uuid.UUID  # the agent workflow run (same id as job_id)
 
 
 class ContentPatch(BaseModel):

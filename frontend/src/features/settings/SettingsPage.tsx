@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { useActiveWorkspace, useAuth } from '@/app/auth'
 import {
   Button,
   Card,
   CardTitle,
-  EmptyState,
+  ConfirmDialog,
   ErrorState,
   Field,
   Input,
@@ -16,25 +18,18 @@ import {
   SkeletonCard,
   Tag,
   toast,
-  type TagTone,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { PLATFORM_LABEL, formatDate, formatNumber, initials } from '@/lib/format'
+import { PLATFORM_LABEL, formatNumber } from '@/lib/format'
+import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_TONE, can } from '@/lib/permissions'
 import {
   useIntegrations,
-  useMembers,
+  useRemoveMember,
   useToggleIntegration,
   useUpdateProfile,
   useUsage,
 } from '@/lib/queries'
-import type { Role } from '@/lib/types'
-
-const ROLE_TONE: Record<Role, TagTone> = {
-  owner: 'violet',
-  editor: 'teal',
-  reviewer: 'orange',
-  viewer: 'gray',
-}
+import { TeamCard } from './TeamCard'
 
 const profileSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(80) })
 
@@ -69,54 +64,13 @@ function ProfileCard() {
         <Field label="Name" error={errors.name?.message}>
           <Input autoComplete="name" {...register('name')} />
         </Field>
-        <Field label="Email" hint="Email changes arrive with real accounts in Phase 2.">
+        <Field label="Email" hint="Your sign-in email can't be changed here.">
           <Input value={me?.user.email ?? ''} readOnly disabled />
         </Field>
         <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
           Save profile
         </Button>
       </form>
-    </Card>
-  )
-}
-
-function MembersCard() {
-  const { data, isPending, error, refetch } = useMembers()
-  return (
-    <Card>
-      <CardTitle
-        title="Workspace members"
-        action={data && <span className="text-[10px] text-muted">{data.length} people</span>}
-      />
-      {isPending && <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && !data.length && <EmptyState title="No members" />}
-      {data && data.length > 0 && (
-        <ul aria-label="Members" className="m-0 list-none p-0">
-          {data.map((m) => (
-            <li
-              key={m.user.id}
-              className="flex items-center gap-3 border-b border-line py-3 last:border-0"
-            >
-              <span
-                aria-hidden
-                className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#f7d9e8] text-[11px] font-extrabold text-[#8e3863]"
-              >
-                {initials(m.user.name)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <b className="block truncate text-[12px]">{m.user.name}</b>
-                <span className="block truncate text-[11px] text-muted">{m.user.email}</span>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <Tag tone={ROLE_TONE[m.role]}>{m.role}</Tag>
-                <span className="text-[10px] text-muted">Joined {formatDate(m.joined_at)}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Note>Inviting members and changing roles is planned (Stretch).</Note>
     </Card>
   )
 }
@@ -212,22 +166,72 @@ function UsageCard() {
   )
 }
 
+/** Non-owners: what their role allows, and a way to leave the workspace. */
+function YourRoleCard() {
+  const { me, reloadMe } = useAuth()
+  const ws = useActiveWorkspace()
+  const remove = useRemoveMember()
+  const navigate = useNavigate()
+  const [leaving, setLeaving] = useState(false)
+  if (!ws || !me) return null
+  return (
+    <Card>
+      <CardTitle
+        title="Your role"
+        action={<Tag tone={ROLE_TONE[ws.role]}>{ROLE_LABEL[ws.role]}</Tag>}
+      />
+      <p className="mt-0 text-[12px]">{ROLE_DESCRIPTION[ws.role]}</p>
+      <Note>Only the workspace owner can change roles or invite people.</Note>
+      <Button variant="ghost" className="mt-2" onClick={() => setLeaving(true)}>
+        Leave {ws.name}
+      </Button>
+      <ConfirmDialog
+        open={leaving}
+        onOpenChange={setLeaving}
+        title={`Leave ${ws.name}?`}
+        description="You lose access right away. The owner can invite you again."
+        confirmLabel="Leave workspace"
+        destructive
+        onConfirm={async () => {
+          try {
+            await remove.mutateAsync(me.user.id)
+            await reloadMe()
+            toast.success(`You left ${ws.name}`)
+            void navigate('/')
+          } catch (e) {
+            toast.error(e instanceof ApiError ? e.message : 'Could not leave the workspace')
+          }
+        }}
+      />
+    </Card>
+  )
+}
+
 export function SettingsPage() {
   const ws = useActiveWorkspace()
+  const isOwner = can(ws?.role, 'team.manage')
   return (
     <>
       <PageHeader
         eyebrow="Workspace"
         title="Settings"
         subtitle={
-          ws ? `${ws.name} · you are ${ws.role === 'owner' ? 'an' : 'a'} ${ws.role}` : undefined
+          ws
+            ? `${ws.name} · you are ${ws.role === 'owner' ? 'an' : 'a'} ${ROLE_LABEL[ws.role].toLowerCase()}`
+            : undefined
         }
       />
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
         <ProfileCard />
-        <MembersCard />
-        <IntegrationsCard />
-        <UsageCard />
+        {isOwner ? (
+          <>
+            <UsageCard />
+            <TeamCard />
+            <IntegrationsCard />
+          </>
+        ) : (
+          <YourRoleCard />
+        )}
       </div>
     </>
   )

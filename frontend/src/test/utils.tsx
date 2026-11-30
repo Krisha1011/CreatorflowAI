@@ -5,9 +5,12 @@ import { routes } from '@/app/router'
 import { useWorkspaceStore } from '@/app/workspace'
 import { db } from '@/mocks/db'
 
-/** Start the test signed in as the demo user (owner of Violet Atelier). */
-export function signInAsDemo(workspaceId = 'ws_violet') {
-  db.refreshTokens.set('test-refresh', 'u_demo')
+/**
+ * Start the test signed in (default: the demo user, owner of Violet Atelier).
+ * Violet Atelier also has u_ana (reviewer) and u_raj (editor).
+ */
+export function signInAsDemo(workspaceId = 'ws_violet', userId = 'u_demo') {
+  db.refreshTokens.set('test-refresh', userId)
   localStorage.setItem('cf-refresh', 'test-refresh')
   useWorkspaceStore.setState({ workspaceId, brandId: null })
 }

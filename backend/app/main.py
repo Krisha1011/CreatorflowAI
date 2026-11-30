@@ -12,6 +12,7 @@ from app.modules.brands.router import router as brands_router
 from app.modules.content.router import router as content_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.knowledge.router import router as knowledge_router
+from app.modules.workflows.router import router as workflows_router
 from app.modules.workspaces.router import router as workspaces_router
 
 API_PREFIX = "/api/v1"
@@ -40,6 +41,7 @@ def create_app() -> FastAPI:
         knowledge_router,
         content_router,
         jobs_router,
+        workflows_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

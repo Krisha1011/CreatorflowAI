@@ -1,10 +1,12 @@
 import { NavLink } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { cn } from '@/lib/cn'
+import { ROLE_LABEL, can, canSee, type Area } from '@/lib/permissions'
 import { initials } from '@/lib/format'
 import { useActiveBrand, useContentList } from '@/lib/queries'
 
 interface NavItem {
+  area: Area
   to: string
   label: string
   icon: string
@@ -50,21 +52,34 @@ export function Sidebar() {
   const { brand } = useActiveBrand()
   const ws = useActiveWorkspace()
   const review = useContentList({ status: ['in_review'] })
+  const role = ws?.role
+  const visible = (items: NavItem[]) => items.filter((i) => canSee(role, i.area))
 
-  const create: NavItem[] = [
-    { to: '/', label: 'Overview', icon: '▦', end: true },
-    { to: brand ? `/brands/${brand.id}` : '/brands', label: 'Brand Studio', icon: '◈' },
-    { to: '/studio', label: 'AI Content Studio', icon: '✧' },
-    { to: '/content', label: 'Content Library', icon: '▥' },
-    { to: '/calendar', label: 'Content Calendar', icon: '▤' },
-    { to: '/campaigns', label: 'Campaign Manager', icon: '◉' },
-    { to: '/approvals', label: 'Approvals', icon: '✓', badge: review.data?.length },
-    { to: '/analytics', label: 'AI Analytics', icon: '⌁' },
-  ]
-  const intelligence: NavItem[] = [
-    { to: '/agents', label: 'AI Agents', icon: '✳' },
-    { to: '/settings', label: 'Settings', icon: '⚙' },
-  ]
+  const create: NavItem[] = visible([
+    { area: 'overview', to: '/', label: 'Overview', icon: '▦', end: true },
+    {
+      area: 'brand',
+      to: brand ? `/brands/${brand.id}` : '/brands',
+      label: 'Brand Studio',
+      icon: '◈',
+    },
+    { area: 'studio', to: '/studio', label: 'AI Content Studio', icon: '✧' },
+    { area: 'library', to: '/content', label: 'Content Library', icon: '▥' },
+    { area: 'calendar', to: '/calendar', label: 'Content Calendar', icon: '▤' },
+    { area: 'campaigns', to: '/campaigns', label: 'Campaign Manager', icon: '◉' },
+    {
+      area: 'approvals',
+      to: '/approvals',
+      label: 'Approvals',
+      icon: '✓',
+      badge: can(role, 'content.review') ? review.data?.length : undefined,
+    },
+    { area: 'analytics', to: '/analytics', label: 'AI Analytics', icon: '⌁' },
+  ])
+  const intelligence: NavItem[] = visible([
+    { area: 'agents', to: '/agents', label: 'AI Agents', icon: '✳' },
+    { area: 'settings', to: '/settings', label: 'Settings', icon: '⚙' },
+  ])
 
   return (
     <aside className="fixed inset-y-0 left-0 z-20 flex w-[66px] flex-col overflow-y-auto bg-nav px-[7px] py-[17px] text-[#e9e5f7] min-[650px]:w-[215px] min-[650px]:px-[15px] min-[650px]:py-[22px] min-[950px]:w-[248px]">
@@ -105,6 +120,7 @@ export function Sidebar() {
           <b className="block truncate text-[11px] text-white">{ws?.name ?? '—'}</b>
           <small className="block truncate text-[10px] text-[#a9a2c0]">
             {brand ? `Brand: ${brand.name}` : 'No brand yet'}
+            {role ? ` · ${ROLE_LABEL[role]}` : ''}
           </small>
         </div>
       </div>

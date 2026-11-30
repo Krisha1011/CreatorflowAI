@@ -16,6 +16,7 @@ import {
 import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { can } from '@/lib/permissions'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { copyText, postText } from '@/lib/postText'
 import { useContent, useContentAction, useEditContent, type ContentAction } from '@/lib/queries'
@@ -145,10 +146,10 @@ const ACTION_LABEL: Record<ContentAction, string> = {
   retry: 'Retry publish',
 }
 
-function actionsFor(item: ContentDetail, canReview: boolean): ContentAction[] {
+function actionsFor(item: ContentDetail, canReview: boolean, canSubmit: boolean): ContentAction[] {
   switch (item.status) {
     case 'draft':
-      return ['submit']
+      return canSubmit ? ['submit'] : []
     case 'in_review':
       return canReview ? ['request-changes', 'approve'] : []
     case 'approved':
@@ -192,8 +193,9 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
   const [changesOpen, setChangesOpen] = useState(false)
   const [comment, setComment] = useState('')
 
-  const canReview = ws?.role === 'owner' || ws?.role === 'reviewer'
-  const readOnly = !item || item.status === 'published' || ws?.role === 'viewer'
+  const canReview = can(ws?.role, 'content.review')
+  const canSubmit = can(ws?.role, 'content.submit')
+  const readOnly = !item || item.status === 'published' || !can(ws?.role, 'content.edit')
   const dirty = !!item && !!draft && JSON.stringify(draft) !== JSON.stringify(item.current)
 
   async function run(action: ContentAction, c?: string) {
@@ -248,7 +250,7 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
                 Save edits
               </Button>
             )}
-            {actionsFor(item, canReview).map((a) =>
+            {actionsFor(item, canReview, canSubmit).map((a) =>
               a === 'request-changes' ? (
                 <Button key={a} variant="ghost" onClick={() => setChangesOpen(true)}>
                   {ACTION_LABEL[a]}
