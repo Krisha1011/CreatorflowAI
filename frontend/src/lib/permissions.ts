@@ -1,0 +1,76 @@
+import type { TagTone } from '@/components/ui'
+import type { Role } from './types'
+
+/**
+ * What each role can do. The backend enforces the same rules (403s); this only
+ * shapes the UI so people see the screens that match their job.
+ *
+ * - owner: everything, including the team and connected accounts.
+ * - editor: creates (brand, knowledge, AI drafts) and sends drafts for review.
+ * - reviewer: approves or sends back drafts, and may polish their wording.
+ */
+export type Permission =
+  | 'brand.edit'
+  | 'content.create'
+  | 'content.edit'
+  | 'content.submit'
+  | 'content.review'
+  | 'team.manage'
+  | 'integrations.manage'
+
+const RULES: Record<Permission, readonly Role[]> = {
+  'brand.edit': ['owner', 'editor'],
+  'content.create': ['owner', 'editor'],
+  'content.edit': ['owner', 'editor', 'reviewer'],
+  'content.submit': ['owner', 'editor'],
+  'content.review': ['owner', 'reviewer'],
+  'team.manage': ['owner'],
+  'integrations.manage': ['owner'],
+}
+
+export function can(role: Role | undefined | null, permission: Permission): boolean {
+  return !!role && RULES[permission].includes(role)
+}
+
+/** Sidebar sections (and their routes) each role sees. */
+export type Area =
+  | 'overview'
+  | 'brand'
+  | 'studio'
+  | 'library'
+  | 'calendar'
+  | 'campaigns'
+  | 'approvals'
+  | 'analytics'
+  | 'agents'
+  | 'settings'
+
+const HIDDEN: Record<Role, readonly Area[]> = {
+  owner: [],
+  // Editors follow their drafts' status in the Content Library instead.
+  editor: ['approvals'],
+  // Reviewers don't generate content or run agents.
+  reviewer: ['studio', 'agents'],
+}
+
+export function canSee(role: Role | undefined | null, area: Area): boolean {
+  return !!role && !HIDDEN[role].includes(area)
+}
+
+export const ROLE_LABEL: Record<Role, string> = {
+  owner: 'Owner',
+  editor: 'Editor',
+  reviewer: 'Reviewer',
+}
+
+export const ROLE_DESCRIPTION: Record<Role, string> = {
+  owner: 'Full access, including the team, billing and connected accounts.',
+  editor: 'Creates posts with AI, edits the brand and sends drafts for review.',
+  reviewer: 'Reviews drafts: can polish wording, approve, or request changes.',
+}
+
+export const ROLE_TONE: Record<Role, TagTone> = {
+  owner: 'violet',
+  editor: 'teal',
+  reviewer: 'orange',
+}

@@ -1,7 +1,7 @@
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.modules.workspaces.schemas import WorkspaceSummary
 
@@ -19,7 +19,16 @@ class SignupIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    workspace_name: str = Field(min_length=1, max_length=120)
+    # Required for a normal signup (creates your own workspace). With an invite
+    # token you join the inviting workspace instead and no workspace is created.
+    workspace_name: str | None = Field(default=None, min_length=1, max_length=120)
+    invite_token: str | None = Field(default=None, min_length=10, max_length=200)
+
+    @model_validator(mode="after")
+    def _workspace_or_invite(self) -> "SignupIn":
+        if not self.invite_token and not (self.workspace_name or "").strip():
+            raise ValueError("workspace_name is required unless you are accepting an invitation")
+        return self
 
 
 class LoginIn(BaseModel):

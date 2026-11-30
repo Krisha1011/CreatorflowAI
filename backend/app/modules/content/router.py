@@ -18,7 +18,7 @@ from app.modules.content.schemas import (
     JobRef,
     ReviewIn,
 )
-from app.modules.workspaces.models import CAN_EDIT
+from app.modules.workspaces.models import CAN_EDIT, CAN_EDIT_CONTENT
 
 router = APIRouter(prefix="/content", tags=["content"])
 
@@ -37,9 +37,9 @@ async def _detail(session: SessionDep, asset: ContentAsset) -> ContentDetail:
 
 @router.post("/generate", response_model=JobRef, status_code=202)
 async def generate(data: GenerateIn, session: SessionDep, ctx: Editor) -> JobRef:
-    """Queue a draft generation; follow progress on GET /jobs/{job_id}/events."""
-    job = await service.request_generation(session, ctx.workspace_id, ctx.user.id, data)
-    return JobRef(job_id=job.id, run_id=job.id)
+    """Start a single-post agent run; follow it on GET /workflows/runs/{run_id}/events."""
+    run = await service.request_generation(session, ctx.workspace_id, ctx.user.id, data)
+    return JobRef(job_id=run.id, run_id=run.id)
 
 
 @router.get("", response_model=ContentList)
@@ -76,9 +76,7 @@ async def edit_content(
     content_id: uuid.UUID,
     data: ContentPatch,
     session: SessionDep,
-    ctx: Annotated[
-        WorkspaceCtx, Depends(require_role(CAN_EDIT, "Viewers and reviewers can't edit content"))
-    ],
+    ctx: Annotated[WorkspaceCtx, Depends(require_role(CAN_EDIT_CONTENT))],
 ) -> ContentDetail:
     asset = await service.edit(session, ctx.workspace_id, ctx.user, content_id, data)
     return await _detail(session, asset)

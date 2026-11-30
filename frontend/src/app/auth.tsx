@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { api, configureApiSession } from '@/lib/api'
-import type { LoginResponse, Me } from '@/lib/types'
+import type { LoginResponse, Me, SignupRequest, WorkspaceSummary } from '@/lib/types'
 import { useWorkspaceStore } from './workspace'
 
 const REFRESH_KEY = 'cf-refresh'
@@ -38,12 +38,10 @@ interface AuthContextValue {
   status: Status
   me: Me | null
   login: (email: string, password: string) => Promise<void>
-  signup: (input: {
-    name: string
-    email: string
-    password: string
-    workspace_name: string
-  }) => Promise<void>
+  /** Creates an account; with invite_token it joins that workspace instead of making one. */
+  signup: (input: SignupRequest) => Promise<void>
+  /** Signed-in user accepts an invite link; switches to the joined workspace. */
+  acceptInvite: (token: string) => Promise<WorkspaceSummary>
   logout: () => Promise<void>
   reloadMe: () => Promise<void>
 }
@@ -149,6 +147,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password) =>
         accept(await api.post<LoginResponse>('/auth/login', { email, password })),
       signup: async (input) => accept(await api.post<LoginResponse>('/auth/signup', input)),
+      acceptInvite: async (token) => {
+        const ws = await api.post<WorkspaceSummary>(`/invitations/${token}/accept`)
+        useWorkspaceStore.getState().setWorkspace(ws.id)
+        qc.clear()
+        await loadMe()
+        return ws
+      },
       logout: async () => {
         await api.post('/auth/logout', { refresh_token: readRefresh() }).catch(() => undefined)
         useWorkspaceStore.getState().clear()
@@ -156,7 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       reloadMe: loadMe,
     }),
-    [status, me, accept, loadMe, signOutLocal],
+    [status, me, accept, loadMe, signOutLocal, qc],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

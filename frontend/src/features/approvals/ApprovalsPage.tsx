@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
   Button,
@@ -17,8 +17,43 @@ import {
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
-import { useContentAction, useContentList } from '@/lib/queries'
+import { can } from '@/lib/permissions'
+import { useContentAction, useContentList, useRuns } from '@/lib/queries'
 import type { ContentItem } from '@/lib/types'
+
+/** Campaign runs paused at the human-approval step (Phase 5 agents). */
+function PausedRuns() {
+  const ws = useActiveWorkspace()
+  const { data } = useRuns({ status: ['awaiting_approval'] })
+  if (!data?.length) return null
+  return (
+    <Card className="mb-4" role="region" aria-label="Campaign runs waiting for approval">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 className="m-0 text-[14px] font-bold">Campaign runs waiting for approval</h2>
+        <Tag tone="orange">{data.length}</Tag>
+      </div>
+      <ul className="m-0 list-none p-0">
+        {data.map((r) => (
+          <li
+            key={r.id}
+            className="flex flex-wrap items-center gap-3 border-t border-line py-2.5 text-[12px]"
+          >
+            <span className="min-w-0 flex-1 truncate font-bold">{r.title}</span>
+            <span className="text-[10px] text-muted">
+              {formatDateTime(r.started_at, ws?.timezone)}
+            </span>
+            <Link
+              to={`/agents/runs/${r.id}`}
+              className="text-[12px] font-bold text-violet-ink no-underline"
+            >
+              Review run →
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
 
 function ValidationSummary({ item }: { item: ContentItem }) {
   const { errors, warnings, voice_score } = item.validation
@@ -49,7 +84,7 @@ export function ApprovalsPage() {
   const [changesFor, setChangesFor] = useState<ContentItem | null>(null)
   const [comment, setComment] = useState('')
 
-  const canReview = ws?.role === 'owner' || ws?.role === 'reviewer'
+  const canReview = can(ws?.role, 'content.review')
 
   async function approve(item: ContentItem) {
     try {
@@ -103,6 +138,8 @@ export function ApprovalsPage() {
         subtitle="Drafts waiting for a reviewer. Nothing is scheduled until a person approves it."
         action={data ? <Tag tone="orange">{data.length} in review</Tag> : undefined}
       />
+
+      <PausedRuns />
 
       {!canReview && (
         <p className="mb-3 rounded-sm bg-orange-soft px-3 py-2 text-[11px] text-orange-ink">

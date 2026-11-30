@@ -148,7 +148,6 @@ export const contentHandlers = [
     guarded<IdParams>(async ({ request, params, ctx }) => {
       const c = findContent(params.id, ctx.brandIds)
       if (!c) return notFound('Content')
-      if (ctx.role === 'viewer') return apiError(403, 'forbidden', 'Viewers cannot edit content')
       const body = (await request.json()) as { title?: string; payload?: DraftPayload }
       if (body.title) c.title = body.title
       if (body.payload) {
@@ -234,14 +233,13 @@ export const contentHandlers = [
       r.brand_id = req.brand_id
       r.steps = []
       db.runs.unshift(r)
-      const jobId = newId('job')
-      jobs.set(jobId, { req, runId: r.id, userName: ctx.user.name })
-      return HttpResponse.json({ job_id: jobId, run_id: r.id }, { status: 202 })
+      jobs.set(r.id, { req, runId: r.id, userName: ctx.user.name })
+      return HttpResponse.json({ job_id: r.id, run_id: r.id }, { status: 202 })
     }),
   ),
 
   http.get(
-    `${API}/jobs/:id/events`,
+    `${API}/workflows/runs/:id/events`,
     guarded<IdParams>(({ params }) => {
       const job = jobs.get(params.id)
       if (!job) return notFound('Job')

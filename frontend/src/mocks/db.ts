@@ -15,6 +15,7 @@ import type {
   DraftPayload,
   FormatPerformance,
   Insight,
+  Invitation,
   KnowledgeDocument,
   Member,
   Notification,
@@ -38,6 +39,12 @@ const CREATED = ist(1, 10)
 
 interface MockUser extends User {
   password: string
+}
+
+/** Invitation plus the raw link token (the real backend only stores its hash). */
+export interface MockInvite extends Invitation {
+  workspace_id: string
+  token: string
 }
 
 interface WorkspaceRow extends Omit<WorkspaceSummary, 'role'> {
@@ -452,7 +459,7 @@ function seed() {
       41_800,
       22_310,
     ),
-    run('run_3', 'insights', 'completed', 'Weekly insights', ist(23, 8), 9_600, 4_120),
+    run('run_3', 'single_post', 'completed', 'Draft: Weekly tip', ist(23, 8), 9_600, 4_120),
     {
       ...run(
         'run_4',
@@ -471,6 +478,20 @@ function seed() {
     error: 'LLM timeout after 30s (retried 2x)',
   }
   runs[3]!.steps = runs[3]!.steps.slice(0, 3)
+  runs[3]!.error = 'LLM timeout after 30s (retried 2x)'
+  // The paused campaign run wrote two of the in-review sample posts.
+  runs[1]!.approval_status = 'pending'
+  runs[1]!.request = {
+    objective: 'Launch the spring collection',
+    channels: ['instagram', 'linkedin'],
+    posts: 2,
+  }
+  runs[1]!.drafts = content.filter((c) => c.id === 'c4' || c.id === 'c7')
+  runs[1]!.strategy = {
+    theme: 'Spring, made by hand',
+    pillars: ['Product', 'Process'],
+    posts: [],
+  }
 
   const notifications: Notification[] = [
     {
@@ -520,6 +541,7 @@ function seed() {
     accounts,
     /** refresh token -> user id */
     refreshTokens: new Map<string, string>(),
+    invitations: [] as MockInvite[],
   }
 }
 
@@ -578,6 +600,14 @@ export function run(
     total_tokens: tokens,
     cost_usd: Math.round(tokens * 0.000009 * 1000) / 1000,
     trace_id: `tr_${id}`,
+    approval_status: status === 'awaiting_approval' ? 'pending' : 'none',
+    request: {},
+    error: null,
+    review_comment: null,
+    llm_calls: 3,
+    drafts: [],
+    strategy: null,
+    schedule_proposal: [],
     steps: NODES.map(([node, input, output], i) => ({
       id: `${id}_s${i}`,
       node,

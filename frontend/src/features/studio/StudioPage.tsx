@@ -255,10 +255,7 @@ export function StudioPage() {
           )}
 
           {stream.done?.content_id && (
-            <ResultPanel
-              contentId={stream.done.content_id} // Agent run pages arrive in Phase 5; until then the run id is just the job id.
-              runId={job && job.run_id !== job.job_id ? job.run_id : null}
-            />
+            <ResultPanel contentId={stream.done.content_id} runId={job?.run_id ?? null} />
           )}
         </Card>
         <div className="min-w-0">

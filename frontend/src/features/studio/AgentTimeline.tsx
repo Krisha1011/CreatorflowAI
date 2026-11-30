@@ -4,9 +4,13 @@ import type { JobEvent } from '@/lib/types'
 export const NODE_LABEL: Record<string, string> = {
   supervisor: 'Intake / Supervisor',
   brand_intelligence: 'Brand Intelligence',
+  content_strategy: 'Content Strategy',
   content_creation: 'Content Creation',
   creative_asset: 'Creative Asset',
   validation: 'Validation',
+  save_drafts: 'Save drafts',
+  human_approval: 'Human approval',
+  calendar: 'Calendar & Campaign',
   end: 'Result',
 }
 
@@ -20,7 +24,10 @@ interface StepRow {
 export function toSteps(events: JobEvent[]): StepRow[] {
   const rows: StepRow[] = []
   for (const e of events) {
-    if (e.status === 'done') continue
+    if (e.status === 'done' || e.status === 'awaiting_approval') continue
+    // "progress" only updates the message of a step that is still running;
+    // "waiting" (paused for approval) shows as an open step.
+    const status = e.status === 'progress' || e.status === 'waiting' ? 'started' : e.status
     // A run-level failure stops whichever step was still running: mark it failed
     // with the reason instead of leaving its spinner going.
     if (e.node === 'end' && e.status === 'failed') {
@@ -33,10 +40,10 @@ export function toSteps(events: JobEvent[]): StepRow[] {
     }
     const row = rows.find((r) => r.node === e.node)
     if (row) {
-      row.status = e.status
+      row.status = status
       row.message = e.message
     } else {
-      rows.push({ node: e.node, status: e.status, message: e.message })
+      rows.push({ node: e.node, status, message: e.message })
     }
   }
   return rows

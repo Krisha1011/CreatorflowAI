@@ -179,9 +179,9 @@ async def test_editor_can_edit_but_not_delete(
 
 
 async def test_members_endpoint(client: AsyncClient, alice: Account, bob: Account) -> None:
-    await add_member(alice, bob, Role.viewer)
+    await add_member(alice, bob, Role.reviewer)
     items = (await client.get(f"{API}/workspace/members", headers=alice.headers)).json()["items"]
-    assert sorted(m["role"] for m in items) == ["owner", "viewer"]
+    assert sorted(m["role"] for m in items) == ["owner", "reviewer"]
     me = (await client.get(f"{API}/me", headers={"Authorization": f"Bearer {bob.access}"})).json()
     assert len(me["workspaces"]) == 2
 

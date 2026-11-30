@@ -1,0 +1,189 @@
+"""Agent tools: plain, typed functions with an allowlist per node.
+
+The workspace and brand always come from the workflow state (set server-side
+when the run was created), never from model output, so a prompt-injected document
+can't make an agent read or write another tenant's data. Every use is logged.
+"""
+
+import logging
+import uuid
+from collections.abc import Callable
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any, TypeVar
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select
+
+from app.ai.rag.retrieval import Retrieved, retrieve
+from app.core.db import get_sessionmaker
+from app.modules.brands.models import Brand
+from app.modules.brands.schemas import GuidelinesRead
+from app.modules.brands.service import get_brand, latest_guidelines
+from app.modules.content.models import ContentAsset, ContentVersion
+from app.modules.workspaces.models import Workspace
+
+log = logging.getLogger(__name__)
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+# Which node may call which tool. Content Creation can't schedule; Calendar can't write.
+ALLOWLIST: dict[str, frozenset[str]] = {
+    "brand_intelligence": frozenset({"get_brand_profile", "retrieve_knowledge"}),
+    "content_strategy": frozenset({"get_brand_profile"}),
+    "content_creation": frozenset({"get_brand_profile"}),
+    "validation": frozenset({"get_brand_profile"}),
+    "save_drafts": frozenset({"save_draft"}),
+    "human_approval": frozenset({"set_review_status"}),
+    "calendar": frozenset({"propose_slots"}),
+}
+
+
+class ToolNotAllowed(PermissionError):
+    pass
+
+
+def check(node: str, tool: str) -> None:
+    if tool not in ALLOWLIST.get(node, frozenset()):
+        log.warning("blocked tool call", extra={"node": node, "tool": tool})
+        raise ToolNotAllowed(f"{node} may not call {tool}")
+    log.info("tool call", extra={"node": node, "tool": tool})
+
+
+async def get_brand_profile(
+    node: str, workspace_id: uuid.UUID, brand_id: uuid.UUID
+) -> tuple[Brand, GuidelinesRead]:
+    check(node, "get_brand_profile")
+    async with get_sessionmaker()() as s:
+        brand = await get_brand(s, workspace_id, brand_id)
+        g = await latest_guidelines(s, workspace_id, brand_id)
+        return brand, g
+
+
+async def retrieve_knowledge(
+    node: str, workspace_id: uuid.UUID, brand_id: uuid.UUID, query: str, k: int = 6
+) -> list[Retrieved]:
+    check(node, "retrieve_knowledge")
+    async with get_sessionmaker()() as s:
+        return await retrieve(
+            s, workspace_id=workspace_id, brand_id=brand_id, query=query, k=k, exclude_flagged=True
+        )
+
+
+async def save_draft(
+    node: str,
+    *,
+    workspace_id: uuid.UUID,
+    brand_id: uuid.UUID,
+    run_id: uuid.UUID,
+    user_id: uuid.UUID | None,
+    draft: dict[str, Any],
+    status: str,
+    author: str,
+    prompt_version: str,
+    guideline_version: int,
+) -> uuid.UUID:
+    """Create the content row + version 1. Idempotent per (run, slot) so a resumed run
+    never saves the same draft twice."""
+    check(node, "save_draft")
+    async with get_sessionmaker()() as s:
+        existing = await s.scalar(
+            select(ContentAsset.id).where(
+                ContentAsset.run_id == run_id,
+                ContentAsset.brief["slot_key"].astext == draft["key"],
+            )
+        )
+        if existing:
+            return existing
+        payload = draft["payload"]
+        title = (payload.get("hook") or draft["request"]["brief"]).strip().splitlines()[0][:120]
+        asset = ContentAsset(
+            workspace_id=workspace_id,
+            brand_id=brand_id,
+            run_id=run_id,
+            title=title,
+            format=draft["format"],
+            platform=draft["platform"],
+            status=status,
+            brief={**draft["request"], "slot_key": draft["key"]},
+            current=payload,
+            validation=draft["validation"],
+            sources=draft["sources"],
+            created_by=user_id,
+        )
+        s.add(asset)
+        await s.flush()
+        s.add(
+            ContentVersion(
+                workspace_id=workspace_id,
+                content_id=asset.id,
+                version=1,
+                payload=payload,
+                validation=draft["validation"],
+                sources=draft["sources"],
+                assumptions=draft.get("assumptions", [])[:20],
+                edited_by_user=False,
+                author=author,
+                model=draft.get("model"),
+                prompt_version=prompt_version,
+                guideline_version=guideline_version,
+            )
+        )
+        await s.commit()
+        return asset.id
+
+
+async def set_review_status(
+    node: str,
+    *,
+    workspace_id: uuid.UUID,
+    content_ids: list[uuid.UUID],
+    from_status: str,
+    to_status: str,
+    comment: str | None = None,
+) -> list[uuid.UUID]:
+    """Move this run's drafts between review states (only those still in `from_status`)."""
+    check(node, "set_review_status")
+    async with get_sessionmaker()() as s:
+        rows = (
+            await s.scalars(
+                select(ContentAsset).where(
+                    ContentAsset.workspace_id == workspace_id,
+                    ContentAsset.id.in_(content_ids),
+                    ContentAsset.status == from_status,
+                )
+            )
+        ).all()
+        for a in rows:
+            a.status = to_status
+            a.review_comment = comment if to_status == "draft" else None
+            a.updated_at = datetime.now(UTC)
+        await s.commit()
+        return [a.id for a in rows]
+
+
+# Local posting times that tend to work per platform (simple heuristics until Phase 8
+# analytics can learn them from real performance).
+BEST_TIME = {
+    "instagram": time(18, 30),
+    "linkedin": time(9, 30),
+    "facebook": time(13, 0),
+    "youtube": time(17, 0),
+}
+
+
+async def propose_slots(
+    node: str, *, workspace_id: uuid.UUID, items: list[dict[str, Any]], start: date | None = None
+) -> list[dict[str, Any]]:
+    """One post per day from tomorrow, at the platform's usual best local time."""
+    check(node, "propose_slots")
+    async with get_sessionmaker()() as s:
+        ws = await s.get(Workspace, workspace_id)
+    tz = ZoneInfo(ws.timezone if ws else "UTC")
+    first = start or (datetime.now(tz).date() + timedelta(days=1))
+    out = []
+    for i, it in enumerate(items):
+        local = datetime.combine(
+            first + timedelta(days=i), BEST_TIME.get(it["platform"], time(12, 0)), tz
+        )
+        out.append({**it, "slot": local.isoformat()})
+    return out

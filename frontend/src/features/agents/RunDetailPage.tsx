@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { useRun } from '@/lib/queries'
 import type { WorkflowStep } from '@/lib/types'
+import { ApprovalPanel, DraftsCard, ScheduleCard, StrategyCard } from './RunPanels'
 import { RunStatusTag } from './RunStatusTag'
 import { INTENT_LABEL, NODE_LABEL, formatCost, formatDuration } from './runStatus'
 
@@ -80,6 +81,18 @@ export function RunDetailPage() {
               <Meta label="Estimated cost">{formatCost(run.cost_usd)}</Meta>
             </dl>
           </Card>
+          {run.error && (
+            <p
+              role="alert"
+              className="mt-4 mb-0 rounded-md bg-red-soft px-3 py-2 text-[12px] text-red-ink"
+            >
+              {run.error}
+            </p>
+          )}
+          <ApprovalPanel run={run} />
+          <StrategyCard run={run} />
+          <DraftsCard run={run} />
+          <ScheduleCard run={run} />
 
           <Card className="mt-4">
             <CardTitle

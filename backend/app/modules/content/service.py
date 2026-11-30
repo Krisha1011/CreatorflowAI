@@ -17,15 +17,13 @@ from app.ai.guardrails.content_checks import BrandRules, validate_draft
 from app.core.audit import audit
 from app.core.errors import AppError
 from app.modules.auth.models import User
-from app.modules.brands.service import get_brand, latest_guidelines
+from app.modules.brands.service import latest_guidelines
 from app.modules.content.models import ContentAsset, ContentVersion
 from app.modules.content.schemas import (
-    MVP_FORMATS,
     ContentPatch,
     GenerateIn,
 )
-from app.modules.jobs import service as jobs
-from app.modules.jobs.models import Job
+from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW, Role
 
 NOT_FOUND = AppError(404, "not_found", "Content not found")
@@ -39,23 +37,13 @@ TRANSITIONS: dict[str, tuple[set[str], str, frozenset[Role]]] = {
 
 async def request_generation(
     session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, req: GenerateIn
-) -> Job:
-    if req.format not in MVP_FORMATS:
-        raise AppError(
-            422,
-            "format_unavailable",
-            "This format isn't available yet. Use a caption, carousel or LinkedIn post.",
-        )
-    if req.format == "linkedin_post" and req.platform != "linkedin":
-        raise AppError(422, "validation_error", "LinkedIn posts must target LinkedIn.")
-    await get_brand(session, workspace_id, req.brand_id)
-    return await jobs.enqueue(
-        session,
-        workspace_id=workspace_id,
-        user_id=user_id,
-        job_type="generate_content",
-        function="generate_content_job",
-        input=req.model_dump(mode="json"),
+) -> WorkflowRun:
+    """A Studio brief is a single-post run of the agent workflow (Phase 5)."""
+    from app.modules.workflows import service as workflows
+    from app.modules.workflows.schemas import SinglePostRunIn
+
+    return await workflows.create_run(
+        session, workspace_id, user_id, SinglePostRunIn(**req.model_dump())
     )
 
 

@@ -16,7 +16,8 @@ from redis.asyncio import Redis
 from app.core.config import get_settings
 
 STREAM_TTL_S = 3600
-TERMINAL = {"done", "failed"}
+# An "end" event with one of these closes the SSE stream.
+TERMINAL = {"done", "failed", "awaiting_approval"}
 
 
 def event(run_id: str, node: str, status: str, message: str, **extra: Any) -> dict[str, Any]:

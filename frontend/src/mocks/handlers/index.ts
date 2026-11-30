@@ -6,6 +6,7 @@ import { contentHandlers } from './content'
 import { insightHandlers } from './insights'
 import { planningHandlers } from './planning'
 import { settingsHandlers } from './settings'
+import { teamHandlers } from './team'
 
 /**
  * Routes the real backend serves (Phases 2-3). In 'partial' mode they bypass the
@@ -18,6 +19,13 @@ const REAL_ROUTES = [
   `${API}/me`,
   `${API}/workspaces`,
   `${API}/workspace/members`,
+  `${API}/workspace/members/:id`,
+  // Team invitations
+  `${API}/workspace/invitations`,
+  `${API}/workspace/invitations/:id`,
+  `${API}/workspace/invitations/:id/resend`,
+  `${API}/invitations/:token`,
+  `${API}/invitations/:token/accept`,
   `${API}/brands`,
   `${API}/brands/:id`,
   `${API}/brands/:id/guidelines`,
@@ -27,6 +35,10 @@ const REAL_ROUTES = [
   `${API}/brands/:id/knowledge/ask`,
   `${API}/knowledge/:id`,
   `${API}/jobs/ping`,
+  // Phase 5: agent workflow runs
+  `${API}/workflows/runs`,
+  `${API}/workflows/runs/:id`,
+  `${API}/workflows/runs/:id/:action`,
 ]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -50,6 +62,9 @@ const contentRoutes = [
   http.all(`${API}/jobs/:id/events`, ({ params }) =>
     isUuid(params.id) ? passthrough() : undefined,
   ),
+  http.all(`${API}/workflows/runs/:id/events`, ({ params }) =>
+    isUuid(params.id) ? passthrough() : undefined,
+  ),
 ]
 
 const passthroughHandlers =
@@ -69,4 +84,5 @@ export const handlers = [
   ...contentHandlers,
   ...insightHandlers,
   ...settingsHandlers,
+  ...teamHandlers,
 ]

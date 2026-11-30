@@ -48,12 +48,18 @@ describe('Approvals', () => {
     expect(c7.review_comment).toBe('Shorter slide 2')
   })
 
-  it('disables actions for non-reviewers', async () => {
+  it('is not part of an editor’s workspace', async () => {
     signInAsDemo('ws_north') // demo user is an editor there
-    db.content.push({ ...db.content.find((c) => c.id === 'c4')!, id: 'cx', brand_id: 'b_lumen' })
     renderRoute('/approvals')
-    const r = await row('cx')
-    expect(r.getByRole('button', { name: /Approve/ })).toBeDisabled()
-    expect(screen.getByText(/Only reviewers and owners can approve/)).toBeInTheDocument()
+    expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(within(nav).queryByRole('link', { name: /Approvals/ })).not.toBeInTheDocument()
+  })
+
+  it('lets a reviewer approve', async () => {
+    signInAsDemo('ws_violet', 'u_ana') // Ana is a reviewer in Violet Atelier
+    renderRoute('/approvals')
+    const r = await row('c4')
+    expect(r.getByRole('button', { name: /Approve/ })).toBeEnabled()
   })
 })

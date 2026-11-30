@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
   Button,
@@ -18,6 +18,7 @@ import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { cn } from '@/lib/cn'
 import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { copyText, postText } from '@/lib/postText'
+import { can } from '@/lib/permissions'
 import { useContentList } from '@/lib/queries'
 import { PLATFORMS, type ContentItem, type ContentStatus, type Platform } from '@/lib/types'
 
@@ -97,7 +98,10 @@ function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () 
 export function ContentLibraryPage() {
   const ws = useActiveWorkspace()
   const { data, isPending, error, refetch } = useContentList()
-  const [tab, setTab] = useState<TabKey>('all')
+  const [params] = useSearchParams()
+  const initialTab = TABS.find((t) => t.key === params.get('tab'))?.key ?? 'all'
+  const [tab, setTab] = useState<TabKey>(initialTab)
+  const canCreate = can(ws?.role, 'content.create')
   const [platform, setPlatform] = useState<Platform | ''>('')
   const [openId, setOpenId] = useState<string | null>(null)
 
@@ -118,9 +122,11 @@ export function ContentLibraryPage() {
         title="Content Library"
         subtitle="Find any post, copy approved ones to publish, or reopen drafts."
         action={
-          <Link to="/studio">
-            <Button>Create content ✦</Button>
-          </Link>
+          canCreate ? (
+            <Link to="/studio">
+              <Button>Create content ✦</Button>
+            </Link>
+          ) : undefined
         }
       />
       <Card>
@@ -164,9 +170,11 @@ export function ContentLibraryPage() {
               title={EMPTY[tab].title}
               description={EMPTY[tab].description}
               action={
-                <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
-                  Open AI Content Studio →
-                </Link>
+                canCreate ? (
+                  <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
+                    Open AI Content Studio →
+                  </Link>
+                ) : undefined
               }
             />
           )}

@@ -18,6 +18,11 @@ export type Me = Schemas['MeOut']
 export type AuthTokens = Omit<Schemas['LoginOut'], 'user'>
 export type LoginResponse = Schemas['LoginOut']
 export type Member = Schemas['MemberRead']
+export type SignupRequest = Schemas['SignupIn']
+export type Invitation = Schemas['InvitationRead']
+export type InvitationIssued = Schemas['InvitationIssued']
+export type InvitationPreview = Schemas['InvitationPreview']
+export type InviteRole = Schemas['InvitationCreate']['role']
 
 // ---------- brands (generated) & knowledge ----------
 export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'facebook'] as const
@@ -85,11 +90,12 @@ export type ContentDetail = Schemas['ContentDetail']
 export type GenerateRequest = Schemas['GenerateIn']
 export type JobRef = Schemas['JobRef']
 
-/** One server-sent event from /jobs/{id}/events. */
+/** One server-sent event from /workflows/runs/{id}/events (or /jobs/{id}/events). */
 export interface JobEvent {
   run_id: ID
   node: string
-  status: 'started' | 'completed' | 'failed' | 'done'
+  /** progress = a step's message changed; waiting = paused for human approval. */
+  status: 'started' | 'progress' | 'completed' | 'failed' | 'waiting' | 'done' | 'awaiting_approval'
   message: string
   ts: ISODate
   content_id?: ID
@@ -186,38 +192,13 @@ export interface DashboardSummary {
   channels: ChannelPerformance[]
 }
 
-// ---------- agents ----------
-export type RunStatus = 'queued' | 'running' | 'awaiting_approval' | 'completed' | 'failed'
-
-export interface WorkflowStep {
-  id: ID
-  node: string
-  status: 'completed' | 'failed' | 'running' | 'skipped'
-  input_summary: string
-  output_summary: string
-  latency_ms: number
-  tokens_in: number
-  tokens_out: number
-  error: string | null
-  started_at: ISODate
-}
-
-export interface WorkflowRun {
-  id: ID
-  intent: 'single_post' | 'campaign' | 'insights' | 'repurpose'
-  status: RunStatus
-  brand_id: ID
-  title: string
-  started_at: ISODate
-  duration_ms: number | null
-  total_tokens: number
-  cost_usd: number
-  trace_id: string
-}
-
-export interface WorkflowRunDetail extends WorkflowRun {
-  steps: WorkflowStep[]
-}
+// ---------- agents (generated, Phase 5) ----------
+export type WorkflowRun = Schemas['RunRead']
+export type RunStatus = WorkflowRun['status']
+export type WorkflowStep = Schemas['StepRead']
+export type WorkflowRunDetail = Schemas['RunDetail']
+export type CampaignRunRequest = Schemas['CampaignRunIn']
+export type SlotProposal = Schemas['SlotProposal']
 
 // ---------- misc ----------
 export interface Notification {

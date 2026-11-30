@@ -18,6 +18,17 @@ x-backend-env: &backend-env
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-auto}
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
   RATE_LIMIT_BACKEND: redis
+  # Team invitation emails: real SMTP (Gmail) once SMTP_PASSWORD is set in .env,
+  # otherwise they're caught by Mailpit (http://localhost:8025) and never leave the machine.
+  EMAIL_PROVIDER: ${EMAIL_PROVIDER:-auto}
+  SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  EMAIL_FROM: ${EMAIL_FROM:-CreatorFlow AI <no-reply@creatorflow.local>}
+  MAILPIT_HOST: mailpit
+  MAILPIT_PORT: 1025
+  APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
 
 services:
   postgres:
@@ -59,6 +70,13 @@ services:
       timeout: 5s
       retries: 30
 
+  # Catches every email the app sends in development. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ['8025:8025', '1025:1025']
+    environment:
+      MP_MAX_MESSAGES: 500
+
   backend:
     build: ../backend
     command: sh -c "alembic upgrade head && python -m app.scripts.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
@@ -69,6 +87,7 @@ services:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       storage: { condition: service_healthy }
+      mailpit: { condition: service_started }
     healthcheck:
       test: ['CMD', 'python', '-c', "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status==200 else 1)"]
       interval: 10s

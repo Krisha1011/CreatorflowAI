@@ -6,7 +6,8 @@ from app.modules.brands.models import Brand, BrandGuidelines
 from app.modules.content.models import ContentAsset, ContentVersion, LLMCall
 from app.modules.jobs.models import Job
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeDocument
-from app.modules.workspaces.models import Role, Workspace, WorkspaceMember
+from app.modules.workflows.models import WorkflowRun, WorkflowStep
+from app.modules.workspaces.models import Role, Workspace, WorkspaceInvitation, WorkspaceMember
 
 __all__ = [
     "AuditLog",
@@ -21,6 +22,9 @@ __all__ = [
     "RefreshToken",
     "Role",
     "User",
+    "WorkflowRun",
+    "WorkflowStep",
     "Workspace",
+    "WorkspaceInvitation",
     "WorkspaceMember",
 ]

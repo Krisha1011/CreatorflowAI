@@ -1,44 +1,25 @@
-"""Content generation pipeline (Phase 4; becomes a LangGraph subgraph in Phase 5).
+"""Prompt building and the structured draft call used by the Content Creation agent.
 
-brief → brand profile + guidelines → retrieve brand context → LLM structured draft
-→ deterministic validation → one targeted revision if there are errors → save
-draft + version 1. Progress events stream to the UI as each step runs.
+The pipeline itself (brief -> brand context -> draft -> validation -> revision ->
+save) is the LangGraph workflow in app/ai/agents; this module holds the pieces
+that are specific to writing one draft.
 """
 
-import logging
-import uuid
 from pathlib import Path
 from string import Template
 from typing import Any
 
 from pydantic import Field, ValidationError
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.guardrails.content_checks import PLATFORM_LIMITS, BrandRules, validate_draft
-from app.ai.llm.provider import LLMError, LLMResult, get_llm
-from app.ai.rag.answer import context_block
-from app.ai.rag.embeddings import EmbeddingError
-from app.ai.rag.retrieval import Retrieved, retrieve
-from app.core.audit import audit
-from app.core.config import get_settings
-from app.core.errors import AppError
-from app.core.events import event, get_bus
-from app.modules.brands.service import get_brand, latest_guidelines
-from app.modules.content.models import ContentAsset, ContentVersion, LLMCall
-from app.modules.content.schemas import (
-    DraftPayload,
-    GenerateIn,
-    SourceRef,
-    ValidationReport,
-)
-from app.modules.jobs.models import Job
-
-log = logging.getLogger(__name__)
+from app.ai.agents.context import RunFailed, call_llm
+from app.ai.guardrails.content_checks import PLATFORM_LIMITS
+from app.ai.llm.provider import LLMResult
+from app.ai.rag.retrieval import Retrieved
+from app.modules.content.schemas import DraftPayload, GenerateIn, ValidationReport
 
 PROMPT_VERSION = "content_create/v1"
 _PROMPTS = Path(__file__).resolve().parents[2] / "ai" / "llm" / "prompts"
 _SYSTEM = Template((_PROMPTS / "content_create_v1.md").read_text(encoding="utf-8"))
-MAX_REVISIONS = 1
 AUTHOR = "Content Creation Agent"
 
 FORMAT_LABEL = {
@@ -134,8 +115,7 @@ class DraftOutput(DraftPayload):
     assumptions: list[str] = Field(default_factory=list)
 
 
-class GenerationFailed(RuntimeError):
-    """A user-facing reason generation stopped."""
+GenerationFailed = RunFailed  # kept for readability at call sites
 
 
 def _join(items: list[str]) -> str:
@@ -173,7 +153,7 @@ def build_brief(req: GenerateIn) -> str:
     )
 
 
-def _label(p: Retrieved) -> str:
+def source_label(p: Retrieved) -> str:
     label = p.filename
     if p.section:
         label += f" · {p.section}"
@@ -182,59 +162,20 @@ def _label(p: Retrieved) -> str:
     return label[:200]
 
 
-async def _call(
-    session: AsyncSession,
-    job: Job,
-    *,
-    purpose: str,
-    system: str,
-    user: str,
+async def write_draft(
+    *, node: str, purpose: str, system: str, user: str
 ) -> tuple[DraftOutput, LLMResult]:
-    """One LLM call + one repair retry if the output fails schema validation; logged."""
-    llm = get_llm()
-    s = get_settings()
+    """One structured call + one repair retry if the output fails schema validation."""
     attempt_user = user
     for attempt in range(2):
-        try:
-            res = await llm.generate_json(
-                system=system,
-                user=attempt_user,
-                schema=DRAFT_SCHEMA,
-                temperature=0.7,
-                max_tokens=2048,
-            )
-        except LLMError as exc:
-            session.add(
-                LLMCall(
-                    workspace_id=job.workspace_id,
-                    job_id=job.id,
-                    purpose=purpose,
-                    model=getattr(llm, "model_name", "unknown"),
-                    prompt_version=PROMPT_VERSION,
-                    status="error",
-                    error=str(exc)[:500],
-                )
-            )
-            await session.commit()
-            raise
-        session.add(
-            LLMCall(
-                workspace_id=job.workspace_id,
-                job_id=job.id,
-                purpose=purpose if attempt == 0 else f"{purpose}_repair",
-                model=res.model,
-                prompt_version=PROMPT_VERSION,
-                tokens_in=res.tokens_in,
-                tokens_out=res.tokens_out,
-                cost_usd=round(
-                    res.tokens_in * s.llm_price_in_per_m / 1e6
-                    + res.tokens_out * s.llm_price_out_per_m / 1e6,
-                    6,
-                ),
-                latency_ms=res.latency_ms,
-            )
+        res = await call_llm(
+            node=node,
+            purpose=purpose if attempt == 0 else f"{purpose}_repair",
+            prompt_version=PROMPT_VERSION,
+            system=system,
+            user=attempt_user,
+            schema=DRAFT_SCHEMA,
         )
-        await session.commit()
         try:
             return DraftOutput.model_validate(res.data), res
         except ValidationError as exc:
@@ -249,7 +190,7 @@ async def _call(
     raise GenerationFailed("Generation failed")
 
 
-def _revision_prompt(user: str, draft: DraftOutput, report: ValidationReport) -> str:
+def revision_prompt(user: str, draft: DraftOutput, report: ValidationReport) -> str:
     problems = "\n".join(f"- {e.message}" for e in report.errors)
     return (
         f"{user}\n\nYour previous draft broke these rules:\n{problems}\n\n"
@@ -257,151 +198,3 @@ def _revision_prompt(user: str, draft: DraftOutput, report: ValidationReport) ->
         "Rewrite the draft so it fixes every problem above while keeping what was good. "
         "Do not use the flagged words or claims in any form."
     )
-
-
-async def run_generation(session: AsyncSession, job_id: uuid.UUID) -> ContentAsset | None:
-    """Worker entry point. Publishes progress events; never raises for expected failures."""
-    job = await session.get(Job, job_id)
-    if not job or not job.input:
-        return None
-    bus = get_bus()
-    run = str(job.id)
-
-    async def emit(node: str, status: str, message: str, **extra: Any) -> None:
-        await bus.publish(run, event(run, node, status, message, **extra))
-
-    req = GenerateIn.model_validate(job.input)
-    job.status, job.progress = "running", 5
-    await session.commit()
-    try:
-        await emit("supervisor", "started", "Reading the brief")
-        brand = await get_brand(session, job.workspace_id, req.brand_id)
-        g = await latest_guidelines(session, job.workspace_id, req.brand_id)
-        await emit(
-            "supervisor",
-            "completed",
-            f"Brief: {FORMAT_LABEL[req.format]} for {PLATFORM_LABEL[req.platform]}",
-        )
-
-        await emit("brand_intelligence", "started", "Retrieving brand context")
-        passages = await retrieve(
-            session,
-            workspace_id=job.workspace_id,
-            brand_id=req.brand_id,
-            query=f"{req.brief}\n{FORMAT_LABEL[req.format]} for {req.platform}. Goal: {req.goal}",
-            k=6,
-            exclude_flagged=True,
-        )
-        n = len(passages)
-        await emit(
-            "brand_intelligence",
-            "completed",
-            f"Brand context retrieved · {n} source{'s' if n != 1 else ''}"
-            if n
-            else "No brand documents yet: writing from the brand profile only",
-        )
-        job.progress = 30
-        await session.commit()
-
-        system = build_system_prompt(brand, g, req)
-        user = f"{context_block(passages)}\n\n{build_brief(req)}" if passages else build_brief(req)
-        rules = BrandRules(g.words_to_avoid, g.claims_to_avoid, g.hashtag_policy)
-
-        await emit("content_creation", "started", "Drafting the post")
-        draft, res = await _call(session, job, purpose="content_create", system=system, user=user)
-        await emit("content_creation", "completed", "Draft written")
-        job.progress = 70
-        await session.commit()
-
-        await emit("validation", "started", "Checking brand rules and platform limits")
-        payload = DraftPayload.model_validate(draft.model_dump())
-        report = validate_draft(payload, fmt=req.format, platform=req.platform, rules=rules)
-        revisions = 0
-        while report.errors and revisions < MAX_REVISIONS:
-            revisions += 1
-            await emit(
-                "content_creation",
-                "started",
-                f"Revising to fix {len(report.errors)} issue{'s' if len(report.errors) != 1 else ''}",
-            )
-            draft, res = await _call(
-                session,
-                job,
-                purpose="content_revise",
-                system=system,
-                user=_revision_prompt(user, draft, report),
-            )
-            payload = DraftPayload.model_validate(draft.model_dump())
-            report = validate_draft(payload, fmt=req.format, platform=req.platform, rules=rules)
-            await emit("content_creation", "completed", "Revision written")
-        if req.format != "carousel_outline":
-            payload.slides = None
-        e, w = len(report.errors), len(report.warnings)
-        await emit(
-            "validation",
-            "completed",
-            f"Validation: {e} error{'s' if e != 1 else ''} · {w} warning{'s' if w != 1 else ''}",
-        )
-
-        cited = [
-            passages[i - 1] for i in dict.fromkeys(draft.sources_used) if 1 <= i <= len(passages)
-        ]
-        sources = [SourceRef(chunk_id=str(p.chunk_id), label=_label(p)).model_dump() for p in cited]
-        title = (payload.hook or req.brief).strip().splitlines()[0][:120]
-        asset = ContentAsset(
-            workspace_id=job.workspace_id,
-            brand_id=req.brand_id,
-            title=title,
-            format=req.format,
-            platform=req.platform,
-            status="draft",
-            brief=req.model_dump(mode="json"),
-            current=payload.model_dump(mode="json"),
-            validation=report.model_dump(mode="json"),
-            sources=sources,
-            created_by=job.created_by,
-        )
-        session.add(asset)
-        await session.flush()
-        session.add(
-            ContentVersion(
-                workspace_id=job.workspace_id,
-                content_id=asset.id,
-                version=1,
-                payload=asset.current,
-                validation=asset.validation,
-                sources=sources,
-                assumptions=draft.assumptions[:20],
-                edited_by_user=False,
-                author=AUTHOR,
-                model=res.model,
-                prompt_version=PROMPT_VERSION,
-                guideline_version=g.version,
-            )
-        )
-        audit(
-            session,
-            actor_id=job.created_by,
-            workspace_id=job.workspace_id,
-            action="generate",
-            entity="content",
-            entity_id=asset.id,
-            diff={"format": req.format, "platform": req.platform, "revisions": revisions},
-        )
-        job.status, job.progress = "done", 100
-        job.result = {"content_id": str(asset.id), "revisions": revisions}
-        await session.commit()
-        await emit("end", "done", "Draft saved", content_id=str(asset.id))
-        return asset
-    except (GenerationFailed, LLMError, EmbeddingError) as exc:
-        message = str(exc)
-    except AppError as exc:  # e.g. the brand was deleted while the job was queued
-        message = exc.message
-    except Exception:
-        log.exception("generation failed for job %s", job_id)
-        message = "Generation failed unexpectedly. Try again."
-    await session.rollback()
-    job.status, job.error = "failed", message[:500]
-    await session.commit()
-    await emit("end", "failed", message)
-    return None

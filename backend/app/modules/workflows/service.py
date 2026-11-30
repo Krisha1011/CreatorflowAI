@@ -1,0 +1,213 @@
+"""Create, list and review workflow runs. The graph itself runs in the worker."""
+
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import audit
+from app.core.errors import AppError
+from app.core.logging import request_id_ctx
+from app.modules.brands.service import get_brand
+from app.modules.content.models import ContentAsset
+from app.modules.content.schemas import MVP_FORMATS, ContentRead
+from app.modules.jobs import service as jobs
+from app.modules.workflows.models import WorkflowRun, WorkflowStep
+from app.modules.workflows.schemas import (
+    CampaignRunIn,
+    RunDetail,
+    RunRead,
+    SinglePostRunIn,
+    SlotProposal,
+    StepRead,
+    Strategy,
+)
+
+FORMAT_TITLE = {
+    "social_caption": "Caption",
+    "carousel_outline": "Carousel",
+    "linkedin_post": "LinkedIn post",
+}
+
+
+def _title(data: SinglePostRunIn | CampaignRunIn) -> str:
+    text = data.brief if isinstance(data, SinglePostRunIn) else data.objective
+    first = text.strip().splitlines()[0]
+    prefix = (
+        FORMAT_TITLE.get(data.format, "Post")
+        if isinstance(data, SinglePostRunIn)
+        else f"Campaign · {data.posts} posts"
+    )
+    return f"{prefix}: {first}"[:200]
+
+
+async def _enqueue(run: WorkflowRun, job_id: str, **kwargs: Any) -> None:
+    pool = await jobs.get_pool()  # module lookup: tests swap in a fake queue
+    await pool.enqueue_job("run_workflow_job", str(run.id), _job_id=job_id, **kwargs)
+
+
+async def create_run(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    data: SinglePostRunIn | CampaignRunIn,
+) -> WorkflowRun:
+    if isinstance(data, SinglePostRunIn):
+        if data.format not in MVP_FORMATS:
+            raise AppError(
+                422,
+                "format_unavailable",
+                "This format isn't available yet. Use a caption, carousel or LinkedIn post.",
+            )
+        if data.format == "linkedin_post" and data.platform != "linkedin":
+            raise AppError(422, "validation_error", "LinkedIn posts must target LinkedIn.")
+    await get_brand(session, workspace_id, data.brand_id)  # 404 for another workspace's brand
+    run = WorkflowRun(
+        workspace_id=workspace_id,
+        brand_id=data.brand_id,
+        created_by=user_id,
+        intent=data.intent,
+        title=_title(data),
+        status="queued",
+        approval_status="none",
+        request=data.model_dump(mode="json", exclude={"intent", "brand_id"}),
+        result={},
+        trace_id=request_id_ctx.get() or uuid.uuid4().hex,
+    )
+    session.add(run)
+    await session.flush()
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="start",
+        entity="workflow_run",
+        entity_id=run.id,
+        diff={"intent": data.intent},
+    )
+    await session.commit()
+    await session.refresh(run)
+    try:
+        await _enqueue(run, f"run:{run.id}")
+    except Exception as exc:
+        run.status, run.error = "failed", "Queue unavailable"
+        await session.commit()
+        raise AppError(503, "queue_unavailable", "Background queue is unavailable") from exc
+    return run
+
+
+async def get_run(session: AsyncSession, workspace_id: uuid.UUID, run_id: uuid.UUID) -> WorkflowRun:
+    run = await session.scalar(
+        select(WorkflowRun).where(
+            WorkflowRun.id == run_id, WorkflowRun.workspace_id == workspace_id
+        )
+    )
+    if not run:
+        raise AppError(404, "not_found", "Run not found")
+    return run
+
+
+def to_read(run: WorkflowRun) -> RunRead:
+    end = run.finished_at
+    start = run.started_at
+    duration = int((end - start).total_seconds() * 1000) if end and start else None
+    return RunRead(
+        id=run.id,
+        intent=run.intent,
+        status=run.status,
+        approval_status=run.approval_status,
+        brand_id=run.brand_id,
+        title=run.title,
+        started_at=start or run.created_at,
+        duration_ms=duration,
+        total_tokens=run.total_tokens,
+        cost_usd=float(run.cost_usd or 0),
+        trace_id=run.trace_id,
+    )
+
+
+async def list_runs(
+    session: AsyncSession, workspace_id: uuid.UUID, statuses: list[str] | None, limit: int
+) -> list[RunRead]:
+    stmt = select(WorkflowRun).where(WorkflowRun.workspace_id == workspace_id)
+    if statuses:
+        stmt = stmt.where(WorkflowRun.status.in_(statuses))
+    rows = await session.scalars(stmt.order_by(WorkflowRun.created_at.desc()).limit(limit))
+    return [to_read(r) for r in rows]
+
+
+async def detail(session: AsyncSession, run: WorkflowRun) -> RunDetail:
+    steps = (
+        await session.scalars(
+            select(WorkflowStep)
+            .where(WorkflowStep.run_id == run.id)
+            .order_by(WorkflowStep.started_at, WorkflowStep.created_at)
+        )
+    ).all()
+    result = run.result or {}
+    ids = [uuid.UUID(i) for i in result.get("content_ids", [])]
+    drafts: list[ContentAsset] = []
+    if ids:
+        rows = (
+            await session.scalars(
+                select(ContentAsset).where(
+                    ContentAsset.workspace_id == run.workspace_id,
+                    ContentAsset.id.in_(ids),
+                    ContentAsset.deleted_at.is_(None),
+                )
+            )
+        ).all()
+        order = {cid: i for i, cid in enumerate(ids)}
+        drafts = sorted(rows, key=lambda a: order[a.id])
+    return RunDetail(
+        **to_read(run).model_dump(),
+        request=run.request,
+        error=run.error,
+        review_comment=run.review_comment,
+        llm_calls=run.llm_calls,
+        steps=[StepRead.model_validate(s) for s in steps],
+        drafts=[ContentRead.model_validate(a) for a in drafts],
+        strategy=Strategy.model_validate(result["strategy"]) if result.get("strategy") else None,
+        schedule_proposal=[
+            SlotProposal.model_validate(p) for p in result.get("schedule_proposal", [])
+        ],
+    )
+
+
+async def decide(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    run_id: uuid.UUID,
+    action: str,
+    comment: str | None,
+) -> WorkflowRun:
+    """Approve or send back a paused campaign run; the worker resumes the graph."""
+    run = await get_run(session, workspace_id, run_id)
+    if run.status != "awaiting_approval":
+        raise AppError(409, "invalid_transition", f"This run is {run.status.replace('_', ' ')}")
+    note = (comment or "").strip() or None
+    run.status = "queued"
+    run.approval_status = "approved" if action == "approve" else "changes_requested"
+    run.review_comment = note
+    run.reviewed_by = user_id
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action=action,
+        entity="workflow_run",
+        entity_id=run.id,
+        diff={"comment": note},
+    )
+    await session.commit()
+    await session.refresh(run)
+    decision = {"action": action, "comment": note, "user_id": str(user_id)}
+    try:
+        await _enqueue(run, f"run:{run.id}:resume", resume=decision)
+    except Exception as exc:
+        run.status, run.approval_status = "awaiting_approval", "pending"
+        await session.commit()
+        raise AppError(503, "queue_unavailable", "Background queue is unavailable") from exc
+    return run
