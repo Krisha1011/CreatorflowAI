@@ -58,7 +58,17 @@ async function copyPost(item: ContentItem) {
   else toast.error('Your browser blocked copying. Open the post and copy the text.')
 }
 
-function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () => void }) {
+function Row({
+  item,
+  tz,
+  onOpen,
+  canCopy,
+}: {
+  item: ContentItem
+  tz?: string
+  onOpen: () => void
+  canCopy: boolean
+}) {
   const errors = item.validation.errors.length
   return (
     <li className="flex flex-col gap-3 border-b border-line py-3 last:border-0 sm:flex-row sm:items-center">
@@ -91,9 +101,11 @@ function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () 
             {errors} error{errors > 1 ? 's' : ''}
           </Tag>
         )}
-        <Button size="sm" variant="light" onClick={() => void copyPost(item)}>
-          Copy post
-        </Button>
+        {canCopy && (
+          <Button size="sm" variant="light" onClick={() => void copyPost(item)}>
+            Copy post
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={onOpen}>
           Open
         </Button>
@@ -191,6 +203,7 @@ export function ContentLibraryPage() {
                   item={item}
                   tz={ws?.timezone}
                   onOpen={() => setOpenId(item.id)}
+                  canCopy={can(ws?.role, 'content.copy')}
                 />
               ))}
             </ul>

@@ -118,8 +118,24 @@ export const routes = [
         handle: h('Changes requested'),
       },
       { path: 'calendar', element: <CalendarPage />, handle: h('Content Calendar') },
-      { path: 'campaigns', element: <CampaignsPage />, handle: h('Campaign Manager') },
-      { path: 'campaigns/:id', element: <CampaignDetailPage />, handle: h('Campaign') },
+      {
+        path: 'campaigns',
+        element: (
+          <RoleGate area="campaigns">
+            <CampaignsPage />
+          </RoleGate>
+        ),
+        handle: h('Campaign Manager'),
+      },
+      {
+        path: 'campaigns/:id',
+        element: (
+          <RoleGate area="campaigns">
+            <CampaignDetailPage />
+          </RoleGate>
+        ),
+        handle: h('Campaign'),
+      },
       {
         path: 'approvals',
         element: (

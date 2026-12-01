@@ -18,6 +18,8 @@ export type Permission =
   | 'content.review'
   | 'team.manage'
   | 'integrations.manage'
+  | 'calendar.plan'
+  | 'content.copy'
 
 const RULES: Record<Permission, readonly Role[]> = {
   'brand.edit': ['owner'],
@@ -27,6 +29,9 @@ const RULES: Record<Permission, readonly Role[]> = {
   'content.review': ['owner', 'reviewer'],
   'team.manage': ['owner'],
   'integrations.manage': ['owner'],
+  // Planning the calendar and copying posts out to publish: the people who create.
+  'calendar.plan': ['owner', 'editor'],
+  'content.copy': ['owner', 'editor'],
 }
 
 export function can(role: Role | undefined | null, permission: Permission): boolean {
@@ -52,8 +57,9 @@ const HIDDEN: Record<Role, readonly Area[]> = {
   // Editors don't approve, and the brand (rules + documents) is the owner's: the AI
   // already uses those documents for every draft the editor creates.
   editor: ['approvals', 'brand'],
-  // Reviewers don't generate content, run agents or revise drafts; they review.
-  reviewer: ['studio', 'agents', 'changes'],
+  // Reviewers review: no creating (Studio, agents, campaigns), no revising, no brand.
+  // They still see posts (Approvals, Content Library) and the schedule (Calendar).
+  reviewer: ['brand', 'studio', 'campaigns', 'agents', 'changes'],
 }
 
 export function canSee(role: Role | undefined | null, area: Area): boolean {
@@ -69,7 +75,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const ROLE_DESCRIPTION: Record<Role, string> = {
   owner: 'Full access: the brand and its documents, the team and connected accounts.',
   editor: 'Creates posts and campaigns with AI and sends drafts for review.',
-  reviewer: 'Reviews drafts: can polish wording, approve, or request changes.',
+  reviewer: 'Reviews drafts: approves or requests changes, and can polish wording while reviewing.',
 }
 
 export const ROLE_TONE: Record<Role, TagTone> = {

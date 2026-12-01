@@ -79,7 +79,7 @@ async def edit_content(
     session: SessionDep,
     ctx: Annotated[WorkspaceCtx, Depends(require_role(CAN_EDIT_CONTENT))],
 ) -> ContentDetail:
-    asset = await service.edit(session, ctx.workspace_id, ctx.user, content_id, data)
+    asset = await service.edit(session, ctx.workspace_id, ctx.user, content_id, data, role=ctx.role)
     return await _detail(session, asset)
 
 

@@ -47,6 +47,10 @@ describe('Role-based workspace', () => {
     expect(links).not.toContain('AI Content Studio')
     expect(links).not.toContain('AI Agents')
     expect(links).not.toContain('Changes requested')
+    expect(links).not.toContain('Brand Studio')
+    expect(links).not.toContain('Campaign Manager')
+    expect(links).toContain('Content Library')
+    expect(links).toContain('Content Calendar')
     expect(screen.getByRole('link', { name: 'Review drafts ✓' })).toHaveAttribute(
       'href',
       '/approvals',
@@ -61,10 +65,25 @@ describe('Role-based workspace', () => {
     expect(screen.getByText(/You're a Reviewer in Violet Atelier/)).toBeInTheDocument()
   })
 
-  it('reviewer reads Brand Studio but cannot change it', async () => {
+  it('reviewer has no Brand Studio or Campaign Manager pages', async () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/brands/b_violet')
-    expect(await screen.findByText('Read-only')).toBeInTheDocument()
+    expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
+  })
+
+  it('reviewer sees the schedule but cannot plan it', async () => {
+    signInAsDemo('ws_violet', 'u_ana')
+    renderRoute('/calendar')
+    expect(await screen.findByRole('heading', { name: 'Content Calendar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add content/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument()
+  })
+
+  it('reviewer sees posts in the Content Library but cannot copy them out', async () => {
+    signInAsDemo('ws_violet', 'u_ana')
+    renderRoute('/content')
+    expect(await screen.findByRole('list', { name: 'Posts' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Copy post' })).not.toBeInTheDocument()
   })
 
   it('editor typing the Brand Studio address gets an explanation', async () => {
