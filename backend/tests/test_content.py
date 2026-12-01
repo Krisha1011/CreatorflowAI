@@ -330,3 +330,7 @@ async def test_reviewer_can_polish_a_draft_but_not_create_or_submit(
     assert res.json()["versions"][0]["author"] == "Test User"
     approved = await client.post(f"{url}/approve", headers=reviewer)
     assert approved.json()["status"] == "approved"
+    # Once approved, the reviewer only reads it.
+    res = await client.patch(url, json={"payload": payload}, headers=reviewer)
+    assert res.status_code == 403
+    assert res.json()["error"]["message"] == "Reviewers can only edit a draft while it is in review"

@@ -18,6 +18,7 @@ import {
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { can } from '@/lib/permissions'
 import {
   DEFAULT_TZ,
   FORMAT_LABEL,
@@ -55,13 +56,15 @@ function EventChip({
   tz,
   onOpen,
   onMove,
+  canPlan,
 }: {
   item: ContentItem
   tz: string
   onOpen: () => void
   onMove: () => void
+  canPlan: boolean
 }) {
-  const draggable = item.status !== 'published'
+  const draggable = canPlan && item.status !== 'published'
   return (
     <div
       draggable={draggable}
@@ -120,6 +123,8 @@ export function CalendarPage() {
   const [moving, setMoving] = useState<ContentItem | null>(null)
   const [adding, setAdding] = useState(false)
   const [dropDay, setDropDay] = useState<number | null>(null)
+  // Reviewers see the schedule; owners and editors plan it.
+  const canPlan = can(ws?.role, 'calendar.plan')
 
   const bounds = weekBounds(monday, tz)
   const calendar = useCalendar({
@@ -172,8 +177,14 @@ export function CalendarPage() {
       <PageHeader
         eyebrow="Plan with consistency"
         title="Content Calendar"
-        subtitle="Your weekly publishing plan across channels. Drag an item to another day to reschedule."
-        action={<Button onClick={() => setAdding(true)}>＋ Add content</Button>}
+        subtitle={
+          canPlan
+            ? 'Your weekly publishing plan across channels. Drag an item to another day to reschedule.'
+            : 'Your weekly publishing plan across channels (view only).'
+        }
+        action={
+          canPlan ? <Button onClick={() => setAdding(true)}>＋ Add content</Button> : undefined
+        }
       />
 
       <Card>
@@ -250,6 +261,7 @@ export function CalendarPage() {
                   key={day}
                   aria-label={dayLabel(day)}
                   onDragOver={(e) => {
+                    if (!canPlan) return
                     e.preventDefault()
                     setDropDay(day)
                   }}
@@ -271,6 +283,7 @@ export function CalendarPage() {
                       tz={tz}
                       onOpen={() => setOpenId(it.id)}
                       onMove={() => setMoving(it)}
+                      canPlan={canPlan}
                     />
                   ))}
                   {!dayItems.length && (

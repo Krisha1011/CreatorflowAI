@@ -16,7 +16,7 @@ import { useContentList } from '@/lib/queries'
 import type { ContentItem } from '@/lib/types'
 
 /** A draft the owner or a reviewer sent back counts as a change request. */
-const isChangeRequest =(i: ContentItem) => i.status === 'draft' && !!i.review_comment
+const isChangeRequest = (i: ContentItem) => i.status === 'draft' && !!i.review_comment
 
 /** One sent-back draft: the request, the AI rewrite state, and the next step. */
 function ChangeRequestRow({

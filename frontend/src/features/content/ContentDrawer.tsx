@@ -197,7 +197,13 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
 
   const canReview = can(ws?.role, 'content.review')
   const canSubmit = can(ws?.role, 'content.submit')
-  const readOnly = !item || item.status === 'published' || !can(ws?.role, 'content.edit')
+  // Reviewers polish wording only while a draft is in review; elsewhere they read.
+  const readOnly =
+    !item ||
+    item.status === 'published' ||
+    !can(ws?.role, 'content.edit') ||
+    (!can(ws?.role, 'content.submit') && item.status !== 'in_review')
+  const canCopy = can(ws?.role, 'content.copy')
   const dirty = !!item && !!draft && JSON.stringify(draft) !== JSON.stringify(item.current)
 
   async function run(action: ContentAction, c?: string) {
@@ -235,18 +241,20 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
       footer={
         item && (
           <>
-            <Button
-              variant="ghost"
-              className="mr-auto"
-              title="Copy the caption (and slides) to paste into your social app"
-              onClick={async () => {
-                const ok = await copyText(postText(draft ?? item.current, item.format))
-                if (ok) toast.success('Post copied')
-                else toast.error('Your browser blocked copying')
-              }}
-            >
-              Copy post
-            </Button>
+            {canCopy && (
+              <Button
+                variant="ghost"
+                className="mr-auto"
+                title="Copy the caption (and slides) to paste into your social app"
+                onClick={async () => {
+                  const ok = await copyText(postText(draft ?? item.current, item.format))
+                  if (ok) toast.success('Post copied')
+                  else toast.error('Your browser blocked copying')
+                }}
+              >
+                Copy post
+              </Button>
+            )}
             {dirty && (
               <Button variant="light" onClick={save} loading={edit.isPending}>
                 Save edits

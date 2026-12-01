@@ -132,11 +132,15 @@ async def edit(
     user: User,
     content_id: uuid.UUID,
     data: ContentPatch,
+    role: Role | None = None,
 ) -> ContentAsset:
     """Manual edit: a new version marked edited_by_user, re-validated."""
     asset = await get_content(session, workspace_id, content_id)
     if asset.status == "published":
         raise AppError(409, "invalid_transition", "Published content can't be edited")
+    if role == Role.reviewer and asset.status != "in_review":
+        # Reviewers review: they may polish wording while deciding, nothing else.
+        raise AppError(403, "forbidden", "Reviewers can only edit a draft while it is in review")
     if data.title is not None:
         asset.title = data.title.strip()
     if data.payload is not None:
