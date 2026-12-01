@@ -119,6 +119,8 @@ export interface ConfirmDialogProps {
   description?: ReactNode
   confirmLabel?: string
   destructive?: boolean
+  /** e.g. until a required comment is typed. */
+  confirmDisabled?: boolean
   onConfirm: () => void | Promise<void>
   /** Optional extra content, e.g. a comment field. */
   children?: ReactNode
@@ -132,6 +134,7 @@ export function ConfirmDialog({
   description,
   confirmLabel = 'Confirm',
   destructive,
+  confirmDisabled,
   onConfirm,
   children,
 }: ConfirmDialogProps) {
@@ -150,6 +153,7 @@ export function ConfirmDialog({
           <Button
             variant={destructive ? 'danger' : 'primary'}
             loading={busy}
+            disabled={confirmDisabled}
             onClick={async () => {
               setBusy(true)
               try {

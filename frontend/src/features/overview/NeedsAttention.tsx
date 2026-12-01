@@ -1,8 +1,8 @@
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { Card, CardTitle, SkeletonCard, Tag } from '@/components/ui'
-import { ROLE_LABEL, can } from '@/lib/permissions'
-import { useContentList, useRuns } from '@/lib/queries'
+import { ROLE_LABEL, can, canSee } from '@/lib/permissions'
+import { useCampaigns, useContentList } from '@/lib/queries'
 
 interface Task {
   key: string
@@ -18,25 +18,36 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export function NeedsAttention() {
   const ws = useActiveWorkspace()
   const { data, isPending } = useContentList()
-  const paused = useRuns({ status: ['awaiting_approval'] })
+  const campaignList = useCampaigns()
   const role = ws?.role
   if (!role) return null
 
   const items = data ?? []
-  const inReview = items.filter((i) => i.status === 'in_review').length
+  const campaigns = campaignList.data ?? []
+  // Campaign posts are reviewed with their campaign, so they count once, as a campaign.
+  const inReview = items.filter((i) => i.status === 'in_review' && !i.campaign_id).length
   const sentBack = items.filter((i) => i.status === 'draft' && i.review_comment).length
-  const drafts = items.filter((i) => i.status === 'draft' && !i.review_comment).length
+  const drafts = items.filter(
+    (i) => i.status === 'draft' && !i.review_comment && !i.campaign_id,
+  ).length
+  const campaignsInReview = campaigns.filter((c) => c.review_state === 'in_review')
+  const campaignsToSend = campaigns.filter(
+    (c) => c.review_state === 'not_sent' && c.draft_count > 0,
+  )
   const ready = items.filter((i) => i.status === 'approved').length
 
   const tasks: Task[] = []
-  const runs = paused.data?.length ?? 0
-  if (can(role, 'content.review') && runs) {
+  if (can(role, 'content.review') && campaignsInReview.length) {
+    const [only] = campaignsInReview
     tasks.push({
-      key: 'runs',
-      icon: '✳',
-      text: `${plural(runs, 'campaign run is', 'campaign runs are')} paused for your approval`,
-      to: '/approvals',
-      cta: 'Approve →',
+      key: 'campaigns',
+      icon: '◉',
+      text:
+        campaignsInReview.length === 1
+          ? `Campaign “${only.name}” (${plural(only.in_review_count, 'post', 'posts')}) is waiting for your review`
+          : `${campaignsInReview.length} campaigns are waiting for your review`,
+      to: campaignsInReview.length === 1 ? `/approvals/campaigns/${only.id}` : '/approvals',
+      cta: 'Review campaign →',
     })
   }
   if (can(role, 'content.review') && inReview) {
@@ -53,8 +64,21 @@ export function NeedsAttention() {
       key: 'sent-back',
       icon: '↩',
       text: `${plural(sentBack, 'draft was', 'drafts were')} sent back with reviewer comments`,
-      to: '/changes',
+      to: canSee(role, 'changes') ? '/changes' : '/content?tab=draft',
       cta: 'Revise with AI →',
+    })
+  }
+  if (can(role, 'content.submit') && campaignsToSend.length) {
+    const [only] = campaignsToSend
+    tasks.push({
+      key: 'campaigns-to-send',
+      icon: '◉',
+      text:
+        campaignsToSend.length === 1
+          ? `Campaign “${only.name}” has ${plural(only.draft_count, 'draft', 'drafts')} ready to send for review`
+          : `${campaignsToSend.length} campaigns have drafts ready to send for review`,
+      to: campaignsToSend.length === 1 ? `/campaigns/${only.id}` : '/campaigns',
+      cta: 'Check & send →',
     })
   }
   if (can(role, 'content.submit') && drafts) {

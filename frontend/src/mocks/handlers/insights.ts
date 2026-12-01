@@ -9,6 +9,7 @@ import type {
 } from '@/lib/types'
 import { db, formatPerformance, insights, run, timeseries } from '../db'
 import { API, apiError, guarded, newId, notFound } from '../utils'
+import { decideCampaign, finishRun } from './planning'
 
 /** Drafts are live content rows (their status changes after approval). */
 function withLiveDrafts(r: WorkflowRunDetail): WorkflowRunDetail {
@@ -144,7 +145,38 @@ export const insightHandlers = [
       )
       r.brand_id = body.brand_id
       r.request = body as unknown as Record<string, unknown>
-      r.drafts = db.content.filter((c) => c.status === 'in_review').slice(0, body.posts)
+      // Like the API: the run gets its own campaign; its drafts wait for the editor.
+      const now = new Date()
+      const campaignId = body.campaign_id ?? newId('cp')
+      if (!body.campaign_id) {
+        db.campaigns.unshift({
+          id: campaignId,
+          brand_id: body.brand_id,
+          name: body.objective.trim().slice(0, 100),
+          objective: 'Brand awareness',
+          audience_message: body.objective.trim(),
+          start_date: now.toISOString(),
+          end_date: new Date(now.getTime() + 7 * 86_400_000).toISOString(),
+          channels: body.channels,
+          status: 'planning',
+          planned_count: body.posts ?? 3,
+          approved_count: 0,
+          in_review_count: 0,
+          draft_count: 0,
+          blocked_count: 0,
+          sent_back_count: 0,
+          review_state: 'not_sent',
+          review_comment: null,
+          submitted_at: null,
+          reviewed_at: null,
+          strategy: null,
+          run_id: r.id,
+          run_status: 'awaiting_approval',
+          created_at: now.toISOString(),
+        })
+      }
+      r.campaign_id = campaignId
+      r.drafts = []
       db.runs.unshift(r)
       return HttpResponse.json(withLiveDrafts(r), { status: 202 })
     }),
@@ -171,10 +203,17 @@ export const insightHandlers = [
       if (ctx.role === 'editor') {
         return apiError(403, 'forbidden', 'Only reviewers and owners can approve runs')
       }
+      const body = (await request.json().catch(() => ({}))) as { comment?: string }
+      const camp = r.campaign_id ? db.campaigns.find((c) => c.id === r.campaign_id) : undefined
+      if (camp) {
+        // A campaign run's decision is the campaign's decision.
+        const res = decideCampaign(camp, params.action === 'approve', body.comment ?? null)
+        if (res.status !== 200) return res
+        return HttpResponse.json(withLiveDrafts(r), { status: 202 })
+      }
       if (r.status !== 'awaiting_approval') {
         return apiError(409, 'invalid_transition', `This run is ${r.status}`)
       }
-      const body = (await request.json().catch(() => ({}))) as { comment?: string }
       const approve = params.action === 'approve'
       for (const d of r.drafts) {
         const c = db.content.find((x) => x.id === d.id)
@@ -183,21 +222,7 @@ export const insightHandlers = [
           c.review_comment = approve ? null : (body.comment ?? null)
         }
       }
-      r.status = 'completed'
-      r.approval_status = approve ? 'approved' : 'changes_requested'
-      r.review_comment = body.comment ?? null
-      r.steps = r.steps.map((s) =>
-        s.node === 'human_approval' ? { ...s, status: 'completed' } : s,
-      )
-      if (approve) {
-        r.schedule_proposal = r.drafts.map((d, i) => ({
-          content_id: d.id,
-          title: d.title,
-          platform: d.platform,
-          format: d.format,
-          slot: new Date(Date.UTC(2026, 10, 26 + i, 13, 0)).toISOString(),
-        }))
-      }
+      finishRun(r, approve, body.comment ?? null)
       return HttpResponse.json(withLiveDrafts(r), { status: 202 })
     }),
   ),

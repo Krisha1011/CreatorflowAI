@@ -27,6 +27,7 @@ import {
 import { useCampaign, useContentList } from '@/lib/queries'
 import { CONTENT_STATUSES, type ContentItem } from '@/lib/types'
 import { AgentRunCard } from './AgentRunCard'
+import { CampaignReviewCard } from './CampaignReview'
 import { CampaignStatusTag, campaignProgress } from './shared'
 
 const BackLink = () => (
@@ -61,7 +62,7 @@ export function CampaignDetailPage() {
   // the run finishes or the counts move, so drafts appear without a page refresh.
   const d = campaign.data
   const signature = d
-    ? `${d.run_status}|${d.planned_count}|${d.in_review_count}|${d.approved_count}`
+    ? `${d.run_status}|${d.planned_count}|${d.draft_count}|${d.in_review_count}|${d.approved_count}`
     : ''
   const { refetch: refetchContent } = content
   useEffect(() => {
@@ -106,6 +107,7 @@ export function CampaignDetailPage() {
       />
 
       <AgentRunCard campaign={c} />
+      <CampaignReviewCard campaign={c} />
 
       <div className="mt-4 grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
         <Card>

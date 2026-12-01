@@ -65,6 +65,12 @@ async def paused_campaign(client: AsyncClient, acct: Account) -> dict[str, Any]:
     return await get_run(client, acct, run["id"])
 
 
+async def send_campaign(client: AsyncClient, acct: Account, run: dict[str, Any]) -> None:
+    """The editor checks the drafts, then sends the whole campaign for review."""
+    res = await client.post(f"{API}/campaigns/{run['campaign_id']}/submit", headers=acct.headers)
+    assert res.status_code == 200, res.text
+
+
 async def test_campaign_runs_every_agent_and_pauses_for_approval(
     client: AsyncClient, alice: Account, fakes: FakePool
 ) -> None:
@@ -85,11 +91,20 @@ async def test_campaign_runs_every_agent_and_pauses_for_approval(
         ("human_approval", "running"),
     ]
     assert run["strategy"]["theme"] == "Monsoon evenings at home"
-    # One post per channel; clean drafts go straight to review.
+    # One post per channel; the drafts wait for the editor to send the campaign.
     assert [(d["platform"], d["format"], d["status"]) for d in run["drafts"]] == [
-        ("instagram", "social_caption", "in_review"),
-        ("linkedin", "linkedin_post", "in_review"),
+        ("instagram", "social_caption", "draft"),
+        ("linkedin", "linkedin_post", "draft"),
     ]
+    # A run started from the AI Agents page gets its own campaign.
+    assert run["campaign_id"] and all(d["campaign_id"] == run["campaign_id"] for d in run["drafts"])
+    camp = (await client.get(f"{API}/campaigns/{run['campaign_id']}", headers=alice.headers)).json()
+    assert camp["name"] == CAMPAIGN["objective"] and camp["run_id"] == run["id"]
+    assert (camp["objective"], camp["review_state"], camp["draft_count"]) == (
+        "Sales / conversion",
+        "not_sent",
+        2,
+    )
     assert run["total_tokens"] == 3 * 1200 and run["llm_calls"] == 3
     creation = next(s for s in run["steps"] if s["node"] == "content_creation")
     assert creation["tokens_in"] == 2000 and creation["output_summary"] == "Wrote 2 drafts"
@@ -105,6 +120,7 @@ async def test_approval_resumes_the_graph_to_a_schedule_proposal(
 ) -> None:
     run = await paused_campaign(client, alice)
     await add_member(alice, bob, Role.reviewer)
+    await send_campaign(client, alice, run)
     res = await client.post(
         f"{API}/workflows/runs/{run['id']}/approve", headers=as_member(bob, alice)
     )
@@ -134,6 +150,7 @@ async def test_request_changes_sends_drafts_back_and_ends_the_run(
     client: AsyncClient, alice: Account, fakes: FakePool
 ) -> None:
     run = await paused_campaign(client, alice)
+    await send_campaign(client, alice, run)
     res = await client.post(
         f"{API}/workflows/runs/{run['id']}/request-changes",
         json={"comment": "Mention the 45-hour burn time."},
@@ -157,6 +174,10 @@ async def test_only_reviewers_decide_and_only_paused_runs(
     run = await paused_campaign(client, alice)
     await add_member(alice, bob, Role.editor)
     url = f"{API}/workflows/runs/{run['id']}"
+    early = await client.post(f"{url}/approve", headers=alice.headers)
+    assert early.status_code == 409  # nothing to decide until the campaign is sent
+    assert early.json()["error"]["message"] == "This campaign hasn't been sent for review yet"
+    await send_campaign(client, alice, run)
     assert (await client.post(f"{url}/approve", headers=as_member(bob, alice))).status_code == 403
     assert (await client.post(f"{url}/approve", headers=alice.headers)).status_code == 202
     again = await client.post(f"{url}/approve", headers=alice.headers)

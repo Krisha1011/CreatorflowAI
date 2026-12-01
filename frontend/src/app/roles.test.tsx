@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { can, canSee } from '@/lib/permissions'
 import { renderRoute, signInAsDemo } from '@/test/utils'
@@ -11,7 +11,7 @@ async function navLinks() {
 }
 
 describe('Role-based workspace', () => {
-  it('owner sees every tab', async () => {
+  it('owner sees every tab except the editor’s Changes requested inbox', async () => {
     signInAsDemo()
     renderRoute('/')
     expect(await navLinks()).toEqual([
@@ -19,7 +19,6 @@ describe('Role-based workspace', () => {
       'Brand Studio',
       'AI Content Studio',
       'Content Library',
-      'Changes requested',
       'Content Calendar',
       'Campaign Manager',
       'Approvals',
@@ -56,6 +55,13 @@ describe('Role-based workspace', () => {
       '/approvals',
     )
     expect(await screen.findByRole('region', { name: 'Needs your attention' })).toBeInTheDocument()
+  })
+
+  it('an owner following a Changes requested link lands on their drafts', async () => {
+    signInAsDemo()
+    const { router } = renderRoute('/changes')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/content'))
+    expect(router.state.location.search).toBe('?tab=draft')
   })
 
   it('a hidden page explains itself instead of breaking', async () => {
@@ -96,8 +102,12 @@ describe('Role-based workspace', () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/')
     const reviewerRegion = await screen.findByRole('region', { name: 'Needs your attention' })
-    expect(await within(reviewerRegion).findByRole('link', { name: 'Review now →' })).toBeInTheDocument()
-    expect(within(reviewerRegion).queryByRole('link', { name: 'Copy & post →' })).not.toBeInTheDocument()
+    expect(
+      await within(reviewerRegion).findByRole('link', { name: 'Review now →' }),
+    ).toBeInTheDocument()
+    expect(
+      within(reviewerRegion).queryByRole('link', { name: 'Copy & post →' }),
+    ).not.toBeInTheDocument()
   })
 
   it('editor typing the Brand Studio address gets an explanation', async () => {
@@ -118,6 +128,7 @@ describe('Role-based workspace', () => {
     expect(canSee('editor', 'approvals')).toBe(false)
     expect(canSee('editor', 'brand')).toBe(false)
     expect(canSee('editor', 'changes')).toBe(true)
+    expect(canSee('owner', 'changes')).toBe(false)
     expect(canSee('reviewer', 'changes')).toBe(false)
     expect(canSee('reviewer', 'library')).toBe(true)
   })

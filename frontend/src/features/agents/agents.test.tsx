@@ -85,18 +85,32 @@ describe('RunDetailPage', () => {
     )
   })
 
-  it('a paused campaign shows its strategy and drafts and can be approved', async () => {
-    signInAsDemo()
+  it('a paused campaign run waits on its campaign review', async () => {
+    signInAsDemo() // owner
     renderRoute('/agents/runs/run_2')
-    const panel = await screen.findByRole('region', { name: 'Approval' })
+    const review = await screen.findByRole('region', { name: 'Campaign review' })
     expect(screen.getByText('Spring, made by hand')).toBeInTheDocument()
     const drafts = screen.getByRole('list', { name: 'Run drafts' })
     expect(within(drafts).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(review).getByText(/2 posts waiting for a reviewer/)).toBeInTheDocument()
+    expect(within(review).getByRole('link', { name: 'Review campaign →' })).toHaveAttribute(
+      'href',
+      '/approvals/campaigns/cp_launch',
+    )
+    expect(
+      screen.getByRole('link', { name: /Open the campaign “New Product Launch”/ }),
+    ).toBeInTheDocument()
+  })
 
-    await userEvent.click(within(panel).getByRole('button', { name: /Approve all/ }))
+  it('approving the campaign continues the run to its schedule', async () => {
+    db.content.find((c) => c.id === 'c13')!.validation.errors = []
+    signInAsDemo()
+    const { router } = renderRoute('/approvals/campaigns/cp_launch')
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve campaign (2 posts)' }))
+    await waitFor(() => expect(db.content.find((c) => c.id === 'c7')!.status).toBe('approved'))
+    await router.navigate('/agents/runs/run_2')
     expect(await screen.findByRole('list', { name: 'Proposed schedule' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Approval' })).not.toBeInTheDocument()
-    expect(db.content.find((c) => c.id === 'c4')!.status).toBe('approved')
+    expect(screen.queryByRole('region', { name: 'Campaign review' })).not.toBeInTheDocument()
 
     // Accept the proposal: the approved posts land on the calendar.
     await userEvent.click(await screen.findByRole('button', { name: 'Schedule 2 posts' }))
@@ -104,41 +118,45 @@ describe('RunDetailPage', () => {
       'href',
       '/calendar',
     )
-    expect(db.content.find((c) => c.id === 'c4')!.status).toBe('scheduled')
+    expect(db.content.find((c) => c.id === 'c7')!.status).toBe('scheduled')
   })
 
-  it('request changes sends the drafts back with the comment', async () => {
+  it('a sent-back campaign run offers to revise its drafts with AI', async () => {
     signInAsDemo()
-    renderRoute('/agents/runs/run_2')
-    const panel = await screen.findByRole('region', { name: 'Approval' })
-    await userEvent.click(within(panel).getByRole('button', { name: 'Request changes' }))
+    const { router } = renderRoute('/approvals/campaigns/cp_launch')
+    await userEvent.click(await screen.findByRole('button', { name: 'Send whole campaign back' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('What should change?'), 'Shorter hooks')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send back' }))
-    expect(await screen.findByRole('heading', { name: 'Changes requested' })).toBeInTheDocument()
     const c7 = db.content.find((c) => c.id === 'c7')!
+    await waitFor(() => expect(c7.review_comment).toBe('Shorter hooks'))
     expect(c7.status).toBe('draft')
-    expect(c7.review_comment).toBe('Shorter hooks')
 
+    await router.navigate('/agents/runs/run_2')
+    expect(await screen.findByRole('heading', { name: 'Changes requested' })).toBeInTheDocument()
     // The editor lets the AI revise every sent-back draft from the comment.
     await userEvent.click(screen.getByRole('button', { name: 'Revise 2 drafts with AI ✦' }))
     await waitFor(() => expect(c7.ai_revision?.feedback).toBe('Shorter hooks'))
-    expect(c7.status).toBe('draft') // still waits for a person to check and resubmit
+    expect(c7.status).toBe('draft') // still waits for a person to check and resend the campaign
   })
 
-  it('editors see the paused run but cannot approve it', async () => {
-    signInAsDemo('ws_violet', 'u_raj')
+  it('the editor sends a drafted campaign run for review', async () => {
+    for (const id of ['c7', 'c13']) {
+      const c = db.content.find((x) => x.id === id)!
+      c.status = 'draft'
+      c.validation.errors = []
+    }
+    signInAsDemo('ws_violet', 'u_raj') // editor
     renderRoute('/agents/runs/run_2')
-    const panel = await screen.findByRole('region', { name: 'Approval' })
-    expect(within(panel).queryByRole('button', { name: /Approve all/ })).not.toBeInTheDocument()
-    expect(within(panel).getByText(/Only reviewers and owners can approve/)).toBeInTheDocument()
-  })
-
-  it('reviewers reach paused runs from Approvals', async () => {
-    signInAsDemo('ws_violet', 'u_ana')
-    renderRoute('/approvals')
-    const runs = await screen.findByRole('region', { name: 'Campaign runs waiting for approval' })
-    const links = within(runs).getAllByRole('link', { name: 'Review run →' })
-    expect(links.map((a) => a.getAttribute('href'))).toContain('/agents/runs/run_2')
+    const review = await screen.findByRole('region', { name: 'Campaign review' })
+    expect(within(review).getByText(/2 drafts ready/)).toBeInTheDocument()
+    expect(
+      within(review).queryByRole('link', { name: 'Review campaign →' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      within(review).getByRole('button', { name: 'Send campaign for review (2 posts)' }),
+    )
+    await waitFor(() => expect(db.content.find((c) => c.id === 'c7')!.status).toBe('in_review'))
+    expect(db.content.find((c) => c.id === 'c13')!.status).toBe('in_review')
   })
 })

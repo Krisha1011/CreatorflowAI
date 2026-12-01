@@ -62,4 +62,34 @@ describe('Changes requested (editor)', () => {
     renderRoute('/changes')
     expect(await screen.findByText('No change requests')).toBeInTheDocument()
   })
+
+  it('groups a sent-back campaign and sends it again as one campaign', async () => {
+    for (const id of ['c7', 'c13']) {
+      sendBack(id, 'Mention the launch date').validation.errors = []
+    }
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/changes')
+    const group = await screen.findByRole('region', { name: 'Campaign New Product Launch' })
+    expect(within(group).getByText('Change requested for these posts')).toBeInTheDocument()
+    expect(within(group).getAllByText('Mention the launch date')).toHaveLength(1)
+    expect(within(group).getAllByRole('button', { name: 'Revise with AI ✦' })).toHaveLength(2)
+
+    await userEvent.click(
+      within(group).getByRole('button', { name: 'Send campaign for review (2 posts)' }),
+    )
+    await waitFor(() => expect(db.content.find((c) => c.id === 'c7')!.status).toBe('in_review'))
+    expect(db.content.find((c) => c.id === 'c13')!.status).toBe('in_review')
+    expect(await screen.findByText('No change requests')).toBeInTheDocument()
+  })
+
+  it('shows each post’s own comment when single posts were sent back', async () => {
+    sendBack('c7', 'Show the ring light')
+    sendBack('c13', 'Fix the launch date').validation.errors = []
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/changes')
+    const group = await screen.findByRole('region', { name: 'Campaign New Product Launch' })
+    expect(within(group).queryByText('Change requested for these posts')).not.toBeInTheDocument()
+    expect(within(group).getByText('Show the ring light')).toBeInTheDocument()
+    expect(within(group).getByText('Fix the launch date')).toBeInTheDocument()
+  })
 })

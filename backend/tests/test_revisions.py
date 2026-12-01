@@ -139,6 +139,8 @@ async def test_campaign_drafts_sent_back_can_be_revised(
     provider.set_llm(SeqLLM(STRATEGY, GOOD))
     run = await start_campaign(client, alice)
     await run_workflow(uuid.UUID(run["id"]))
+    run = (await client.get(f"{API}/workflows/runs/{run['id']}", headers=alice.headers)).json()
+    await client.post(f"{API}/campaigns/{run['campaign_id']}/submit", headers=alice.headers)
     await client.post(
         f"{API}/workflows/runs/{run['id']}/request-changes",
         json={"comment": ASK},
@@ -153,4 +155,5 @@ async def test_campaign_drafts_sent_back_can_be_revised(
     provider.set_llm(SeqLLM(FIXED))
     assert await run_workflow(uuid.UUID(rev["run_id"])) == "completed"
     after = (await client.get(f"{API}/content/{first['id']}", headers=alice.headers)).json()
-    assert after["current"]["body"] == FIXED["body"] and after["campaign_id"] is None
+    assert after["current"]["body"] == FIXED["body"]
+    assert after["campaign_id"] == run["campaign_id"]

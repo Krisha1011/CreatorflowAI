@@ -63,12 +63,18 @@ async def create_run(
         if data.format == "linkedin_post" and data.platform != "linkedin":
             raise AppError(422, "validation_error", "LinkedIn posts must target LinkedIn.")
     await get_brand(session, workspace_id, data.brand_id)  # 404 for another workspace's brand
-    if isinstance(data, CampaignRunIn) and data.campaign_id:
-        from app.modules.campaigns.service import get_campaign
+    new_campaign = None
+    if isinstance(data, CampaignRunIn):
+        from app.modules.campaigns import service as campaigns
 
-        camp = await get_campaign(session, workspace_id, data.campaign_id)
-        if camp.brand_id != data.brand_id:
-            raise AppError(422, "validation_error", "The campaign belongs to another brand")
+        if data.campaign_id:
+            camp = await campaigns.get_campaign(session, workspace_id, data.campaign_id)
+            if camp.brand_id != data.brand_id:
+                raise AppError(422, "validation_error", "The campaign belongs to another brand")
+        else:
+            # Every multi-post run belongs to a campaign: its posts are reviewed together.
+            new_campaign = await campaigns.create_for_run(session, workspace_id, user_id, data)
+            data = data.model_copy(update={"campaign_id": new_campaign.id})
     run = WorkflowRun(
         workspace_id=workspace_id,
         brand_id=data.brand_id,
@@ -83,6 +89,8 @@ async def create_run(
     )
     session.add(run)
     await session.flush()
+    if new_campaign is not None:
+        new_campaign.run_id = run.id
     audit(
         session,
         actor_id=user_id,
@@ -221,6 +229,7 @@ async def detail(session: AsyncSession, run: WorkflowRun) -> RunDetail:
     return RunDetail(
         **to_read(run).model_dump(),
         request=run.request,
+        campaign_id=campaign_id_of(run),
         error=run.error,
         review_comment=run.review_comment,
         llm_calls=run.llm_calls,
@@ -281,6 +290,11 @@ async def accept_schedule(
     return run
 
 
+def campaign_id_of(run: WorkflowRun) -> uuid.UUID | None:
+    cid = (run.request or {}).get("campaign_id")
+    return uuid.UUID(cid) if cid else None
+
+
 async def decide(
     session: AsyncSession,
     workspace_id: uuid.UUID,
@@ -289,7 +303,27 @@ async def decide(
     action: str,
     comment: str | None,
 ) -> WorkflowRun:
-    """Approve or send back a paused campaign run; the worker resumes the graph."""
+    """A decision on a campaign run is a decision on its campaign (all its posts)."""
+    run = await get_run(session, workspace_id, run_id)
+    cid = campaign_id_of(run)
+    if cid is None:
+        return await resume(session, workspace_id, user_id, run_id, action, comment)
+    from app.modules.campaigns import service as campaigns
+
+    await campaigns.decide(session, workspace_id, user_id, cid, action, comment)
+    await session.refresh(run)
+    return run
+
+
+async def resume(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    run_id: uuid.UUID,
+    action: str,
+    comment: str | None,
+) -> WorkflowRun:
+    """Hand a paused run its decision; the worker resumes the graph."""
     run = await get_run(session, workspace_id, run_id)
     if run.status != "awaiting_approval":
         raise AppError(409, "invalid_transition", f"This run is {run.status.replace('_', ' ')}")

@@ -122,7 +122,8 @@ export function StartCampaign() {
       </form>
       <Note>
         The Strategy agent plans one angle per post, the Content Creation agent drafts them in
-        parallel, validation checks every draft, then the run pauses until a reviewer approves.
+        parallel and validation checks every draft. The run also creates a campaign in Campaign
+        Manager: check its drafts, then send the whole campaign for review.
       </Note>
     </Card>
   )

@@ -18,35 +18,43 @@ import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import { useContentAction, useContentList, useRuns } from '@/lib/queries'
-import type { ContentItem } from '@/lib/types'
+import { useCampaigns, useContentAction, useContentList } from '@/lib/queries'
+import type { Campaign, ContentItem } from '@/lib/types'
+import { channelsLabel } from '@/features/campaigns/shared'
+import { ValidationSummary } from './ValidationSummary'
 
-/** Campaign runs paused at the human-approval step (Phase 5 agents). */
-function PausedRuns() {
+/** Campaigns an editor sent for review: each one is reviewed and decided as a whole. */
+function CampaignsInReview({ campaigns }: { campaigns: Campaign[] }) {
   const ws = useActiveWorkspace()
-  const { data } = useRuns({ status: ['awaiting_approval'] })
-  if (!data?.length) return null
+  if (!campaigns.length) return null
   return (
-    <Card className="mb-4" role="region" aria-label="Campaign runs waiting for approval">
+    <Card className="mb-4" role="region" aria-label="Campaigns waiting for review">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <h2 className="m-0 text-[14px] font-bold">Campaign runs waiting for approval</h2>
-        <Tag tone="orange">{data.length}</Tag>
+        <h2 className="m-0 text-[14px] font-bold">Campaigns waiting for review</h2>
+        <Tag tone="orange">{campaigns.length}</Tag>
       </div>
       <ul className="m-0 list-none p-0">
-        {data.map((r) => (
+        {campaigns.map((c) => (
           <li
-            key={r.id}
+            key={c.id}
             className="flex flex-wrap items-center gap-3 border-t border-line py-2.5 text-[12px]"
           >
-            <span className="min-w-0 flex-1 truncate font-bold">{r.title}</span>
-            <span className="text-[10px] text-muted">
-              {formatDateTime(r.started_at, ws?.timezone)}
+            <span aria-hidden className="text-base">
+              ◉
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block truncate">{c.name}</b>
+              <span className="text-[10px] text-muted">
+                {c.in_review_count} post{c.in_review_count === 1 ? '' : 's'} ·{' '}
+                {channelsLabel(c.channels)}
+                {c.submitted_at ? ` · sent ${formatDateTime(c.submitted_at, ws?.timezone)}` : ''}
+              </span>
             </span>
             <Link
-              to={`/agents/runs/${r.id}`}
+              to={`/approvals/campaigns/${c.id}`}
               className="text-[12px] font-bold text-violet-ink no-underline"
             >
-              Review run →
+              Review campaign →
             </Link>
           </li>
         ))}
@@ -55,30 +63,14 @@ function PausedRuns() {
   )
 }
 
-function ValidationSummary({ item }: { item: ContentItem }) {
-  const { errors, warnings, voice_score } = item.validation
-  return (
-    <div className="flex flex-wrap gap-1">
-      {errors.length > 0 && (
-        <Tag tone="red" title={errors.map((e) => e.message).join('\n')}>
-          {errors.length} error{errors.length > 1 ? 's' : ''}
-        </Tag>
-      )}
-      {warnings.length > 0 && (
-        <Tag tone="orange" title={warnings.map((w) => w.message).join('\n')}>
-          {warnings.length} warning{warnings.length > 1 ? 's' : ''}
-        </Tag>
-      )}
-      {!errors.length && !warnings.length && <Tag tone="green">Checks passed</Tag>}
-      {voice_score !== null && <Tag tone="gray">voice {voice_score}/5</Tag>}
-    </div>
-  )
-}
-
 export function ApprovalsPage() {
   const ws = useActiveWorkspace()
   const navigate = useNavigate()
-  const { data, isPending, error, refetch } = useContentList({ status: ['in_review'] })
+  const list = useContentList({ status: ['in_review'] })
+  const { isPending, error, refetch } = list
+  // Campaign posts are reviewed with their campaign (above), not one by one.
+  const data = list.data?.filter((i) => !i.campaign_id)
+  const campaigns = (useCampaigns().data ?? []).filter((c) => c.review_state === 'in_review')
   const act = useContentAction()
   const [openId, setOpenId] = useState<string | null>(null)
   const [changesFor, setChangesFor] = useState<ContentItem | null>(null)
@@ -135,11 +127,20 @@ export function ApprovalsPage() {
       <PageHeader
         eyebrow="Human approval before anything is published"
         title="Approvals"
-        subtitle="Drafts waiting for a reviewer. Nothing is scheduled until a person approves it."
-        action={data ? <Tag tone="orange">{data.length} in review</Tag> : undefined}
+        subtitle="Campaigns and posts waiting for a reviewer. Nothing is scheduled until a person approves it."
+        action={
+          data ? (
+            <Tag tone="orange">
+              {campaigns.length
+                ? `${campaigns.length} campaign${campaigns.length === 1 ? '' : 's'} · `
+                : ''}
+              {data.length} post{data.length === 1 ? '' : 's'} in review
+            </Tag>
+          ) : undefined
+        }
       />
 
-      <PausedRuns />
+      <CampaignsInReview campaigns={campaigns} />
 
       {!canReview && (
         <p className="mb-3 rounded-sm bg-orange-soft px-3 py-2 text-[11px] text-orange-ink">
@@ -151,12 +152,14 @@ export function ApprovalsPage() {
         <SkeletonCard lines={5} />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : !data.length ? (
-        <EmptyState
-          icon="✓"
-          title="Nothing waiting for review"
-          description="Drafts sent for review from the Studio or a campaign appear here."
-        />
+      ) : !data?.length ? (
+        campaigns.length ? null : (
+          <EmptyState
+            icon="✓"
+            title="Nothing waiting for review"
+            description="Posts sent from the Studio and campaigns sent by an editor appear here."
+          />
+        )
       ) : (
         <Card className="p-0">
           {/* Table on wider screens */}

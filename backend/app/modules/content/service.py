@@ -241,6 +241,20 @@ async def transition(
             else "Only owners and editors can do this",
         )
     asset = await get_content(session, workspace_id, content_id)
+    if asset.campaign_id and action in ("submit", "approve"):
+        # Campaign posts are sent and approved together, as one package (campaigns.service).
+        # A reviewer may still send ONE post back with its own comment (request-changes).
+        raise AppError(
+            409,
+            "campaign_review",
+            "This post is part of a campaign: send the whole campaign for review"
+            if action == "submit"
+            else "This post is part of a campaign: approve it with the campaign in Approvals",
+        )
+    if asset.campaign_id and action == "request-changes" and not (comment or "").strip():
+        raise AppError(
+            422, "comment_required", "Say what should change in this post for the editor"
+        )
     if asset.status not in allowed_from:
         raise AppError(
             409,
@@ -275,6 +289,21 @@ async def transition(
         # A new request: the previous AI rewrite no longer answers it.
         asset.brief = {k: v for k, v in asset.brief.items() if k != "ai_revision"}
     set_status(session, asset, to, actor_id=user.id, note=asset.review_comment)
+    if action == "request-changes" and asset.campaign_id:
+        from app.modules.campaigns.models import Campaign
+
+        camp = await session.get(Campaign, asset.campaign_id)
+        if camp:
+            notifications.notify(
+                session,
+                workspace_id=workspace_id,
+                user_ids=[camp.submitted_by or camp.created_by],
+                kind="campaign_review",
+                message=f"Changes requested on \u201c{asset.title}\u201d in campaign "
+                f"\u201c{camp.name}\u201d",
+                link="/changes",
+                skip=user.id,
+            )
     if action == "submit":
         await notifications.notify_reviewers(
             session,

@@ -84,6 +84,8 @@ class Strategy(BaseModel):
 
 class RunDetail(RunRead):
     request: dict[str, Any]
+    # The campaign this run drafts for: its posts are reviewed with that campaign.
+    campaign_id: uuid.UUID | None
     error: str | None
     review_comment: str | None
     llm_calls: int

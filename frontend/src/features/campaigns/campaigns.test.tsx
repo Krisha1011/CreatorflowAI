@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('CampaignsPage', () => {
@@ -116,5 +117,37 @@ describe('CampaignDetailPage', () => {
       'href',
       '/agents/runs/run_2',
     )
+  })
+
+  it('the editor sends the whole campaign for review in one step', async () => {
+    signInAsDemo('ws_violet', 'u_raj') // editor
+    renderRoute('/campaigns/cp_education')
+    const review = await screen.findByRole('region', { name: 'Campaign review' })
+    expect(within(review).getByText('Not sent for review')).toBeInTheDocument()
+    expect(within(review).getByText(/1 draft ready/)).toBeInTheDocument()
+
+    // A campaign post can't be sent on its own.
+    await userEvent.click(screen.getByRole('button', { name: /Lighting on a budget/ }))
+    const drawer = await screen.findByRole('dialog')
+    expect(
+      await within(drawer).findByText(/goes for review, and is approved, together/),
+    ).toBeInTheDocument()
+    expect(
+      within(drawer).queryByRole('button', { name: 'Send for review' }),
+    ).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    await userEvent.click(
+      within(review).getByRole('button', { name: 'Send campaign for review (1 post)' }),
+    )
+    await waitFor(() => expect(db.content.find((c) => c.id === 'c14')!.status).toBe('in_review'))
+    expect(await within(review).findByText('In review')).toBeInTheDocument()
+    expect(within(review).getByText(/1 post waiting for a reviewer/)).toBeInTheDocument()
+  })
+
+  it('a reviewer cannot send a campaign', async () => {
+    signInAsDemo('ws_violet', 'u_ana')
+    renderRoute('/campaigns/cp_education')
+    expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
   })
 })

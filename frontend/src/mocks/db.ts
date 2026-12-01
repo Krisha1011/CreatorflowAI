@@ -221,6 +221,16 @@ function seed() {
     },
   ]
 
+  // Derived per request in the campaign handlers (counts and review_state come from the posts).
+  const NO_REVIEW = {
+    draft_count: 0,
+    blocked_count: 0,
+    sent_back_count: 0,
+    review_state: 'not_sent' as const,
+    review_comment: null,
+    submitted_at: null,
+    reviewed_at: null,
+  }
   const campaigns: Campaign[] = [
     {
       id: 'cp_awareness',
@@ -237,6 +247,7 @@ function seed() {
       in_review_count: 0,
       run_id: null,
       run_status: null,
+      ...NO_REVIEW,
       strategy: {
         theme: 'Thoughtful design, made approachable',
         pillars: ['Studio story', 'Practical tips', 'Community'],
@@ -257,8 +268,10 @@ function seed() {
       planned_count: 5,
       approved_count: 2,
       in_review_count: 2,
-      run_id: null,
-      run_status: null,
+      run_id: 'run_2',
+      run_status: 'awaiting_approval',
+      ...NO_REVIEW,
+      submitted_at: ist(24, 9, 10),
       strategy: {
         theme: 'Brand kit launch',
         pillars: ['Teaser', 'How it works', 'Social proof'],
@@ -281,6 +294,7 @@ function seed() {
       in_review_count: 0,
       run_id: null,
       run_status: null,
+      ...NO_REVIEW,
       strategy: null,
       created_at: ist(22, 9),
     },
@@ -323,7 +337,7 @@ function seed() {
       platform: 'instagram',
       status: 'in_review',
       scheduled_at: ist(25, 11),
-      campaign_id: 'cp_awareness',
+      campaign_id: null, // a single post: reviewed on its own
       validation: {
         errors: [],
         warnings: [
@@ -499,7 +513,8 @@ function seed() {
     channels: ['instagram', 'linkedin'],
     posts: 2,
   }
-  runs[1]!.drafts = content.filter((c) => c.id === 'c4' || c.id === 'c7')
+  runs[1]!.drafts = content.filter((c) => c.id === 'c7' || c.id === 'c13')
+  runs[1]!.campaign_id = 'cp_launch'
   runs[1]!.strategy = {
     theme: 'Spring, made by hand',
     pillars: ['Product', 'Process'],
@@ -615,6 +630,7 @@ export function run(
     trace_id: `tr_${id}`,
     approval_status: status === 'awaiting_approval' ? 'pending' : 'none',
     request: {},
+    campaign_id: null,
     error: null,
     review_comment: null,
     llm_calls: 3,

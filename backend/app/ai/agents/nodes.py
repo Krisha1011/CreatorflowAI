@@ -492,9 +492,9 @@ async def save_drafts(state: WorkflowState) -> Out:
     drafts: list[Draft] = []
     for_review = 0
     for d in state["drafts"]:
-        clean = not d["validation"]["errors"]
-        status = "in_review" if campaign and clean else "draft"
-        for_review += status == "in_review"
+        # Campaign drafts stay with the editor, who sends the whole campaign for review.
+        status = "draft"
+        for_review += not d["validation"]["errors"]
         cid = await tools.save_draft(
             "save_drafts",
             workspace_id=ws,
@@ -534,7 +534,7 @@ async def save_drafts(state: WorkflowState) -> Out:
         await s.commit()
     summary = f"Saved {_plural(len(drafts), 'draft')}"
     if campaign:
-        summary += f" · {for_review} sent for review"
+        summary += f" · {for_review} ready for the editor to send for review"
     return {"drafts": drafts}, summary
 
 
@@ -562,7 +562,9 @@ async def human_approval(state: WorkflowState) -> Out:
             to_status="approved",
             actor_id=actor,
         )
-        status, summary = "approved", f"Approved · {_plural(len(moved), 'post')} ready to schedule"
+        # The campaign decision usually moved the posts already; count this run's drafts.
+        n = len(moved) or len(ids)
+        status, summary = "approved", f"Approved · {_plural(n, 'post')} ready to schedule"
         action = "approve"
     else:
         moved = await tools.set_review_status(
@@ -575,7 +577,7 @@ async def human_approval(state: WorkflowState) -> Out:
             actor_id=actor,
         )
         status = "changes_requested"
-        summary = f"Changes requested · {_plural(len(moved), 'draft')} sent back"
+        summary = f"Changes requested · {_plural(len(moved) or len(ids), 'draft')} sent back"
         action = "request-changes"
     async with get_sessionmaker()() as s:
         for cid in moved:

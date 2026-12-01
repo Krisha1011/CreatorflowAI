@@ -361,6 +361,43 @@ export function useScheduleRun() {
   })
 }
 
+function useInvalidateCampaignWork() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  const invalidate = useInvalidateContent()
+  return () => {
+    invalidate()
+    void qc.invalidateQueries({ queryKey: keys.runs(ws) })
+    void qc.invalidateQueries({ queryKey: keys.notifications(ws) })
+  }
+}
+
+/** Editor: send every draft of the campaign for review as one package. */
+export function useSubmitCampaign() {
+  const invalidate = useInvalidateCampaignWork()
+  return useMutation({
+    mutationFn: (id: string) => api.post<Campaign>(`/campaigns/${id}/submit`),
+    onSuccess: invalidate,
+  })
+}
+
+/** Reviewer/owner: approve the whole campaign, or send all of it back with one comment. */
+export function useCampaignDecision() {
+  const invalidate = useInvalidateCampaignWork()
+  return useMutation({
+    mutationFn: ({
+      id,
+      action,
+      comment,
+    }: {
+      id: string
+      action: 'approve' | 'request-changes'
+      comment?: string
+    }) => api.post<Campaign>(`/campaigns/${id}/${action}`, comment ? { comment } : {}),
+    onSuccess: invalidate,
+  })
+}
+
 export function useCreateCampaign() {
   const ws = useWs()
   const qc = useQueryClient()
