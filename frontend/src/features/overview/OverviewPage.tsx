@@ -1,25 +1,35 @@
+import {
+  BadgeCheck,
+  CalendarClock,
+  CalendarDays,
+  ChartLine,
+  ChevronRight,
+  FilePlus2,
+  Megaphone,
+  Palette,
+  Send,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link } from 'react-router'
-import { useActiveWorkspace } from '@/app/auth'
+import { useActiveWorkspace, useAuth } from '@/app/auth'
 import {
   Card,
   CardTitle,
   EmptyState,
   ErrorState,
-  Eyebrow,
   Note,
+  PageHeader,
   ProgressBar,
   RowItem,
   SkeletonCard,
   StatCard,
   StatusBadge,
+  buttonClass,
 } from '@/components/ui'
-import {
-  FORMAT_ICON,
-  PLATFORM_LABEL,
-  STATUS_LABEL,
-  formatChange,
-  formatDateTime,
-} from '@/lib/format'
+import { Arrow } from '@/components/ui/Arrow'
+import { FormatIcon } from '@/components/ui/FormatIcon'
+import { PLATFORM_LABEL, STATUS_LABEL, formatChange, formatDateTime } from '@/lib/format'
 import { can, canSee } from '@/lib/permissions'
 import { useActiveBrand, useDashboard } from '@/lib/queries'
 import { NeedsAttention } from './NeedsAttention'
@@ -30,76 +40,47 @@ const trend = (pct: number | null | undefined) =>
 const changeFoot = (pct: number | null) =>
   pct === null ? 'No earlier 30 days to compare' : `${formatChange(pct)} vs the 30 days before`
 
-function Hero({ canCreate }: { canCreate: boolean }) {
-  return (
-    <div className="relative flex items-center justify-between gap-5 overflow-hidden rounded-xl bg-linear-[112deg] from-[#29213f] via-[#6349bb] via-58% to-[#d66c9a] p-5 text-white sm:px-[29px] sm:py-[27px]">
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -top-[85px] right-[20%] text-[210px] text-white/5"
-      >
-        ✳
-      </span>
-      <div className="relative z-[1]">
-        <Eyebrow className="text-[#e3d8ff]">Create consistently. Grow intentionally.</Eyebrow>
-        <h2 className="my-[5px] text-[25px] font-extrabold tracking-[-0.6px]">
-          Your content engine, powered by AI.
-        </h2>
-        <p className="mt-0 mb-4 max-w-[600px] text-[#e7dff6]">
-          Plan campaigns, create on-brand content, organize publishing, and understand what works —
-          all in one creative workspace.
-        </p>
-        <Link
-          to={canCreate ? '/studio' : '/approvals'}
-          className="inline-flex items-center rounded-sm bg-white px-[15px] py-2.5 text-[12px] font-bold text-[#5a3da9] no-underline"
-        >
-          {canCreate ? 'Create content ✦' : 'Review drafts ✓'}
-        </Link>
-      </div>
-      <div aria-hidden className="relative z-[1] mx-6 hidden text-[78px] min-[650px]:block">
-        🎨
-      </div>
-    </div>
-  )
+function greeting() {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
 }
 
-const MODULES = [
+const SHORTCUTS: { title: string; text: string; cta: string; to: string; icon: LucideIcon }[] = [
   {
-    eyebrow: '01 · Identity',
     title: 'Brand Studio',
-    text: 'Give AI your voice, audience, and brand guidelines.',
-    cta: 'Manage brand →',
+    text: 'Voice, guidelines and product photos',
+    cta: 'Manage brand',
     to: 'brand',
+    icon: Palette,
   },
   {
-    eyebrow: '02 · Creation',
     title: 'AI Content Studio',
-    text: 'Generate platform-ready content from a single brief.',
-    cta: 'Open studio →',
+    text: 'Turn one brief into a finished post',
+    cta: 'Open studio',
     to: '/studio',
+    icon: Sparkles,
   },
   {
-    eyebrow: '02 · Review',
     title: 'Approvals',
-    text: 'Check drafts against the brand rules, polish them, and approve.',
-    cta: 'Open approvals →',
+    text: 'Check drafts and campaigns',
+    cta: 'Open approvals',
     to: '/approvals',
+    icon: BadgeCheck,
   },
   {
-    eyebrow: '03 · Growth',
     title: 'AI Analytics',
-    text: 'See what you create, approve and publish, and what the AI costs.',
-    cta: 'Explore insights →',
+    text: 'What you create, publish and spend',
+    cta: 'Explore insights',
     to: '/analytics',
+    icon: ChartLine,
   },
-] as const
+]
 
-export function OverviewPage() {
-  const { data, isPending, error, refetch } = useDashboard()
-  const { brand } = useActiveBrand()
+function Shortcuts({ canCreate }: { canCreate: boolean }) {
   const ws = useActiveWorkspace()
-  const canCreate = can(ws?.role, 'content.create')
-  // Creators see the studio card; reviewers see the approvals card in its place.
-  const modules = MODULES.filter((m) =>
+  const { brand } = useActiveBrand()
+  // Creators get the studio; reviewers get approvals in its place.
+  const items = SHORTCUTS.filter((m) =>
     m.to === '/studio'
       ? canCreate
       : m.to === '/approvals'
@@ -108,18 +89,78 @@ export function OverviewPage() {
           ? canSee(ws?.role, 'brand')
           : true,
   )
+  return (
+    <Card>
+      <CardTitle title="Shortcuts" />
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {items.map((m) => {
+          const Icon = m.icon
+          return (
+            <li key={m.title}>
+              <Link
+                to={m.to === 'brand' ? (brand ? `/brands/${brand.id}` : '/brands') : m.to}
+                aria-label={m.cta}
+                className="group -mx-2 flex items-center gap-3 rounded-[12px] px-2 py-2 text-ink no-underline transition-colors hover:bg-ink/[0.04]"
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-primary-soft text-primary-ink">
+                  <Icon aria-hidden className="size-[18px]" strokeWidth={1.8} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="block text-[13.5px] font-medium">{m.title}</b>
+                  <span className="block truncate text-[12px] text-muted">{m.text}</span>
+                </span>
+                <ChevronRight
+                  aria-hidden
+                  className="size-4 text-muted transition-transform duration-200 group-hover:translate-x-0.5"
+                />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
+export function OverviewPage() {
+  const { data, isPending, error, refetch } = useDashboard()
+  const { me } = useAuth()
+  const ws = useActiveWorkspace()
+  const canCreate = can(ws?.role, 'content.create')
+  const first = me?.user.name.split(/\s+/)[0]
 
   return (
     <>
-      <Hero canCreate={canCreate} />
-      <NeedsAttention />
+      <PageHeader
+        eyebrow={new Date().toLocaleDateString('en-GB', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        })}
+        title={`${greeting()}${first ? `, ${first}` : ''}`}
+        subtitle="Here is where your content stands today."
+        action={
+          canCreate ? (
+            <Link to="/studio" className={buttonClass('primary')}>
+              <Sparkles aria-hidden />
+              Create content
+            </Link>
+          ) : (
+            <Link to="/approvals" className={buttonClass('primary')}>
+              <BadgeCheck aria-hidden />
+              Review drafts
+            </Link>
+          )
+        }
+      />
 
       {error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} className="my-[18px]" />
+        <ErrorState error={error} onRetry={() => void refetch()} className="mb-5" />
       ) : (
-        <div className="my-[18px] grid grid-cols-1 gap-4 sm:grid-cols-2 min-[950px]:grid-cols-4">
+        <div className="cf-stagger mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 min-[1100px]:grid-cols-4">
           <StatCard
             label="Posts created (30 days)"
+            icon={<FilePlus2 />}
             loading={isPending}
             value={data?.content_created ?? 0}
             trend={trend(data?.content_created_change_pct)}
@@ -127,6 +168,7 @@ export function OverviewPage() {
           />
           <StatCard
             label="Scheduled posts"
+            icon={<CalendarClock />}
             loading={isPending}
             value={data?.scheduled ?? 0}
             trend="neutral"
@@ -137,6 +179,7 @@ export function OverviewPage() {
           />
           <StatCard
             label="Posts published (30 days)"
+            icon={<Send />}
             loading={isPending}
             value={data?.published ?? 0}
             trend={trend(data?.published_change_pct)}
@@ -144,6 +187,7 @@ export function OverviewPage() {
           />
           <StatCard
             label="Campaigns active"
+            icon={<Megaphone />}
             loading={isPending}
             value={data?.active_campaigns ?? 0}
             trend={data?.campaigns_need_review ? 'down' : 'neutral'}
@@ -152,24 +196,20 @@ export function OverviewPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
-        {isPending ? (
-          <>
+      <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {/* Left: what to do, then what's coming. */}
+        <div className="grid min-w-0 gap-4">
+          <NeedsAttention />
+          {isPending ? (
             <SkeletonCard lines={5} />
-            <SkeletonCard lines={5} />
-          </>
-        ) : (
-          data && (
-            <>
+          ) : (
+            data && (
               <Card>
                 <CardTitle
                   title="Upcoming content"
                   action={
-                    <Link
-                      to="/calendar"
-                      className="rounded-sm bg-violet-soft px-3 py-1.5 text-[11px] font-bold text-violet-ink no-underline"
-                    >
-                      View calendar →
+                    <Link to="/calendar" className={buttonClass('outline', 'sm')}>
+                      View calendar <Arrow />
                     </Link>
                   }
                 />
@@ -177,7 +217,7 @@ export function OverviewPage() {
                   data.upcoming.map((c) => (
                     <RowItem
                       key={c.id}
-                      icon={FORMAT_ICON[c.format]}
+                      icon={<FormatIcon format={c.format} />}
                       title={c.title}
                       subtitle={`${PLATFORM_LABEL[c.platform]} · ${
                         c.scheduled_at
@@ -189,19 +229,22 @@ export function OverviewPage() {
                   ))
                 ) : (
                   <EmptyState
-                    icon="🗓️"
+                    icon={<CalendarDays />}
                     title="Nothing scheduled yet"
                     description="Approved posts you schedule show up here."
-                    action={
-                      canCreate ? (
-                        <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
-                          Create content →
-                        </Link>
-                      ) : undefined
-                    }
                   />
                 )}
               </Card>
+            )
+          )}
+        </div>
+
+        {/* Right: the shape of the work, and where to go next. */}
+        <div className="grid min-w-0 gap-4">
+          {isPending ? (
+            <SkeletonCard lines={4} />
+          ) : (
+            data && (
               <Card>
                 <CardTitle title="Posts by channel" />
                 {data.channels.length ? (
@@ -222,30 +265,12 @@ export function OverviewPage() {
                     description="Posts you create show up here by channel."
                   />
                 )}
-                <Note>
-                  Bars show the share already published. Reach and engagement come once real social
-                  accounts are connected.
-                </Note>
+                <Note>Bars show the share of each channel's posts already published.</Note>
               </Card>
-            </>
-          )
-        )}
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 min-[650px]:grid-cols-3">
-        {modules.map((m) => (
-          <Card key={m.title}>
-            <Eyebrow>{m.eyebrow}</Eyebrow>
-            <h3 className="my-2 text-[15px] font-bold">{m.title}</h3>
-            <p className="mt-0 mb-3 text-[11px] text-muted">{m.text}</p>
-            <Link
-              to={m.to === 'brand' ? (brand ? `/brands/${brand.id}` : '/brands') : m.to}
-              className="inline-flex rounded-sm bg-violet-soft px-[15px] py-2.5 text-[12px] font-bold text-violet-ink no-underline hover:bg-[#e6e0ff]"
-            >
-              {m.cta}
-            </Link>
-          </Card>
-        ))}
+            )
+          )}
+          <Shortcuts canCreate={canCreate} />
+        </div>
       </div>
     </>
   )

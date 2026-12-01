@@ -1,3 +1,4 @@
+import { AlertTriangle, FileText, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   Button,
@@ -28,9 +29,9 @@ const DOC_TYPE_LABEL: Record<DocType, string> = {
 }
 
 function StatusTag({ doc }: { doc: KnowledgeDocument }) {
-  if (doc.status === 'ready') return <Tag tone="green">Ready</Tag>
+  if (doc.status === 'ready') return <Tag tone="sage">Ready</Tag>
   if (doc.status === 'failed') return <Tag tone="red">Failed</Tag>
-  return <Tag tone="orange">{doc.status === 'uploaded' ? 'Queued' : `${doc.status}…`}</Tag>
+  return <Tag tone="amber">{doc.status === 'uploaded' ? 'Queued' : `${doc.status}…`}</Tag>
 }
 
 function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean }) {
@@ -57,7 +58,7 @@ function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean 
   return (
     <Card>
       <CardTitle title="Upload knowledge" />
-      <p className="mt-0 text-[11px] text-muted">
+      <p className="mt-0 text-[12.5px] text-muted">
         Guidelines, product facts, FAQs and past posts are chunked, embedded and searchable only for
         this brand.
       </p>
@@ -106,13 +107,13 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
     <Card>
       <CardTitle
         title="Knowledge files"
-        action={data && <span className="text-[10px] text-muted">{data.length} files</span>}
+        action={data && <span className="text-[11.5px] text-muted">{data.length} files</span>}
       />
       {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && !data.length && (
         <EmptyState
-          icon="📄"
+          icon={<FileText />}
           title="No knowledge files yet"
           description="Upload your brand guidelines so the agents can follow them."
         />
@@ -120,7 +121,7 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
       {data?.map((d) => (
         <RowItem
           key={d.id}
-          icon="📄"
+          icon={<FileText />}
           title={d.filename}
           subtitle={
             <>
@@ -128,8 +129,9 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
               {d.status === 'ready' && ` · ${d.chunk_count} chunks`}
               {d.error && <span className="block text-red-ink">{d.error}</span>}
               {d.flagged_injection && (
-                <span className="block text-orange-ink">
-                  ⚠ Flagged: contains instruction-like text
+                <span className="mt-0.5 flex items-center gap-1 text-amber-ink">
+                  <AlertTriangle aria-hidden className="size-3.5" />
+                  Flagged: contains instruction-like text
                 </span>
               )}
             </>
@@ -144,7 +146,7 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
                   aria-label={`Delete ${d.filename}`}
                   onClick={() => setToDelete(d)}
                 >
-                  ✕
+                  <Trash2 aria-hidden />
                 </Button>
               )}
             </div>
@@ -178,13 +180,13 @@ export function KnowledgePanel({ brandId, readOnly }: { brandId: string; readOnl
       <DocumentList brandId={brandId} readOnly={readOnly} />
       <div className="grid content-start gap-4">
         {readOnly ? (
-          <p className="m-0 rounded-md border border-line bg-bg p-3 text-[11px] text-muted">
+          <p className="m-0 rounded-md border border-line bg-bg p-3 text-[12.5px] text-muted">
             Only the workspace owner uploads or removes brand documents.
           </p>
         ) : (
           <UploadCard brandId={brandId} readOnly={readOnly} />
         )}
-        <p className="m-0 rounded-md border border-line bg-bg p-3 text-[11px] text-muted">
+        <p className="m-0 rounded-md border border-line bg-bg p-3 text-[12.5px] text-muted">
           The AI reads these documents for every draft and campaign and shows which ones it used
           under Sources used. Files flagged for instruction-like text are left out.
         </p>

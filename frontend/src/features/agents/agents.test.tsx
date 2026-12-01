@@ -36,7 +36,7 @@ describe('AgentsPage', () => {
       'Launch the spring candle collection',
     )
     await userEvent.selectOptions(within(form).getByLabelText('Posts'), '2')
-    await userEvent.click(within(form).getByRole('button', { name: 'Run the agents ✦' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Run the agents' }))
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/agents\/runs\/run_/))
     const created = db.runs[0]!
     expect(created.intent).toBe('campaign')
@@ -49,7 +49,7 @@ describe('AgentsPage', () => {
     const form = await screen.findByRole('form', { name: 'Start a campaign run' })
     await userEvent.click(within(form).getByLabelText('Instagram'))
     await userEvent.click(within(form).getByLabelText('LinkedIn'))
-    await userEvent.click(within(form).getByRole('button', { name: 'Run the agents ✦' }))
+    await userEvent.click(within(form).getByRole('button', { name: 'Run the agents' }))
     expect(await within(form).findByText('Pick at least one channel')).toBeInTheDocument()
     expect(within(form).getByText(/at least 10 characters/)).toBeInTheDocument()
   })
@@ -79,7 +79,7 @@ describe('RunDetailPage', () => {
     signInAsDemo()
     renderRoute('/agents/runs/nope')
     expect(await screen.findByText('Run not found')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to AI Agents →' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to AI Agents' })).toHaveAttribute(
       'href',
       '/agents',
     )
@@ -93,7 +93,7 @@ describe('RunDetailPage', () => {
     const drafts = screen.getByRole('list', { name: 'Run drafts' })
     expect(within(drafts).getAllByRole('listitem')).toHaveLength(2)
     expect(within(review).getByText(/2 posts waiting for a reviewer/)).toBeInTheDocument()
-    expect(within(review).getByRole('link', { name: 'Review campaign →' })).toHaveAttribute(
+    expect(within(review).getByRole('link', { name: 'Review campaign' })).toHaveAttribute(
       'href',
       '/approvals/campaigns/cp_launch',
     )
@@ -135,7 +135,7 @@ describe('RunDetailPage', () => {
     await router.navigate('/agents/runs/run_2')
     expect(await screen.findByRole('heading', { name: 'Changes requested' })).toBeInTheDocument()
     // The editor lets the AI revise every sent-back draft from the comment.
-    await userEvent.click(screen.getByRole('button', { name: 'Revise 2 drafts with AI ✦' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Revise 2 drafts with AI' }))
     await waitFor(() => expect(c7.ai_revision?.feedback).toBe('Shorter hooks'))
     expect(c7.status).toBe('draft') // still waits for a person to check and resend the campaign
   })
@@ -150,9 +150,7 @@ describe('RunDetailPage', () => {
     renderRoute('/agents/runs/run_2')
     const review = await screen.findByRole('region', { name: 'Campaign review' })
     expect(within(review).getByText(/2 drafts ready/)).toBeInTheDocument()
-    expect(
-      within(review).queryByRole('link', { name: 'Review campaign →' }),
-    ).not.toBeInTheDocument()
+    expect(within(review).queryByRole('link', { name: 'Review campaign' })).not.toBeInTheDocument()
     await userEvent.click(
       within(review).getByRole('button', { name: 'Send campaign for review (2 posts)' }),
     )

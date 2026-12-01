@@ -1,3 +1,4 @@
+import { Compass } from 'lucide-react'
 import { createBrowserRouter, Link, Navigate } from 'react-router'
 import { EmptyState, PageHeader } from '@/components/ui'
 import { AgentsPage } from '@/features/agents/AgentsPage'
@@ -21,6 +22,7 @@ import { useActiveBrand } from '@/lib/queries'
 import { AppLayout, PublicOnly } from './layout/AppLayout'
 import { RoleGate } from './layout/RoleGate'
 import type { RouteHandle } from './layout/TopBar'
+import { Arrow } from '@/components/ui/Arrow'
 
 /** /brands → the active brand's studio. */
 function BrandsIndex() {
@@ -43,12 +45,12 @@ function BrandsIndex() {
 function NotFound() {
   return (
     <EmptyState
-      icon="🧭"
+      icon={<Compass />}
       title="Page not found"
       description="That page doesn't exist or you don't have access to it."
       action={
-        <Link to="/" className="text-[12px] font-bold text-violet-ink">
-          Back to Overview →
+        <Link to="/" className="text-[13px] font-bold text-primary-ink">
+          Back to Overview <Arrow />
         </Link>
       }
     />

@@ -29,6 +29,8 @@ describe('SignupPage', () => {
     const { router } = renderRoute('/signup')
     await fill('mira@example.com', 'longenough1')
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
-    expect(await screen.findByText('Your content engine, powered by AI.')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)/ }),
+    ).toBeInTheDocument()
   })
 })

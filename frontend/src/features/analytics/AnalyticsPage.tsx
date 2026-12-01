@@ -1,3 +1,4 @@
+import { ChartLine, Plug } from 'lucide-react'
 import { useState } from 'react'
 import {
   Area,
@@ -29,7 +30,6 @@ import {
   Tag,
 } from '@/components/ui'
 import {
-  FORMAT_ICON,
   FORMAT_LABEL,
   PLATFORM_LABEL,
   STATUS_LABEL,
@@ -39,12 +39,21 @@ import {
 } from '@/lib/format'
 import { useAnalytics } from '@/lib/queries'
 import type { Analytics, ContentFormat, ContentStatus, Kpi } from '@/lib/types'
+import { FormatIcon } from '@/components/ui/FormatIcon'
 
-const VIOLET = '#7657e8'
-const PINK = '#e96b9c'
-const MUTED = '#6b6c80'
-const tick = { fill: MUTED, fontSize: 10 }
-const tooltipStyle = { borderRadius: 9, border: '1px solid #ececf3', fontSize: 11 }
+// Theme tokens, so the charts follow light and dark mode.
+const CREATED = 'var(--color-primary)'
+const PUBLISHED = 'var(--color-sage)'
+const GRID = 'var(--color-line)'
+const tick = { fill: 'var(--color-muted)', fontSize: 11.5 }
+const tooltipStyle = {
+  borderRadius: 12,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-paper)',
+  color: 'var(--color-ink)',
+  boxShadow: 'var(--cf-shadow-pop)',
+  fontSize: 12.5,
+}
 
 const formatName = (f: string) => FORMAT_LABEL[f as ContentFormat] ?? f.replace(/_/g, ' ')
 
@@ -91,7 +100,7 @@ function ActivityChart({ data }: { data: Analytics }) {
       />
       {created + published === 0 ? (
         <EmptyState
-          icon="📈"
+          icon={<ChartLine />}
           title="No activity in this period"
           description="Posts you create and publish appear here day by day."
         />
@@ -106,15 +115,15 @@ function ActivityChart({ data }: { data: Analytics }) {
               <AreaChart data={rows} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="createdFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={VIOLET} stopOpacity={0.25} />
-                    <stop offset="100%" stopColor={VIOLET} stopOpacity={0} />
+                    <stop offset="0%" stopColor={CREATED} stopOpacity={0.25} />
+                    <stop offset="100%" stopColor={CREATED} stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="publishedFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={PINK} stopOpacity={0.25} />
-                    <stop offset="100%" stopColor={PINK} stopOpacity={0} />
+                    <stop offset="0%" stopColor={PUBLISHED} stopOpacity={0.25} />
+                    <stop offset="100%" stopColor={PUBLISHED} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#ececf3" vertical={false} />
+                <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis
                   dataKey="date"
                   tickFormatter={shortDate}
@@ -125,12 +134,12 @@ function ActivityChart({ data }: { data: Analytics }) {
                 />
                 <YAxis allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
                 <Tooltip labelFormatter={(l) => shortDate(String(l))} contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Legend wrapperStyle={{ fontSize: 12.5 }} />
                 <Area
                   type="monotone"
                   dataKey="created"
                   name="Created"
-                  stroke={VIOLET}
+                  stroke={CREATED}
                   strokeWidth={2}
                   fill="url(#createdFill)"
                 />
@@ -138,7 +147,7 @@ function ActivityChart({ data }: { data: Analytics }) {
                   type="monotone"
                   dataKey="published"
                   name="Published"
-                  stroke={PINK}
+                  stroke={PUBLISHED}
                   strokeWidth={2}
                   fill="url(#publishedFill)"
                 />
@@ -211,13 +220,13 @@ function ChannelCard({ data }: { data: Analytics }) {
           >
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                <CartesianGrid stroke="#ececf3" vertical={false} />
+                <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} />
                 <YAxis allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="created" name="Created" fill={VIOLET} radius={[5, 5, 0, 0]} />
-                <Bar dataKey="published" name="Published" fill={PINK} radius={[5, 5, 0, 0]} />
+                <Legend wrapperStyle={{ fontSize: 12.5 }} />
+                <Bar dataKey="created" name="Created" fill={CREATED} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="published" name="Published" fill={PUBLISHED} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -242,7 +251,7 @@ function PipelineCard({ data }: { data: Analytics }) {
       <CardTitle title="Where every post is now" />
       <ul aria-label="Posts by status" className="m-0 grid list-none gap-2 p-0">
         {data.pipeline.map((p) => (
-          <li key={p.status} className="flex items-center justify-between gap-2 text-[12px]">
+          <li key={p.status} className="flex items-center justify-between gap-2 text-[13px]">
             <StatusBadge status={p.status as ContentStatus} />
             <b>
               {p.count}
@@ -259,7 +268,7 @@ function AiCard({ data }: { data: Analytics }) {
   const { ai } = data
   return (
     <Card>
-      <CardTitle title="AI usage" action={<Tag tone="pink">Last {data.period_days} days</Tag>} />
+      <CardTitle title="AI usage" action={<Tag tone="rose">Last {data.period_days} days</Tag>} />
       <dl className="m-0 grid grid-cols-2 gap-3">
         {[
           ['Agent runs', formatNumber(ai.agent_runs)],
@@ -268,8 +277,8 @@ function AiCard({ data }: { data: Analytics }) {
           ['Estimated cost', `$${ai.cost_usd.toFixed(3)}`],
         ].map(([k, v]) => (
           <div key={k} className="rounded-md bg-bg p-3">
-            <dt className="text-[10px] text-muted">{k}</dt>
-            <dd className="m-0 text-[16px] font-extrabold">{v}</dd>
+            <dt className="text-[11.5px] text-muted">{k}</dt>
+            <dd className="font-display m-0 text-[18px] font-semibold">{v}</dd>
           </div>
         ))}
       </dl>
@@ -287,7 +296,7 @@ function RecentPublished({ data }: { data: Analytics }) {
         data.recent_published.map((c) => (
           <RowItem
             key={c.id}
-            icon={FORMAT_ICON[c.format]}
+            icon={<FormatIcon format={c.format} />}
             title={c.title}
             subtitle={`${PLATFORM_LABEL[c.platform]} · ${
               c.published_at ? formatDateTime(c.published_at, ws?.timezone) : ''
@@ -311,7 +320,7 @@ function EngagementCard() {
     <Card>
       <CardTitle title="Reach and engagement" />
       <EmptyState
-        icon="🔌"
+        icon={<Plug />}
         title="Connect your accounts to see this"
         description="Publishing is simulated for now, so nothing is measured on Instagram or LinkedIn yet. Reach, interactions and engagement appear here once real accounts are connected."
       />
@@ -328,7 +337,7 @@ export function AnalyticsPage() {
         eyebrow="Learn from every post"
         title="AI Content Analytics"
         subtitle="Real activity from your workspace: what you create, how fast it's approved, what's published."
-        action={<Tag tone="green">Live workspace data</Tag>}
+        action={<Tag tone="sage">Live workspace data</Tag>}
       />
       <div className="flex justify-end">
         <Field label="Period" className="my-0 w-40">

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { createQueryClient, Providers } from '@/app/providers'
 import { createRouter } from '@/app/router'
+import { initTheme } from '@/lib/theme'
 import './index.css'
 
 /**
@@ -27,6 +28,8 @@ async function enableMocks() {
     console.warn('[CreatorFlow] Mock API unavailable; continuing without it.', err)
   }
 }
+
+initTheme()
 
 void enableMocks().then(() => {
   const router = createRouter()

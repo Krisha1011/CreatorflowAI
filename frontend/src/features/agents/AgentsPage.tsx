@@ -16,6 +16,7 @@ import { useRuns } from '@/lib/queries'
 import { RunStatusTag } from './RunStatusTag'
 import { StartCampaign } from './StartCampaign'
 import { INTENT_LABEL, formatCost, formatDuration } from './runStatus'
+import { Arrow } from '@/components/ui/Arrow'
 
 const AGENTS = [
   {
@@ -59,9 +60,9 @@ const AGENTS = [
 function AgentCard({ n, name, desc, tag }: (typeof AGENTS)[number]) {
   return (
     <article className="rounded-md border border-line bg-paper p-[15px]">
-      <small className="text-[9px] font-extrabold tracking-[1px] text-violet">AGENT {n}</small>
-      <h2 className="my-1.5 text-[12px] font-bold">{name}</h2>
-      <p className="m-0 mb-2 text-[11px] text-muted">{desc}</p>
+      <small className="text-[11px] font-semibold tracking-[0.08em] text-primary">AGENT {n}</small>
+      <h2 className="my-1.5 text-[13px] font-bold">{name}</h2>
+      <p className="m-0 mb-2 text-[12.5px] text-muted">{desc}</p>
       <Tag>{tag}</Tag>
     </article>
   )
@@ -74,7 +75,7 @@ function RunHistory() {
     <Card className="mt-4">
       <CardTitle
         title="Run history"
-        action={<span className="text-[10px] text-muted">Every workflow run, traced</span>}
+        action={<span className="text-[11.5px] text-muted">Every workflow run, traced</span>}
       />
       {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
@@ -83,17 +84,17 @@ function RunHistory() {
           title="No runs yet"
           description="Start a campaign run above, or generate a post in the AI Content Studio."
           action={
-            <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
-              Open studio →
+            <Link to="/studio" className="text-[13px] font-bold text-primary-ink">
+              Open studio <Arrow />
             </Link>
           }
         />
       )}
       {data && data.length > 0 && (
-        <div role="table" aria-label="Agent runs" className="text-[11px]">
+        <div role="table" aria-label="Agent runs" className="text-[12.5px]">
           <div
             role="row"
-            className="hidden grid-cols-[2fr_1fr_1.2fr_1.4fr_0.7fr_0.8fr_0.7fr] gap-3 pb-2 text-[10px] font-semibold text-muted md:grid"
+            className="hidden grid-cols-[2fr_1fr_1.2fr_1.4fr_0.7fr_0.8fr_0.7fr] gap-3 pb-2 text-[11.5px] font-semibold text-muted md:grid"
           >
             {['Run', 'Intent', 'Status', 'Started', 'Duration', 'Tokens', 'Cost'].map((h) => (
               <span key={h} role="columnheader">
@@ -106,7 +107,7 @@ function RunHistory() {
               key={r.id}
               to={`/agents/runs/${r.id}`}
               role="row"
-              className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line py-2.5 text-ink no-underline hover:bg-violet-wash md:grid-cols-[2fr_1fr_1.2fr_1.4fr_0.7fr_0.8fr_0.7fr] md:items-center md:gap-y-0"
+              className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-line py-2.5 text-ink no-underline hover:bg-primary-wash md:grid-cols-[2fr_1fr_1.2fr_1.4fr_0.7fr_0.8fr_0.7fr] md:items-center md:gap-y-0"
             >
               <span role="cell" className="col-span-2 truncate font-bold md:col-span-1">
                 {r.title}
@@ -145,7 +146,7 @@ export function AgentsPage() {
         eyebrow="Specialized intelligence, coordinated"
         title="CreatorFlow AI Agents"
         subtitle="Agents collaborate to move from brand context to reviewed content and insights."
-        action={<Tag tone="green">Human approval built in</Tag>}
+        action={<Tag tone="sage">Human approval built in</Tag>}
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[950px]:grid-cols-3">
         {AGENTS.map((a) => (
@@ -153,9 +154,11 @@ export function AgentsPage() {
         ))}
       </div>
       <article className="mt-4 rounded-md border border-dashed border-line bg-paper p-[15px]">
-        <small className="text-[9px] font-extrabold tracking-[1px] text-muted">ROUTING NODE</small>
-        <h2 className="my-1.5 text-[12px] font-bold">Supervisor (routing node)</h2>
-        <p className="m-0 text-[11px] text-muted">
+        <small className="text-[11px] font-semibold tracking-[0.08em] text-muted">
+          ROUTING NODE
+        </small>
+        <h2 className="my-1.5 text-[13px] font-bold">Supervisor (routing node)</h2>
+        <p className="m-0 text-[12.5px] text-muted">
           6 specialist agents plus 1 supervisor: the supervisor reads the request, decides the
           intent (single post, campaign, insights) and routes work between specialists. It never
           writes content itself.

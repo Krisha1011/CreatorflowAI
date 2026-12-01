@@ -2,10 +2,10 @@ import { Tag, type TagTone } from '@/components/ui'
 import type { RunStatus } from '@/lib/types'
 
 const TONE: Record<RunStatus, TagTone> = {
-  completed: 'green',
-  running: 'violet',
-  queued: 'violet',
-  awaiting_approval: 'orange',
+  completed: 'sage',
+  running: 'primary',
+  queued: 'primary',
+  awaiting_approval: 'amber',
   failed: 'red',
 }
 

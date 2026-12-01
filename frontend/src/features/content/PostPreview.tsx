@@ -1,3 +1,17 @@
+import {
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Globe,
+  Heart,
+  MessageCircle,
+  MoreHorizontal,
+  Repeat2,
+  Send,
+  Share2,
+  ThumbsUp,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '@/lib/cn'
 import { useBrandAssets, useBrands } from '@/lib/queries'
@@ -28,13 +42,13 @@ function Avatar({ who, size = 32 }: { who: Identity; size?: number }) {
       src={who.logo}
       alt=""
       style={{ width: size, height: size }}
-      className="shrink-0 rounded-full border border-line bg-white object-contain"
+      className="shrink-0 rounded-full border border-[#e4e6eb] bg-white object-contain"
     />
   ) : (
     <span
       aria-hidden
       style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-full bg-violet-soft text-[12px] font-bold text-violet-ink"
+      className="grid shrink-0 place-items-center rounded-full bg-[#f1e1e0] text-[13px] font-bold text-[#7a2b39]"
     >
       {who.name.slice(0, 1).toUpperCase()}
     </span>
@@ -50,7 +64,7 @@ function Media({ item, ratio }: { item: ContentItem; ratio: string }) {
     return (
       <div
         style={{ aspectRatio: ratio }}
-        className="grid w-full place-items-center bg-[#f1efff] p-6 text-center text-[11px] text-muted"
+        className="grid w-full place-items-center bg-[#f2efea] p-6 text-center text-[12.5px] text-[#65676b]"
       >
         {item.image_pending
           ? 'Making the image…'
@@ -68,7 +82,7 @@ function Media({ item, ratio }: { item: ContentItem; ratio: string }) {
       />
       {total > 1 && (
         <>
-          <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+          <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[11.5px] text-white">
             {index + 1}/{total}
           </span>
           {index > 0 && (
@@ -76,9 +90,9 @@ function Media({ item, ratio }: { item: ContentItem; ratio: string }) {
               type="button"
               aria-label="Previous slide"
               onClick={() => setIndex(index - 1)}
-              className="absolute top-1/2 left-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[14px] shadow"
+              className="absolute top-1/2 left-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#111] shadow transition-transform hover:scale-110"
             >
-              ‹
+              <ChevronLeft aria-hidden className="size-4" />
             </button>
           )}
           {index < total - 1 && (
@@ -86,9 +100,9 @@ function Media({ item, ratio }: { item: ContentItem; ratio: string }) {
               type="button"
               aria-label="Next slide"
               onClick={() => setIndex(index + 1)}
-              className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[14px] shadow"
+              className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[#111] shadow transition-transform hover:scale-110"
             >
-              ›
+              <ChevronRight aria-hidden className="size-4" />
             </button>
           )}
           <div aria-hidden className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1">
@@ -118,7 +132,7 @@ function Caption({ text, limit, more }: { text: string; limit: number; more: str
       {long && !open && (
         <>
           …{' '}
-          <button type="button" onClick={() => setOpen(true)} className="text-muted">
+          <button type="button" onClick={() => setOpen(true)} className="text-[#737373]">
             {more}
           </button>
         </>
@@ -137,18 +151,18 @@ function captionOf(item: ContentItem) {
 
 function Instagram({ item, who }: { item: ContentItem; who: Identity }) {
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-white text-[12px] text-[#111]">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-white text-[13px] text-[#111] shadow-card">
       <div className="flex items-center gap-2 px-3 py-2">
         <Avatar who={who} />
         <b className="flex-1">{who.handle}</b>
-        <span aria-hidden>•••</span>
+        <MoreHorizontal aria-hidden className="size-5" />
       </div>
       <Media item={item} ratio="4 / 5" />
-      <div aria-hidden className="flex items-center gap-3 px-3 pt-2 text-[18px]">
-        <span>♡</span>
-        <span>💬</span>
-        <span>➤</span>
-        <span className="ml-auto">🔖</span>
+      <div aria-hidden className="flex items-center gap-3.5 px-3 pt-2.5 [&_svg]:size-[22px]">
+        <Heart strokeWidth={1.8} />
+        <MessageCircle strokeWidth={1.8} />
+        <Send strokeWidth={1.8} />
+        <Bookmark strokeWidth={1.8} className="ml-auto" />
       </div>
       <p className="m-0 px-3 pt-1 pb-3 leading-snug">
         <b>{who.handle}</b> <Caption text={captionOf(item)} limit={125} more="more" />
@@ -165,16 +179,18 @@ function Feed({
 }: {
   item: ContentItem
   who: Identity
-  actions: string[]
+  actions: { icon: LucideIcon; label: string }[]
   meta: string
 }) {
   return (
-    <div className="overflow-hidden rounded-md border border-line bg-white text-[12px] text-[#111]">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-white text-[13px] text-[#111] shadow-card">
       <div className="flex items-center gap-2 px-3 pt-3">
         <Avatar who={who} size={40} />
         <div className="min-w-0">
           <b className="block truncate">{who.name}</b>
-          <span className="text-[10px] text-muted">{meta}</span>
+          <span className="flex items-center gap-1 text-[11.5px] text-[#65676b]">
+            {meta} · <Globe aria-hidden className="size-3" />
+          </span>
         </div>
       </div>
       <p className="m-0 px-3 py-2 leading-snug">
@@ -183,10 +199,13 @@ function Feed({
       <Media item={item} ratio="1 / 1" />
       <div
         aria-hidden
-        className="flex justify-around border-t border-line px-2 py-2 text-[11px] font-semibold text-muted"
+        className="flex justify-around border-t border-[#e4e6eb] px-2 py-2 text-[12.5px] font-semibold text-[#65676b]"
       >
-        {actions.map((a) => (
-          <span key={a}>{a}</span>
+        {actions.map(({ icon: Icon, label }) => (
+          <span key={label} className="flex items-center gap-1.5">
+            <Icon className="size-4" strokeWidth={1.8} />
+            {label}
+          </span>
         ))}
       </div>
     </div>
@@ -211,20 +230,29 @@ export function PostPreview({ item, className }: { item: ContentItem; className?
         <Feed
           item={item}
           who={who}
-          meta="Now · 🌐"
-          actions={['👍 Like', '💬 Comment', '🔁 Repost', '➤ Send']}
+          meta="Now"
+          actions={[
+            { icon: ThumbsUp, label: 'Like' },
+            { icon: MessageCircle, label: 'Comment' },
+            { icon: Repeat2, label: 'Repost' },
+            { icon: Send, label: 'Send' },
+          ]}
         />
       ) : item.platform === 'facebook' ? (
         <Feed
           item={item}
           who={who}
-          meta="Just now · 🌐"
-          actions={['👍 Like', '💬 Comment', '↗ Share']}
+          meta="Just now"
+          actions={[
+            { icon: ThumbsUp, label: 'Like' },
+            { icon: MessageCircle, label: 'Comment' },
+            { icon: Share2, label: 'Share' },
+          ]}
         />
       ) : (
         <Instagram item={item} who={who} />
       )}
-      <p className="mt-2 mb-0 text-center text-[10px] text-muted">
+      <p className="mt-2 mb-0 text-center text-[11.5px] text-muted">
         A preview of how it will look on {platform}; the real app may differ slightly.
       </p>
     </section>

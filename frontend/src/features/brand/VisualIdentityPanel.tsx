@@ -1,3 +1,4 @@
+import { Package, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   Button,
@@ -63,11 +64,11 @@ function LogoCard({ brandId, logo }: { brandId: string; logo: BrandAsset | undef
           {logo ? (
             <img src={logo.thumb_url} alt="Brand logo" className="max-h-[110px] max-w-[110px]" />
           ) : (
-            <span className="text-[11px] text-muted">No logo yet</span>
+            <span className="text-[12.5px] text-muted">No logo yet</span>
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="mt-0 text-[12px]">
+          <p className="mt-0 text-[13px]">
             The app places your real logo on every image (the AI never draws it), and uses it as the
             profile picture in post previews.
           </p>
@@ -150,12 +151,12 @@ function ProductsCard({ brandId, products }: { brandId: string; products: BrandA
       <CardTitle
         title="Product photos"
         action={
-          <span className="text-[10px] text-muted">
+          <span className="text-[11.5px] text-muted">
             {products.length} of {MAX_PRODUCTS}
           </span>
         }
       />
-      <p className="mt-0 text-[12px]">
+      <p className="mt-0 text-[13px]">
         Real photos of what you sell, each named after the product. When a post is about a product
         (picked in the Studio or named in the brief), the AI builds the scene around this photo, so
         it stays your real product.
@@ -181,11 +182,11 @@ function ProductsCard({ brandId, products }: { brandId: string; products: BrandA
             ))}
           </ul>
         ) : (
-          <p className="text-[12px] text-muted">No product matches “{query}”.</p>
+          <p className="text-[13px] text-muted">No product matches “{query}”.</p>
         )
       ) : (
         <EmptyState
-          icon="📦"
+          icon={<Package />}
           title="No product photos yet"
           description="Without them the AI invents a scene from the brief alone."
         />
@@ -241,21 +242,21 @@ function LookCard({ brand }: { brand: Brand }) {
                 onChange={(e) => setColors(colors.map((x, j) => (j === i ? e.target.value : x)))}
                 className="size-6 cursor-pointer border-0 bg-transparent p-0"
               />
-              <code className="text-[11px]">{c}</code>
+              <code className="text-[12.5px]">{c}</code>
               {colors.length > 1 && (
                 <button
                   type="button"
                   aria-label={`Remove colour ${i + 1}`}
-                  className="text-[12px] text-muted"
+                  className="grid size-6 place-items-center rounded-[8px] text-muted transition-colors hover:bg-red-soft hover:text-red-ink"
                   onClick={() => setColors(colors.filter((_, j) => j !== i))}
                 >
-                  ✕
+                  <X aria-hidden className="size-3.5" />
                 </button>
               )}
             </span>
           ))}
           {colors.length < 4 && (
-            <Button size="sm" variant="ghost" onClick={() => setColors([...colors, '#e96b9c'])}>
+            <Button size="sm" variant="ghost" onClick={() => setColors([...colors, '#8a3442'])}>
               ＋ Colour
             </Button>
           )}
@@ -281,7 +282,7 @@ function LookCard({ brand }: { brand: Brand }) {
             max={30}
             value={size}
             onChange={(e) => setSize(Number(e.target.value))}
-            className="w-full accent-violet"
+            className="w-full accent-primary"
           />
         </Field>
       </div>

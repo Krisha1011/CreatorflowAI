@@ -1,3 +1,4 @@
+import { Circle, CircleCheck } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -43,10 +44,11 @@ import {
 } from './tz'
 
 const DOT: Record<string, string> = {
-  violet: 'bg-violet',
-  orange: 'bg-orange-ink',
-  green: 'bg-green-ink',
+  primary: 'bg-primary',
+  amber: 'bg-amber-ink',
+  sage: 'bg-sage-ink',
   teal: 'bg-teal',
+  gray: 'bg-muted',
   ink: 'bg-ink',
   red: 'bg-red-ink',
 }
@@ -73,7 +75,7 @@ function EventChip({
         e.dataTransfer.effectAllowed = 'move'
       }}
       className={cn(
-        'group mt-[7px] rounded-[5px] p-[5px] text-[10px] leading-tight',
+        'group mt-[7px] rounded-[5px] p-[5px] text-[11.5px] leading-tight',
         CHANNEL_STYLE[item.platform],
         item.status === 'failed' && 'ring-1 ring-red-ink',
         draggable && 'cursor-grab active:cursor-grabbing',
@@ -103,7 +105,7 @@ function EventChip({
         <button
           type="button"
           onClick={onMove}
-          className="mt-1 text-[9px] font-bold underline opacity-70 hover:opacity-100 focus:opacity-100"
+          className="mt-1 text-[10.5px] font-bold underline opacity-70 hover:opacity-100 focus:opacity-100"
           aria-label={`Move ${item.title}`}
         >
           Move…
@@ -191,7 +193,7 @@ export function CalendarPage() {
         <div className="mb-3.5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[14px] font-bold">{weekLabel(monday)}</h2>
-            <Tag tone="green">
+            <Tag tone="sage">
               {items.length} {items.length === 1 ? 'item' : 'items'} planned
             </Tag>
           </div>
@@ -268,12 +270,12 @@ export function CalendarPage() {
                   onDragLeave={() => setDropDay((d) => (d === day ? null : d))}
                   onDrop={(e) => void onDrop(e, day)}
                   className={cn(
-                    'min-w-0 rounded-sm border border-line bg-[#faf9fd] p-[7px] min-[650px]:min-h-[120px]',
-                    day === today && 'border-violet/50 bg-violet-wash',
-                    dropDay === day && 'ring-2 ring-violet',
+                    'min-w-0 rounded-sm border border-line bg-subtle p-[7px] min-[650px]:min-h-[120px]',
+                    day === today && 'border-primary/50 bg-primary-wash',
+                    dropDay === day && 'ring-2 ring-primary',
                   )}
                 >
-                  <strong className={cn('text-[10px]', day === today && 'text-violet-ink')}>
+                  <strong className={cn('text-[11.5px]', day === today && 'text-primary-ink')}>
                     {dayLabel(day)}
                   </strong>
                   {dayItems.map((it) => (
@@ -287,7 +289,7 @@ export function CalendarPage() {
                     />
                   ))}
                   {!dayItems.length && (
-                    <span className="mt-1 block text-[10px] text-muted min-[650px]:hidden">
+                    <span className="mt-1 block text-[11.5px] text-muted min-[650px]:hidden">
                       Nothing planned
                     </span>
                   )}
@@ -299,11 +301,13 @@ export function CalendarPage() {
 
         <div className="mt-[18px] flex flex-wrap gap-1">
           {PLATFORMS.map((p) => (
-            <Tag key={p} tone={CHANNEL_TAG[p]}>
-              ■ {PLATFORM_LABEL[p]}
+            <Tag key={p} tone={CHANNEL_TAG[p]} dot>
+              {PLATFORM_LABEL[p]}
             </Tag>
           ))}
-          <Tag tone="red">▢ Failed to publish</Tag>
+          <Tag tone="red" dot>
+            Failed to publish
+          </Tag>
         </div>
       </Card>
 
@@ -311,10 +315,10 @@ export function CalendarPage() {
         <Card>
           <CardTitle
             title="Publishing checklist"
-            action={<span className="text-[10px] text-muted">This week</span>}
+            action={<span className="text-[11.5px] text-muted">This week</span>}
           />
           <RowItem
-            icon={invalid ? '○' : '✓'}
+            icon={invalid ? <Circle /> : <CircleCheck />}
             title="All items passed validation"
             subtitle={
               invalid
@@ -323,7 +327,7 @@ export function CalendarPage() {
             }
           />
           <RowItem
-            icon={unapproved ? '○' : '✓'}
+            icon={unapproved ? <Circle /> : <CircleCheck />}
             title="Approved by a reviewer"
             subtitle={
               unapproved
@@ -332,7 +336,7 @@ export function CalendarPage() {
             }
           />
           <RowItem
-            icon={failed ? '○' : '✓'}
+            icon={failed ? <Circle /> : <CircleCheck />}
             title="Nothing failed to publish"
             subtitle={
               failed
@@ -343,7 +347,7 @@ export function CalendarPage() {
         </Card>
         <Card>
           <CardTitle title="AI scheduling suggestions" />
-          <p className="m-0 text-[11px] text-muted">
+          <p className="m-0 text-[12.5px] text-muted">
             Suggestions from the Calendar Agent (rules-based for now; analytics-informed later).
           </p>
           <AIHighlight title="Suggested experiment:">

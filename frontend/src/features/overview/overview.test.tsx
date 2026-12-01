@@ -25,23 +25,26 @@ describe('OverviewPage', () => {
     // Only scheduled posts are "upcoming"; an in-review post with a date isn't.
     expect(screen.queryByText('3 tips for better product photos')).not.toBeInTheDocument()
     expect(screen.queryByText('Studio story')).not.toBeInTheDocument() // already published
-    expect(screen.getByRole('link', { name: 'View calendar →' })).toHaveAttribute(
-      'href',
-      '/calendar',
-    )
+    expect(screen.getByRole('link', { name: 'View calendar' })).toHaveAttribute('href', '/calendar')
   })
 
   it('shows posts by channel and module shortcuts', async () => {
     renderRoute('/')
     expect(await screen.findByRole('heading', { name: 'Posts by channel' })).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Instagram' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Manage brand →' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Manage brand' })).toHaveAttribute(
       'href',
       '/brands/b_violet',
     )
-    expect(screen.getByRole('link', { name: 'Create content ✦' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open studio' })).toHaveAttribute('href', '/studio')
+  })
+
+  it('offers a plain Create content button, with no composer', async () => {
+    renderRoute('/')
+    expect(await screen.findByRole('link', { name: 'Create content' })).toHaveAttribute(
       'href',
       '/studio',
     )
+    expect(screen.queryByLabelText('Describe a post')).not.toBeInTheDocument()
   })
 })

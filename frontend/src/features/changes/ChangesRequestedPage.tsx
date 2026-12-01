@@ -1,3 +1,4 @@
+import { BadgeCheck, Check, Megaphone } from 'lucide-react'
 import { useState } from 'react'
 import { Navigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -14,9 +15,10 @@ import {
 import { SendCampaignButton } from '@/features/campaigns/CampaignReview'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ReviseWithAI } from '@/features/content/ReviseWithAI'
-import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { useCampaigns, useContentList } from '@/lib/queries'
 import type { Campaign, ContentItem } from '@/lib/types'
+import { FormatIcon } from '@/components/ui/FormatIcon'
 
 /** A draft the owner or a reviewer sent back counts as a change request. */
 const isChangeRequest = (i: ContentItem) => i.status === 'draft' && !!i.review_comment
@@ -46,24 +48,27 @@ function ChangeRequestRow({
         className="flex w-full flex-wrap items-center gap-2 bg-transparent p-0 text-left"
       >
         <span aria-hidden className="text-base">
-          {FORMAT_ICON[item.format]}
+          <FormatIcon format={item.format} />
         </span>
-        <b className="min-w-0 flex-1 truncate text-[12px] text-ink">{item.title}</b>
-        <span className="text-[10px] text-muted">
+        <b className="min-w-0 flex-1 truncate text-[13px] text-ink">{item.title}</b>
+        <span className="text-[11.5px] text-muted">
           {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]} · sent back{' '}
           {formatDateTime(item.updated_at, tz)}
         </span>
       </button>
       {!hideComment && (
-        <blockquote className="my-2 rounded-sm border-l-4 border-orange-ink bg-orange-soft px-3 py-2 text-[12px]">
-          <span className="block text-[10px] font-bold text-orange-ink">Change requested</span>
+        <blockquote className="my-2 rounded-sm border-l-4 border-amber-ink bg-amber-soft px-3 py-2 text-[13px]">
+          <span className="block text-[11.5px] font-bold text-amber-ink">Change requested</span>
           {item.review_comment}
         </blockquote>
       )}
       {revised ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Tag tone="green">✓ AI revised (v{revised.version})</Tag>
-          <span className="text-[11px] text-muted">
+          <Tag tone="sage">
+            <Check aria-hidden className="size-3.5" strokeWidth={2.4} />
+            AI revised (v{revised.version})
+          </Tag>
+          <span className="text-[12.5px] text-muted">
             {inCampaign
               ? 'Check the new version; it goes back with the campaign.'
               : 'Check the new version, then send it for review.'}
@@ -106,19 +111,22 @@ function CampaignGroup({
       className="border-b border-line py-3 last:border-0"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span aria-hidden className="text-base">
-          ◉
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-primary-soft text-primary-ink"
+        >
+          <Megaphone className="size-4" strokeWidth={1.8} />
         </span>
-        <b className="min-w-0 flex-1 truncate text-[13px] text-ink">
+        <b className="min-w-0 flex-1 truncate text-[14px] text-ink">
           Campaign: {campaign?.name ?? 'Campaign'}
         </b>
-        <Tag tone="orange">
+        <Tag tone="amber">
           {revised} of {items.length} revised
         </Tag>
       </div>
       {shared && (
-        <blockquote className="my-2 rounded-sm border-l-4 border-orange-ink bg-orange-soft px-3 py-2 text-[12px]">
-          <span className="block text-[10px] font-bold text-orange-ink">
+        <blockquote className="my-2 rounded-sm border-l-4 border-amber-ink bg-amber-soft px-3 py-2 text-[13px]">
+          <span className="block text-[11.5px] font-bold text-amber-ink">
             Change requested for these posts
           </span>
           {shared}
@@ -139,7 +147,7 @@ function CampaignGroup({
       {campaign && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <SendCampaignButton campaign={campaign} />
-          <span className="text-[11px] text-muted">
+          <span className="text-[12.5px] text-muted">
             Sends all its drafts back to the reviewers as one campaign.
           </span>
         </div>
@@ -183,7 +191,7 @@ export function ChangesRequestedPage() {
         subtitle="Revise each draft with AI from the reviewer's comment, check it, then send it for review again."
         action={
           data && items.length > 0 ? (
-            <Tag tone="orange">
+            <Tag tone="amber">
               {waiting} to revise · {items.length - waiting} ready to send
             </Tag>
           ) : undefined
@@ -194,7 +202,7 @@ export function ChangesRequestedPage() {
         {error && <ErrorState error={error} onRetry={() => void refetch()} />}
         {data && !items.length && (
           <EmptyState
-            icon="✓"
+            icon={<BadgeCheck />}
             title="No change requests"
             description="When the owner or a reviewer sends a draft back, it appears here with their comment."
           />

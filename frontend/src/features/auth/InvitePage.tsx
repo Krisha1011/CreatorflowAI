@@ -11,6 +11,7 @@ import { ROLE_DESCRIPTION, ROLE_LABEL } from '@/lib/permissions'
 import { useInvitePreview } from '@/lib/queries'
 import type { InvitationPreview } from '@/lib/types'
 import { AuthCard } from './AuthCard'
+import { Arrow } from '@/components/ui/Arrow'
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(80),
@@ -21,7 +22,7 @@ type SignupValues = z.infer<typeof signupSchema>
 function FormError({ children }: { children: string | null }) {
   if (!children) return null
   return (
-    <p role="alert" className="mb-3 rounded-sm bg-red-soft px-3 py-2 text-[11px] text-red-ink">
+    <p role="alert" className="mb-3 rounded-sm bg-red-soft px-3 py-2 text-[12.5px] text-red-ink">
       {children}
     </p>
   )
@@ -29,13 +30,13 @@ function FormError({ children }: { children: string | null }) {
 
 function Summary({ invite }: { invite: InvitationPreview }) {
   return (
-    <div className="my-3 rounded-md bg-bg p-3 text-[12px]">
+    <div className="my-3 rounded-md bg-bg p-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
         <b>{invite.workspace_name}</b>
-        <Tag tone="violet">{ROLE_LABEL[invite.role]}</Tag>
+        <Tag tone="primary">{ROLE_LABEL[invite.role]}</Tag>
       </div>
       <p className="mt-1.5 mb-0 text-muted">{ROLE_DESCRIPTION[invite.role]}</p>
-      <p className="mt-1.5 mb-0 text-[11px] text-muted">
+      <p className="mt-1.5 mb-0 text-[12.5px] text-muted">
         For <b className="text-ink">{invite.email}</b>
         {invite.invited_by_name ? ` · invited by ${invite.invited_by_name}` : ''} · expires{' '}
         {formatDate(invite.expires_at)}
@@ -123,8 +124,8 @@ export function InvitePage() {
             : 'We could not load this invitation. Try again in a moment.'
         }
       >
-        <Link to="/" className="text-[12px] font-bold text-violet-ink">
-          Go to CreatorFlow →
+        <Link to="/" className="text-[13px] font-bold text-primary-ink">
+          Go to CreatorFlow <Arrow />
         </Link>
       </AuthCard>
     )
@@ -137,8 +138,8 @@ export function InvitePage() {
     return (
       <AuthCard title={title} subtitle={CLOSED[invite.status] ?? ''}>
         <Summary invite={invite} />
-        <Link to="/" className="text-[12px] font-bold text-violet-ink">
-          Go to CreatorFlow →
+        <Link to="/" className="text-[13px] font-bold text-primary-ink">
+          Go to CreatorFlow <Arrow />
         </Link>
       </AuthCard>
     )
@@ -173,7 +174,7 @@ export function InvitePage() {
           </>
         ) : (
           <>
-            <p className="text-[12px]">
+            <p className="text-[13px]">
               You&apos;re signed in as <b>{me.user.email}</b>, but this invitation is for{' '}
               <b>{invite.email}</b>.
             </p>
@@ -191,7 +192,7 @@ export function InvitePage() {
       <Summary invite={invite} />
       {invite.account_exists ? (
         <>
-          <p className="text-[12px]">
+          <p className="text-[13px]">
             You already have a CreatorFlow account. Sign in as <b>{invite.email}</b> to accept.
           </p>
           <Button

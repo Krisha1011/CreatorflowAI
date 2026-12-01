@@ -1,3 +1,4 @@
+import { Megaphone } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -19,6 +20,7 @@ import { useActiveBrand, useCampaigns } from '@/lib/queries'
 import { CAMPAIGN_OBJECTIVES, type Campaign } from '@/lib/types'
 import { CampaignWizard, type CampaignWizardValues } from './CampaignWizard'
 import { CampaignStatusTag, campaignProgress, channelsLabel } from './shared'
+import { Arrow } from '@/components/ui/Arrow'
 
 function CampaignCard({ c }: { c: Campaign }) {
   const pct = campaignProgress(c)
@@ -28,21 +30,21 @@ function CampaignCard({ c }: { c: Campaign }) {
         <CampaignStatusTag status={c.status} />
       </div>
       <h3 className="mt-2.5 mb-1 text-[14px] font-bold">
-        <Link to={`/campaigns/${c.id}`} className="text-ink no-underline hover:text-violet-ink">
+        <Link to={`/campaigns/${c.id}`} className="text-ink no-underline hover:text-primary-ink">
           {c.name}
         </Link>
       </h3>
-      <p className="m-0 line-clamp-2 text-[11px] text-muted">{c.audience_message}</p>
+      <p className="m-0 line-clamp-2 text-[12.5px] text-muted">{c.audience_message}</p>
       <ProgressBar label="Campaign progress" value={pct} valueLabel={`${Math.round(pct)}%`} />
-      <p className="mt-2 mb-0 text-[10px] text-muted">
+      <p className="mt-2 mb-0 text-[11.5px] text-muted">
         {c.planned_count} content pieces · {channelsLabel(c.channels)}
       </p>
       <Link
         to={`/campaigns/${c.id}`}
-        className="mt-3 self-start text-[11px] font-bold text-violet-ink no-underline"
+        className="mt-3 self-start text-[12.5px] font-bold text-primary-ink no-underline"
         aria-label={`Open ${c.name}`}
       >
-        Open campaign →
+        Open campaign <Arrow />
       </Link>
     </Card>
   )
@@ -94,7 +96,9 @@ function BriefBuilder({ onStart }: { onStart: (prefill: Partial<CampaignWizardVa
             placeholder="Who is this for, and what should they remember?"
           />
         </Field>
-        <Button type="submit">Continue to outline →</Button>
+        <Button type="submit">
+          Continue to outline <Arrow />
+        </Button>
       </form>
     </Card>
   )
@@ -125,7 +129,7 @@ export function CampaignsPage() {
         <ErrorState error={campaigns.error} onRetry={() => void campaigns.refetch()} />
       ) : !campaigns.data.length ? (
         <EmptyState
-          icon="◉"
+          icon={<Megaphone />}
           title="No campaigns yet"
           description="Group your content around a goal. The Strategy Agent proposes pillars and drafts."
           action={<Button onClick={() => setWizard({ open: true })}>＋ New campaign</Button>}

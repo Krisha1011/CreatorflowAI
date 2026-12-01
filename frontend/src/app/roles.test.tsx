@@ -50,7 +50,7 @@ describe('Role-based workspace', () => {
     expect(links).not.toContain('Campaign Manager')
     expect(links).toContain('Content Library')
     expect(links).toContain('Content Calendar')
-    expect(screen.getByRole('link', { name: 'Review drafts ✓' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Review drafts' })).toHaveAttribute(
       'href',
       '/approvals',
     )
@@ -96,17 +96,17 @@ describe('Role-based workspace', () => {
     signInAsDemo('ws_violet', 'u_raj')
     const editor = renderRoute('/')
     const region = await screen.findByRole('region', { name: 'Needs your attention' })
-    expect(await within(region).findByRole('link', { name: 'Copy & post →' })).toBeInTheDocument()
+    expect(await within(region).findByRole('link', { name: 'Copy & post' })).toBeInTheDocument()
     editor.unmount()
 
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/')
     const reviewerRegion = await screen.findByRole('region', { name: 'Needs your attention' })
     expect(
-      await within(reviewerRegion).findByRole('link', { name: 'Review now →' }),
+      await within(reviewerRegion).findByRole('link', { name: 'Review now' }),
     ).toBeInTheDocument()
     expect(
-      within(reviewerRegion).queryByRole('link', { name: 'Copy & post →' }),
+      within(reviewerRegion).queryByRole('link', { name: 'Copy & post' }),
     ).not.toBeInTheDocument()
   })
 

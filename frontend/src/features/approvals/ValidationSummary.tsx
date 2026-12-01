@@ -12,11 +12,11 @@ export function ValidationSummary({ item }: { item: ContentItem }) {
         </Tag>
       )}
       {warnings.length > 0 && (
-        <Tag tone="orange" title={warnings.map((w) => w.message).join('\n')}>
+        <Tag tone="amber" title={warnings.map((w) => w.message).join('\n')}>
           {warnings.length} warning{warnings.length > 1 ? 's' : ''}
         </Tag>
       )}
-      {!errors.length && !warnings.length && <Tag tone="green">Checks passed</Tag>}
+      {!errors.length && !warnings.length && <Tag tone="sage">Checks passed</Tag>}
       {voice_score !== null && <Tag tone="gray">voice {voice_score}/5</Tag>}
     </div>
   )

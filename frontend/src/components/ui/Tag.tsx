@@ -3,50 +3,55 @@ import { cn } from '@/lib/cn'
 import { STATUS_LABEL } from '@/lib/format'
 import type { ContentStatus } from '@/lib/types'
 
-export type TagTone = 'violet' | 'pink' | 'green' | 'orange' | 'teal' | 'ink' | 'red' | 'gray'
+export type TagTone = 'primary' | 'rose' | 'sage' | 'amber' | 'teal' | 'ink' | 'red' | 'gray'
 
 const tones: Record<TagTone, string> = {
-  violet: 'bg-violet-soft text-violet-ink',
-  pink: 'bg-pink-soft text-pink-ink',
-  green: 'bg-green-soft text-green-ink',
-  orange: 'bg-orange-soft text-orange-ink',
-  teal: 'bg-[#e4f6f4] text-[#14776c]',
-  ink: 'bg-ink text-white',
+  primary: 'bg-primary-soft text-primary-ink',
+  rose: 'bg-rose-soft text-rose-ink',
+  sage: 'bg-sage-soft text-sage-ink',
+  amber: 'bg-amber-soft text-amber-ink',
+  teal: 'bg-teal-soft text-teal-ink',
+  ink: 'bg-ink text-paper',
   red: 'bg-red-soft text-red-ink',
-  gray: 'bg-[#f0eff5] text-muted',
+  gray: 'bg-subtle text-muted ring-1 ring-line ring-inset',
 }
 
 export interface TagProps extends HTMLAttributes<HTMLSpanElement> {
   tone?: TagTone
+  /** A small dot before the label (used for statuses). */
+  dot?: boolean
 }
 
-export function Tag({ tone = 'violet', className, ...rest }: TagProps) {
+export function Tag({ tone = 'primary', dot, className, children, ...rest }: TagProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-[9px] py-[5px] text-[9px] leading-none font-bold whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-[5px] text-[11.5px] leading-none font-semibold whitespace-nowrap',
         tones[tone],
         className,
       )}
       {...rest}
-    />
+    >
+      {dot && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-current" />}
+      {children}
+    </span>
   )
 }
 
-/** Status colour map from the plan: draft violet, in_review orange, approved green,
- * scheduled teal, published ink, failed red. Used everywhere a status is shown. */
+/** Status colours: draft neutral, in review amber, approved sage, scheduled burgundy,
+ * published teal, failed red. Used everywhere a status is shown. */
 export const STATUS_TONE: Record<ContentStatus, TagTone> = {
-  draft: 'violet',
-  in_review: 'orange',
-  approved: 'green',
-  scheduled: 'teal',
-  published: 'ink',
+  draft: 'gray',
+  in_review: 'amber',
+  approved: 'sage',
+  scheduled: 'primary',
+  published: 'teal',
   failed: 'red',
 }
 
 export function StatusBadge({ status, className }: { status: ContentStatus; className?: string }) {
   return (
-    <Tag tone={STATUS_TONE[status]} className={className}>
+    <Tag tone={STATUS_TONE[status]} dot className={className}>
       {STATUS_LABEL[status]}
     </Tag>
   )

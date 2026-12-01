@@ -1,3 +1,4 @@
+import { FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -22,6 +23,7 @@ import { copyText, postText } from '@/lib/postText'
 import { can } from '@/lib/permissions'
 import { useContentList } from '@/lib/queries'
 import { PLATFORMS, type ContentItem, type ContentStatus, type Platform } from '@/lib/types'
+import { Arrow, Spark } from '@/components/ui/Arrow'
 
 type TabKey = 'all' | 'approved' | 'in_review' | 'draft'
 
@@ -80,12 +82,12 @@ function Row({
       >
         <PostThumb item={item} size={34} />
         <span className="min-w-0">
-          <b className="block truncate text-[12px] text-ink">{item.title}</b>
-          <span className="mt-0.5 block text-[10px] text-muted">
+          <b className="block truncate text-[13px] text-ink">{item.title}</b>
+          <span className="mt-0.5 block text-[11.5px] text-muted">
             {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]} · updated{' '}
             {formatDateTime(item.updated_at, tz)}
           </span>
-          <span className="mt-1 line-clamp-2 text-[11px] text-muted">
+          <span className="mt-1 line-clamp-2 text-[12.5px] text-muted">
             {item.current.body || item.current.hook}
           </span>
         </span>
@@ -137,7 +139,10 @@ export function ContentLibraryPage() {
         action={
           canCreate ? (
             <Link to="/studio">
-              <Button>Create content ✦</Button>
+              <Button>
+                <Spark />
+                Create content
+              </Button>
             </Link>
           ) : undefined
         }
@@ -153,8 +158,10 @@ export function ContentLibraryPage() {
                 aria-selected={tab === t.key}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  'rounded-full px-3 py-1.5 text-[11px] font-semibold',
-                  tab === t.key ? 'bg-violet text-white' : 'bg-violet-soft text-violet-ink',
+                  'rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-[background-color,color,box-shadow,transform] duration-200 active:scale-95',
+                  tab === t.key
+                    ? 'bg-primary text-on-primary shadow-btn'
+                    : 'bg-subtle text-ink-soft hover:bg-primary-soft hover:text-primary-ink',
                 )}
               >
                 {t.label}
@@ -179,13 +186,13 @@ export function ContentLibraryPage() {
           {error && <ErrorState error={error} onRetry={() => void refetch()} />}
           {data && items.length === 0 && (
             <EmptyState
-              icon="🗂️"
+              icon={<FolderOpen />}
               title={EMPTY[tab].title}
               description={EMPTY[tab].description}
               action={
                 canCreate ? (
-                  <Link to="/studio" className="text-[12px] font-bold text-violet-ink">
-                    Open AI Content Studio →
+                  <Link to="/studio" className="text-[13px] font-bold text-primary-ink">
+                    Open AI Content Studio <Arrow />
                   </Link>
                 ) : undefined
               }

@@ -1,3 +1,4 @@
+import { Check, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { JobEvent } from '@/lib/types'
 
@@ -56,34 +57,40 @@ export function AgentTimeline({ events, finished }: { events: JobEvent[]; finish
       {steps.map((s) => (
         <li
           key={s.node}
-          className="flex items-start gap-2.5 border-b border-line py-2 last:border-0"
+          className="flex animate-rise items-start gap-3 border-b border-line py-2.5 last:border-0"
         >
           <span
             aria-hidden
             className={cn(
-              'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold',
-              s.status === 'completed' && 'bg-green-soft text-green-ink',
+              'mt-0.5 grid size-[22px] shrink-0 place-items-center rounded-full text-[11.5px] font-bold',
+              s.status === 'completed' && 'bg-sage-soft text-sage-ink',
               s.status === 'failed' && 'bg-red-soft text-red-ink',
-              s.status === 'started' && 'text-violet',
+              s.status === 'started' && 'text-primary',
             )}
           >
             {s.status === 'completed' ? (
-              '✓'
+              <Check className="size-3" strokeWidth={2.6} />
             ) : s.status === 'failed' ? (
-              '✕'
+              <X className="size-3" strokeWidth={2.6} />
             ) : (
               <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
             )}
           </span>
           <div className="min-w-0">
-            <b className="block text-[11px]">{NODE_LABEL[s.node] ?? s.node}</b>
-            <p className="m-0 text-[10px] text-muted">{s.message}</p>
+            <b className="block text-[13px] font-medium">{NODE_LABEL[s.node] ?? s.node}</b>
+            <p className="m-0 text-[12px] text-muted">{s.message}</p>
+            {s.status === 'started' && (
+              <span
+                aria-hidden
+                className="mt-1.5 block h-1 w-40 max-w-full animate-shimmer rounded-full bg-linear-to-r from-line via-primary/40 to-line bg-size-[200%_100%]"
+              />
+            )}
           </div>
           <span className="sr-only">{s.status === 'started' ? 'in progress' : s.status}</span>
         </li>
       ))}
       {!steps.length && !finished && (
-        <li className="py-2 text-[11px] text-muted">Starting agent run…</li>
+        <li className="py-2 text-[12.5px] text-muted">Starting agent run…</li>
       )}
     </ol>
   )

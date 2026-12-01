@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
@@ -10,9 +11,10 @@ import { useBrand, useGuidelines } from '@/lib/queries'
 import { BrandProfileForm } from './BrandProfileForm'
 import { KnowledgePanel } from './KnowledgePanel'
 import { VisualIdentityPanel } from './VisualIdentityPanel'
+import { Arrow } from '@/components/ui/Arrow'
 
 const tabClass =
-  '-mb-px border-b-2 border-transparent px-3 py-2 text-[12px] font-semibold text-muted data-[state=active]:border-violet data-[state=active]:text-violet-ink'
+  'rounded-[10px] px-3.5 py-1.5 text-[13.5px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink data-[state=active]:bg-paper data-[state=active]:text-ink data-[state=active]:shadow-card'
 
 export function BrandStudioPage() {
   const { id = '' } = useParams()
@@ -47,12 +49,12 @@ export function BrandStudioPage() {
         {header}
         {notFound ? (
           <EmptyState
-            icon="🔒"
+            icon={<Lock />}
             title="Brand not found"
             description="This brand doesn't exist in your current workspace."
             action={
-              <Link to="/brands" className="text-[12px] font-bold text-violet-ink">
-                Go to your brand →
+              <Link to="/brands" className="text-[13px] font-bold text-primary-ink">
+                Go to your brand <Arrow />
               </Link>
             }
           />
@@ -67,7 +69,10 @@ export function BrandStudioPage() {
     <>
       {header}
       <Tabs.Root defaultValue="profile">
-        <Tabs.List aria-label="Brand sections" className="mb-4 flex gap-1 border-b border-line">
+        <Tabs.List
+          aria-label="Brand sections"
+          className="mb-5 inline-flex flex-wrap gap-1 rounded-[14px] border border-line bg-ink/[0.04] p-1"
+        >
           <Tabs.Trigger value="profile" className={tabClass}>
             Profile &amp; guardrails
           </Tabs.Trigger>

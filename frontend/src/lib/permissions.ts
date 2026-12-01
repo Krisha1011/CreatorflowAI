@@ -81,7 +81,7 @@ export const ROLE_DESCRIPTION: Record<Role, string> = {
 }
 
 export const ROLE_TONE: Record<Role, TagTone> = {
-  owner: 'violet',
+  owner: 'primary',
   editor: 'teal',
-  reviewer: 'orange',
+  reviewer: 'amber',
 }
