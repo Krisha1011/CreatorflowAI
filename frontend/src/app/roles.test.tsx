@@ -86,6 +86,20 @@ describe('Role-based workspace', () => {
     expect(screen.queryByRole('button', { name: 'Copy post' })).not.toBeInTheDocument()
   })
 
+  it('Needs your attention offers Copy & post to editors, not reviewers', async () => {
+    signInAsDemo('ws_violet', 'u_raj')
+    const editor = renderRoute('/')
+    const region = await screen.findByRole('region', { name: 'Needs your attention' })
+    expect(await within(region).findByRole('link', { name: 'Copy & post →' })).toBeInTheDocument()
+    editor.unmount()
+
+    signInAsDemo('ws_violet', 'u_ana')
+    renderRoute('/')
+    const reviewerRegion = await screen.findByRole('region', { name: 'Needs your attention' })
+    expect(await within(reviewerRegion).findByRole('link', { name: 'Review now →' })).toBeInTheDocument()
+    expect(within(reviewerRegion).queryByRole('link', { name: 'Copy & post →' })).not.toBeInTheDocument()
+  })
+
   it('editor typing the Brand Studio address gets an explanation', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/brands/b_violet')

@@ -66,7 +66,8 @@ export function NeedsAttention() {
       cta: 'Open drafts →',
     })
   }
-  if (ready) {
+  // Copying a post out to publish is for the people who create (reviewers only look).
+  if (can(role, 'content.copy') && ready) {
     tasks.push({
       key: 'ready',
       icon: '★',
