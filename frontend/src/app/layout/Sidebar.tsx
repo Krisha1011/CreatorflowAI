@@ -52,6 +52,8 @@ export function Sidebar() {
   const { brand } = useActiveBrand()
   const ws = useActiveWorkspace()
   const review = useContentList({ status: ['in_review'] })
+  const drafts = useContentList({ status: ['draft'] })
+  const sentBack = drafts.data?.filter((d) => !!d.review_comment).length
   const role = ws?.role
   const visible = (items: NavItem[]) => items.filter((i) => canSee(role, i.area))
 
@@ -65,6 +67,13 @@ export function Sidebar() {
     },
     { area: 'studio', to: '/studio', label: 'AI Content Studio', icon: '✧' },
     { area: 'library', to: '/content', label: 'Content Library', icon: '▥' },
+    {
+      area: 'changes',
+      to: '/changes',
+      label: 'Changes requested',
+      icon: '↩',
+      badge: sentBack,
+    },
     { area: 'calendar', to: '/calendar', label: 'Content Calendar', icon: '▤' },
     { area: 'campaigns', to: '/campaigns', label: 'Campaign Manager', icon: '◉' },
     {

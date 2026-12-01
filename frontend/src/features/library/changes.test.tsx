@@ -16,8 +16,8 @@ describe('Changes requested (editor)', () => {
   it('lists sent-back drafts with the comment and revises one with AI', async () => {
     const c = sendBack('c4', 'Add the wick-trimming tip')
     signInAsDemo('ws_violet', 'u_raj') // editor
-    renderRoute('/content?tab=changes')
-    const list = await screen.findByRole('list', { name: 'Posts' })
+    renderRoute('/changes')
+    const list = await screen.findByRole('list', { name: 'Change requests' })
     const row = within(list).getByText(c.title).closest('li')!
     expect(within(row).getByText('Add the wick-trimming tip')).toBeInTheDocument()
 
@@ -38,10 +38,10 @@ describe('Changes requested (editor)', () => {
   it('lets the editor add a note in the editor drawer', async () => {
     const c = sendBack('c7', 'Shorter, please')
     signInAsDemo('ws_violet', 'u_raj')
-    renderRoute('/content?tab=changes')
-    const list = await screen.findByRole('list', { name: 'Posts' })
+    renderRoute('/changes')
+    const list = await screen.findByRole('list', { name: 'Change requests' })
     const row = within(list).getByText(c.title).closest('li')!
-    await userEvent.click(within(row).getByRole('button', { name: 'Edit myself' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Open draft' }))
     const drawer = await screen.findByRole('dialog')
     await userEvent.type(
       within(drawer).getByLabelText('Extra note for the AI (optional)'),
@@ -51,10 +51,15 @@ describe('Changes requested (editor)', () => {
     await waitFor(() => expect(c.ai_revision?.feedback).toContain('Keep the emoji'))
   })
 
-  it('is not shown to reviewers', async () => {
+  it('is not open to reviewers (they ask for changes, editors make them)', async () => {
     signInAsDemo('ws_violet', 'u_ana')
-    renderRoute('/content')
-    await screen.findByRole('tablist', { name: 'Status' })
-    expect(screen.queryByRole('tab', { name: /Changes requested/ })).not.toBeInTheDocument()
+    renderRoute('/changes')
+    expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
+  })
+
+  it('shows an empty state when nothing was sent back', async () => {
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/changes')
+    expect(await screen.findByText('No change requests')).toBeInTheDocument()
   })
 })
