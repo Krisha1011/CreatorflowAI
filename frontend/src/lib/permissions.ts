@@ -39,6 +39,7 @@ export type Area =
   | 'brand'
   | 'studio'
   | 'library'
+  | 'changes'
   | 'calendar'
   | 'campaigns'
   | 'approvals'
@@ -48,10 +49,11 @@ export type Area =
 
 const HIDDEN: Record<Role, readonly Area[]> = {
   owner: [],
-  // Editors follow their drafts' status in the Content Library instead.
-  editor: ['approvals'],
-  // Reviewers don't generate content or run agents.
-  reviewer: ['studio', 'agents'],
+  // Editors don't approve, and the brand (rules + documents) is the owner's: the AI
+  // already uses those documents for every draft the editor creates.
+  editor: ['approvals', 'brand'],
+  // Reviewers don't generate content, run agents or revise drafts; they review.
+  reviewer: ['studio', 'agents', 'changes'],
 }
 
 export function canSee(role: Role | undefined | null, area: Area): boolean {

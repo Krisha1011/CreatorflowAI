@@ -1,4 +1,3 @@
-import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { can, canSee } from '@/lib/permissions'
@@ -20,6 +19,7 @@ describe('Role-based workspace', () => {
       'Brand Studio',
       'AI Content Studio',
       'Content Library',
+      'Changes requested',
       'Content Calendar',
       'Campaign Manager',
       'Approvals',
@@ -29,12 +29,14 @@ describe('Role-based workspace', () => {
     ])
   })
 
-  it('editor does not see Approvals', async () => {
+  it('editor creates and revises, but has no Approvals or Brand Studio', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/')
     const links = await navLinks()
     expect(links).toContain('AI Content Studio')
+    expect(links).toContain('Changes requested')
     expect(links).not.toContain('Approvals')
+    expect(links).not.toContain('Brand Studio')
   })
 
   it('reviewer does not see the studio or agents, and lands on review work', async () => {
@@ -44,6 +46,7 @@ describe('Role-based workspace', () => {
     expect(links).toContain('Approvals')
     expect(links).not.toContain('AI Content Studio')
     expect(links).not.toContain('AI Agents')
+    expect(links).not.toContain('Changes requested')
     expect(screen.getByRole('link', { name: 'Review drafts ✓' })).toHaveAttribute(
       'href',
       '/approvals',
@@ -64,21 +67,11 @@ describe('Role-based workspace', () => {
     expect(await screen.findByText('Read-only')).toBeInTheDocument()
   })
 
-  it('editor reads Brand Studio but cannot change it or upload documents', async () => {
+  it('editor typing the Brand Studio address gets an explanation', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/brands/b_violet')
-    expect(await screen.findByText('Read-only')).toBeInTheDocument()
-    expect(
-      await screen.findByText('Only the workspace owner can change the brand profile.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Save brand profile' })).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
-    expect(
-      await screen.findByText(/Only the workspace owner uploads or removes brand documents/),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument() // can still ask
   })
 
   it('permission table matches the backend rules', () => {
@@ -90,6 +83,9 @@ describe('Role-based workspace', () => {
     expect(can('owner', 'team.manage')).toBe(true)
     expect(can(undefined, 'content.edit')).toBe(false)
     expect(canSee('editor', 'approvals')).toBe(false)
+    expect(canSee('editor', 'brand')).toBe(false)
+    expect(canSee('editor', 'changes')).toBe(true)
+    expect(canSee('reviewer', 'changes')).toBe(false)
     expect(canSee('reviewer', 'library')).toBe(true)
   })
 })

@@ -219,8 +219,8 @@ function SentBackPanel({ run }: { run: WorkflowRunDetail }) {
       {revised > 0 && (
         <p className="text-[11px] text-green-ink">
           ✓ {revised} draft{revised === 1 ? '' : 's'} revised by AI: check them in{' '}
-          <Link to="/content?tab=changes" className="font-bold text-violet-ink">
-            Content Library → Changes requested
+          <Link to="/changes" className="font-bold text-violet-ink">
+            Changes requested
           </Link>{' '}
           and send them for review.
         </p>

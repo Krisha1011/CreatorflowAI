@@ -53,7 +53,7 @@ export function NeedsAttention() {
       key: 'sent-back',
       icon: '↩',
       text: `${plural(sentBack, 'draft was', 'drafts were')} sent back with reviewer comments`,
-      to: '/content?tab=changes',
+      to: '/changes',
       cta: 'Revise with AI →',
     })
   }

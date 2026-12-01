@@ -16,7 +16,7 @@ export function RoleGate({ area, children }: { area: Area; children: ReactNode }
     <EmptyState
       icon="🔒"
       title="Your role doesn't include this"
-      description={`You're ${ws.role === 'owner' ? 'an' : 'a'} ${ROLE_LABEL[ws.role]} in ${ws.name}. Ask the workspace owner if you need access.`}
+      description={`You're ${ws.role === 'reviewer' ? 'a' : 'an'} ${ROLE_LABEL[ws.role]} in ${ws.name}. Ask the workspace owner if you need access.`}
       action={
         <Link to="/" className="text-[12px] font-bold text-violet-ink">
           Back to Overview →

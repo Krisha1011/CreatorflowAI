@@ -21,7 +21,7 @@ import {
   formatDateTime,
   formatPct,
 } from '@/lib/format'
-import { can } from '@/lib/permissions'
+import { can, canSee } from '@/lib/permissions'
 import { useActiveBrand, useDashboard } from '@/lib/queries'
 import { NeedsAttention } from './NeedsAttention'
 
@@ -95,7 +95,13 @@ export function OverviewPage() {
   const canCreate = can(ws?.role, 'content.create')
   // Creators see the studio card; reviewers see the approvals card in its place.
   const modules = MODULES.filter((m) =>
-    m.to === '/studio' ? canCreate : m.to === '/approvals' ? !canCreate : true,
+    m.to === '/studio'
+      ? canCreate
+      : m.to === '/approvals'
+        ? !canCreate
+        : m.to === 'brand'
+          ? canSee(ws?.role, 'brand')
+          : true,
   )
 
   return (

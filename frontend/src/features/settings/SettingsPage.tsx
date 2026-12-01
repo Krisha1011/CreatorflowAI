@@ -217,7 +217,7 @@ export function SettingsPage() {
         title="Settings"
         subtitle={
           ws
-            ? `${ws.name} · you are ${ws.role === 'owner' ? 'an' : 'a'} ${ROLE_LABEL[ws.role].toLowerCase()}`
+            ? `${ws.name} · you are ${ws.role === 'reviewer' ? 'a' : 'an'} ${ROLE_LABEL[ws.role].toLowerCase()}`
             : undefined
         }
       />
