@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import {
-  AIHighlight,
   Button,
   Card,
   CardTitle,
@@ -10,7 +9,6 @@ import {
   Field,
   FormGrid,
   Input,
-  Note,
   RowItem,
   Select,
   SkeletonCard,
@@ -18,13 +16,8 @@ import {
   toast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import {
-  useDeleteKnowledge,
-  useKnowledge,
-  useKnowledgeAsk,
-  useUploadKnowledge,
-} from '@/lib/queries'
-import type { AnswerSource, DocType, KnowledgeDocument } from '@/lib/types'
+import { useDeleteKnowledge, useKnowledge, useUploadKnowledge } from '@/lib/queries'
+import type { DocType, KnowledgeDocument } from '@/lib/types'
 import { checkFile, formatBytes } from './helpers'
 
 const DOC_TYPE_LABEL: Record<DocType, string> = {
@@ -179,99 +172,6 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
   )
 }
 
-function sourceLabel(s: AnswerSource) {
-  return `${s.filename}${s.section ? ` · ${s.section}` : ''}${s.page ? ` · p.${s.page}` : ''}`
-}
-
-/** Ask a question; Gemini answers from this brand's documents only, citing them. */
-function BrandMemory({ brandId }: { brandId: string }) {
-  const ask = useKnowledgeAsk(brandId)
-  const [question, setQuestion] = useState('What claims must we avoid?')
-  const [showPassages, setShowPassages] = useState(false)
-  const result = ask.data
-  const cited = result?.sources.filter((s) => s.cited) ?? []
-
-  return (
-    <Card>
-      <CardTitle title="Ask brand memory" />
-      <form
-        className="flex flex-col gap-2 sm:flex-row sm:items-end"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (question.trim().length >= 3) {
-            setShowPassages(false)
-            ask.mutate(question.trim())
-          }
-        }}
-      >
-        <Field label="Your question" className="my-0 flex-1">
-          <Input value={question} maxLength={500} onChange={(e) => setQuestion(e.target.value)} />
-        </Field>
-        <Button type="submit" loading={ask.isPending}>
-          Ask
-        </Button>
-      </form>
-
-      {ask.error && <ErrorState error={ask.error} className="mt-3" />}
-
-      {result && (
-        <section aria-label="Answer" aria-live="polite" className="mt-3">
-          <AIHighlight className={result.found ? undefined : 'border-line bg-bg'}>
-            <span className="text-[12px] text-ink">{result.answer}</span>
-          </AIHighlight>
-          {cited.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1">
-              <span className="text-[10px] text-muted">Based on</span>
-              {cited.map((s) => (
-                <Tag key={s.chunk_id} tone="gray" title={`S${s.n}`}>
-                  S{s.n} · {sourceLabel(s)}
-                </Tag>
-              ))}
-            </div>
-          )}
-          {result.sources.length > 0 && (
-            <>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-2 px-0"
-                aria-expanded={showPassages}
-                onClick={() => setShowPassages((v) => !v)}
-              >
-                {showPassages ? 'Hide' : 'Show'} retrieved passages ({result.sources.length})
-              </Button>
-              {showPassages && (
-                <ol className="mt-1 grid list-none gap-2 p-0" aria-label="Retrieved passages">
-                  {result.sources.map((s) => (
-                    <li key={s.chunk_id} className="rounded-md border border-line p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <b className="text-[11px]">
-                          S{s.n} · {sourceLabel(s)}
-                        </b>
-                        <span className="flex gap-1">
-                          {s.cited && <Tag tone="green">cited</Tag>}
-                          <Tag tone="violet">score {s.score.toFixed(2)}</Tag>
-                        </span>
-                      </div>
-                      <p className="mt-1.5 mb-0 line-clamp-6 text-[11px] whitespace-pre-line text-muted">
-                        {s.text}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </>
-          )}
-        </section>
-      )}
-      <Note>
-        Answers use only this brand's documents (filtered in the database); flagged files are left
-        out.{result?.model ? ` Model: ${result.model}.` : ''}
-      </Note>
-    </Card>
-  )
-}
-
 export function KnowledgePanel({ brandId, readOnly }: { brandId: string; readOnly: boolean }) {
   return (
     <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
@@ -279,13 +179,15 @@ export function KnowledgePanel({ brandId, readOnly }: { brandId: string; readOnl
       <div className="grid content-start gap-4">
         {readOnly ? (
           <p className="m-0 rounded-md border border-line bg-bg p-3 text-[11px] text-muted">
-            Only the workspace owner uploads or removes brand documents. You can still read them and
-            ask brand memory below.
+            Only the workspace owner uploads or removes brand documents.
           </p>
         ) : (
           <UploadCard brandId={brandId} readOnly={readOnly} />
         )}
-        <BrandMemory brandId={brandId} />
+        <p className="m-0 rounded-md border border-line bg-bg p-3 text-[11px] text-muted">
+          The AI reads these documents for every draft and campaign and shows which ones it used
+          under Sources used. Files flagged for instruction-like text are left out.
+        </p>
       </div>
     </div>
   )
