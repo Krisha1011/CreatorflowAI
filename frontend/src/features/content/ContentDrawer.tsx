@@ -204,9 +204,13 @@ function actionsFor(item: ContentDetail, canReview: boolean, canSubmit: boolean)
   }
 }
 
+export type DrawerTab = 'edit' | 'preview' | 'versions'
+
 export interface ContentDrawerProps {
   contentId: string | null
   onClose: () => void
+  /** The tab it opens on: e.g. 'preview' to show how the post will look. */
+  initialTab?: DrawerTab
 }
 
 /**
@@ -214,7 +218,7 @@ export interface ContentDrawerProps {
  * the status actions allowed by the status machine. Used by Studio, Calendar,
  * Approvals and Campaign detail.
  */
-export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
+export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: ContentDrawerProps) {
   const ws = useActiveWorkspace()
   const { data: item, isPending, error, refetch } = useContent(contentId)
   const edit = useEditContent(contentId ?? '')
@@ -225,15 +229,15 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
   const [edits, setEdits] = useState<{ key: string; payload: DraftPayload } | null>(null)
   const draft = item ? (edits?.key === itemKey ? edits.payload : item.current) : null
   const setDraft = (payload: DraftPayload) => itemKey && setEdits({ key: itemKey, payload })
+  // The tab a user picked counts only for the post (and the way it was opened) it was
+  // picked on; opening another post, or via Preview, starts on its own first tab.
   const [tabState, setTabState] = useState<{
     id: string | null
-    tab: 'edit' | 'preview' | 'versions'
-  }>({
-    id: null,
-    tab: 'edit',
-  })
-  const tab = tabState.id === contentId ? tabState.tab : 'edit'
-  const setTab = (t: 'edit' | 'preview' | 'versions') => setTabState({ id: contentId, tab: t })
+    from: DrawerTab
+    tab: DrawerTab
+  }>({ id: null, from: 'edit', tab: 'edit' })
+  const tab = tabState.id === contentId && tabState.from === initialTab ? tabState.tab : initialTab
+  const setTab = (t: DrawerTab) => setTabState({ id: contentId, from: initialTab, tab: t })
   const [changesOpen, setChangesOpen] = useState(false)
   const [comment, setComment] = useState('')
 

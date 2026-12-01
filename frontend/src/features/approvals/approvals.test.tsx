@@ -161,3 +161,34 @@ describe('Campaign review', () => {
     expect(within(drawer).getByRole('button', { name: 'Request changes' })).toBeInTheDocument()
   })
 })
+
+describe('Open and Preview (owner)', () => {
+  it('opens a post waiting for approval, or goes straight to its preview', async () => {
+    signInAsDemo() // owner
+    renderRoute('/approvals')
+    const r = await row('c4')
+    await userEvent.click(
+      r.getByRole('button', { name: 'Preview 3 tips for better product photos' }),
+    )
+    let drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'true')
+    expect(drawer.getByRole('region', { name: 'Instagram preview' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await userEvent.click(r.getByRole('button', { name: 'Open 3 tips for better product photos' }))
+    drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('tab', { name: 'Content' })).toHaveAttribute('aria-selected', 'true')
+    expect(drawer.getByLabelText('Hook')).toBeInTheDocument()
+  })
+
+  it('previews a post from the campaign review page', async () => {
+    signInAsDemo()
+    renderRoute('/approvals/campaigns/cp_launch')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Preview Carousel: 5 lighting setups' }),
+    )
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(drawer.getByRole('region', { name: 'Instagram preview' })).toBeInTheDocument()
+  })
+})

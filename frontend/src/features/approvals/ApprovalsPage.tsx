@@ -14,9 +14,10 @@ import {
   Textarea,
   toast,
 } from '@/components/ui'
-import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { ContentDrawer, type DrawerTab } from '@/features/content/ContentDrawer'
+import { PostThumb } from '@/features/content/PostImages'
 import { ApiError } from '@/lib/api'
-import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { useCampaigns, useContentAction, useContentList } from '@/lib/queries'
 import type { Campaign, ContentItem } from '@/lib/types'
@@ -72,7 +73,7 @@ export function ApprovalsPage() {
   const data = list.data?.filter((i) => !i.campaign_id)
   const campaigns = (useCampaigns().data ?? []).filter((c) => c.review_state === 'in_review')
   const act = useContentAction()
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [open, setOpen] = useState<{ id: string; tab: DrawerTab } | null>(null)
   const [changesFor, setChangesFor] = useState<ContentItem | null>(null)
   const [comment, setComment] = useState('')
 
@@ -94,8 +95,22 @@ export function ApprovalsPage() {
     const blocked = item.validation.errors.length > 0
     return (
       <div className="flex flex-wrap gap-1.5">
-        <Button size="sm" variant="light" onClick={() => setOpenId(item.id)}>
-          Review
+        <Button
+          size="sm"
+          variant="light"
+          onClick={() => setOpen({ id: item.id, tab: 'edit' })}
+          aria-label={`Open ${item.title}`}
+        >
+          Open
+        </Button>
+        <Button
+          size="sm"
+          variant="light"
+          onClick={() => setOpen({ id: item.id, tab: 'preview' })}
+          aria-label={`Preview ${item.title}`}
+          title="See how the post will look on its platform"
+        >
+          Preview
         </Button>
         <Button
           size="sm"
@@ -182,13 +197,15 @@ export function ApprovalsPage() {
                   className="border-b border-line last:border-0"
                 >
                   <td className="px-4 py-3">
-                    <b className="block">
-                      <span aria-hidden>{FORMAT_ICON[item.format]} </span>
-                      {item.title}
-                    </b>
-                    <span className="text-muted">
-                      {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <PostThumb item={item} size={44} />
+                      <div className="min-w-0">
+                        <b className="block">{item.title}</b>
+                        <span className="text-muted">
+                          {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
+                        </span>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-muted">
                     {item.scheduled_at
@@ -210,10 +227,10 @@ export function ApprovalsPage() {
           <ul className="m-0 list-none p-0 md:hidden">
             {data.map((item) => (
               <li key={item.id} className="border-b border-line p-4 last:border-0">
-                <b className="block text-[12px]">
-                  <span aria-hidden>{FORMAT_ICON[item.format]} </span>
-                  {item.title}
-                </b>
+                <div className="flex items-center gap-3">
+                  <PostThumb item={item} size={44} />
+                  <b className="block text-[12px]">{item.title}</b>
+                </div>
                 <p className="mt-0.5 mb-2 text-[11px] text-muted">
                   {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]} ·{' '}
                   {item.scheduled_at
@@ -230,7 +247,11 @@ export function ApprovalsPage() {
         </Card>
       )}
 
-      <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />
+      <ContentDrawer
+        contentId={open?.id ?? null}
+        initialTab={open?.tab}
+        onClose={() => setOpen(null)}
+      />
 
       <ConfirmDialog
         open={!!changesFor}
