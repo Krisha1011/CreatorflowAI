@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import {
   AIHighlight,
   Button,
@@ -16,13 +17,45 @@ import {
 import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { can } from '@/lib/permissions'
+import { can, canSee } from '@/lib/permissions'
 import { ReviseWithAI } from './ReviseWithAI'
 import { SchedulePanel } from './SchedulePanel'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { copyText, postText } from '@/lib/postText'
-import { useContent, useContentAction, useEditContent, type ContentAction } from '@/lib/queries'
+import {
+  useCampaign,
+  useContent,
+  useContentAction,
+  useEditContent,
+  type ContentAction,
+} from '@/lib/queries'
 import type { ContentDetail, DraftPayload } from '@/lib/types'
+
+/** Campaign posts are sent for review, and approved, together with their whole campaign. */
+function CampaignNote({ campaignId }: { campaignId: string }) {
+  const ws = useActiveWorkspace()
+  const { data: c } = useCampaign(campaignId)
+  const review =
+    can(ws?.role, 'content.review') &&
+    (c?.review_state === 'in_review' || !canSee(ws?.role, 'campaigns'))
+  const to = review
+    ? `/approvals/campaigns/${campaignId}`
+    : canSee(ws?.role, 'campaigns')
+      ? `/campaigns/${campaignId}`
+      : null
+  return (
+    <p className="mt-0 mb-3 rounded-sm bg-violet-wash px-2.5 py-1.5 text-[11px]">
+      Part of the campaign <b>{c?.name ?? '…'}</b>: it goes for review, and is approved, together
+      with the campaign&apos;s other posts.{' '}
+      {review && 'Request changes sends just this post back. '}
+      {to && (
+        <Link to={to} className="font-bold text-violet-ink">
+          {review ? 'Review the campaign →' : 'Open the campaign →'}
+        </Link>
+      )}
+    </p>
+  )
+}
 
 /** Read-only list of validation errors (block review) and warnings (shown to user). */
 export function ValidationList({ report }: { report: ContentDetail['validation'] }) {
@@ -149,6 +182,10 @@ const ACTION_LABEL: Record<ContentAction, string> = {
 }
 
 function actionsFor(item: ContentDetail, canReview: boolean, canSubmit: boolean): ContentAction[] {
+  // A campaign's posts go for review, and are approved, with the whole campaign; a
+  // reviewer can still send one of them back on its own.
+  if (item.campaign_id && item.status === 'draft') return []
+  if (item.campaign_id && item.status === 'in_review') return canReview ? ['request-changes'] : []
   switch (item.status) {
     case 'draft':
       return canSubmit ? ['submit'] : []
@@ -308,6 +345,10 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
             </p>
           )}
 
+          {item.campaign_id && (item.status === 'draft' || item.status === 'in_review') && (
+            <CampaignNote campaignId={item.campaign_id} />
+          )}
+
           {item.status === 'approved' && canSubmit && (
             <SchedulePanel key={item.updated_at} item={item} tz={ws?.timezone ?? 'Asia/Kolkata'} />
           )}
@@ -318,7 +359,11 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
               {item.ai_revision ? (
                 <span className="mt-2 block text-[11px] text-green-ink">
                   ✓ The AI rewrote this from the request (version {item.ai_revision.version}). Check
-                  it below, edit if needed, then click Send for review.
+                  it below, edit if needed, then{' '}
+                  {item.campaign_id
+                    ? 'send the campaign for review again'
+                    : 'click Send for review'}
+                  .
                 </span>
               ) : (
                 canSubmit && (

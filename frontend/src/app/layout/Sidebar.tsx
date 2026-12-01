@@ -3,7 +3,7 @@ import { useActiveWorkspace } from '@/app/auth'
 import { cn } from '@/lib/cn'
 import { ROLE_LABEL, can, canSee, type Area } from '@/lib/permissions'
 import { initials } from '@/lib/format'
-import { useActiveBrand, useContentList } from '@/lib/queries'
+import { useActiveBrand, useCampaigns, useContentList } from '@/lib/queries'
 
 interface NavItem {
   area: Area
@@ -54,6 +54,11 @@ export function Sidebar() {
   const review = useContentList({ status: ['in_review'] })
   const drafts = useContentList({ status: ['draft'] })
   const sentBack = drafts.data?.filter((d) => !!d.review_comment).length
+  const campaigns = useCampaigns()
+  // A campaign counts once; its posts aren't reviewed one by one.
+  const toReview =
+    (review.data?.filter((i) => !i.campaign_id).length ?? 0) +
+    (campaigns.data?.filter((c) => c.review_state === 'in_review').length ?? 0)
   const role = ws?.role
   const visible = (items: NavItem[]) => items.filter((i) => canSee(role, i.area))
 
@@ -81,7 +86,7 @@ export function Sidebar() {
       to: '/approvals',
       label: 'Approvals',
       icon: '✓',
-      badge: can(role, 'content.review') ? review.data?.length : undefined,
+      badge: can(role, 'content.review') ? toReview : undefined,
     },
     { area: 'analytics', to: '/analytics', label: 'AI Analytics', icon: '⌁' },
   ])

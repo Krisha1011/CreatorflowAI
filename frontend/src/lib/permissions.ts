@@ -53,7 +53,9 @@ export type Area =
   | 'settings'
 
 const HIDDEN: Record<Role, readonly Area[]> = {
-  owner: [],
+  // "Changes requested" is the editor's inbox; owners reopen their own sent-back
+  // drafts from Content Library → Drafts.
+  owner: ['changes'],
   // Editors don't approve, and the brand (rules + documents) is the owner's: the AI
   // already uses those documents for every draft the editor creates.
   editor: ['approvals', 'brand'],

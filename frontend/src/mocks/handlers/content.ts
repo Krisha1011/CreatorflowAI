@@ -221,6 +221,22 @@ export const contentHandlers = [
       if (!t) return notFound('Action')
       const c = findContent(params.id, ctx.brandIds)
       if (!c) return notFound('Content')
+      if (c.campaign_id && ['submit', 'approve'].includes(params.action)) {
+        return apiError(
+          409,
+          'campaign_review',
+          'This post is part of a campaign: it is sent and approved with the whole campaign',
+        )
+      }
+      if (c.campaign_id && params.action === 'request-changes') {
+        const body = (await request
+          .clone()
+          .json()
+          .catch(() => ({}))) as { comment?: string }
+        if (!body.comment?.trim()) {
+          return apiError(422, 'comment_required', 'Say what should change in this post')
+        }
+      }
       if (
         (params.action === 'approve' || params.action === 'request-changes') &&
         !['owner', 'reviewer'].includes(ctx.role)

@@ -110,6 +110,8 @@ export const CAMPAIGN_OBJECTIVES = [
 ] as const
 export type Campaign = Schemas['CampaignRead']
 export type CampaignStatus = Campaign['status']
+/** Where the campaign is in review: it is sent and decided as one package. */
+export type CampaignReviewState = Campaign['review_state']
 export type CampaignCreate = Schemas['CampaignCreate']
 export type CampaignUpdate = Schemas['CampaignUpdate']
 

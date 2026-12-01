@@ -4,9 +4,10 @@ import { AgentsPage } from '@/features/agents/AgentsPage'
 import { RunDetailPage } from '@/features/agents/RunDetailPage'
 import { AnalyticsPage } from '@/features/analytics/AnalyticsPage'
 import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
+import { CampaignReviewPage } from '@/features/approvals/CampaignReviewPage'
 import { InvitePage } from '@/features/auth/InvitePage'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { ChangesRequestedPage } from '@/features/changes/ChangesRequestedPage'
+import { ChangesRequestedRoute } from '@/features/changes/ChangesRequestedPage'
 import { ContentLibraryPage } from '@/features/library/ContentLibraryPage'
 import { SignupPage } from '@/features/auth/SignupPage'
 import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
@@ -110,11 +111,7 @@ export const routes = [
       { path: 'content', element: <ContentLibraryPage />, handle: h('Content Library') },
       {
         path: 'changes',
-        element: (
-          <RoleGate area="changes">
-            <ChangesRequestedPage />
-          </RoleGate>
-        ),
+        element: <ChangesRequestedRoute />,
         handle: h('Changes requested'),
       },
       { path: 'calendar', element: <CalendarPage />, handle: h('Content Calendar') },
@@ -144,6 +141,15 @@ export const routes = [
           </RoleGate>
         ),
         handle: h('Approvals'),
+      },
+      {
+        path: 'approvals/campaigns/:id',
+        element: (
+          <RoleGate area="approvals">
+            <CampaignReviewPage />
+          </RoleGate>
+        ),
+        handle: h('Campaign review'),
       },
       { path: 'analytics', element: <AnalyticsPage />, handle: h('AI Analytics') },
       {

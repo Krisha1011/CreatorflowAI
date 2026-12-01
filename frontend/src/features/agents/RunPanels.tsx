@@ -15,11 +15,13 @@ import {
   Textarea,
   toast,
 } from '@/components/ui'
+import { CampaignReviewCard } from '@/features/campaigns/CampaignReview'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
-import { can } from '@/lib/permissions'
+import { can, canSee } from '@/lib/permissions'
 import {
+  useCampaign,
   useInvalidateContent,
   useReviseWithAI,
   useRunDecision,
@@ -27,8 +29,35 @@ import {
 } from '@/lib/queries'
 import type { WorkflowRunDetail } from '@/lib/types'
 
+/** A campaign run pauses until its campaign is reviewed: sent by the editor, then
+ * approved or sent back as a whole by a reviewer. */
+function CampaignRunPanel({ run, campaignId }: { run: WorkflowRunDetail; campaignId: string }) {
+  const ws = useActiveWorkspace()
+  const { data: campaign } = useCampaign(campaignId)
+  if (run.status !== 'awaiting_approval' || !campaign) return null
+  return (
+    <>
+      <CampaignReviewCard campaign={campaign} />
+      {canSee(ws?.role, 'campaigns') && (
+        <Link
+          to={`/campaigns/${campaign.id}`}
+          className="mt-2 inline-block text-[12px] font-bold text-violet-ink no-underline"
+        >
+          Open the campaign “{campaign.name}” →
+        </Link>
+      )}
+    </>
+  )
+}
+
 /** Paused campaign: approve every draft (resumes to scheduling) or send them back. */
 export function ApprovalPanel({ run }: { run: WorkflowRunDetail }) {
+  if (run.campaign_id) return <CampaignRunPanel run={run} campaignId={run.campaign_id} />
+  return <LegacyApprovalPanel run={run} />
+}
+
+/** Runs from before campaign review: decided on the run itself. */
+function LegacyApprovalPanel({ run }: { run: WorkflowRunDetail }) {
   const ws = useActiveWorkspace()
   const decide = useRunDecision()
   const [changesOpen, setChangesOpen] = useState(false)
@@ -219,10 +248,18 @@ function SentBackPanel({ run }: { run: WorkflowRunDetail }) {
       {revised > 0 && (
         <p className="text-[11px] text-green-ink">
           ✓ {revised} draft{revised === 1 ? '' : 's'} revised by AI: check them in{' '}
-          <Link to="/changes" className="font-bold text-violet-ink">
-            Changes requested
-          </Link>{' '}
-          and send them for review.
+          {canSee(ws?.role, 'changes') ? (
+            <Link to="/changes" className="font-bold text-violet-ink">
+              Changes requested
+            </Link>
+          ) : (
+            <Link to="/content?tab=draft" className="font-bold text-violet-ink">
+              Content Library → Drafts
+            </Link>
+          )}{' '}
+          {run.campaign_id
+            ? 'and send the campaign for review again.'
+            : 'and send them for review.'}
         </p>
       )}
       {can(ws?.role, 'content.submit') && pending.length > 0 && (

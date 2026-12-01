@@ -7,17 +7,22 @@ from app.api.deps import Ctx, SessionDep, WorkspaceCtx, require_role
 from app.modules.campaigns import service
 from app.modules.campaigns.schemas import (
     CampaignCreate,
+    CampaignDecisionIn,
     CampaignList,
     CampaignRead,
     CampaignUpdate,
     GenerateOutlineIn,
 )
-from app.modules.workspaces.models import CAN_EDIT
+from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW
 
 router = APIRouter(prefix="/campaigns", tags=["campaigns"])
 
 Editor = Annotated[
     WorkspaceCtx, Depends(require_role(CAN_EDIT, "Only owners and editors can manage campaigns"))
+]
+Reviewer = Annotated[
+    WorkspaceCtx,
+    Depends(require_role(CAN_REVIEW, "Only reviewers and owners can approve campaigns")),
 ]
 
 
@@ -56,4 +61,49 @@ async def generate_outline(
     c = await service.get_campaign(session, ctx.workspace_id, campaign_id)
     await service.start_outline(session, c, ctx.user.id, (data or GenerateOutlineIn()).posts)
     await session.refresh(c)
+    return await service.to_read(session, c)
+
+
+@router.post("/{campaign_id}/submit", response_model=CampaignRead)
+async def submit_campaign(campaign_id: uuid.UUID, session: SessionDep, ctx: Editor) -> CampaignRead:
+    """Send every draft of the campaign for review as one package."""
+    c = await service.submit(session, ctx.workspace_id, ctx.user.id, campaign_id)
+    return await service.to_read(session, c)
+
+
+@router.post("/{campaign_id}/approve", response_model=CampaignRead)
+async def approve_campaign(
+    campaign_id: uuid.UUID,
+    session: SessionDep,
+    ctx: Reviewer,
+    data: CampaignDecisionIn | None = None,
+) -> CampaignRead:
+    """Approve every post waiting for review in this campaign."""
+    c = await service.decide(
+        session,
+        ctx.workspace_id,
+        ctx.user.id,
+        campaign_id,
+        "approve",
+        (data or CampaignDecisionIn()).comment,
+    )
+    return await service.to_read(session, c)
+
+
+@router.post("/{campaign_id}/request-changes", response_model=CampaignRead)
+async def request_campaign_changes(
+    campaign_id: uuid.UUID,
+    session: SessionDep,
+    ctx: Reviewer,
+    data: CampaignDecisionIn | None = None,
+) -> CampaignRead:
+    """Send the whole campaign back to its editor with one comment."""
+    c = await service.decide(
+        session,
+        ctx.workspace_id,
+        ctx.user.id,
+        campaign_id,
+        "request-changes",
+        (data or CampaignDecisionIn()).comment,
+    )
     return await service.to_read(session, c)

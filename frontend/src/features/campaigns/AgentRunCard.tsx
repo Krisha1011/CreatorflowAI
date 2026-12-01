@@ -42,7 +42,9 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
         {status && <RunStatusTag status={status} />}
         <span className="text-[12px]">
           {status === 'awaiting_approval'
-            ? 'Drafts are ready and waiting for a reviewer.'
+            ? campaign.review_state === 'in_review'
+              ? 'Waiting for a reviewer to approve the campaign.'
+              : 'Drafts are ready: check them, then send the campaign for review.'
             : status === 'completed'
               ? 'Done. Approved posts can be scheduled from the run.'
               : status === 'failed'

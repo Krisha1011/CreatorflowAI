@@ -23,7 +23,7 @@ from app.ai.rag.embeddings import EmbeddingError
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.events import event, get_bus
-from app.modules.notifications.service import notify_reviewers
+from app.modules.notifications.service import notify, notify_reviewers
 from app.modules.workflows.models import WorkflowRun
 
 log = logging.getLogger(__name__)
@@ -48,6 +48,36 @@ def initial_state(run: WorkflowRun) -> WorkflowState:
         approval_status="none",
         strategy=None,
     )
+
+
+async def _drafts_ready(s: Any, run_id: uuid.UUID) -> None:
+    """A campaign run paused with its drafts: the person who started it checks them and
+    sends the campaign for review (reviewers hear about it then)."""
+    run = await s.get(WorkflowRun, run_id)
+    if run is None:
+        return
+    cid = (run.request or {}).get("campaign_id")
+    if cid:
+        from app.modules.campaigns.models import Campaign
+
+        camp = await s.get(Campaign, uuid.UUID(cid))
+        name = camp.name if camp else run.title
+        notify(
+            s,
+            workspace_id=run.workspace_id,
+            user_ids=[run.created_by],
+            kind="drafts_ready",
+            message=f"Drafts for campaign “{name}” are ready: "
+            "check them and send the campaign for review",
+            link=f"/campaigns/{cid}",
+        )
+    else:
+        await notify_reviewers(
+            s,
+            workspace_id=run.workspace_id,
+            message=f"“{run.title}” is waiting for approval",
+            link=f"/agents/runs/{run_id}",
+        )
 
 
 async def _update(run_id: uuid.UUID, **fields: Any) -> None:
@@ -106,16 +136,16 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
         if snapshot.next:  # paused at an interrupt
             await _update(run_id, status="awaiting_approval", approval_status="pending")
             async with get_sessionmaker()() as s:
-                await notify_reviewers(
-                    s,
-                    workspace_id=ctx.workspace_id,
-                    message=f"Campaign run “{start['request'].get('objective', '')[:60]}” "
-                    "is waiting for approval",
-                    link=f"/agents/runs/{key}",
-                )
+                await _drafts_ready(s, run_id)
                 await s.commit()
             await bus.publish(
-                key, event(key, "end", "awaiting_approval", "Waiting for a reviewer to approve")
+                key,
+                event(
+                    key,
+                    "end",
+                    "awaiting_approval",
+                    "Drafts ready: check them, then send the campaign for review",
+                ),
             )
             return "awaiting_approval"
         values = snapshot.values

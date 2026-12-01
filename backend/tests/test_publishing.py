@@ -304,7 +304,8 @@ async def test_campaign_crud_and_roles(client: AsyncClient, alice: Account, bob:
 async def test_exit_checklist_campaign_to_published(
     client: AsyncClient, alice: Account, fakes: FakePool
 ) -> None:
-    """Campaign from a brief -> 5 drafts -> approve 3 -> on the calendar -> published."""
+    """Campaign from a brief -> 5 drafts -> sent and approved as one campaign ->
+    3 on the calendar -> published."""
     c = (
         await client.post(f"{API}/campaigns", json=campaign_body(alice), headers=alice.headers)
     ).json()
@@ -322,18 +323,18 @@ async def test_exit_checklist_campaign_to_published(
     c = (await client.get(f"{API}/campaigns/{c['id']}", headers=alice.headers)).json()
     assert c["strategy"]["theme"] == "Monsoon evenings at home"
     assert sum(c["strategy"]["content_mix"].values()) == 5
-    assert c["status"] == "needs_review" and c["in_review_count"] == 5
+    assert (c["status"], c["draft_count"], c["review_state"]) == ("planning", 5, "not_sent")
 
     drafts = (
         await client.get(f"{API}/content?campaign_id={c['id']}", headers=alice.headers)
     ).json()["items"]
     assert len(drafts) == 5
-    for d in drafts[:3]:
-        assert (
-            await client.post(f"{API}/content/{d['id']}/approve", headers=alice.headers)
-        ).status_code == 200
-    c = (await client.get(f"{API}/campaigns/{c['id']}", headers=alice.headers)).json()
-    assert (c["approved_count"], c["planned_count"]) == (3, 5)  # progress = 60%
+    sent = await client.post(f"{API}/campaigns/{c['id']}/submit", headers=alice.headers)
+    assert sent.status_code == 200
+    assert (sent.json()["status"], sent.json()["in_review_count"]) == ("needs_review", 5)
+    assert sent.json()["review_state"] == "in_review"
+    c = (await client.post(f"{API}/campaigns/{c['id']}/approve", headers=alice.headers)).json()
+    assert (c["approved_count"], c["planned_count"], c["review_state"]) == (5, 5, "approved")
 
     for i, d in enumerate(drafts[:3]):
         assert (await slot(client, alice, d["id"], NOW + timedelta(days=i + 1))).status_code == 200
@@ -353,7 +354,7 @@ async def test_exit_checklist_campaign_to_published(
             await client.get(f"{API}/content?campaign_id={c['id']}", headers=alice.headers)
         ).json()["items"]
     )
-    assert statuses == ["in_review", "in_review", "published", "published", "published"]
+    assert statuses == ["approved", "approved", "published", "published", "published"]
 
 
 async def test_accepting_the_agents_schedule(
@@ -366,7 +367,8 @@ async def test_accepting_the_agents_schedule(
     ).json()
     provider.set_llm(SeqLLM(STRATEGY, GOOD))
     await run_workflow(uuid.UUID(c["run_id"]))
-    await client.post(f"{API}/workflows/runs/{c['run_id']}/approve", headers=alice.headers)
+    await client.post(f"{API}/campaigns/{c['id']}/submit", headers=alice.headers)
+    await client.post(f"{API}/campaigns/{c['id']}/approve", headers=alice.headers)
     resume = fakes.calls[-1][2]["resume"]
     assert await run_workflow(uuid.UUID(c["run_id"]), resume=resume) == "completed"
 

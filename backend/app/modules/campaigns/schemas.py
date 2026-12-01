@@ -10,6 +10,8 @@ Objective = Literal["Brand awareness", "Engagement", "Lead generation", "Sales /
 StoredStatus = Literal["planning", "active", "completed", "archived"]
 # needs_review is derived: a live campaign with drafts waiting for a reviewer.
 CampaignStatus = Literal["planning", "active", "needs_review", "completed", "archived"]
+# Derived from the posts: the campaign is sent for review and decided as one package.
+ReviewState = Literal["not_sent", "in_review", "changes_requested", "approved"]
 
 _REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)
 
@@ -59,6 +61,10 @@ class GenerateOutlineIn(BaseModel):
     posts: int = Field(default=5, ge=2, le=5)
 
 
+class CampaignDecisionIn(BaseModel):
+    comment: str | None = Field(default=None, max_length=2000)
+
+
 class CampaignRead(BaseModel):
     model_config = _REQUIRED
 
@@ -74,6 +80,15 @@ class CampaignRead(BaseModel):
     planned_count: int
     approved_count: int
     in_review_count: int
+    draft_count: int
+    # Drafts that can't go for review until their validation errors are fixed.
+    blocked_count: int
+    # Drafts a reviewer sent back with a comment, waiting for the editor.
+    sent_back_count: int
+    review_state: ReviewState
+    review_comment: str | None
+    submitted_at: datetime | None
+    reviewed_at: datetime | None
     strategy: CampaignStrategy | None
     run_id: uuid.UUID | None
     run_status: str | None
