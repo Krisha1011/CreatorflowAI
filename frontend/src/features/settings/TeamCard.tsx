@@ -1,3 +1,4 @@
+import { Mail } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -47,7 +48,7 @@ function IssuedLink({ issued, onDone }: { issued: InvitationIssued; onDone: () =
   return (
     <div
       role="status"
-      className="mb-3 rounded-md border border-line bg-bg p-3 text-[11px]"
+      className="mb-3 rounded-md border border-line bg-bg p-3 text-[12.5px]"
       aria-label="Invite link"
     >
       <p className="mt-0 mb-2">
@@ -66,7 +67,7 @@ function IssuedLink({ issued, onDone }: { issued: InvitationIssued; onDone: () =
             </>
           )
         ) : (
-          <span className="text-orange-ink">
+          <span className="text-amber-ink">
             The email couldn&apos;t be sent. Copy the link below and share it yourself.
           </span>
         )}
@@ -143,7 +144,7 @@ function InviteForm({ onIssued }: { onIssued: (i: InvitationIssued) => void }) {
           Send invite
         </Button>
       </div>
-      <p className="mt-1 mb-0 text-[10px] text-muted">{ROLE_DESCRIPTION[role]}</p>
+      <p className="mt-1 mb-0 text-[11.5px] text-muted">{ROLE_DESCRIPTION[role]}</p>
     </form>
   )
 }
@@ -162,16 +163,16 @@ function MemberRow({
     <li className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0">
       <span
         aria-hidden
-        className="grid size-[34px] shrink-0 place-items-center rounded-full bg-[#f7d9e8] text-[11px] font-extrabold text-[#8e3863]"
+        className="grid size-[34px] shrink-0 place-items-center rounded-full bg-primary-soft text-[12.5px] font-bold text-primary-ink"
       >
         {initials(m.user.name)}
       </span>
       <div className="min-w-0 flex-1">
-        <b className="block truncate text-[12px]">
+        <b className="block truncate text-[13px]">
           {m.user.name}
           {isMe && <span className="font-normal text-muted"> (you)</span>}
         </b>
-        <span className="block truncate text-[11px] text-muted">
+        <span className="block truncate text-[12.5px] text-muted">
           {m.user.email} · joined {formatDate(m.joined_at)}
         </span>
       </div>
@@ -226,13 +227,13 @@ function InviteRow({
     <li className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0">
       <span
         aria-hidden
-        className="grid size-[34px] shrink-0 place-items-center rounded-full border border-dashed border-line text-[13px] text-muted"
+        className="grid size-9 shrink-0 place-items-center rounded-full border border-dashed border-field text-muted"
       >
-        ✉
+        <Mail className="size-4" strokeWidth={1.8} />
       </span>
       <div className="min-w-0 flex-1">
-        <b className="block truncate text-[12px]">{inv.email}</b>
-        <span className="block truncate text-[11px] text-muted">
+        <b className="block truncate text-[13px]">{inv.email}</b>
+        <span className="block truncate text-[12.5px] text-muted">
           {ROLE_LABEL[inv.role]} ·{' '}
           {expired ? 'link expired' : `expires ${formatDate(inv.expires_at)}`}
           {inv.invited_by_name ? ` · invited by ${inv.invited_by_name}` : ''}
@@ -291,7 +292,7 @@ export function TeamCard() {
         title="Team"
         action={
           members.data && (
-            <span className="text-[10px] text-muted">
+            <span className="text-[11.5px] text-muted">
               {members.data.length} member{members.data.length === 1 ? '' : 's'}
               {invites.data?.length ? ` · ${invites.data.length} invited` : ''}
             </span>
@@ -319,7 +320,7 @@ export function TeamCard() {
 
       {invites.data && invites.data.length > 0 && (
         <>
-          <div className="mt-3 mb-1 text-[10px] font-bold tracking-[1px] text-muted uppercase">
+          <div className="mt-3 mb-1 text-[11.5px] font-bold tracking-[1px] text-muted uppercase">
             Pending invitations
           </div>
           <ul aria-label="Pending invitations" className="m-0 list-none p-0">

@@ -27,7 +27,7 @@ describe('CampaignsPage', () => {
     const end = within(dialog).getByLabelText('End date')
     await userEvent.clear(end)
     await userEvent.type(end, '2020-01-01')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next →' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
 
     expect(await within(dialog).findByText('Give the campaign a name')).toBeInTheDocument()
     expect(within(dialog).getByText('Pick at least one channel')).toBeInTheDocument()
@@ -45,7 +45,7 @@ describe('CampaignsPage', () => {
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Campaign name'), 'Holiday gift guide')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'LinkedIn' }))
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Next →' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
 
     await userEvent.click(
       await within(dialog).findByRole('button', { name: 'Create AI campaign outline' }),
@@ -74,7 +74,7 @@ describe('CampaignsPage', () => {
     renderRoute('/campaigns')
     await screen.findByRole('link', { name: 'Brand Awareness Month' })
     await userEvent.type(screen.getByRole('textbox', { name: 'Campaign name' }), 'Spring refresh')
-    await userEvent.click(screen.getByRole('button', { name: 'Continue to outline →' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to outline' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByLabelText('Campaign name')).toHaveValue('Spring refresh')
   })
@@ -104,16 +104,14 @@ describe('CampaignDetailPage', () => {
     signInAsDemo()
     renderRoute('/campaigns/nope')
     expect(await screen.findByText('Campaign not found')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '← All campaigns' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All campaigns' })).toBeInTheDocument()
   })
 
   it('starts an AI outline for a campaign without one', async () => {
     signInAsDemo()
     renderRoute('/campaigns/cp_education')
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Create AI campaign outline ✦' }),
-    )
-    expect(await screen.findByRole('link', { name: 'View agent run →' })).toHaveAttribute(
+    await userEvent.click(await screen.findByRole('button', { name: 'Create AI campaign outline' }))
+    expect(await screen.findByRole('link', { name: 'View agent run' })).toHaveAttribute(
       'href',
       '/agents/runs/run_2',
     )

@@ -89,13 +89,13 @@ function IntegrationsCard() {
           className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0"
         >
           <div className="min-w-0 flex-1">
-            <b className="block text-[12px]">{PLATFORM_LABEL[a.platform]}</b>
-            <span className="text-[11px] text-muted">
+            <b className="block text-[13px]">{PLATFORM_LABEL[a.platform]}</b>
+            <span className="text-[12.5px] text-muted">
               {a.connected ? (a.handle ?? 'Connected') : 'Not connected'}
             </span>
           </div>
           {a.connected ? (
-            <Tag tone="green">Connected</Tag>
+            <Tag tone="sage">Connected</Tag>
           ) : (
             <Tag tone="gray">Connecting comes later</Tag>
           )}
@@ -157,7 +157,7 @@ function UsageCard() {
     <Card>
       <CardTitle
         title="API usage"
-        action={data && <span className="text-[10px] text-muted">{data.period}</span>}
+        action={data && <span className="text-[11.5px] text-muted">{data.period}</span>}
       />
       {isPending && <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
@@ -171,8 +171,8 @@ function UsageCard() {
               ['Images', formatNumber(data.images_generated)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-md bg-bg p-3">
-                <dt className="text-[10px] text-muted">{k}</dt>
-                <dd className="m-0 text-[16px] font-extrabold">{v}</dd>
+                <dt className="text-[11.5px] text-muted">{k}</dt>
+                <dd className="font-display m-0 text-[18px] font-semibold">{v}</dd>
               </div>
             ))}
           </dl>
@@ -214,7 +214,7 @@ function YourRoleCard() {
         title="Your role"
         action={<Tag tone={ROLE_TONE[ws.role]}>{ROLE_LABEL[ws.role]}</Tag>}
       />
-      <p className="mt-0 text-[12px]">{ROLE_DESCRIPTION[ws.role]}</p>
+      <p className="mt-0 text-[13px]">{ROLE_DESCRIPTION[ws.role]}</p>
       <Note>Only the workspace owner can change roles or invite people.</Note>
       <Button variant="ghost" className="mt-2" onClick={() => setLeaving(true)}>
         Leave {ws.name}

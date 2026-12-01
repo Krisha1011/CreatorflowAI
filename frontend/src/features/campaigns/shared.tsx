@@ -3,9 +3,9 @@ import { PLATFORM_LABEL } from '@/lib/format'
 import type { Campaign, CampaignStatus, Platform } from '@/lib/types'
 
 const STATUS: Record<CampaignStatus, { label: string; tone: TagTone }> = {
-  active: { label: 'Active', tone: 'green' },
-  needs_review: { label: 'Needs review', tone: 'orange' },
-  planning: { label: 'Planning', tone: 'violet' },
+  active: { label: 'Active', tone: 'sage' },
+  needs_review: { label: 'Needs review', tone: 'amber' },
+  planning: { label: 'Planning', tone: 'primary' },
   completed: { label: 'Completed', tone: 'gray' },
   archived: { label: 'Archived', tone: 'gray' },
 }

@@ -44,7 +44,7 @@ export function LoginPage() {
         {formError && (
           <p
             role="alert"
-            className="mb-3 rounded-sm bg-red-soft px-3 py-2 text-[11px] text-red-ink"
+            className="mb-3 rounded-sm bg-red-soft px-3 py-2 text-[12.5px] text-red-ink"
           >
             {formError}
           </p>
@@ -53,9 +53,9 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      <p className="mt-4 text-center text-[12px] text-muted">
+      <p className="mt-4 text-center text-[13px] text-muted">
         New here?{' '}
-        <Link to="/signup" className="font-bold text-violet-ink">
+        <Link to="/signup" className="font-bold text-primary-ink">
           Create an account
         </Link>
       </p>

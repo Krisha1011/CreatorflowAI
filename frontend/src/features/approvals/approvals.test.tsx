@@ -17,7 +17,7 @@ describe('Approvals', () => {
     const campaigns = await screen.findByRole('region', { name: 'Campaigns waiting for review' })
     expect(within(campaigns).getByText('New Product Launch')).toBeInTheDocument()
     expect(within(campaigns).getByText(/2 posts/)).toBeInTheDocument()
-    expect(within(campaigns).getByRole('link', { name: 'Review campaign →' })).toHaveAttribute(
+    expect(within(campaigns).getByRole('link', { name: 'Review campaign' })).toHaveAttribute(
       'href',
       '/approvals/campaigns/cp_launch',
     )

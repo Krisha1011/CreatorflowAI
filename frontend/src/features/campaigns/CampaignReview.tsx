@@ -7,14 +7,15 @@ import { formatDateTime } from '@/lib/format'
 import { can, canSee } from '@/lib/permissions'
 import { useSubmitCampaign } from '@/lib/queries'
 import type { Campaign, CampaignReviewState } from '@/lib/types'
+import { Arrow } from '@/components/ui/Arrow'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const REVIEW_STATE: Record<CampaignReviewState, { label: string; tone: TagTone }> = {
   not_sent: { label: 'Not sent for review', tone: 'gray' },
-  in_review: { label: 'In review', tone: 'orange' },
+  in_review: { label: 'In review', tone: 'amber' },
   changes_requested: { label: 'Changes requested', tone: 'red' },
-  approved: { label: 'Approved', tone: 'green' },
+  approved: { label: 'Approved', tone: 'sage' },
 }
 
 export function ReviewStateTag({ state }: { state: CampaignReviewState }) {
@@ -84,7 +85,7 @@ export function CampaignReviewCard({
 
   const sendButton = canSend && c.draft_count > 0 && <SendCampaignButton campaign={c} />
   const blockedNote = c.blocked_count > 0 && (
-    <p className="m-0 text-[11px] text-red-ink">
+    <p className="m-0 text-[12.5px] text-red-ink">
       {plural(c.blocked_count, 'post')} still {c.blocked_count === 1 ? 'has' : 'have'} validation
       errors. Open {c.blocked_count === 1 ? 'it' : 'them'} below and fix the text first.
     </p>
@@ -93,7 +94,7 @@ export function CampaignReviewCard({
   return (
     <Card role="region" aria-label="Campaign review" className={cn('mt-4', className)}>
       <CardTitle title="Campaign review" action={<ReviewStateTag state={c.review_state} />} />
-      <div className="grid gap-2 text-[12px]">
+      <div className="grid gap-2 text-[13px]">
         {c.review_state === 'not_sent' && (
           <>
             <p className="m-0">
@@ -112,13 +113,13 @@ export function CampaignReviewCard({
                 ` ${plural(c.draft_count - c.sent_back_count, 'new draft')} can go with ${c.draft_count === 1 ? 'it' : 'them'}.`}
             </p>
             {c.sent_back_count > 0 && (
-              <p className="m-0 font-bold text-orange-ink">
+              <p className="m-0 font-bold text-amber-ink">
                 The reviewer sent {plural(c.sent_back_count, 'post')} back for changes
                 {canSee(ws?.role, 'changes') && (
                   <>
                     {' '}
                     (see{' '}
-                    <Link to="/changes" className="text-violet-ink">
+                    <Link to="/changes" className="text-primary-ink">
                       Changes requested
                     </Link>
                     )
@@ -131,9 +132,9 @@ export function CampaignReviewCard({
             {canReview && (
               <Link
                 to={`/approvals/campaigns/${c.id}`}
-                className="text-[12px] font-bold text-violet-ink no-underline"
+                className="text-[13px] font-bold text-primary-ink no-underline"
               >
-                Review campaign →
+                Review campaign <Arrow />
               </Link>
             )}
           </>
@@ -141,8 +142,8 @@ export function CampaignReviewCard({
         {c.review_state === 'changes_requested' && (
           <>
             {c.review_comment && c.sent_back_count === c.draft_count && (
-              <blockquote className="m-0 rounded-sm border-l-4 border-orange-ink bg-orange-soft px-3 py-2">
-                <span className="block text-[10px] font-bold text-orange-ink">
+              <blockquote className="m-0 rounded-sm border-l-4 border-amber-ink bg-amber-soft px-3 py-2">
+                <span className="block text-[11.5px] font-bold text-amber-ink">
                   Change requested
                 </span>
                 {c.review_comment}
@@ -154,7 +155,7 @@ export function CampaignReviewCard({
                 <>
                   {' '}
                   (
-                  <Link to="/changes" className="font-bold text-violet-ink">
+                  <Link to="/changes" className="font-bold text-primary-ink">
                     Changes requested
                   </Link>{' '}
                   has Revise with AI)
@@ -169,7 +170,7 @@ export function CampaignReviewCard({
           <p className="m-0">
             Approved{c.reviewed_at ? ` ${formatDateTime(c.reviewed_at, tz)}` : ''}:{' '}
             {plural(c.approved_count, 'post')} ready to schedule on the{' '}
-            <Link to="/calendar" className="font-bold text-violet-ink">
+            <Link to="/calendar" className="font-bold text-primary-ink">
               Content Calendar
             </Link>
             .

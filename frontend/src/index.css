@@ -1,70 +1,437 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/bricolage-grotesque';
 
-/* Design tokens extracted from the prototype (creatorflow_ai_product.html :root). */
+/* The theme is set on <html data-theme="light|dark"> (see lib/theme.ts); `dark:` follows it. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Design tokens: warm cream, muted sage and deep burgundy, kept mid-tone in both
+ * themes (never paper-white, never pitch-black). Utilities read these as CSS
+ * variables, so the dark values below swap every colour at runtime.
+ */
 @theme {
-  --color-bg: #f7f7fb;
-  --color-paper: #ffffff;
-  --color-ink: #202033;
-  /* Prototype used #85869a (≈3.6:1 on white); darkened to pass WCAG AA 4.5:1. */
-  --color-muted: #6b6c80;
-  --color-line: #ececf3;
-  --color-field: #e2e1eb;
-  --color-nav: #201d35;
-  --color-nav-hover: #393252;
-  --color-nav-text: #bcb7d0;
-  --color-nav-cap: #8d86aa;
+  --color-bg: #ece5d9;
+  --color-bg-deep: #e3dacb;
+  --color-paper: #fbf8f2;
+  --color-subtle: #f3eee5;
+  --color-ink: #2a2421;
+  --color-ink-soft: #4a423c;
+  --color-muted: #675e54;
+  --color-line: #e2d9cb;
+  --color-field: #d3c9b8;
 
-  --color-violet: #7657e8;
-  --color-violet-ink: #6749d4;
-  --color-violet-soft: #f0edff;
-  --color-violet-wash: #f7f5ff;
-  --color-pink: #e96b9c;
-  --color-pink-ink: #b94c78;
-  --color-pink-soft: #fff0f5;
-  --color-teal: #23a99a;
-  --color-green-ink: #16856a;
-  --color-green-soft: #e9f8f2;
-  --color-orange-ink: #a66a1a;
-  --color-orange-soft: #fff4e5;
-  --color-red-ink: #b9403a;
-  --color-red-soft: #fdecea;
+  --color-primary: #8a3442;
+  --color-primary-hi: #a14455;
+  --color-primary-ink: #7a2b39;
+  --color-primary-soft: #f1e1e0;
+  --color-primary-wash: #f7eeeb;
+  --color-on-primary: #fbf7f0;
 
-  --radius-sm: 9px;
+  --color-rose: #b5586a;
+  --color-rose-ink: #8e3a4c;
+  --color-rose-soft: #f5e3e3;
+  --color-sage: #6f8b73;
+  --color-sage-ink: #3e5e46;
+  --color-sage-soft: #e1e9dd;
+  --color-teal: #4f7c78;
+  --color-teal-ink: #2e5d59;
+  --color-teal-soft: #dce8e4;
+  --color-amber-ink: #85571a;
+  --color-amber-soft: #f3e5cb;
+  --color-red-ink: #a6372e;
+  --color-red-soft: #f6dfdb;
+
+  /* Glows drifting behind the app. */
+  --color-glow-1: #c98e95;
+  --color-glow-2: #a7bda5;
+  --color-glow-3: #e8d3b0;
+
+  --radius-sm: 10px;
   --radius-md: 13px;
-  --radius-lg: 15px;
-  --radius-xl: 18px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --shadow-card: 0 12px 32px rgba(34, 26, 68, 0.06);
-  --shadow-btn: 0 5px 14px #7657e82b;
+  --font-sans: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
 
-  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  --animate-fade: fade 0.22s ease-out;
-  @keyframes fade {
+  --animate-rise: rise 0.55s var(--ease-out-soft) both;
+  --animate-fade: rise 0.4s var(--ease-out-soft) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-ping-soft: ping-soft 2s ease-out infinite;
+
+  @keyframes rise {
     from {
-      opacity: 0.5;
-      transform: translateY(4px);
+      opacity: 0.35;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes ping-soft {
+    from {
+      transform: scale(0.6);
+      opacity: 0.7;
     }
     to {
-      opacity: 1;
-      transform: none;
+      transform: scale(1.8);
+      opacity: 0;
     }
   }
 }
 
+:root {
+  --cf-shadow-card:
+    0 1px 0 rgb(255 255 255 / 0.55) inset, 0 1px 2px rgb(58 44 38 / 0.05),
+    0 10px 28px -14px rgb(58 44 38 / 0.22);
+  --cf-shadow-lift: 0 1px 0 rgb(255 255 255 / 0.55) inset, 0 22px 44px -20px rgb(58 44 38 / 0.38);
+  --cf-shadow-pop: 0 30px 70px -24px rgb(58 44 38 / 0.5), 0 2px 6px rgb(58 44 38 / 0.06);
+  --cf-glow-opacity: 0.55;
+  --cf-glow-blend: multiply;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --color-bg: #1c1f1c;
+  --color-bg-deep: #151715;
+  --color-paper: #262a26;
+  --color-subtle: #2d322d;
+  --color-ink: #ece5d8;
+  --color-ink-soft: #d3cbbd;
+  --color-muted: #a59d8f;
+  --color-line: #363c36;
+  --color-field: #474e46;
+
+  --color-primary: #d27383;
+  --color-primary-hi: #e08a98;
+  --color-primary-ink: #e8a1ad;
+  --color-primary-soft: #3e2b2f;
+  --color-primary-wash: #322729;
+  --color-on-primary: #1c1f1c;
+
+  --color-rose: #d9899a;
+  --color-rose-ink: #e9a6b4;
+  --color-rose-soft: #43292f;
+  --color-sage: #9ebba3;
+  --color-sage-ink: #aecbb3;
+  --color-sage-soft: #2b382d;
+  --color-teal: #8db9b3;
+  --color-teal-ink: #a3cdc7;
+  --color-teal-soft: #253838;
+  --color-amber-ink: #ddb373;
+  --color-amber-soft: #3c3223;
+  --color-red-ink: #ef9184;
+  --color-red-soft: #432a28;
+
+  --color-glow-1: #6e3740;
+  --color-glow-2: #3f5644;
+  --color-glow-3: #5a4a34;
+
+  --cf-shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 30px -16px rgb(0 0 0 / 0.6);
+  --cf-shadow-lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 24px 48px -20px rgb(0 0 0 / 0.75);
+  --cf-shadow-pop: 0 30px 80px -24px rgb(0 0 0 / 0.8), 0 2px 8px rgb(0 0 0 / 0.3);
+  --cf-glow-opacity: 0.42;
+  --cf-glow-blend: screen;
+  color-scheme: dark;
+}
+
+@utility shadow-card {
+  box-shadow: var(--cf-shadow-card);
+}
+@utility shadow-lift {
+  box-shadow: var(--cf-shadow-lift);
+}
+@utility shadow-pop {
+  box-shadow: var(--cf-shadow-pop);
+}
+@utility shadow-btn {
+  box-shadow:
+    0 8px 18px -8px color-mix(in oklab, var(--color-primary) 80%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+@utility font-display {
+  font-family: var(--font-display);
+}
+
+html {
+  background: var(--color-bg);
+}
 body {
   margin: 0;
+  min-height: 100vh;
   background: var(--color-bg);
   color: var(--color-ink);
-  font: 14px/1.5 var(--font-sans);
+  font: 14px/1.55 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+::selection {
+  background: color-mix(in oklab, var(--color-primary) 28%, transparent);
 }
 
 /* Visible focus ring everywhere (accessibility requirement in Phase 1). */
 :focus-visible {
-  outline: 2px solid var(--color-violet);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
 button {
   cursor: pointer;
+}
+
+/* ---------- the living background: three slow glows and a little grain ---------- */
+.cf-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cf-glow {
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: var(--cf-glow-opacity);
+  mix-blend-mode: var(--cf-glow-blend);
+  will-change: transform;
+}
+.cf-glow-1 {
+  background: var(--color-glow-1);
+  top: -20vmax;
+  left: -12vmax;
+  animation: cf-drift-1 28s ease-in-out infinite alternate;
+}
+.cf-glow-2 {
+  background: var(--color-glow-2);
+  bottom: -22vmax;
+  right: -14vmax;
+  animation: cf-drift-2 32s ease-in-out infinite alternate;
+}
+.cf-glow-3 {
+  background: var(--color-glow-3);
+  top: 32%;
+  left: 42%;
+  width: 30vmax;
+  height: 30vmax;
+  animation: cf-drift-3 36s ease-in-out infinite alternate;
+}
+.cf-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+}
+@keyframes cf-drift-1 {
+  to {
+    transform: translate(16vmax, 10vmax) scale(1.12);
+  }
+}
+@keyframes cf-drift-2 {
+  to {
+    transform: translate(-14vmax, -9vmax) scale(1.08);
+  }
+}
+@keyframes cf-drift-3 {
+  to {
+    transform: translate(-12vmax, 7vmax) scale(0.86);
+  }
+}
+
+/* Children rise in one after another. */
+.cf-stagger > * {
+  animation: rise 0.6s var(--ease-out-soft) both;
+}
+.cf-stagger > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.cf-stagger > :nth-child(3) {
+  animation-delay: 120ms;
+}
+.cf-stagger > :nth-child(4) {
+  animation-delay: 180ms;
+}
+.cf-stagger > :nth-child(5) {
+  animation-delay: 240ms;
+}
+.cf-stagger > :nth-child(n + 6) {
+  animation-delay: 300ms;
+}
+
+/* A slow animated gradient border (AI composer, highlighted cards). */
+@property --cf-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.cf-ring {
+  position: relative;
+  border-radius: var(--radius-lg);
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--cf-angle),
+    var(--color-primary),
+    var(--color-sage),
+    var(--color-glow-3),
+    var(--color-primary)
+  );
+  animation: cf-spin 7s linear infinite;
+}
+@keyframes cf-spin {
+  to {
+    --cf-angle: 360deg;
+  }
+}
+
+/* A light sweep across primary buttons on hover. */
+.cf-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.cf-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.26) 50%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.7s var(--ease-out-soft);
+}
+.cf-sheen:hover::after {
+  transform: translateX(120%);
+}
+
+/* ---------- pop-ups (Radix sets data-state on open and close) ---------- */
+.cf-overlay[data-state='open'] {
+  animation: cf-fade-in 0.25s ease both;
+}
+.cf-overlay[data-state='closed'] {
+  animation: cf-fade-out 0.2s ease both;
+}
+.cf-modal[data-state='open'] {
+  animation: cf-pop-in 0.38s var(--ease-out-soft) both;
+}
+.cf-modal[data-state='closed'] {
+  animation: cf-pop-out 0.18s ease-in both;
+}
+.cf-drawer[data-state='open'] {
+  animation: cf-slide-in 0.45s var(--ease-out-soft) both;
+}
+.cf-drawer[data-state='closed'] {
+  animation: cf-slide-out 0.25s ease-in both;
+}
+.cf-menu[data-state='open'] {
+  animation: cf-menu-in 0.2s var(--ease-out-soft) both;
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+.cf-menu[data-state='closed'] {
+  animation: cf-fade-out 0.12s ease both;
+}
+@keyframes cf-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Tailwind centres the modal with the `translate` property, so these use `transform` only. */
+@keyframes cf-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+@keyframes cf-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+}
+@keyframes cf-slide-in {
+  from {
+    transform: translateX(105%);
+  }
+}
+@keyframes cf-slide-out {
+  to {
+    transform: translateX(105%);
+  }
+}
+@keyframes cf-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+/* Toasts (sonner) in the app's palette. */
+[data-sonner-toaster] {
+  --normal-bg: var(--color-paper);
+  --normal-border: var(--color-line);
+  --normal-text: var(--color-ink);
+  --success-bg: var(--color-paper);
+  --success-border: var(--color-line);
+  --success-text: var(--color-sage-ink);
+  --error-bg: var(--color-paper);
+  --error-border: var(--color-line);
+  --error-text: var(--color-red-ink);
+  --info-bg: var(--color-paper);
+  --info-border: var(--color-line);
+  --info-text: var(--color-ink);
+  --warning-bg: var(--color-paper);
+  --warning-border: var(--color-line);
+  --warning-text: var(--color-amber-ink);
+  --border-radius: 14px;
+  font-family: var(--font-sans);
+}
+[data-sonner-toast] {
+  box-shadow: var(--cf-shadow-pop) !important;
+}
+[data-sonner-toast] [data-description] {
+  color: var(--color-muted) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Link arrows nudge in the direction they point. */
+.cf-arrow,
+.cf-arrow-back {
+  transition: transform 0.2s var(--ease-out-soft);
+}
+:is(a, button):hover > .cf-arrow {
+  transform: translateX(3px);
+}
+:is(a, button):hover > .cf-arrow-back {
+  transform: translateX(-3px);
 }

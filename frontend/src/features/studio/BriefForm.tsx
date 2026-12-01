@@ -13,6 +13,7 @@ import {
   type ContentFormat,
   type Platform,
 } from '@/lib/types'
+import { Spark } from '@/components/ui/Arrow'
 
 export const briefSchema = z.object({
   brief: z
@@ -150,7 +151,8 @@ export function BriefForm({
         )}
       </FormGrid>
       <Button type="submit" loading={submitting} disabled={disabled}>
-        Generate content ✦
+        <Spark />
+        Generate content
       </Button>
     </form>
   )

@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, Input, Note, Tag, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
@@ -148,8 +149,8 @@ export function ProductUploader({
           add(e.dataTransfer.files)
         }}
         className={cn(
-          'grid place-items-center gap-2 rounded-md border-2 border-dashed border-line bg-bg p-4 text-center text-[12px]',
-          dragging && 'border-violet bg-violet-wash',
+          'grid place-items-center gap-2 rounded-md border-2 border-dashed border-line bg-bg p-4 text-center text-[13px]',
+          dragging && 'border-primary bg-primary-wash',
         )}
       >
         <span>Drop product photos here, or</span>
@@ -165,7 +166,7 @@ export function ProductUploader({
         <Button variant="light" onClick={() => input.current?.click()} disabled={busy}>
           Choose photos
         </Button>
-        <span className="text-[10px] text-muted">
+        <span className="text-[11.5px] text-muted">
           Pick as many as you like. Each is named from its file name (blooming-hoop-kit.jpg →
           Blooming Hoop Kit); you can fix names before uploading.
         </span>
@@ -174,11 +175,11 @@ export function ProductUploader({
       {items.length > 0 && (
         <section aria-label="Photos to add" className="mt-3 rounded-md border border-line p-3">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <b className="text-[12px]">
+            <b className="text-[13px]">
               {items.length} photo{items.length === 1 ? '' : 's'} to add
             </b>
             {busy && (
-              <Tag tone="violet">
+              <Tag tone="primary">
                 Uploading {done} of {total}…
               </Tag>
             )}
@@ -213,8 +214,8 @@ export function ProductUploader({
                     {(i.error || warning) && (
                       <span
                         className={cn(
-                          'mt-0.5 block text-[10px]',
-                          i.error ? 'text-red-ink' : 'text-orange-ink',
+                          'mt-0.5 block text-[11.5px]',
+                          i.error ? 'text-red-ink' : 'text-amber-ink',
                         )}
                       >
                         {i.error ?? warning}
@@ -225,10 +226,10 @@ export function ProductUploader({
                     type="button"
                     aria-label={`Remove ${i.file.name}`}
                     disabled={i.state === 'uploading'}
-                    className="px-1 text-[13px] text-muted"
+                    className="grid size-8 shrink-0 place-items-center rounded-[10px] text-muted transition-colors hover:bg-red-soft hover:text-red-ink"
                     onClick={() => drop(i.key)}
                   >
-                    ✕
+                    <X aria-hidden className="size-4" />
                   </button>
                 </li>
               )
@@ -250,12 +251,12 @@ export function ProductUploader({
               Clear list
             </Button>
             {missingNames > 0 && (
-              <span className="text-[11px] text-orange-ink">
+              <span className="text-[12.5px] text-amber-ink">
                 {missingNames} photo{missingNames === 1 ? ' needs' : 's need'} a name
               </span>
             )}
             {tooMany && (
-              <span className="text-[11px] text-red-ink">
+              <span className="text-[12.5px] text-red-ink">
                 Only {room} more product{room === 1 ? '' : 's'} fit (up to {MAX_PRODUCTS})
               </span>
             )}

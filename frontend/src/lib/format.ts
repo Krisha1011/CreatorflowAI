@@ -25,15 +25,6 @@ export const FORMAT_LABEL: Record<ContentFormat, string> = {
   campaign_ideas: 'Content campaign ideas',
 }
 
-export const FORMAT_ICON: Record<ContentFormat, string> = {
-  social_caption: '📸',
-  carousel_outline: '🗂️',
-  linkedin_post: '✍️',
-  video_script: '🎬',
-  blog_outline: '📝',
-  campaign_ideas: '💡',
-}
-
 export const STATUS_LABEL: Record<ContentStatus, string> = {
   draft: 'Draft',
   in_review: 'In review',
@@ -87,7 +78,7 @@ export function formatPct(n: number, digits = 1): string {
 
 export function formatChange(pct: number | null): string {
   if (pct === null) return '—'
-  return `${pct >= 0 ? '↑' : '↓'} ${Math.abs(pct).toFixed(1)}%`
+  return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`
 }
 
 export function initials(name: string): string {

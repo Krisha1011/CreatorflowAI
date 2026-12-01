@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/api'
 import { can } from '@/lib/permissions'
 import { useGenerateOutline } from '@/lib/queries'
 import type { Campaign, RunStatus } from '@/lib/types'
+import { Arrow, Spark } from '@/components/ui/Arrow'
 
 /** The campaign's "AI outline" agent run: its status, a link, or a button to start one. */
 export function AgentRunCard({ campaign }: { campaign: Campaign }) {
@@ -30,7 +31,8 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
         drafts the posts for review.{' '}
         {canCreate && (
           <Button size="sm" className="ml-1" loading={generate.isPending} onClick={start}>
-            Create AI campaign outline ✦
+            <Spark />
+            Create AI campaign outline
           </Button>
         )}
       </AIHighlight>
@@ -40,7 +42,7 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
     <AIHighlight title="Agent run:" className="mt-4">
       <span className="inline-flex flex-wrap items-center gap-2 align-middle">
         {status && <RunStatusTag status={status} />}
-        <span className="text-[12px]">
+        <span className="text-[13px]">
           {status === 'awaiting_approval'
             ? campaign.review_state === 'in_review'
               ? 'Waiting for a reviewer to approve the campaign.'
@@ -53,9 +55,9 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
         </span>
         <Link
           to={`/agents/runs/${campaign.run_id}`}
-          className="text-[12px] font-bold text-violet-ink no-underline"
+          className="text-[13px] font-bold text-primary-ink no-underline"
         >
-          View agent run →
+          View agent run <Arrow />
         </Link>
       </span>
     </AIHighlight>

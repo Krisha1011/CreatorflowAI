@@ -1,12 +1,17 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/app/auth'
+import { AmbientBackground, LogoMark } from '@/components/ui'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
 function FullPageSpinner() {
   return (
     <div role="status" aria-label="Loading" className="grid min-h-screen place-items-center">
-      <span className="size-8 animate-spin rounded-full border-3 border-violet border-t-transparent" />
+      <AmbientBackground />
+      <div className="relative grid place-items-center gap-4">
+        <LogoMark className="size-12 animate-pulse" />
+        <span className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+      </div>
     </div>
   )
 }
@@ -23,20 +28,21 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen">
+      <AmbientBackground />
       <a
         href="#main"
-        className="sr-only z-50 rounded-sm bg-violet px-3 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-sm bg-primary px-3 py-2 text-on-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
       >
         Skip to content
       </a>
       <Sidebar />
-      <div className="ml-[66px] min-[650px]:ml-[215px] min-[950px]:ml-[248px]">
+      <div className="relative z-[1] ml-16 min-[650px]:ml-[239px] min-[950px]:ml-[264px]">
         <TopBar />
         <main
           id="main"
-          className="mx-auto max-w-[1360px] px-[13px] pt-5 pb-14 min-[650px]:px-8 min-[650px]:pt-[29px]"
+          className="mx-auto max-w-[1320px] px-4 pt-5 pb-16 min-[650px]:px-6 min-[650px]:pt-7 min-[950px]:px-8"
         >
-          <div key={location.pathname} className="animate-fade">
+          <div key={location.pathname} className="animate-rise">
             <Outlet />
           </div>
         </main>

@@ -23,7 +23,7 @@ describe('AI Content Studio', () => {
     expect((hook as HTMLInputElement).value).toMatch(
       /^Small details, big difference: 5 practical tips/,
     )
-    expect(within(result).getByRole('link', { name: 'View agent run →' })).toHaveAttribute(
+    expect(within(result).getByRole('link', { name: 'View agent run' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/agents\/runs\/run_/),
     )

@@ -1,3 +1,4 @@
+import { AlertTriangle, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { ApiError } from '@/lib/api'
@@ -20,27 +21,24 @@ export function RowItem({
 }) {
   return (
     <div
-      className={cn(
-        'flex items-start gap-[11px] border-b border-line py-3 last:border-0',
-        className,
-      )}
+      className={cn('flex items-start gap-3 border-b border-line py-3 last:border-0', className)}
     >
       <div
         aria-hidden
-        className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[#f1efff] text-base"
+        className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-primary-soft text-primary-ink [&_svg]:size-[18px]"
       >
         {icon}
       </div>
       <div className="min-w-0 flex-1">
-        <b className="block text-[11px]">{title}</b>
-        {subtitle && <p className="mt-[3px] mb-0 text-[10px] text-muted">{subtitle}</p>}
+        <b className="block text-[13.5px] font-medium">{title}</b>
+        {subtitle && <p className="mt-0.5 mb-0 text-[12px] text-muted">{subtitle}</p>}
       </div>
       {trailing}
     </div>
   )
 }
 
-/** The prototype's `.aihl` box: violet left rule on a lavender wash. */
+/** A note from the AI: a soft burgundy wash with a sparkle. */
 export function AIHighlight({
   title,
   children,
@@ -53,12 +51,15 @@ export function AIHighlight({
   return (
     <div
       className={cn(
-        'my-2 rounded-r-lg border-l-3 border-violet bg-violet-wash px-[11px] py-[9px] text-[11px] text-[#5d5873]',
+        'my-2 flex gap-2.5 rounded-[12px] border border-primary/15 bg-primary-wash px-3.5 py-2.5 text-[12.5px] text-ink-soft',
         className,
       )}
     >
-      {title && <b className="text-violet-ink">{title} </b>}
-      {children}
+      <Sparkles aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.8} />
+      <div className="min-w-0">
+        {title && <b className="font-semibold text-primary-ink">{title} </b>}
+        {children}
+      </div>
     </div>
   )
 }
@@ -76,11 +77,13 @@ export function PageHeader({
   action?: ReactNode
 }) {
   return (
-    <div className="mt-[5px] mb-[22px] flex flex-col items-start justify-between gap-[18px] sm:flex-row sm:items-end">
-      <div>
+    <div className="mt-1 mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="min-w-0">
         {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h1 className="my-1 text-[27px] font-extrabold tracking-[-0.9px]">{title}</h1>
-        {subtitle && <p className="m-0 text-muted">{subtitle}</p>}
+        <h1 className="my-1 text-[30px] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[34px]">
+          {title}
+        </h1>
+        {subtitle && <p className="m-0 max-w-[68ch] text-[14.5px] text-muted">{subtitle}</p>}
       </div>
       {action && <div className="flex flex-wrap gap-2">{action}</div>}
     </div>
@@ -88,7 +91,7 @@ export function PageHeader({
 }
 
 export function EmptyState({
-  icon = '✦',
+  icon,
   title,
   description,
   action,
@@ -103,16 +106,19 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center rounded-lg border border-dashed border-line px-6 py-10 text-center',
+        'flex flex-col items-center rounded-lg border border-dashed border-field bg-paper/50 px-6 py-12 text-center',
         className,
       )}
     >
-      <div aria-hidden className="mb-2 text-3xl">
-        {icon}
+      <div
+        aria-hidden
+        className="mb-3 grid size-12 place-items-center rounded-[14px] bg-linear-135 from-primary-soft to-sage-soft text-primary-ink [&_svg]:size-[22px]"
+      >
+        {icon ?? <Sparkles strokeWidth={1.7} />}
       </div>
-      <b className="text-[13px]">{title}</b>
-      {description && <p className="mt-1 max-w-sm text-[11px] text-muted">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <b className="font-display text-[16px] font-semibold">{title}</b>
+      {description && <p className="mt-1 max-w-sm text-[13px] text-muted">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
@@ -132,15 +138,16 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col items-center rounded-lg border border-red-soft bg-red-soft/40 px-6 py-8 text-center',
+        'flex flex-col items-center rounded-lg border border-red-ink/20 bg-red-soft/50 px-6 py-9 text-center',
         className,
       )}
     >
-      <b className="text-[13px] text-red-ink">Couldn't load this</b>
-      <p className="mt-1 text-[11px] text-muted">{message}</p>
-      {traceId && <p className="mt-1 font-mono text-[10px] text-muted">trace {traceId}</p>}
+      <AlertTriangle aria-hidden className="mb-2 size-6 text-red-ink" strokeWidth={1.8} />
+      <b className="text-[14px] font-semibold text-red-ink">Couldn't load this</b>
+      <p className="mt-1 text-[12.5px] text-muted">{message}</p>
+      {traceId && <p className="mt-1 font-mono text-[11.5px] text-muted">trace {traceId}</p>}
       {onRetry && (
-        <Button variant="light" size="sm" className="mt-3" onClick={onRetry}>
+        <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           Try again
         </Button>
       )}
@@ -149,5 +156,5 @@ export function ErrorState({
 }
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn('mt-4 text-[10px] text-muted', className)}>{children}</p>
+  return <p className={cn('mt-4 text-[12px] text-muted', className)}>{children}</p>
 }

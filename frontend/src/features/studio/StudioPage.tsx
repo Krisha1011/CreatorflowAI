@@ -1,3 +1,4 @@
+import { Hash, ImageIcon, PenLine } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -34,31 +35,32 @@ import type { ContentDetail, DraftPayload, JobRef } from '@/lib/types'
 import { useJobEvents } from '@/lib/useJobEvents'
 import { AgentTimeline } from './AgentTimeline'
 import { BriefForm, type BriefValues } from './BriefForm'
+import { Arrow } from '@/components/ui/Arrow'
 
 function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
   if (item) {
     // The real thing: how the finished post looks on its platform.
     return (
       <Card>
-        <CardTitle title="Creative preview" action={<Tag tone="pink">AI draft image</Tag>} />
+        <CardTitle title="Creative preview" action={<Tag tone="rose">AI draft image</Tag>} />
         <PostPreview item={item} />
       </Card>
     )
   }
   return (
     <Card>
-      <CardTitle title="Creative preview" action={<Tag tone="pink">AI concept</Tag>} />
-      <div className="my-2.5 overflow-hidden rounded-md border border-line">
+      <CardTitle title="Creative preview" action={<Tag tone="rose">AI concept</Tag>} />
+      <div className="my-2.5 overflow-hidden rounded-md border border-line bg-paper">
         <div
           aria-hidden
-          className="grid h-[125px] place-items-center text-4xl"
-          style={{ background: 'linear-gradient(135deg,#f7c5d7,#a99af7 55%,#92d9d0)' }}
+          className="relative grid h-[150px] place-items-center overflow-hidden bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)]"
         >
-          ✦ 📷 ✦
+          <ImageIcon className="size-9 text-on-primary/90" strokeWidth={1.5} />
+          <span className="absolute inset-0 animate-shimmer bg-linear-to-r from-transparent via-white/20 to-transparent bg-size-[200%_100%]" />
         </div>
-        <div className="p-3">
-          <b className="block text-[12px]">Small details. Better product photos.</b>
-          <p className="my-1.5 text-[11px] text-muted">
+        <div className="p-3.5">
+          <b className="block text-[14px] font-semibold">Small details. Better product photos.</b>
+          <p className="my-1.5 text-[12.5px] text-muted">
             Your post appears here with its finished image once it's generated.
           </p>
           <div className="flex flex-wrap gap-1">
@@ -69,17 +71,17 @@ function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
         </div>
       </div>
       <RowItem
-        icon="✍️"
+        icon={<PenLine />}
         title="Caption and hook"
         subtitle="Opening line, body copy and call to action."
       />
       <RowItem
-        icon="#️⃣"
+        icon={<Hash />}
         title="Hashtag suggestions"
         subtitle="Relevant topic and audience discovery terms."
       />
       <RowItem
-        icon="🖼️"
+        icon={<ImageIcon />}
         title="Finished image"
         subtitle="An AI scene around your real product photo, with your logo placed by the app."
       />
@@ -111,16 +113,16 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
   return (
     <section
       aria-label="Generated draft"
-      className="mt-4 rounded-md border border-[#e1dcff] bg-violet-wash p-[15px]"
+      className="mt-5 animate-rise rounded-lg border border-primary/15 bg-primary-wash p-4"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <b className="text-[12px]">Draft ready</b>
+          <b className="font-display text-[15px] font-semibold">Draft ready</b>
           <StatusBadge status={item.status} />
         </div>
         {runId && (
-          <Link to={`/agents/runs/${runId}`} className="text-[11px] font-bold text-violet-ink">
-            View agent run →
+          <Link to={`/agents/runs/${runId}`} className="text-[13px] font-semibold text-primary-ink">
+            View agent run <Arrow />
           </Link>
         )}
       </div>
@@ -129,7 +131,7 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
       </div>
       <DraftFields value={draft} onChange={setDraft} disabled={!editable} />
       <div className="mb-3">
-        <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Sources used</div>
+        <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Sources used</div>
         <SourceChips sources={item.sources} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -229,14 +231,14 @@ export function StudioPage() {
               title="Set up a brand first"
               description="The AI needs your brand voice and guidelines before it can write."
               action={
-                <Link to="/brands" className="text-[12px] font-bold text-violet-ink">
-                  Open Brand Studio →
+                <Link to="/brands" className="text-[13px] font-semibold text-primary-ink">
+                  Open Brand Studio <Arrow />
                 </Link>
               }
             />
           ) : (
             <>
-              <p className="m-0 text-[11px] text-muted">
+              <p className="m-0 text-[12.5px] text-muted">
                 Brand: <b className="text-ink">{brand.name}</b>
               </p>
               <BriefForm
@@ -250,7 +252,7 @@ export function StudioPage() {
           {job && (
             <div className="mt-4">
               <div className="mb-1 flex items-center justify-between gap-2">
-                <b className="text-[12px]">Agent run</b>
+                <b className="text-[13px]">Agent run</b>
                 {lastBrief && stream.done && (
                   <Button
                     size="sm"

@@ -1,3 +1,4 @@
+import { BadgeCheck, Megaphone } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -23,6 +24,7 @@ import { useCampaigns, useContentAction, useContentList } from '@/lib/queries'
 import type { Campaign, ContentItem } from '@/lib/types'
 import { channelsLabel } from '@/features/campaigns/shared'
 import { ValidationSummary } from './ValidationSummary'
+import { Arrow } from '@/components/ui/Arrow'
 
 /** Campaigns an editor sent for review: each one is reviewed and decided as a whole. */
 function CampaignsInReview({ campaigns }: { campaigns: Campaign[] }) {
@@ -32,20 +34,23 @@ function CampaignsInReview({ campaigns }: { campaigns: Campaign[] }) {
     <Card className="mb-4" role="region" aria-label="Campaigns waiting for review">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="m-0 text-[14px] font-bold">Campaigns waiting for review</h2>
-        <Tag tone="orange">{campaigns.length}</Tag>
+        <Tag tone="amber">{campaigns.length}</Tag>
       </div>
       <ul className="m-0 list-none p-0">
         {campaigns.map((c) => (
           <li
             key={c.id}
-            className="flex flex-wrap items-center gap-3 border-t border-line py-2.5 text-[12px]"
+            className="flex flex-wrap items-center gap-3 border-t border-line py-2.5 text-[13px]"
           >
-            <span aria-hidden className="text-base">
-              ◉
+            <span
+              aria-hidden
+              className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-primary-soft text-primary-ink"
+            >
+              <Megaphone className="size-[18px]" strokeWidth={1.8} />
             </span>
             <span className="min-w-0 flex-1">
               <b className="block truncate">{c.name}</b>
-              <span className="text-[10px] text-muted">
+              <span className="text-[11.5px] text-muted">
                 {c.in_review_count} post{c.in_review_count === 1 ? '' : 's'} ·{' '}
                 {channelsLabel(c.channels)}
                 {c.submitted_at ? ` · sent ${formatDateTime(c.submitted_at, ws?.timezone)}` : ''}
@@ -53,9 +58,9 @@ function CampaignsInReview({ campaigns }: { campaigns: Campaign[] }) {
             </span>
             <Link
               to={`/approvals/campaigns/${c.id}`}
-              className="text-[12px] font-bold text-violet-ink no-underline"
+              className="text-[13px] font-bold text-primary-ink no-underline"
             >
-              Review campaign →
+              Review campaign <Arrow />
             </Link>
           </li>
         ))}
@@ -145,7 +150,7 @@ export function ApprovalsPage() {
         subtitle="Campaigns and posts waiting for a reviewer. Nothing is scheduled until a person approves it."
         action={
           data ? (
-            <Tag tone="orange">
+            <Tag tone="amber">
               {campaigns.length
                 ? `${campaigns.length} campaign${campaigns.length === 1 ? '' : 's'} · `
                 : ''}
@@ -158,7 +163,7 @@ export function ApprovalsPage() {
       <CampaignsInReview campaigns={campaigns} />
 
       {!canReview && (
-        <p className="mb-3 rounded-sm bg-orange-soft px-3 py-2 text-[11px] text-orange-ink">
+        <p className="mb-3 rounded-sm bg-amber-soft px-3 py-2 text-[12.5px] text-amber-ink">
           Only reviewers and owners can approve. You can still open drafts to read them.
         </p>
       )}
@@ -170,7 +175,7 @@ export function ApprovalsPage() {
       ) : !data?.length ? (
         campaigns.length ? null : (
           <EmptyState
-            icon="✓"
+            icon={<BadgeCheck />}
             title="Nothing waiting for review"
             description="Posts sent from the Studio and campaigns sent by an editor appear here."
           />
@@ -178,9 +183,9 @@ export function ApprovalsPage() {
       ) : (
         <Card className="p-0">
           {/* Table on wider screens */}
-          <table className="hidden w-full border-collapse text-left text-[11px] md:table">
+          <table className="hidden w-full border-collapse text-left text-[12.5px] md:table">
             <thead>
-              <tr className="border-b border-line text-[10px] tracking-wider text-muted uppercase">
+              <tr className="border-b border-line text-[11.5px] tracking-wider text-muted uppercase">
                 <th className="px-4 py-3 font-semibold">Content</th>
                 <th className="px-4 py-3 font-semibold">Scheduled</th>
                 <th className="px-4 py-3 font-semibold">Checks</th>
@@ -229,9 +234,9 @@ export function ApprovalsPage() {
               <li key={item.id} className="border-b border-line p-4 last:border-0">
                 <div className="flex items-center gap-3">
                   <PostThumb item={item} size={44} />
-                  <b className="block text-[12px]">{item.title}</b>
+                  <b className="block text-[13px]">{item.title}</b>
                 </div>
-                <p className="mt-0.5 mb-2 text-[11px] text-muted">
+                <p className="mt-0.5 mb-2 text-[12.5px] text-muted">
                   {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]} ·{' '}
                   {item.scheduled_at
                     ? formatDateTime(item.scheduled_at, ws?.timezone)

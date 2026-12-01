@@ -1,3 +1,5 @@
+import { CircleCheck } from 'lucide-react'
+import { Arrow, Spark } from '@/components/ui/Arrow'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
@@ -42,9 +44,9 @@ function CampaignRunPanel({ run, campaignId }: { run: WorkflowRunDetail; campaig
       {canSee(ws?.role, 'campaigns') && (
         <Link
           to={`/campaigns/${campaign.id}`}
-          className="mt-2 inline-block text-[12px] font-bold text-violet-ink no-underline"
+          className="mt-2 inline-block text-[13px] font-bold text-primary-ink no-underline"
         >
-          Open the campaign “{campaign.name}” →
+          Open the campaign “{campaign.name}” <Arrow />
         </Link>
       )}
     </>
@@ -83,10 +85,10 @@ function LegacyApprovalPanel({ run }: { run: WorkflowRunDetail }) {
   return (
     <section
       aria-label="Approval"
-      className="mt-4 rounded-lg border border-orange-ink/30 bg-orange-soft p-4"
+      className="mt-4 rounded-lg border border-amber-ink/30 bg-amber-soft p-4"
     >
-      <h2 className="m-0 text-[14px] font-bold text-orange-ink">Waiting for your approval</h2>
-      <p className="mt-1 mb-3 text-[12px]">
+      <h2 className="m-0 text-[14px] font-bold text-amber-ink">Waiting for your approval</h2>
+      <p className="mt-1 mb-3 text-[13px]">
         The agents drafted {run.drafts.length} post{run.drafts.length === 1 ? '' : 's'}
         {clean < run.drafts.length
           ? ` (${run.drafts.length - clean} still have validation errors and stay as drafts)`
@@ -106,7 +108,7 @@ function LegacyApprovalPanel({ run }: { run: WorkflowRunDetail }) {
           </Button>
         </div>
       ) : (
-        <p className="m-0 text-[11px] text-muted">
+        <p className="m-0 text-[12.5px] text-muted">
           Only reviewers and owners can approve. A reviewer will see this in Approvals.
         </p>
       )}
@@ -143,7 +145,7 @@ export function StrategyCard({ run }: { run: WorkflowRunDetail }) {
         </span>
       )}
       {posts.length > 0 && (
-        <span className="mt-1 block text-[11px]">
+        <span className="mt-1 block text-[12.5px]">
           Angles: {posts.map((p) => String(p.angle || '—')).join(' · ')}
         </span>
       )}
@@ -159,7 +161,7 @@ export function DraftsCard({ run }: { run: WorkflowRunDetail }) {
     <Card className="mt-4">
       <CardTitle
         title="Drafts from this run"
-        action={<span className="text-[10px] text-muted">{run.drafts.length} posts</span>}
+        action={<span className="text-[11.5px] text-muted">{run.drafts.length} posts</span>}
       />
       <ul aria-label="Run drafts" className="m-0 list-none p-0">
         {run.drafts.map((d) => {
@@ -171,8 +173,8 @@ export function DraftsCard({ run }: { run: WorkflowRunDetail }) {
             >
               <PostThumb item={d} size={34} />
               <div className="min-w-0 flex-1">
-                <b className="block truncate text-[12px]">{d.title}</b>
-                <span className="block text-[10px] text-muted">
+                <b className="block truncate text-[13px]">{d.title}</b>
+                <span className="block text-[11.5px] text-muted">
                   {FORMAT_LABEL[d.format]} · {PLATFORM_LABEL[d.platform]} · updated{' '}
                   {formatDateTime(d.updated_at, ws?.timezone)}
                 </span>
@@ -238,18 +240,19 @@ function SentBackPanel({ run }: { run: WorkflowRunDetail }) {
   return (
     <Card className="mt-4">
       <CardTitle title="Changes requested" />
-      <p className="mt-0 text-[12px]">
+      <p className="mt-0 text-[13px]">
         {run.review_comment ? `“${run.review_comment}”` : 'The reviewer sent the drafts back.'}
       </p>
       {revised > 0 && (
-        <p className="text-[11px] text-green-ink">
-          ✓ {revised} draft{revised === 1 ? '' : 's'} revised by AI: check them in{' '}
+        <p className="text-[12.5px] text-sage-ink">
+          <CircleCheck aria-hidden className="mr-1 inline size-4 align-[-0.2em]" />
+          {revised} draft{revised === 1 ? '' : 's'} revised by AI: check them in{' '}
           {canSee(ws?.role, 'changes') ? (
-            <Link to="/changes" className="font-bold text-violet-ink">
+            <Link to="/changes" className="font-bold text-primary-ink">
               Changes requested
             </Link>
           ) : (
-            <Link to="/content?tab=draft" className="font-bold text-violet-ink">
+            <Link to="/content?tab=draft" className="font-bold text-primary-ink">
               Content Library → Drafts
             </Link>
           )}{' '}
@@ -264,9 +267,10 @@ function SentBackPanel({ run }: { run: WorkflowRunDetail }) {
           loading={revise.isPending || waiting}
           disabled={started > 0}
         >
+          {started === 0 && <Spark />}
           {started > 0
             ? `Revising ${started}…`
-            : `Revise ${pending.length} draft${pending.length === 1 ? '' : 's'} with AI ✦`}
+            : `Revise ${pending.length} draft${pending.length === 1 ? '' : 's'} with AI`}
         </Button>
       )}
       <Note>
@@ -307,8 +311,8 @@ export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
         title="Proposed schedule"
         action={
           onCalendar ? (
-            <Link to="/calendar" className="text-[12px] font-bold text-violet-ink no-underline">
-              {onCalendar} on the calendar →
+            <Link to="/calendar" className="text-[13px] font-bold text-primary-ink no-underline">
+              {onCalendar} on the calendar <Arrow />
             </Link>
           ) : undefined
         }
@@ -317,7 +321,7 @@ export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
         {run.schedule_proposal.map((p) => (
           <li
             key={p.content_id}
-            className="flex flex-wrap items-center gap-3 rounded-md bg-bg px-3 py-2 text-[12px]"
+            className="flex flex-wrap items-center gap-3 rounded-md bg-bg px-3 py-2 text-[13px]"
           >
             <b className="w-[170px] shrink-0">{formatDateTime(p.slot, ws?.timezone)}</b>
             <span className="min-w-0 flex-1 truncate">{p.title}</span>

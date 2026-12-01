@@ -1,3 +1,4 @@
+import { Compass } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -26,12 +27,13 @@ import { can } from '@/lib/permissions'
 import { useCampaign, useCampaignDecision, useContentAction, useContentList } from '@/lib/queries'
 import type { ContentItem } from '@/lib/types'
 import { ValidationSummary } from './ValidationSummary'
+import { ArrowBack } from '@/components/ui/Arrow'
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const BackLink = () => (
-  <Link to="/approvals" className="text-[12px] font-bold text-violet-ink no-underline">
-    ← Approvals
+  <Link to="/approvals" className="text-[13px] font-bold text-primary-ink no-underline">
+    <ArrowBack /> Approvals
   </Link>
 )
 
@@ -60,7 +62,7 @@ export function CampaignReviewPage() {
     if (campaign.error instanceof ApiError && campaign.error.status === 404) {
       return (
         <EmptyState
-          icon="🧭"
+          icon={<Compass />}
           title="Campaign not found"
           description="It may have been deleted, or it belongs to another workspace."
           action={<BackLink />}
@@ -115,21 +117,21 @@ export function CampaignReviewPage() {
 
       <section
         aria-label="Decision"
-        className="mb-4 rounded-lg border border-orange-ink/30 bg-orange-soft p-4"
+        className="mb-4 rounded-lg border border-amber-ink/30 bg-amber-soft p-4"
       >
         {inReview ? (
           <>
-            <h2 className="m-0 text-[14px] font-bold text-orange-ink">
+            <h2 className="m-0 text-[14px] font-bold text-amber-ink">
               {plural(waiting.length, 'post')} waiting for your decision
             </h2>
-            <p className="mt-1 mb-3 text-[12px]">
+            <p className="mt-1 mb-3 text-[13px]">
               Sent for review{c.submitted_at ? ` ${formatDateTime(c.submitted_at, tz)}` : ''}. Read
               every post below (you can polish wording). If one post needs work, use{' '}
               <b>Request changes</b> on that post: only it goes back to the editor. Then approve the
               rest, or send the whole campaign back.
             </p>
             {sentBack.length > 0 && (
-              <p className="mt-0 mb-3 text-[12px] font-bold text-orange-ink">
+              <p className="mt-0 mb-3 text-[13px] font-bold text-amber-ink">
                 {plural(sentBack.length, 'post')} sent back to the editor;{' '}
                 {sentBack.length === 1 ? 'it comes' : 'they come'} back here when the campaign is
                 sent again.
@@ -152,17 +154,17 @@ export function CampaignReviewPage() {
                 </Button>
               </div>
             ) : (
-              <p className="m-0 text-[11px] text-muted">Only reviewers and owners can decide.</p>
+              <p className="m-0 text-[12.5px] text-muted">Only reviewers and owners can decide.</p>
             )}
             {withErrors > 0 && (
-              <p className="mt-2 mb-0 text-[11px] text-red-ink">
+              <p className="mt-2 mb-0 text-[12.5px] text-red-ink">
                 {plural(withErrors, 'post')} {withErrors === 1 ? 'has' : 'have'} validation errors:
                 fix the wording, or send {withErrors === 1 ? 'that post' : 'those posts'} back.
               </p>
             )}
           </>
         ) : (
-          <p className="m-0 text-[12px]">
+          <p className="m-0 text-[13px]">
             {c.review_state === 'not_sent'
               ? "The editor hasn't sent this campaign for review yet."
               : c.review_state === 'approved'
@@ -179,7 +181,7 @@ export function CampaignReviewPage() {
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1fr_1.4fr]">
         <Card>
           <CardTitle title="Brief" />
-          <p className="m-0 text-[12px]">{c.audience_message}</p>
+          <p className="m-0 text-[13px]">{c.audience_message}</p>
           <div className="mt-3 flex flex-wrap gap-1">
             {c.channels.map((ch) => (
               <Tag key={ch} tone="gray">
@@ -208,7 +210,7 @@ export function CampaignReviewPage() {
           ) : content.error ? (
             <ErrorState error={content.error} onRetry={() => void content.refetch()} />
           ) : !items.length ? (
-            <p className="m-0 text-[12px] text-muted">No posts in this campaign yet.</p>
+            <p className="m-0 text-[13px] text-muted">No posts in this campaign yet.</p>
           ) : (
             <ul aria-label="Campaign posts" className="m-0 list-none p-0">
               {items.map((item) => (
@@ -218,8 +220,8 @@ export function CampaignReviewPage() {
                 >
                   <PostThumb item={item} size={48} />
                   <div className="min-w-0 flex-1">
-                    <b className="block truncate text-[12px]">{item.title}</b>
-                    <span className="block text-[10px] text-muted">
+                    <b className="block truncate text-[13px]">{item.title}</b>
+                    <span className="block text-[11.5px] text-muted">
                       {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
                       {item.scheduled_at ? ` · ${formatDateTime(item.scheduled_at, tz)}` : ''}
                     </span>
@@ -227,7 +229,7 @@ export function CampaignReviewPage() {
                       <ValidationSummary item={item} />
                     </div>
                     {item.status === 'draft' && item.review_comment && (
-                      <p className="mt-1 mb-0 rounded-sm bg-orange-soft px-2 py-1 text-[11px] text-orange-ink">
+                      <p className="mt-1 mb-0 rounded-sm bg-amber-soft px-2 py-1 text-[12.5px] text-amber-ink">
                         <b>Sent back:</b> {item.review_comment}
                       </p>
                     )}

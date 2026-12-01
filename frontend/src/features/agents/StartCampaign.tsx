@@ -6,6 +6,7 @@ import { Button, Card, CardTitle, Field, Note, Select, Textarea, toast } from '@
 import { ApiError } from '@/lib/api'
 import { PLATFORM_LABEL } from '@/lib/format'
 import { useActiveBrand, useStartCampaign } from '@/lib/queries'
+import { Spark } from '@/components/ui/Arrow'
 
 const CHANNELS = ['instagram', 'linkedin', 'facebook'] as const
 
@@ -65,7 +66,7 @@ export function StartCampaign() {
     <Card className="mt-4">
       <CardTitle
         title="Start a campaign run"
-        action={<span className="text-[10px] text-muted">{brand ? brand.name : 'No brand'}</span>}
+        action={<span className="text-[11.5px] text-muted">{brand ? brand.name : 'No brand'}</span>}
       />
       <form onSubmit={onSubmit} noValidate aria-label="Start a campaign run">
         <Field label="Campaign objective" error={errors.objective?.message}>
@@ -77,17 +78,17 @@ export function StartCampaign() {
         </Field>
         <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-4">
           <fieldset className="my-2 min-w-0 border-0 p-0 sm:col-span-2">
-            <legend className="mb-1.5 text-[10px] font-bold text-[#55546b]">Channels</legend>
+            <legend className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Channels</legend>
             <div className="flex flex-wrap gap-3">
               {CHANNELS.map((c) => (
-                <label key={c} className="flex items-center gap-1.5 text-[12px]">
+                <label key={c} className="flex items-center gap-1.5 text-[13px]">
                   <input type="checkbox" value={c} {...register('channels')} />
                   {PLATFORM_LABEL[c]}
                 </label>
               ))}
             </div>
             {errors.channels && (
-              <p role="alert" className="mt-1 mb-0 text-[11px] text-red-ink">
+              <p role="alert" className="mt-1 mb-0 text-[12.5px] text-red-ink">
                 {errors.channels.message}
               </p>
             )}
@@ -117,7 +118,8 @@ export function StartCampaign() {
           </Select>
         </Field>
         <Button type="submit" loading={isSubmitting} disabled={!brand}>
-          Run the agents ✦
+          <Spark />
+          Run the agents
         </Button>
       </form>
       <Note>

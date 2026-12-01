@@ -142,7 +142,7 @@ export function BrandProfileForm({
             <Field label="Brand guidelines / knowledge notes" error={errors.notes?.message}>
               <Textarea {...register('notes')} />
             </Field>
-            <AIHighlight title="✦ Brand memory:">
+            <AIHighlight title="Brand memory:">
               Before every generation the Brand Intelligence Agent retrieves these guidelines plus
               the documents in the Knowledge tab, filtered to this brand only.
             </AIHighlight>
@@ -151,11 +151,11 @@ export function BrandProfileForm({
       </fieldset>
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-        <span className="text-[11px] text-muted">
+        <span className="text-[12.5px] text-muted">
           Guidelines v{guidelines.version} · saved {formatDate(guidelines.created_at)}
         </span>
         {readOnly ? (
-          <span className="text-[11px] text-muted">
+          <span className="text-[12.5px] text-muted">
             Only the workspace owner can change the brand profile.
           </span>
         ) : (

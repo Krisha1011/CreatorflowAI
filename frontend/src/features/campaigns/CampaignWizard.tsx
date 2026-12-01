@@ -16,6 +16,7 @@ import { ApiError } from '@/lib/api'
 import { DEFAULT_TZ, PLATFORM_LABEL } from '@/lib/format'
 import { useActiveBrand, useCreateCampaign } from '@/lib/queries'
 import { CAMPAIGN_OBJECTIVES, PLATFORMS } from '@/lib/types'
+import { Arrow, ArrowBack } from '@/components/ui/Arrow'
 
 const base = z.object({
   name: z
@@ -140,7 +141,7 @@ function WizardForm({
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <p className="mt-0 mb-2 text-[10px] font-bold tracking-wider text-violet uppercase">
+      <p className="mt-0 mb-2 text-[11.5px] font-bold tracking-wider text-primary uppercase">
         Step {step} of 2 · {step === 1 ? 'Basics' : 'Audience & message'}
       </p>
 
@@ -167,14 +168,14 @@ function WizardForm({
           className="my-3 border-0 p-0"
           aria-describedby={errors.channels ? 'channels-error' : undefined}
         >
-          <legend className="mb-1.5 text-[10px] font-bold text-[#55546b]">Channels</legend>
+          <legend className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Channels</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {PLATFORMS.map((p) => (
-              <label key={p} className="flex items-center gap-1.5 text-[12px]">
+              <label key={p} className="flex items-center gap-1.5 text-[13px]">
                 <input
                   type="checkbox"
                   value={p}
-                  className="size-4 accent-violet"
+                  className="size-4 accent-primary"
                   {...register('channels')}
                 />
                 {PLATFORM_LABEL[p]}
@@ -182,7 +183,7 @@ function WizardForm({
             ))}
           </div>
           {errors.channels && (
-            <p id="channels-error" role="alert" className="mt-1 text-[10px] text-red-ink">
+            <p id="channels-error" role="alert" className="mt-1 text-[11.5px] text-red-ink">
               {errors.channels.message}
             </p>
           )}
@@ -196,8 +197,8 @@ function WizardForm({
             {...register('audience_message')}
           />
         </Field>
-        <label className="my-2 flex items-center gap-2 text-[12px]">
-          <input type="checkbox" className="size-4 accent-violet" {...register('generate')} />
+        <label className="my-2 flex items-center gap-2 text-[13px]">
+          <input type="checkbox" className="size-4 accent-primary" {...register('generate')} />
           Draft the posts with AI agents (strategy, drafts, validation)
         </label>
         {watch('generate') && (
@@ -224,13 +225,13 @@ function WizardForm({
                 if (await trigger([...STEP1])) setStep(2)
               }}
             >
-              Next →
+              Next <Arrow />
             </Button>
           </>
         ) : (
           <>
             <Button variant="ghost" onClick={() => setStep(1)}>
-              ← Back
+              <ArrowBack /> Back
             </Button>
             <Button type="submit" loading={isSubmitting} disabled={!brand}>
               {watch('generate') ? 'Create AI campaign outline' : 'Create campaign'}

@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/api'
 import { useInvalidateContent, useReviseWithAI } from '@/lib/queries'
 import type { ContentItem } from '@/lib/types'
 import { useJobEvents } from '@/lib/useJobEvents'
+import { Spark } from '@/components/ui/Arrow'
 
 /**
  * "Revise with AI": the Content Creation agent rewrites a sent-back draft from the
@@ -69,10 +70,11 @@ export function ReviseWithAI({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={() => void start()} loading={working} disabled={working}>
-          Revise with AI ✦
+          <Spark />
+          Revise with AI
         </Button>
         {working && (
-          <span role="status" className="text-[11px] text-muted">
+          <span role="status" className="text-[12.5px] text-muted">
             {last?.message ?? 'Starting the revision…'}
           </span>
         )}

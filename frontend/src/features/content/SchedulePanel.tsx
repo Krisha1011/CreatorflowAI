@@ -35,7 +35,7 @@ export function SchedulePanel({ item, tz }: { item: ContentDetail; tz: string })
 
   return (
     <section aria-label="Schedule" className="mb-3 rounded-md border border-line p-3">
-      <b className="text-[12px]">Schedule this post</b>
+      <b className="text-[13px]">Schedule this post</b>
       <FormGrid>
         <Field label="Date" error={error}>
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />

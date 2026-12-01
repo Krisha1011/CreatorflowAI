@@ -127,7 +127,7 @@ describe('Studio product picker', () => {
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/studio')
     await userEvent.selectOptions(await screen.findByLabelText('Product'), 'Brand kit template')
-    await userEvent.click(screen.getByRole('button', { name: 'Generate content ✦' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Generate content' }))
     await waitFor(() => expect(db.lastBrief?.product_id).toBe('ba_kit'))
   })
 })

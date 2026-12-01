@@ -1,3 +1,12 @@
+import {
+  AlertTriangle,
+  CircleCheck,
+  CircleX,
+  ExternalLink,
+  FileText,
+  ShieldCheck,
+} from 'lucide-react'
+import { Arrow } from '@/components/ui/Arrow'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -46,13 +55,13 @@ function CampaignNote({ campaignId }: { campaignId: string }) {
       ? `/campaigns/${campaignId}`
       : null
   return (
-    <p className="mt-0 mb-3 rounded-sm bg-violet-wash px-2.5 py-1.5 text-[11px]">
+    <p className="mt-0 mb-3 rounded-sm bg-primary-wash px-2.5 py-1.5 text-[12.5px]">
       Part of the campaign <b>{c?.name ?? '…'}</b>: it goes for review, and is approved, together
       with the campaign&apos;s other posts.{' '}
       {review && 'Request changes sends just this post back. '}
       {to && (
-        <Link to={to} className="font-bold text-violet-ink">
-          {review ? 'Review the campaign →' : 'Open the campaign →'}
+        <Link to={to} className="font-bold text-primary-ink">
+          {review ? 'Review the campaign' : 'Open the campaign'} <Arrow />
         </Link>
       )}
     </p>
@@ -63,24 +72,30 @@ function CampaignNote({ campaignId }: { campaignId: string }) {
 export function ValidationList({ report }: { report: ContentDetail['validation'] }) {
   if (!report.errors.length && !report.warnings.length) {
     return (
-      <Tag tone="green">
-        ✓ All checks passed{report.voice_score ? ` · voice ${report.voice_score}/5` : ''}
+      <Tag tone="sage">
+        <ShieldCheck aria-hidden className="size-3.5" />
+        All checks passed{report.voice_score ? ` · voice ${report.voice_score}/5` : ''}
       </Tag>
     )
   }
   return (
     <ul className="m-0 grid list-none gap-1.5 p-0">
       {report.errors.map((e, i) => (
-        <li key={`e${i}`} className="rounded-sm bg-red-soft px-2.5 py-1.5 text-[11px] text-red-ink">
-          ✕ {e.message}
+        <li
+          key={`e${i}`}
+          className="flex items-start gap-2 rounded-[10px] bg-red-soft px-3 py-2 text-[12.5px] text-red-ink"
+        >
+          <CircleX aria-hidden className="mt-px size-4 shrink-0" />
+          {e.message}
         </li>
       ))}
       {report.warnings.map((w, i) => (
         <li
           key={`w${i}`}
-          className="rounded-sm bg-orange-soft px-2.5 py-1.5 text-[11px] text-orange-ink"
+          className="flex items-start gap-2 rounded-[10px] bg-amber-soft px-3 py-2 text-[12.5px] text-amber-ink"
         >
-          ⚠ {w.message}
+          <AlertTriangle aria-hidden className="mt-px size-4 shrink-0" />
+          {w.message}
         </li>
       ))}
     </ul>
@@ -88,12 +103,13 @@ export function ValidationList({ report }: { report: ContentDetail['validation']
 }
 
 export function SourceChips({ sources }: { sources: ContentDetail['sources'] }) {
-  if (!sources.length) return <span className="text-[11px] text-muted">No sources</span>
+  if (!sources.length) return <span className="text-[12.5px] text-muted">No sources</span>
   return (
     <div className="flex flex-wrap gap-1">
       {sources.map((s) => (
         <Tag key={s.chunk_id} tone="gray" title={s.chunk_id}>
-          📄 from {s.label}
+          <FileText aria-hidden className="size-3.5" />
+          from {s.label}
         </Tag>
       ))}
     </div>
@@ -160,8 +176,8 @@ export function DraftFields({
       </Field>
       {value.slides && value.slides.length > 0 && (
         <div className="my-3">
-          <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Carousel slides</div>
-          <ol className="m-0 grid gap-1.5 pl-5 text-[11px]">
+          <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Carousel slides</div>
+          <ol className="m-0 grid gap-1.5 pl-5 text-[12.5px]">
             {value.slides.map((s, i) => (
               <li key={i}>
                 <b>{s.heading}</b> — {s.text} <span className="text-muted">({s.visual_note})</span>
@@ -353,9 +369,10 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
                 href={item.published_url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[11px] text-violet-ink"
+                className="text-[12.5px] text-primary-ink"
               >
-                View post (simulated) ↗
+                View post (simulated)
+                <ExternalLink aria-hidden className="ml-1 inline size-3.5 align-[-0.15em]" />
               </a>
             )}
           </div>
@@ -363,7 +380,7 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
           {item.status === 'failed' && item.publish_error && (
             <p
               role="alert"
-              className="mt-0 mb-3 rounded-sm bg-red-soft px-2.5 py-1.5 text-[11px] text-red-ink"
+              className="mt-0 mb-3 rounded-sm bg-red-soft px-2.5 py-1.5 text-[12.5px] text-red-ink"
             >
               Publishing failed: {item.publish_error}. Fix it, then click Retry publish.
             </p>
@@ -381,8 +398,9 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
             <AIHighlight title="Reviewer asked for changes:">
               {item.review_comment}
               {item.ai_revision ? (
-                <span className="mt-2 block text-[11px] text-green-ink">
-                  ✓ The AI rewrote this from the request (version {item.ai_revision.version}). Check
+                <span className="mt-2 block text-[12.5px] text-sage-ink">
+                  <CircleCheck aria-hidden className="mr-1 inline size-4 align-[-0.2em]" />
+                  The AI rewrote this from the request (version {item.ai_revision.version}). Check
                   it below, edit if needed, then{' '}
                   {item.campaign_id
                     ? 'send the campaign for review again'
@@ -403,7 +421,10 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
             <ValidationList report={item.validation} />
           </section>
 
-          <div role="tablist" className="mb-2 flex gap-1 border-b border-line">
+          <div
+            role="tablist"
+            className="mb-3 inline-flex gap-1 rounded-[14px] border border-line bg-ink/[0.04] p-1"
+          >
             {(['edit', 'preview', 'versions'] as const).map((t) => (
               <button
                 key={t}
@@ -411,8 +432,8 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  '-mb-px border-b-2 px-3 py-2 text-[12px] font-semibold',
-                  tab === t ? 'border-violet text-violet-ink' : 'border-transparent text-muted',
+                  'rounded-[10px] px-3.5 py-1.5 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-200',
+                  tab === t ? 'bg-paper text-ink shadow-card' : 'text-muted hover:text-ink',
                 )}
               >
                 {t === 'edit'
@@ -432,12 +453,12 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
               <PostImages item={item} canChange={canSubmit} />
               <DraftFields value={draft} onChange={setDraft} disabled={readOnly} />
               {(item.status === 'approved' || item.status === 'scheduled') && dirty && (
-                <p className="text-[11px] text-orange-ink">
+                <p className="text-[12.5px] text-amber-ink">
                   Saving edits sends this item back to review.
                 </p>
               )}
               <div className="mt-3">
-                <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Sources used</div>
+                <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Sources used</div>
                 <SourceChips sources={item.sources} />
               </div>
             </>
@@ -446,18 +467,18 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
               {item.versions.map((v) => (
                 <li key={v.id} className="rounded-md border border-line p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <b className="text-[12px]">v{v.version}</b>
-                    <span className="text-[10px] text-muted">
+                    <b className="text-[13px]">v{v.version}</b>
+                    <span className="text-[11.5px] text-muted">
                       {formatDateTime(v.created_at, ws?.timezone)}
                     </span>
                   </div>
-                  <p className="mt-1 mb-0 text-[11px] text-muted">
+                  <p className="mt-1 mb-0 text-[12.5px] text-muted">
                     {v.edited_by_user
                       ? `Edited by ${v.author}`
                       : `${v.author} · ${v.model} · ${v.prompt_version}`}
                     {v.guideline_version ? ` · guidelines v${v.guideline_version}` : ''}
                   </p>
-                  <p className="mt-1.5 mb-0 line-clamp-2 text-[11px]">{v.payload.hook}</p>
+                  <p className="mt-1.5 mb-0 line-clamp-2 text-[12.5px]">{v.payload.hook}</p>
                   {!readOnly && v.version !== item.versions[0]?.version && (
                     <Button
                       size="sm"
@@ -473,7 +494,9 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
                   )}
                 </li>
               ))}
-              {!item.versions.length && <p className="text-[11px] text-muted">No versions yet.</p>}
+              {!item.versions.length && (
+                <p className="text-[12.5px] text-muted">No versions yet.</p>
+              )}
             </ol>
           )}
         </>

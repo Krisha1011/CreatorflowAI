@@ -1,3 +1,4 @@
+import { Bot, Compass } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -17,7 +18,6 @@ import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import {
   DEFAULT_TZ,
-  FORMAT_ICON,
   FORMAT_LABEL,
   PLATFORM_LABEL,
   STATUS_LABEL,
@@ -29,18 +29,20 @@ import { CONTENT_STATUSES, type ContentItem } from '@/lib/types'
 import { AgentRunCard } from './AgentRunCard'
 import { CampaignReviewCard } from './CampaignReview'
 import { CampaignStatusTag, campaignProgress } from './shared'
+import { FormatIcon } from '@/components/ui/FormatIcon'
+import { ArrowBack } from '@/components/ui/Arrow'
 
 const BackLink = () => (
-  <Link to="/campaigns" className="text-[12px] font-bold text-violet-ink no-underline">
-    ← All campaigns
+  <Link to="/campaigns" className="text-[13px] font-bold text-primary-ink no-underline">
+    <ArrowBack /> All campaigns
   </Link>
 )
 
 function ContentRow({ item, onOpen, tz }: { item: ContentItem; onOpen: () => void; tz: string }) {
   return (
-    <button type="button" onClick={onOpen} className="block w-full text-left hover:bg-violet-wash">
+    <button type="button" onClick={onOpen} className="block w-full text-left hover:bg-primary-wash">
       <RowItem
-        icon={FORMAT_ICON[item.format]}
+        icon={<FormatIcon format={item.format} />}
         title={item.title}
         subtitle={`${PLATFORM_LABEL[item.platform]} · ${FORMAT_LABEL[item.format]}${
           item.scheduled_at ? ` · ${formatDateTime(item.scheduled_at, tz)}` : ''
@@ -75,7 +77,7 @@ export function CampaignDetailPage() {
     if (campaign.error instanceof ApiError && campaign.error.status === 404) {
       return (
         <EmptyState
-          icon="🧭"
+          icon={<Compass />}
           title="Campaign not found"
           description="It may have been deleted, or it belongs to another workspace."
           action={<BackLink />}
@@ -112,7 +114,7 @@ export function CampaignDetailPage() {
       <div className="mt-4 grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
         <Card>
           <CardTitle title="Brief" />
-          <p className="m-0 text-[12px]">{c.audience_message}</p>
+          <p className="m-0 text-[13px]">{c.audience_message}</p>
           <div className="mt-3 flex flex-wrap gap-1">
             {c.channels.map((ch) => (
               <Tag key={ch} tone="gray">
@@ -130,20 +132,20 @@ export function CampaignDetailPage() {
         <Card>
           <CardTitle
             title="Strategy"
-            action={c.strategy && <Tag tone="pink">Strategy Agent</Tag>}
+            action={c.strategy && <Tag tone="rose">Strategy Agent</Tag>}
           />
           {c.strategy ? (
             <>
               {c.strategy.theme && (
-                <p className="mt-0 mb-2 text-[12px] font-bold">{c.strategy.theme}</p>
+                <p className="mt-0 mb-2 text-[13px] font-bold">{c.strategy.theme}</p>
               )}
-              <div className="mb-1.5 text-[10px] font-bold text-[#55546b]">Content pillars</div>
+              <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Content pillars</div>
               <div className="flex flex-wrap gap-1">
                 {c.strategy.pillars.map((p) => (
                   <Tag key={p}>{p}</Tag>
                 ))}
               </div>
-              <div className="mt-3 text-[10px] font-bold text-[#55546b]">Content mix</div>
+              <div className="mt-3 text-[11.5px] font-bold text-ink-soft">Content mix</div>
               {mix.map(([kind, n]) => (
                 <ProgressBar
                   key={kind}
@@ -155,7 +157,7 @@ export function CampaignDetailPage() {
             </>
           ) : (
             <EmptyState
-              icon="✳"
+              icon={<Bot />}
               title="Strategy Agent hasn't run yet"
               description="Pillars and a content mix appear here once the campaign outline is generated."
             />
@@ -178,7 +180,7 @@ export function CampaignDetailPage() {
           ) : (
             CONTENT_STATUSES.filter((s) => items.some((i) => i.status === s)).map((status) => (
               <section key={status} aria-label={STATUS_LABEL[status]} className="mb-2">
-                <h4 className="mt-2 mb-0 text-[10px] tracking-wider text-muted uppercase">
+                <h4 className="mt-2 mb-0 text-[11.5px] tracking-wider text-muted uppercase">
                   {STATUS_LABEL[status]} · {items.filter((i) => i.status === status).length}
                 </h4>
                 {items
@@ -194,9 +196,9 @@ export function CampaignDetailPage() {
         <Card>
           <CardTitle title="Schedule" />
           {!scheduled.length ? (
-            <p className="m-0 text-[11px] text-muted">
+            <p className="m-0 text-[12.5px] text-muted">
               Nothing on the calendar yet. Approved pieces can be placed on the{' '}
-              <Link to="/calendar" className="text-violet-ink">
+              <Link to="/calendar" className="text-primary-ink">
                 Content Calendar
               </Link>
               .
@@ -204,7 +206,7 @@ export function CampaignDetailPage() {
           ) : (
             <ol className="m-0 grid list-none gap-2 p-0">
               {scheduled.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-2 text-[11px]">
+                <li key={i.id} className="flex items-center justify-between gap-2 text-[12.5px]">
                   <span className="min-w-0">
                     <b className="block truncate">{i.title}</b>
                     <span className="text-muted">{formatDateTime(i.scheduled_at!, tz)}</span>

@@ -1,8 +1,9 @@
+import { RefreshCw } from 'lucide-react'
 import { Button, Tag, toast } from '@/components/ui'
-import { FORMAT_ICON } from '@/lib/format'
 import { ApiError } from '@/lib/api'
 import { useRegenerateImages } from '@/lib/queries'
 import type { ContentItem } from '@/lib/types'
+import { FormatIcon } from '@/components/ui/FormatIcon'
 
 const CHANGEABLE = ['draft', 'in_review', 'approved']
 
@@ -52,9 +53,9 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
   return (
     <section aria-label="Images" className="mb-3 rounded-md border border-line p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <b className="text-[12px]">{carousel ? `Slides (${images.length})` : 'Image'}</b>
-        {images.length > 0 && <Tag tone="pink">AI draft</Tag>}
-        {item.image_pending && <Tag tone="violet">Making new image…</Tag>}
+        <b className="text-[13px]">{carousel ? `Slides (${images.length})` : 'Image'}</b>
+        {images.length > 0 && <Tag tone="rose">AI draft</Tag>}
+        {item.image_pending && <Tag tone="primary">Making new image…</Tag>}
         {allowed && (
           <Button
             size="sm"
@@ -70,7 +71,7 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
       {item.image_error && !item.image_pending && (
         <p
           role="alert"
-          className="mt-0 mb-2 rounded-sm bg-orange-soft px-2 py-1.5 text-[11px] text-orange-ink"
+          className="mt-0 mb-2 rounded-sm bg-amber-soft px-2 py-1.5 text-[12.5px] text-amber-ink"
         >
           {item.image_error}
         </p>
@@ -90,11 +91,12 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
               {carousel && allowed && (
                 <button
                   type="button"
-                  className="mt-1 text-[10px] font-bold text-violet-ink"
+                  className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary-ink"
                   aria-label={`Regenerate slide ${im.slot + 1}`}
                   onClick={() => void run(im.slot)}
                 >
-                  ↻ Slide {im.slot + 1}
+                  <RefreshCw aria-hidden className="size-3.5" />
+                  Slide {im.slot + 1}
                 </button>
               )}
             </li>
@@ -102,9 +104,9 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
         </ul>
       ) : (
         !item.image_pending &&
-        !item.image_error && <p className="m-0 text-[11px] text-muted">No image yet.</p>
+        !item.image_error && <p className="m-0 text-[12.5px] text-muted">No image yet.</p>
       )}
-      <p className="mt-2 mb-0 text-[10px] text-muted">
+      <p className="mt-2 mb-0 text-[11.5px] text-muted">
         Made by AI around your real product photo; the app adds your logo
         {carousel ? ' and the slide text' : ''}. A person approves it with the post.
       </p>
@@ -126,9 +128,9 @@ export function PostThumb({ item, size = 40 }: { item: ContentItem; size?: numbe
     <span
       aria-hidden
       style={{ width: size, height: size }}
-      className="grid shrink-0 place-items-center rounded-[10px] bg-[#f1efff] text-base"
+      className="grid shrink-0 place-items-center rounded-[10px] bg-primary-soft text-primary-ink"
     >
-      {FORMAT_ICON[item.format]}
+      <FormatIcon format={item.format} />
     </span>
   )
 }

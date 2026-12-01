@@ -21,7 +21,7 @@ describe('Changes requested (editor)', () => {
     const row = within(list).getByText(c.title).closest('li')!
     expect(within(row).getByText('Add the wick-trimming tip')).toBeInTheDocument()
 
-    await userEvent.click(within(row).getByRole('button', { name: 'Revise with AI ✦' }))
+    await userEvent.click(within(row).getByRole('button', { name: 'Revise with AI' }))
     await waitFor(() => expect(c.ai_revision?.feedback).toBe('Add the wick-trimming tip'))
     expect(c.current.body).toContain('Revised: Add the wick-trimming tip')
     expect(c.status).toBe('draft') // the editor checks it first
@@ -47,7 +47,7 @@ describe('Changes requested (editor)', () => {
       within(drawer).getByLabelText('Extra note for the AI (optional)'),
       'Keep the emoji',
     )
-    await userEvent.click(within(drawer).getByRole('button', { name: 'Revise with AI ✦' }))
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Revise with AI' }))
     await waitFor(() => expect(c.ai_revision?.feedback).toContain('Keep the emoji'))
   })
 
@@ -72,7 +72,7 @@ describe('Changes requested (editor)', () => {
     const group = await screen.findByRole('region', { name: 'Campaign New Product Launch' })
     expect(within(group).getByText('Change requested for these posts')).toBeInTheDocument()
     expect(within(group).getAllByText('Mention the launch date')).toHaveLength(1)
-    expect(within(group).getAllByRole('button', { name: 'Revise with AI ✦' })).toHaveLength(2)
+    expect(within(group).getAllByRole('button', { name: 'Revise with AI' })).toHaveLength(2)
 
     await userEvent.click(
       within(group).getByRole('button', { name: 'Send campaign for review (2 posts)' }),
