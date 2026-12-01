@@ -63,6 +63,29 @@ async function rawFetch(path: string, init?: RequestInit): Promise<Response> {
   return res
 }
 
+const MEDIA_PATH = '/api/v1/media/'
+
+/**
+ * Image links (signed, `/api/v1/media/...`) are paths on the backend. The app is
+ * served from another origin (Vite on :5173), so an <img> must point at the backend
+ * itself, or the browser would ask the frontend server and get its HTML page back.
+ */
+export function mediaUrl(url: string): string {
+  return url.startsWith(MEDIA_PATH) ? `${API_BASE_URL}${url}` : url
+}
+
+/** Rewrite every media link in a response, wherever it sits (posts, assets, runs…). */
+function withMediaUrls(value: unknown): unknown {
+  if (typeof value === 'string') return mediaUrl(value)
+  if (Array.isArray(value)) return value.map(withMediaUrls)
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value)) out[k] = withMediaUrls(v)
+    return out
+  }
+  return value
+}
+
 /** JSON request helper. Throws ApiError for non-2xx responses. */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await rawFetch(path, init)
@@ -71,7 +94,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     throw new ApiError(res.status, body)
   }
   if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  return withMediaUrls(await res.json()) as T
 }
 
 export const api = {
