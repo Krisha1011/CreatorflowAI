@@ -5,8 +5,9 @@ import type { Role } from './types'
  * What each role can do. The backend enforces the same rules (403s); this only
  * shapes the UI so people see the screens that match their job.
  *
- * - owner: everything, including the team and connected accounts.
- * - editor: creates (brand, knowledge, AI drafts) and sends drafts for review.
+ * - owner: everything, including the brand, its documents, the team and accounts.
+ * - editor: creates content (AI drafts, campaigns) and sends drafts for review;
+ *   reads the brand rules and documents but doesn't change them.
  * - reviewer: approves or sends back drafts, and may polish their wording.
  */
 export type Permission =
@@ -19,7 +20,7 @@ export type Permission =
   | 'integrations.manage'
 
 const RULES: Record<Permission, readonly Role[]> = {
-  'brand.edit': ['owner', 'editor'],
+  'brand.edit': ['owner'],
   'content.create': ['owner', 'editor'],
   'content.edit': ['owner', 'editor', 'reviewer'],
   'content.submit': ['owner', 'editor'],
@@ -64,8 +65,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 }
 
 export const ROLE_DESCRIPTION: Record<Role, string> = {
-  owner: 'Full access, including the team, billing and connected accounts.',
-  editor: 'Creates posts with AI, edits the brand and sends drafts for review.',
+  owner: 'Full access: the brand and its documents, the team and connected accounts.',
+  editor: 'Creates posts and campaigns with AI and sends drafts for review.',
   reviewer: 'Reviews drafts: can polish wording, approve, or request changes.',
 }
 

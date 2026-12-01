@@ -277,7 +277,14 @@ export function KnowledgePanel({ brandId, readOnly }: { brandId: string; readOnl
     <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
       <DocumentList brandId={brandId} readOnly={readOnly} />
       <div className="grid content-start gap-4">
-        <UploadCard brandId={brandId} readOnly={readOnly} />
+        {readOnly ? (
+          <p className="m-0 rounded-md border border-line bg-bg p-3 text-[11px] text-muted">
+            Only the workspace owner uploads or removes brand documents. You can still read them and
+            ask brand memory below.
+          </p>
+        ) : (
+          <UploadCard brandId={brandId} readOnly={readOnly} />
+        )}
         <BrandMemory brandId={brandId} />
       </div>
     </div>
