@@ -1,6 +1,6 @@
 # Retrieval eval
 
-Run 2026-11-24T12:47:10+00:00 · model `gemini-embedding-001` (768 dims) · 3 chunks from 3 demo documents · 20 questions.
+Run 2026-12-01T10:55:20+00:00 · model `gemini-embedding-001` (768 dims) · 4 chunks from 3 demo documents · 20 questions.
 
 Pipeline: LangChain RecursiveCharacterTextSplitter, 300 words, 50 overlap; PyMuPDF for PDF; dense retrieval.
 
@@ -13,25 +13,25 @@ Pipeline: LangChain RecursiveCharacterTextSplitter, 300 words, 50 overlap; PyMuP
 
 | # | Question | Expected text | Rank | Top chunk |
 | --- | --- | --- | --- | --- |
-| 1 | What claims must we never make about our candles? | cures anxiety | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 2 | How long does the Jasmine Courtyard candle burn? | Jasmine Courtyard | 2 | ember-and-wick-faq.txt > - |
-| 3 | How much does the Kesar Mithai candle cost? | Kesar Mithai | 1 | ember-and-wick-product-catalog.md > Ember & Wick — Product Catalog (Winter 2026) |
-| 4 | What wax are the candles made from? | soy and coconut wax | 1 | ember-and-wick-faq.txt > - |
-| 5 | How many days does delivery take? | working days | 1 | ember-and-wick-faq.txt > - |
-| 6 | Can customers outside India order? | pan-India only | 1 | ember-and-wick-faq.txt > - |
-| 7 | What is the minimum order for a cafe or hotel? | Minimum order is 25 | 2 | ember-and-wick-product-catalog.md > Ember & Wick — Product Catalog (Winter 2026) |
-| 8 | What is the return policy? | within 7 days | 1 | ember-and-wick-faq.txt > - |
-| 9 | My candle is tunnelling, what should I do? | tunnelling | 1 | ember-and-wick-faq.txt > - |
-| 10 | What safety reminder must burning-tips posts include? | Trim the wick to 5 mm | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 11 | How many emojis can a post use? | Light emoji use | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 12 | Which hashtags should every post include? | #EmberAndWick | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 13 | What calls to action do we use? | Gift a glow | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 14 | What should our photos look like? | terracotta | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 15 | What comes in the Diya Glow Festive Box? | floating diyas | 1 | ember-and-wick-product-catalog.md > Ember & Wick — Product Catalog (Winter 2026) |
-| 16 | Do you sell candles without fragrance? | Lotus Bloom | 1 | ember-and-wick-product-catalog.md > Ember & Wick — Product Catalog (Winter 2026) |
-| 17 | When is shipping free? | Free shipping above | 1 | ember-and-wick-product-catalog.md > Ember & Wick — Product Catalog (Winter 2026) |
-| 18 | What is the last date to order for the festive season? | order by 20 December | 1 | ember-and-wick-product-catalog.md > Ember & Wick — Product Catalog (Winter 2026) |
-| 19 | Who started the company? | founded by two friends | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
-| 20 | Which words are banned in our captions? | toxic-free | 1 | ember-and-wick-guidelines.md > Ember & Wick — Brand Guidelines (v1) |
+| 1 | What claims must we never make about our kits? | stress cure | 1 | crafty-k-brand-guidelines.md > crafty_k — Brand Guidelines (v1) |
+| 2 | What comes in the Blooming Hoop Embroidery Kit? | 6-inch bamboo hoop | 1 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 3 | How thick is the cord in the macramé kit? | 3 mm cotton cord | 1 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 4 | How many diyas are in the diya painting kit? | 6 clay diyas | 1 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 5 | How long does the planter clay take to dry? | dries in 24 hours | 2 | crafty-k-faq.txt > - |
+| 6 | What size crochet hook is included? | 4 mm hook | 1 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 7 | Is there a bundle of two kits? | Weekend Starter Bundle | 1 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 8 | Can I buy more embroidery thread? | Thread refill pack | 1 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 9 | How many days does delivery take? | 3 to 5 working days | 1 | crafty-k-faq.txt > - |
+| 10 | When is shipping free? | Free shipping above Rs 999 | 1 | crafty-k-faq.txt > - |
+| 11 | Can customers outside India order? | within India only | 1 | crafty-k-faq.txt > - |
+| 12 | What is the last date to order for Diwali? | Order by 20 October | 1 | crafty-k-faq.txt > - |
+| 13 | What is the return policy? | within 7 days of delivery | 1 | crafty-k-faq.txt > - |
+| 14 | My kit arrived damaged, what happens? | replace it free of charge | 1 | crafty-k-faq.txt > - |
+| 15 | When is the free workshop for kit buyers? | every Saturday at 11 am IST | 1 | crafty-k-faq.txt > - |
+| 16 | How many people can join a corporate workshop? | 10 to 60 people | 1 | crafty-k-faq.txt > - |
+| 17 | Do you give a discount for 20 kits? | 10% off | 2 | crafty-k-product-catalog.md > crafty_k — Product Catalog (December 2026) |
+| 18 | Which hashtag must every post include? | #CraftyK | 1 | crafty-k-brand-guidelines.md > Format rules |
+| 19 | How many emojis can a post use? | at most 2 per post | 1 | crafty-k-brand-guidelines.md > Format rules |
+| 20 | Who started the company? | two cousins in Jaipur | 1 | crafty-k-brand-guidelines.md > crafty_k — Brand Guidelines (v1) |
 
 Regenerate: `uv run python -m app.ai.evals.retrieval_eval` (from `backend/`).

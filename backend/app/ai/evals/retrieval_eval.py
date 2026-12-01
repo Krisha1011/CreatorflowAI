@@ -1,4 +1,4 @@
-"""Retrieval eval: 20 questions over the Ember & Wick demo documents.
+"""Retrieval eval: 20 questions over the crafty_k demo documents.
 
 Runs the real pipeline (extract → chunk → embed with the configured provider) and
 ranks chunks by cosine similarity, the same measure the database query uses.
@@ -28,12 +28,12 @@ from app.ai.rag.pipeline import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]  # repo root (creatorflow/)
-DOCS = ROOT / "docs" / "demo"
+DOCS = ROOT / "docs" / "demo" / "crafty-k"
 OUT = ROOT / "docs" / "eval"
 FILES = {
-    "ember-and-wick-guidelines.md": "guideline",
-    "ember-and-wick-product-catalog.md": "product",
-    "ember-and-wick-faq.txt": "faq",
+    "crafty-k-brand-guidelines.md": "guideline",
+    "crafty-k-product-catalog.md": "product",
+    "crafty-k-faq.txt": "faq",
 }
 TARGET_HIT_AT_5 = 0.8
 
@@ -45,26 +45,26 @@ class Case:
 
 
 CASES = [
-    Case("What claims must we never make about our candles?", "cures anxiety"),
-    Case("How long does the Jasmine Courtyard candle burn?", "Jasmine Courtyard"),
-    Case("How much does the Kesar Mithai candle cost?", "Kesar Mithai"),
-    Case("What wax are the candles made from?", "soy and coconut wax"),
-    Case("How many days does delivery take?", "working days"),
-    Case("Can customers outside India order?", "pan-India only"),
-    Case("What is the minimum order for a cafe or hotel?", "Minimum order is 25"),
-    Case("What is the return policy?", "within 7 days"),
-    Case("My candle is tunnelling, what should I do?", "tunnelling"),
-    Case("What safety reminder must burning-tips posts include?", "Trim the wick to 5 mm"),
-    Case("How many emojis can a post use?", "Light emoji use"),
-    Case("Which hashtags should every post include?", "#EmberAndWick"),
-    Case("What calls to action do we use?", "Gift a glow"),
-    Case("What should our photos look like?", "terracotta"),
-    Case("What comes in the Diya Glow Festive Box?", "floating diyas"),
-    Case("Do you sell candles without fragrance?", "Lotus Bloom"),
-    Case("When is shipping free?", "Free shipping above"),
-    Case("What is the last date to order for the festive season?", "order by 20 December"),
-    Case("Who started the company?", "founded by two friends"),
-    Case("Which words are banned in our captions?", "toxic-free"),
+    Case("What claims must we never make about our kits?", "stress cure"),
+    Case("What comes in the Blooming Hoop Embroidery Kit?", "6-inch bamboo hoop"),
+    Case("How thick is the cord in the macramé kit?", "3 mm cotton cord"),
+    Case("How many diyas are in the diya painting kit?", "6 clay diyas"),
+    Case("How long does the planter clay take to dry?", "dries in 24 hours"),
+    Case("What size crochet hook is included?", "4 mm hook"),
+    Case("Is there a bundle of two kits?", "Weekend Starter Bundle"),
+    Case("Can I buy more embroidery thread?", "Thread refill pack"),
+    Case("How many days does delivery take?", "3 to 5 working days"),
+    Case("When is shipping free?", "Free shipping above Rs 999"),
+    Case("Can customers outside India order?", "within India only"),
+    Case("What is the last date to order for Diwali?", "Order by 20 October"),
+    Case("What is the return policy?", "within 7 days of delivery"),
+    Case("My kit arrived damaged, what happens?", "replace it free of charge"),
+    Case("When is the free workshop for kit buyers?", "every Saturday at 11 am IST"),
+    Case("How many people can join a corporate workshop?", "10 to 60 people"),
+    Case("Do you give a discount for 20 kits?", "10% off"),
+    Case("Which hashtag must every post include?", "#CraftyK"),
+    Case("How many emojis can a post use?", "at most 2 per post"),
+    Case("Who started the company?", "two cousins in Jaipur"),
 ]
 
 

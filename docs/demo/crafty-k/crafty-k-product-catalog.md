@@ -1,33 +1,44 @@
-# Crafty K — Product Catalog (2026)
+# crafty_k — Product Catalog (December 2026)
 
-Crafty K makes beginner-friendly DIY craft kits, packed by hand in our Pune studio.
-Every kit includes everything you need plus a step-by-step video guide.
+All kits are made in our Jaipur studio, come in a recyclable cardboard box, and include an illustrated step-by-step guide and a QR code to video lessons.
 
-## Blooming Hoop — Embroidery Starter Kit
-- Price: ₹899
-- Inside: 6-inch bamboo hoop, pre-printed cotton fabric (wildflower design), 12 colours of cotton thread, 2 needles, needle threader
-- Time to finish: about 4 hours
-- Level: complete beginner
-- Best for: first-time stitchers, a calm weekend project
+## Blooming Hoop Embroidery Kit
 
-## Knot & Nest — Macramé Wall Hanging Kit
-- Price: ₹1,249
-- Inside: 40 metres of 3 mm natural cotton cord, 30 cm wooden dowel, wooden beads, comb
-- Finished size: about 30 cm x 60 cm
-- Time to finish: about 3 hours
-- Level: beginner to intermediate
+- **Price:** ₹899
+- **What's inside:** a 6-inch bamboo hoop, pre-printed floral cotton fabric, 8 thread colours, 2 needles, a needle threader, illustrated guide.
+- **Time to finish:** about 4 hours.
+- **Level:** complete beginner. **Age:** 12+ (Adult supervision for under-12s).
 
-## Little Dish — Air-Dry Clay Trinket Kit
-- Price: ₹749
-- Inside: 500 g white air-dry clay, 3 acrylic paints (sage, terracotta, cream), brush, water-based varnish
-- Makes: 2 small trinket dishes
-- Drying time: 24 hours before painting
-- Age: 10+ with adult help
+## Macramé Wall Hanging Kit
 
-## Festive Diya Painting Kit (seasonal, October to November)
-- Price: ₹599
-- Inside: 6 clay diyas, 6 acrylic paints, 2 brushes, gold outliner
-- Time to finish: about 2 hours
+- **Price:** ₹1,199
+- **What's inside:** 40 m of 3 mm cotton cord, a 30 cm wooden dowel, 12 wooden beads, a comb, video lessons for 3 knots.
+- **Time to finish:** about 5 hours.
+- **Level:** beginner. **Age:** 12+.
 
-## Gift Box — Pick Any Two Kits
-- Price: 10% off the two kits, wrapped in a reusable cotton bag with a handwritten note
+## Festive Diya Painting Kit
+
+- **Price:** ₹599
+- **What's inside:** 6 clay diyas, 8 acrylic paints, 3 brushes, a gold outliner pen, cotton wicks.
+- **Time to finish:** about 2 hours.
+- **Level:** all ages. **Age:** 6+ with an adult.
+
+## Mini Clay Planter Kit
+
+- **Price:** ₹749
+- **What's inside:** 500 g of air-dry clay, 2 cork bases, 3 sculpting tools, 4 paints.
+- **Time to finish:** about 3 hours, then the clay dries in 24 hours.
+- **Level:** beginner. **Age:** 10+.
+
+## Crochet Starter Kit
+
+- **Price:** ₹999
+- **What's inside:** 4 cotton yarn balls, a 4 mm hook, 6 stitch markers, patterns for a coaster and a bookmark.
+- **Time to finish:** about 6 hours.
+- **Level:** complete beginner. **Age:** 12+.
+
+## Bundles and extras
+
+- **Weekend Starter Bundle:** Blooming Hoop Embroidery Kit + Mini Clay Planter Kit for ₹1,499.
+- **Thread refill pack:** 12 extra colours for ₹199.
+- **Gift wrap:** ₹49 per kit, with a handwritten note.

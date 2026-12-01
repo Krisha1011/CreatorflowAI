@@ -1,14 +1,14 @@
 {
-  "run_at": "2026-11-24T12:47:10+00:00",
+  "run_at": "2026-12-01T10:55:20+00:00",
   "embedding_model": "gemini-embedding-001",
   "dim": 768,
   "pipeline": "LangChain RecursiveCharacterTextSplitter, 300 words, 50 overlap; PyMuPDF for PDF; dense retrieval",
   "documents": [
-    "ember-and-wick-guidelines.md",
-    "ember-and-wick-product-catalog.md",
-    "ember-and-wick-faq.txt"
+    "crafty-k-brand-guidelines.md",
+    "crafty-k-product-catalog.md",
+    "crafty-k-faq.txt"
   ],
-  "chunks": 3,
+  "chunks": 4,
   "questions": 20,
   "metrics": {
     "hit@1": 0.9,
@@ -21,144 +21,144 @@
   },
   "results": [
     {
-      "question": "What claims must we never make about our candles?",
-      "expect": "cures anxiety",
+      "question": "What claims must we never make about our kits?",
+      "expect": "stress cure",
       "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
+      "top_file": "crafty-k-brand-guidelines.md",
+      "top_section": "crafty_k \u2014 Brand Guidelines (v1)"
     },
     {
-      "question": "How long does the Jasmine Courtyard candle burn?",
-      "expect": "Jasmine Courtyard",
+      "question": "What comes in the Blooming Hoop Embroidery Kit?",
+      "expect": "6-inch bamboo hoop",
+      "rank": 1,
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
+    },
+    {
+      "question": "How thick is the cord in the macram\u00e9 kit?",
+      "expect": "3 mm cotton cord",
+      "rank": 1,
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
+    },
+    {
+      "question": "How many diyas are in the diya painting kit?",
+      "expect": "6 clay diyas",
+      "rank": 1,
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
+    },
+    {
+      "question": "How long does the planter clay take to dry?",
+      "expect": "dries in 24 hours",
       "rank": 2,
-      "top_file": "ember-and-wick-faq.txt",
+      "top_file": "crafty-k-faq.txt",
       "top_section": null
     },
     {
-      "question": "How much does the Kesar Mithai candle cost?",
-      "expect": "Kesar Mithai",
+      "question": "What size crochet hook is included?",
+      "expect": "4 mm hook",
       "rank": 1,
-      "top_file": "ember-and-wick-product-catalog.md",
-      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026)"
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
     },
     {
-      "question": "What wax are the candles made from?",
-      "expect": "soy and coconut wax",
+      "question": "Is there a bundle of two kits?",
+      "expect": "Weekend Starter Bundle",
       "rank": 1,
-      "top_file": "ember-and-wick-faq.txt",
-      "top_section": null
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
+    },
+    {
+      "question": "Can I buy more embroidery thread?",
+      "expect": "Thread refill pack",
+      "rank": 1,
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
     },
     {
       "question": "How many days does delivery take?",
-      "expect": "working days",
+      "expect": "3 to 5 working days",
       "rank": 1,
-      "top_file": "ember-and-wick-faq.txt",
+      "top_file": "crafty-k-faq.txt",
+      "top_section": null
+    },
+    {
+      "question": "When is shipping free?",
+      "expect": "Free shipping above Rs 999",
+      "rank": 1,
+      "top_file": "crafty-k-faq.txt",
       "top_section": null
     },
     {
       "question": "Can customers outside India order?",
-      "expect": "pan-India only",
+      "expect": "within India only",
       "rank": 1,
-      "top_file": "ember-and-wick-faq.txt",
+      "top_file": "crafty-k-faq.txt",
       "top_section": null
     },
     {
-      "question": "What is the minimum order for a cafe or hotel?",
-      "expect": "Minimum order is 25",
-      "rank": 2,
-      "top_file": "ember-and-wick-product-catalog.md",
-      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026)"
+      "question": "What is the last date to order for Diwali?",
+      "expect": "Order by 20 October",
+      "rank": 1,
+      "top_file": "crafty-k-faq.txt",
+      "top_section": null
     },
     {
       "question": "What is the return policy?",
-      "expect": "within 7 days",
+      "expect": "within 7 days of delivery",
       "rank": 1,
-      "top_file": "ember-and-wick-faq.txt",
+      "top_file": "crafty-k-faq.txt",
       "top_section": null
     },
     {
-      "question": "My candle is tunnelling, what should I do?",
-      "expect": "tunnelling",
+      "question": "My kit arrived damaged, what happens?",
+      "expect": "replace it free of charge",
       "rank": 1,
-      "top_file": "ember-and-wick-faq.txt",
+      "top_file": "crafty-k-faq.txt",
       "top_section": null
     },
     {
-      "question": "What safety reminder must burning-tips posts include?",
-      "expect": "Trim the wick to 5 mm",
+      "question": "When is the free workshop for kit buyers?",
+      "expect": "every Saturday at 11 am IST",
       "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
+      "top_file": "crafty-k-faq.txt",
+      "top_section": null
+    },
+    {
+      "question": "How many people can join a corporate workshop?",
+      "expect": "10 to 60 people",
+      "rank": 1,
+      "top_file": "crafty-k-faq.txt",
+      "top_section": null
+    },
+    {
+      "question": "Do you give a discount for 20 kits?",
+      "expect": "10% off",
+      "rank": 2,
+      "top_file": "crafty-k-product-catalog.md",
+      "top_section": "crafty_k \u2014 Product Catalog (December 2026)"
+    },
+    {
+      "question": "Which hashtag must every post include?",
+      "expect": "#CraftyK",
+      "rank": 1,
+      "top_file": "crafty-k-brand-guidelines.md",
+      "top_section": "Format rules"
     },
     {
       "question": "How many emojis can a post use?",
-      "expect": "Light emoji use",
+      "expect": "at most 2 per post",
       "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
-    },
-    {
-      "question": "Which hashtags should every post include?",
-      "expect": "#EmberAndWick",
-      "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
-    },
-    {
-      "question": "What calls to action do we use?",
-      "expect": "Gift a glow",
-      "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
-    },
-    {
-      "question": "What should our photos look like?",
-      "expect": "terracotta",
-      "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
-    },
-    {
-      "question": "What comes in the Diya Glow Festive Box?",
-      "expect": "floating diyas",
-      "rank": 1,
-      "top_file": "ember-and-wick-product-catalog.md",
-      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026)"
-    },
-    {
-      "question": "Do you sell candles without fragrance?",
-      "expect": "Lotus Bloom",
-      "rank": 1,
-      "top_file": "ember-and-wick-product-catalog.md",
-      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026)"
-    },
-    {
-      "question": "When is shipping free?",
-      "expect": "Free shipping above",
-      "rank": 1,
-      "top_file": "ember-and-wick-product-catalog.md",
-      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026)"
-    },
-    {
-      "question": "What is the last date to order for the festive season?",
-      "expect": "order by 20 December",
-      "rank": 1,
-      "top_file": "ember-and-wick-product-catalog.md",
-      "top_section": "Ember & Wick \u2014 Product Catalog (Winter 2026)"
+      "top_file": "crafty-k-brand-guidelines.md",
+      "top_section": "Format rules"
     },
     {
       "question": "Who started the company?",
-      "expect": "founded by two friends",
+      "expect": "two cousins in Jaipur",
       "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
-    },
-    {
-      "question": "Which words are banned in our captions?",
-      "expect": "toxic-free",
-      "rank": 1,
-      "top_file": "ember-and-wick-guidelines.md",
-      "top_section": "Ember & Wick \u2014 Brand Guidelines (v1)"
+      "top_file": "crafty-k-brand-guidelines.md",
+      "top_section": "crafty_k \u2014 Brand Guidelines (v1)"
     }
   ]
 }
