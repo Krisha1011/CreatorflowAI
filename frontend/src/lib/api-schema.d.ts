@@ -483,6 +483,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/content/{content_id}/images/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate Images
+         * @description Make new image(s) for the post in the background; `image_pending` is true until
+         *     they're ready (poll the post).
+         */
+        post: operations["regenerate_images_api_v1_content__content_id__images_regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/content/{content_id}/{action}": {
         parameters: {
             query?: never;
@@ -935,6 +956,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usage/image-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Image Limit
+         * @description Owner: the workspace's monthly image limit (0 turns image generation off).
+         */
+        put: operations["set_image_limit_api_v1_usage_image_limit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations": {
         parameters: {
             query?: never;
@@ -953,6 +994,48 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assets
+         * @description The logo and product photos (everyone reads them; the Studio lists products).
+         */
+        get: operations["list_assets_api_v1_brands__brand_id__assets_get"];
+        put?: never;
+        /**
+         * Upload Asset
+         * @description Upload the logo (replaces the old one) or a real product photo with its name.
+         */
+        post: operations["upload_asset_api_v1_brands__brand_id__assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brand-assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Asset */
+        delete: operations["delete_asset_api_v1_brand_assets__asset_id__delete"];
+        options?: never;
+        head?: never;
+        /** Rename Asset */
+        patch: operations["rename_asset_api_v1_brand_assets__asset_id__patch"];
         trace?: never;
     };
 }
@@ -985,6 +1068,8 @@ export interface components {
             llm_calls: number;
             /** Tokens */
             tokens: number;
+            /** Images */
+            images: number;
             /** Cost Usd */
             cost_usd: number;
             /** Agent Runs */
@@ -1077,6 +1162,21 @@ export interface components {
             /** Pain Points */
             pain_points: string[];
         };
+        /** Body_upload_asset_api_v1_brands__brand_id__assets_post */
+        Body_upload_asset_api_v1_brands__brand_id__assets_post: {
+            /** File */
+            file: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "logo" | "product";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
         /** Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post */
         Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post: {
             /** File */
@@ -1087,6 +1187,53 @@ export interface components {
              * @enum {string}
              */
             doc_type: "guideline" | "product" | "faq" | "past_post";
+        };
+        /** BrandAssetList */
+        BrandAssetList: {
+            /** Items */
+            items: components["schemas"]["BrandAssetRead"][];
+        };
+        /** BrandAssetPatch */
+        BrandAssetPatch: {
+            /** Name */
+            name: string;
+        };
+        /** BrandAssetRead */
+        BrandAssetRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "logo" | "product";
+            /** Name */
+            name: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Url */
+            readonly url: string;
+            /** Thumb Url */
+            readonly thumb_url: string;
         };
         /** BrandCreate */
         BrandCreate: {
@@ -1133,6 +1280,7 @@ export interface components {
              * @enum {string}
              */
             primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            visual: components["schemas"]["BrandVisual-Output"];
             /**
              * Created At
              * Format: date-time
@@ -1159,6 +1307,69 @@ export interface components {
             website?: string | null;
             /** Primary Platform */
             primary_platform?: ("instagram" | "linkedin" | "youtube" | "facebook") | null;
+            visual?: components["schemas"]["BrandVisual-Input"] | null;
+        };
+        /**
+         * BrandVisual
+         * @description How the brand looks on images: used when the app places the logo and writes
+         *     carousel text, and in the platform preview.
+         */
+        "BrandVisual-Input": {
+            /** Colors */
+            colors?: string[];
+            /**
+             * Font
+             * @default Aileron
+             * @constant
+             */
+            font: "Aileron";
+            /**
+             * Logo Position
+             * @default bottom-right
+             * @enum {string}
+             */
+            logo_position: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+            /**
+             * Logo Size
+             * @default 14
+             */
+            logo_size: number;
+            /**
+             * Handle
+             * @default
+             */
+            handle: string;
+        };
+        /**
+         * BrandVisual
+         * @description How the brand looks on images: used when the app places the logo and writes
+         *     carousel text, and in the platform preview.
+         */
+        "BrandVisual-Output": {
+            /** Colors */
+            colors: string[];
+            /**
+             * Font
+             * @default Aileron
+             * @constant
+             */
+            font: "Aileron";
+            /**
+             * Logo Position
+             * @default bottom-right
+             * @enum {string}
+             */
+            logo_position: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+            /**
+             * Logo Size
+             * @default 14
+             */
+            logo_size: number;
+            /**
+             * Handle
+             * @default
+             */
+            handle: string;
         };
         /** CalendarPage */
         CalendarPage: {
@@ -1415,6 +1626,15 @@ export interface components {
             /** Review Comment */
             review_comment: string | null;
             ai_revision?: components["schemas"]["AIRevision"] | null;
+            /** Images */
+            images?: components["schemas"]["PostImage"][];
+            /** Image Error */
+            image_error?: string | null;
+            /**
+             * Image Pending
+             * @default false
+             */
+            image_pending: boolean;
             /**
              * Updated At
              * Format: date-time
@@ -1487,6 +1707,15 @@ export interface components {
             /** Review Comment */
             review_comment: string | null;
             ai_revision?: components["schemas"]["AIRevision"] | null;
+            /** Images */
+            images?: components["schemas"]["PostImage"][];
+            /** Image Error */
+            image_error?: string | null;
+            /**
+             * Image Pending
+             * @default false
+             */
+            image_pending: boolean;
             /**
              * Updated At
              * Format: date-time
@@ -1663,6 +1892,8 @@ export interface components {
              * @default Engagement
              */
             goal: string;
+            /** Product Id */
+            product_id?: string | null;
         };
         /** GenerateOutlineIn */
         GenerateOutlineIn: {
@@ -1775,6 +2006,11 @@ export interface components {
             version: string;
             /** Env */
             env: string;
+        };
+        /** ImageLimitIn */
+        ImageLimitIn: {
+            /** Limit */
+            limit: number;
         };
         /** IntegrationRead */
         IntegrationRead: {
@@ -2130,6 +2366,42 @@ export interface components {
             /** Published */
             published: number;
         };
+        /**
+         * PostImage
+         * @description One image of a post: slot 0 is the post image (or the first carousel slide).
+         */
+        PostImage: {
+            /** Id */
+            id: string;
+            /** Content Id */
+            content_id: string;
+            /** Slot */
+            slot: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Source
+             * @default ai_generated
+             * @constant
+             */
+            source: "ai_generated";
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /** Product Id */
+            product_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Url */
+            readonly url: string;
+        };
         /** ProfileUpdate */
         ProfileUpdate: {
             /** Name */
@@ -2151,6 +2423,14 @@ export interface components {
         RefreshIn: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /**
+         * RegenerateImagesIn
+         * @description Remake every image of the post, or only one carousel slide's (0-based).
+         */
+        RegenerateImagesIn: {
+            /** Slot */
+            slot?: number | null;
         };
         /** RescheduleIn */
         RescheduleIn: {
@@ -2385,6 +2665,8 @@ export interface components {
              * @default Engagement
              */
             goal: string;
+            /** Product Id */
+            product_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -2520,6 +2802,10 @@ export interface components {
             cost_usd: number;
             /** Budget Usd */
             budget_usd: number;
+            /** Images Generated */
+            images_generated: number;
+            /** Image Limit */
+            image_limit: number;
         };
         /** UserRead */
         UserRead: {
@@ -3741,6 +4027,43 @@ export interface operations {
             };
         };
     };
+    regenerate_images_api_v1_content__content_id__images_regenerate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RegenerateImagesIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     content_action_api_v1_content__content_id___action__post: {
         parameters: {
             query?: never;
@@ -4662,6 +4985,41 @@ export interface operations {
             };
         };
     };
+    set_image_limit_api_v1_usage_image_limit_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     integrations_api_v1_integrations_get: {
         parameters: {
             query?: never;
@@ -4680,6 +5038,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntegrationRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assets_api_v1_brands__brand_id__assets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandAssetList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_asset_api_v1_brands__brand_id__assets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_asset_api_v1_brands__brand_id__assets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandAssetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_asset_api_v1_brand_assets__asset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_asset_api_v1_brand_assets__asset_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandAssetPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandAssetRead"];
                 };
             };
             /** @description Validation Error */

@@ -57,8 +57,30 @@ export const settingsHandlers = [
         cost_usd: Math.round(db.runs.reduce((s, r) => s + r.cost_usd, 0) * 100) / 100,
         budget_usd: 20,
         generations: db.runs.filter((r) => r.intent === 'single_post').length,
+        images_generated: 4,
+        image_limit: db.imageLimit,
       }
       return HttpResponse.json(usage)
+    }),
+  ),
+
+  http.put(
+    `${API}/usage/image-limit`,
+    guarded(async ({ request, ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change limits')
+      }
+      db.imageLimit = ((await request.json()) as { limit: number }).limit
+      return HttpResponse.json({
+        period: 'November 2026',
+        llm_calls: 0,
+        tokens: 0,
+        cost_usd: 0,
+        budget_usd: 20,
+        generations: 0,
+        images_generated: 4,
+        image_limit: db.imageLimit,
+      })
     }),
   ),
 ]

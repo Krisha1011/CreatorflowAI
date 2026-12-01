@@ -1,0 +1,232 @@
+import { useState } from 'react'
+import { cn } from '@/lib/cn'
+import { useBrandAssets, useBrands } from '@/lib/queries'
+import type { ContentItem, PostImage } from '@/lib/types'
+
+/**
+ * How the post will look on its platform: our own simplified frames (not screenshots),
+ * built from the post's text, its finished images, the brand logo and handle.
+ */
+interface Identity {
+  name: string
+  handle: string
+  logo: string | null
+}
+
+function useIdentity(brandId: string): Identity {
+  const brand = useBrands().data?.find((b) => b.id === brandId)
+  const logo = useBrandAssets(brandId).data?.find((a) => a.kind === 'logo')
+  const name = brand?.name ?? 'Your brand'
+  const handle =
+    brand?.visual.handle?.replace(/^@/, '') || name.toLowerCase().replace(/[^a-z0-9_.]+/g, '_')
+  return { name, handle, logo: logo?.thumb_url ?? null }
+}
+
+function Avatar({ who, size = 32 }: { who: Identity; size?: number }) {
+  return who.logo ? (
+    <img
+      src={who.logo}
+      alt=""
+      style={{ width: size, height: size }}
+      className="shrink-0 rounded-full border border-line bg-white object-contain"
+    />
+  ) : (
+    <span
+      aria-hidden
+      style={{ width: size, height: size }}
+      className="grid shrink-0 place-items-center rounded-full bg-violet-soft text-[12px] font-bold text-violet-ink"
+    >
+      {who.name.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
+/** The image area: the finished image, a carousel, or what's happening instead. */
+function Media({ item, ratio }: { item: ContentItem; ratio: string }) {
+  const [index, setIndex] = useState(0)
+  const images: PostImage[] = item.images ?? []
+  const total = images.length
+  if (!total) {
+    return (
+      <div
+        style={{ aspectRatio: ratio }}
+        className="grid w-full place-items-center bg-[#f1efff] p-6 text-center text-[11px] text-muted"
+      >
+        {item.image_pending
+          ? 'Making the image…'
+          : (item.image_error ?? 'No image yet. Use Regenerate image to make one.')}
+      </div>
+    )
+  }
+  const current = images[Math.min(index, total - 1)]!
+  return (
+    <div className="relative" style={{ aspectRatio: ratio }}>
+      <img
+        src={current.url}
+        alt={item.current.alt_text || item.title}
+        className="block size-full object-cover"
+      />
+      {total > 1 && (
+        <>
+          <span className="absolute top-2 right-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-white">
+            {index + 1}/{total}
+          </span>
+          {index > 0 && (
+            <button
+              type="button"
+              aria-label="Previous slide"
+              onClick={() => setIndex(index - 1)}
+              className="absolute top-1/2 left-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[14px] shadow"
+            >
+              ‹
+            </button>
+          )}
+          {index < total - 1 && (
+            <button
+              type="button"
+              aria-label="Next slide"
+              onClick={() => setIndex(index + 1)}
+              className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-[14px] shadow"
+            >
+              ›
+            </button>
+          )}
+          <div aria-hidden className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1">
+            {images.map((im, i) => (
+              <span
+                key={im.id}
+                className={cn(
+                  'size-1.5 rounded-full',
+                  i === index ? 'bg-[#3897f0]' : 'bg-white/70',
+                )}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Caption cut like the apps do, with a "more" toggle. */
+function Caption({ text, limit, more }: { text: string; limit: number; more: string }) {
+  const [open, setOpen] = useState(false)
+  const long = text.length > limit
+  return (
+    <span className="whitespace-pre-line">
+      {open || !long ? text : `${text.slice(0, limit).trimEnd()}`}
+      {long && !open && (
+        <>
+          …{' '}
+          <button type="button" onClick={() => setOpen(true)} className="text-muted">
+            {more}
+          </button>
+        </>
+      )}
+    </span>
+  )
+}
+
+function captionOf(item: ContentItem) {
+  const p = item.current
+  return [p.hook, p.body, p.cta, p.hashtags.join(' ')]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+function Instagram({ item, who }: { item: ContentItem; who: Identity }) {
+  return (
+    <div className="overflow-hidden rounded-md border border-line bg-white text-[12px] text-[#111]">
+      <div className="flex items-center gap-2 px-3 py-2">
+        <Avatar who={who} />
+        <b className="flex-1">{who.handle}</b>
+        <span aria-hidden>•••</span>
+      </div>
+      <Media item={item} ratio="4 / 5" />
+      <div aria-hidden className="flex items-center gap-3 px-3 pt-2 text-[18px]">
+        <span>♡</span>
+        <span>💬</span>
+        <span>➤</span>
+        <span className="ml-auto">🔖</span>
+      </div>
+      <p className="m-0 px-3 pt-1 pb-3 leading-snug">
+        <b>{who.handle}</b> <Caption text={captionOf(item)} limit={125} more="more" />
+      </p>
+    </div>
+  )
+}
+
+function Feed({
+  item,
+  who,
+  actions,
+  meta,
+}: {
+  item: ContentItem
+  who: Identity
+  actions: string[]
+  meta: string
+}) {
+  return (
+    <div className="overflow-hidden rounded-md border border-line bg-white text-[12px] text-[#111]">
+      <div className="flex items-center gap-2 px-3 pt-3">
+        <Avatar who={who} size={40} />
+        <div className="min-w-0">
+          <b className="block truncate">{who.name}</b>
+          <span className="text-[10px] text-muted">{meta}</span>
+        </div>
+      </div>
+      <p className="m-0 px-3 py-2 leading-snug">
+        <Caption text={captionOf(item)} limit={210} more="see more" />
+      </p>
+      <Media item={item} ratio="1 / 1" />
+      <div
+        aria-hidden
+        className="flex justify-around border-t border-line px-2 py-2 text-[11px] font-semibold text-muted"
+      >
+        {actions.map((a) => (
+          <span key={a}>{a}</span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const LABEL: Record<string, string> = {
+  instagram: 'Instagram',
+  linkedin: 'LinkedIn',
+  facebook: 'Facebook',
+}
+
+export function PostPreview({ item, className }: { item: ContentItem; className?: string }) {
+  const who = useIdentity(item.brand_id)
+  const platform = LABEL[item.platform] ?? item.platform
+  return (
+    <section
+      aria-label={`${platform} preview`}
+      className={cn('mx-auto w-full max-w-[380px]', className)}
+    >
+      {item.platform === 'linkedin' ? (
+        <Feed
+          item={item}
+          who={who}
+          meta="Now · 🌐"
+          actions={['👍 Like', '💬 Comment', '🔁 Repost', '➤ Send']}
+        />
+      ) : item.platform === 'facebook' ? (
+        <Feed
+          item={item}
+          who={who}
+          meta="Just now · 🌐"
+          actions={['👍 Like', '💬 Comment', '↗ Share']}
+        />
+      ) : (
+        <Instagram item={item} who={who} />
+      )}
+      <p className="mt-2 mb-0 text-center text-[10px] text-muted">
+        A preview of how it will look on {platform}; the real app may differ slightly.
+      </p>
+    </section>
+  )
+}

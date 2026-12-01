@@ -54,6 +54,14 @@ async def run_workflow_job(
     return await run_workflow(uuid.UUID(run_id), resume=resume)
 
 
+async def illustrate_job(_ctx: dict[str, Any], content_id: str, slot: int | None = None) -> str:
+    """Remake a post's image(s), or one slide's (Regenerate image)."""
+    from app.ai.images.creative import illustrate
+
+    outcome = await illustrate(uuid.UUID(content_id), slot=slot, node="regenerate")
+    return outcome.error or f"made {outcome.made}"
+
+
 async def publish_due_job(_ctx: dict[str, Any]) -> dict[str, int]:
     """Every minute: publish scheduled posts whose time has come (simulated publisher)."""
     return await publish_due()
@@ -93,8 +101,13 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping_job, ingest_document_job, run_workflow_job]
+    functions: ClassVar[list[Any]] = [
+        ping_job,
+        ingest_document_job,
+        run_workflow_job,
+        illustrate_job,
+    ]
     cron_jobs: ClassVar[list[Any]] = [cron(publish_due_job, second=0, run_at_startup=True)]  # type: ignore[arg-type]
     on_startup = startup
-    job_timeout = 600  # a campaign run drafts several posts, with retries
+    job_timeout = 1200  # a campaign run drafts several posts and makes their images
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

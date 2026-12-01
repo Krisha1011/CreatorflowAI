@@ -18,6 +18,8 @@ import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { can, canSee } from '@/lib/permissions'
+import { PostImages, downloadImages } from './PostImages'
+import { PostPreview } from './PostPreview'
 import { ReviseWithAI } from './ReviseWithAI'
 import { SchedulePanel } from './SchedulePanel'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
@@ -223,12 +225,15 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
   const [edits, setEdits] = useState<{ key: string; payload: DraftPayload } | null>(null)
   const draft = item ? (edits?.key === itemKey ? edits.payload : item.current) : null
   const setDraft = (payload: DraftPayload) => itemKey && setEdits({ key: itemKey, payload })
-  const [tabState, setTabState] = useState<{ id: string | null; tab: 'edit' | 'versions' }>({
+  const [tabState, setTabState] = useState<{
+    id: string | null
+    tab: 'edit' | 'preview' | 'versions'
+  }>({
     id: null,
     tab: 'edit',
   })
   const tab = tabState.id === contentId ? tabState.tab : 'edit'
-  const setTab = (t: 'edit' | 'versions') => setTabState({ id: contentId, tab: t })
+  const setTab = (t: 'edit' | 'preview' | 'versions') => setTabState({ id: contentId, tab: t })
   const [changesOpen, setChangesOpen] = useState(false)
   const [comment, setComment] = useState('')
 
@@ -290,6 +295,21 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
                 }}
               >
                 Copy post
+              </Button>
+            )}
+            {canCopy && (item.images?.length ?? 0) > 0 && (
+              <Button
+                variant="ghost"
+                title="Save the image (or every carousel slide) to post it yourself"
+                onClick={async () => {
+                  try {
+                    await downloadImages(item)
+                  } catch {
+                    toast.error('Could not download the image; reload and try again')
+                  }
+                }}
+              >
+                Download image{(item.images?.length ?? 0) > 1 ? 's' : ''}
               </Button>
             )}
             {dirty && (
@@ -380,7 +400,7 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
           </section>
 
           <div role="tablist" className="mb-2 flex gap-1 border-b border-line">
-            {(['edit', 'versions'] as const).map((t) => (
+            {(['edit', 'preview', 'versions'] as const).map((t) => (
               <button
                 key={t}
                 role="tab"
@@ -391,13 +411,21 @@ export function ContentDrawer({ contentId, onClose }: ContentDrawerProps) {
                   tab === t ? 'border-violet text-violet-ink' : 'border-transparent text-muted',
                 )}
               >
-                {t === 'edit' ? 'Content' : `Versions (${item.versions.length})`}
+                {t === 'edit'
+                  ? 'Content'
+                  : t === 'preview'
+                    ? 'Preview'
+                    : `Versions (${item.versions.length})`}
               </button>
             ))}
           </div>
 
-          {tab === 'edit' ? (
+          {tab === 'preview' ? (
+            // Shows unsaved text edits too, so the editor sees the result before saving.
+            <PostPreview item={{ ...item, current: draft }} />
+          ) : tab === 'edit' ? (
             <>
+              <PostImages item={item} canChange={canSubmit} />
               <DraftFields value={draft} onChange={setDraft} disabled={readOnly} />
               {(item.status === 'approved' || item.status === 'scheduled') && dirty && (
                 <p className="text-[11px] text-orange-ink">

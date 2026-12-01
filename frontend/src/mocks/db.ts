@@ -6,6 +6,8 @@
  * Demo login (mock only): demo@creatorflow.ai / creatorflow-demo
  */
 import type {
+  GenerateRequest,
+  BrandAsset,
   Brand,
   BrandGuidelines,
   Campaign,
@@ -60,6 +62,40 @@ function payload(
   return { hook, body, cta, hashtags, visual_brief: visual, alt_text: visual, slides: null }
 }
 
+/** A small stand-in picture for mock post images (no network in tests). */
+export const SAMPLE_IMAGE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="108" height="135"><rect width="108" height="135" fill="#cdbef0"/></svg>',
+  )
+
+/** New posts start without images (the Creative Asset step adds them). */
+export const NO_IMAGES = { images: [], image_error: null, image_pending: false }
+
+export const DEFAULT_VISUAL: Brand['visual'] = {
+  colors: ['#7657e8'],
+  font: 'Aileron',
+  logo_position: 'bottom-right',
+  logo_size: 14,
+  handle: '',
+}
+
+export function mockImages(contentId: string, count: number, platform = 'instagram') {
+  const [width, height] = platform === 'instagram' ? [1080, 1350] : [1080, 1080]
+  return Array.from({ length: count }, (_, slot) => ({
+    id: `${contentId}_img${slot}`,
+    content_id: contentId,
+    slot,
+    width,
+    height,
+    source: 'ai_generated' as const,
+    model: 'mock-image',
+    product_id: null,
+    created_at: CREATED,
+    url: SAMPLE_IMAGE,
+  }))
+}
+
 function item(
   p: Partial<ContentItem> & Pick<ContentItem, 'id' | 'title' | 'format' | 'platform' | 'status'>,
 ): ContentItem {
@@ -80,6 +116,9 @@ function item(
     validation: ok,
     sources: [{ chunk_id: 'ch_1', label: 'Brand Guidelines p.2' }],
     review_comment: null,
+    images: mockImages(p.id, 1, p.platform),
+    image_error: null,
+    image_pending: false,
     created_at: CREATED,
     updated_at: CREATED,
     ...p,
@@ -142,6 +181,7 @@ function seed() {
       industry: 'Creative studio',
       website: 'https://violetatelier.studio',
       primary_platform: 'instagram',
+      visual: { ...DEFAULT_VISUAL, handle: '' },
       created_at: CREATED,
       updated_at: CREATED,
     },
@@ -153,6 +193,7 @@ function seed() {
       industry: 'Beauty',
       website: null,
       primary_platform: 'instagram',
+      visual: { ...DEFAULT_VISUAL, handle: '' },
       created_at: CREATED,
       updated_at: CREATED,
     },
@@ -550,10 +591,16 @@ function seed() {
     (platform) => ({ platform, handle: null, connected: false, simulated: true }),
   )
 
+  const brandAssets: BrandAsset[] = []
+
   return {
+    imageLimit: 50,
+    /** The last Studio brief sent (tests check what the form posted). */
+    lastBrief: null as GenerateRequest | null,
     users,
     workspaces,
     brands,
+    brandAssets,
     guidelines,
     knowledge,
     campaigns,

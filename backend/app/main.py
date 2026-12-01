@@ -15,6 +15,7 @@ from app.modules.content.router import router as content_router
 from app.modules.insights.router import router as insights_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.knowledge.router import router as knowledge_router
+from app.modules.media.router import router as media_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.workflows.router import router as workflows_router
 from app.modules.workspaces.router import router as workspaces_router
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
         calendar_router,
         notifications_router,
         insights_router,
+        media_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

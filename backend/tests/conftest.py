@@ -100,6 +100,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     from langgraph.checkpoint.memory import InMemorySaver
 
     from app.ai.agents.graph import set_checkpointer
+    from app.ai.images.provider import FakeImageModel, set_image_model
     from app.ai.llm.provider import FakeLLM, set_llm
     from app.ai.rag.embeddings import HashEmbedder, set_embedder
     from app.core.email import MemoryMailer, set_mailer
@@ -116,6 +117,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     set_store(MemoryStore())
     set_embedder(HashEmbedder(768))
     set_llm(FakeLLM())
+    set_image_model(FakeImageModel())
     set_bus(MemoryEventBus())
     set_mailer(MemoryMailer())
     set_checkpointer(InMemorySaver())
@@ -125,6 +127,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     set_store(None)
     set_embedder(None)
     set_llm(None)
+    set_image_model(None)
     set_bus(None)
 
 

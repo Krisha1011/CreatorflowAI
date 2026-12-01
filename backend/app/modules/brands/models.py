@@ -18,6 +18,29 @@ class Brand(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     industry: Mapped[str | None] = mapped_column(String(120), nullable=True)
     website: Mapped[str | None] = mapped_column(String(500), nullable=True)
     primary_platform: Mapped[str] = mapped_column(String(32), default="instagram")
+    # Visual identity (Phase 7): colours, font, logo placement, social handle.
+    visual: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+
+
+class BrandAsset(UUIDPk, Timestamps, WorkspaceScoped, Base):
+    """The brand's logo, or a real product photo the image model builds scenes around."""
+
+    __tablename__ = "brand_assets"
+
+    brand_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("brands.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16))  # logo | product
+    name: Mapped[str] = mapped_column(String(120), default="")  # the product's name
+    storage_key: Mapped[str] = mapped_column(String(300))
+    thumb_key: Mapped[str] = mapped_column(String(300))
+    mime_type: Mapped[str] = mapped_column(String(64))
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class BrandGuidelines(UUIDPk, Timestamps, WorkspaceScoped, Base):

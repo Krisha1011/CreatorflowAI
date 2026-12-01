@@ -20,9 +20,11 @@ import {
   SourceChips,
   ValidationList,
 } from '@/features/content/ContentDrawer'
+import { PostPreview } from '@/features/content/PostPreview'
 import { ApiError } from '@/lib/api'
 import {
   useActiveBrand,
+  useBrandAssets,
   useContent,
   useContentAction,
   useEditContent,
@@ -33,7 +35,16 @@ import { useJobEvents } from '@/lib/useJobEvents'
 import { AgentTimeline } from './AgentTimeline'
 import { BriefForm, type BriefValues } from './BriefForm'
 
-function CreativePreview({ draft }: { draft: DraftPayload | null }) {
+function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
+  if (item) {
+    // The real thing: how the finished post looks on its platform.
+    return (
+      <Card>
+        <CardTitle title="Creative preview" action={<Tag tone="pink">AI draft image</Tag>} />
+        <PostPreview item={item} />
+      </Card>
+    )
+  }
   return (
     <Card>
       <CardTitle title="Creative preview" action={<Tag tone="pink">AI concept</Tag>} />
@@ -46,18 +57,14 @@ function CreativePreview({ draft }: { draft: DraftPayload | null }) {
           ✦ 📷 ✦
         </div>
         <div className="p-3">
-          <b className="block text-[12px]">
-            {draft?.hook || 'Small details. Better product photos.'}
-          </b>
+          <b className="block text-[12px]">Small details. Better product photos.</b>
           <p className="my-1.5 text-[11px] text-muted">
-            {draft?.visual_brief || 'A visual direction preview for your next social post.'}
+            Your post appears here with its finished image once it's generated.
           </p>
           <div className="flex flex-wrap gap-1">
-            {(draft?.hashtags.length ? draft.hashtags : ['#CreativeTips', '#BrandBuilding']).map(
-              (h) => (
-                <Tag key={h}>{h}</Tag>
-              ),
-            )}
+            {['#CreativeTips', '#BrandBuilding'].map((h) => (
+              <Tag key={h}>{h}</Tag>
+            ))}
           </div>
         </div>
       </div>
@@ -72,9 +79,9 @@ function CreativePreview({ draft }: { draft: DraftPayload | null }) {
         subtitle="Relevant topic and audience discovery terms."
       />
       <RowItem
-        icon="🎨"
-        title="Visual direction"
-        subtitle="Creative brief for a designer or image-generation tool."
+        icon="🖼️"
+        title="Finished image"
+        subtitle="An AI scene around your real product photo, with your logo placed by the app."
       />
       <Note>
         Drafts are written by Gemini from this brand's profile and documents, checked against its
@@ -175,6 +182,7 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
 
 export function StudioPage() {
   const { brand, isPending: brandsPending, error: brandsError, refetch } = useActiveBrand()
+  const products = (useBrandAssets(brand?.id).data ?? []).filter((a) => a.kind === 'product')
   const generate = useGenerate()
   const [lastBrief, setLastBrief] = useState<BriefValues | null>(null)
   const [job, setJob] = useState<JobRef | null>(null)
@@ -186,7 +194,14 @@ export function StudioPage() {
     setLastBrief(values)
     setJob(null)
     try {
-      setJob(await generate.mutateAsync({ ...values, brand_id: brand.id }))
+      const { product_id, ...rest } = values
+      setJob(
+        await generate.mutateAsync({
+          ...rest,
+          brand_id: brand.id,
+          ...(product_id ? { product_id } : {}),
+        }),
+      )
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not start generation')
     }
@@ -224,7 +239,11 @@ export function StudioPage() {
               <p className="m-0 text-[11px] text-muted">
                 Brand: <b className="text-ink">{brand.name}</b>
               </p>
-              <BriefForm onSubmit={start} submitting={running} />
+              <BriefForm
+                onSubmit={start}
+                submitting={running}
+                products={products.map((p) => ({ id: p.id, name: p.name }))}
+              />
             </>
           )}
 
@@ -259,7 +278,7 @@ export function StudioPage() {
           )}
         </Card>
         <div className="min-w-0">
-          <CreativePreview draft={generated?.current ?? null} />
+          <CreativePreview item={generated} />
         </div>
       </div>
     </>

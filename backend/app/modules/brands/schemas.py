@@ -1,10 +1,25 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 Platform = Literal["instagram", "linkedin", "youtube", "facebook"]
+HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+LogoPosition = Literal["top-left", "top-right", "bottom-left", "bottom-right"]
+
+
+class BrandVisual(BaseModel):
+    """How the brand looks on images: used when the app places the logo and writes
+    carousel text, and in the platform preview."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    colors: list[HexColor] = Field(default_factory=list, max_length=4)
+    font: Literal["Aileron"] = "Aileron"  # bundled with the app; more fonts later
+    logo_position: LogoPosition = "bottom-right"
+    logo_size: int = Field(default=14, ge=6, le=30)  # % of the image width
+    handle: str = Field(default="", max_length=60)  # e.g. @crafty_k, shown in previews
 
 
 class BrandBase(BaseModel):
@@ -40,6 +55,7 @@ class BrandUpdate(BaseModel):
     industry: str | None = Field(default=None, max_length=120)
     website: HttpUrl | None = None
     primary_platform: Platform | None = None
+    visual: BrandVisual | None = None
 
     @field_validator("name")
     @classmethod
@@ -64,8 +80,14 @@ class BrandRead(BaseModel):
     industry: str | None
     website: str | None
     primary_platform: Platform
+    visual: BrandVisual
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("visual", mode="before")
+    @classmethod
+    def default_visual(cls, v: object) -> object:
+        return v or {}
 
 
 class Voice(BaseModel):

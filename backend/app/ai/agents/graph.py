@@ -28,6 +28,8 @@ from app.core.db import get_sessionmaker
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
 
 NODE_TIMEOUT_S = 180  # one node, including LLM retries
+# Images take longer: a campaign of carousels can mean dozens of them.
+TIMEOUTS = {"creative_asset": 420}
 
 STARTED = {
     "supervisor": "Reading the brief",
@@ -36,6 +38,7 @@ STARTED = {
     "content_creation": "Drafting",
     "validation": "Checking brand rules and platform limits",
     "save_drafts": "Saving drafts",
+    "creative_asset": "Making the images",
     "human_approval": "Waiting for a reviewer to approve",
     "calendar": "Proposing posting slots",
 }
@@ -52,7 +55,7 @@ def _input_summary(node: str, state: WorkflowState) -> str:
     if node == "content_creation":
         n = len(state.get("drafts") or [])
         return f"revision {state.get('revision_count', 0) + 1}" if n else "brief + brand context"
-    if node in ("validation", "save_drafts", "human_approval"):
+    if node in ("validation", "save_drafts", "human_approval", "creative_asset"):
         return f"{len(state.get('drafts') or [])} draft(s)"
     if node == "calendar":
         return "approved drafts"
@@ -111,13 +114,14 @@ def recorded(name: str, fn: NodeFn) -> Callable[[WorkflowState], Awaitable[dict[
                 await s.commit()
 
         try:
-            update, summary = await asyncio.wait_for(fn(state), NODE_TIMEOUT_S)
+            limit = TIMEOUTS.get(name, NODE_TIMEOUT_S)
+            update, summary = await asyncio.wait_for(fn(state), limit)
         except GraphInterrupt:
             await finish("running", "Waiting for approval")
             await ctx.emit(name, "waiting", "Waiting for a reviewer to approve")
             raise
         except TimeoutError:
-            msg = f"This step took longer than {NODE_TIMEOUT_S} s and was stopped."
+            msg = f"This step took longer than {limit} s and was stopped."
             await finish("failed", error=msg)
             await ctx.emit(name, "failed", msg)
             raise RunFailed(msg) from None
@@ -142,6 +146,7 @@ def build_graph(checkpointer: BaseCheckpointSaver[Any]) -> CompiledStateGraph[An
         ("content_creation", nodes.content_creation),
         ("validation", nodes.validation),
         ("save_drafts", nodes.save_drafts),
+        ("creative_asset", nodes.creative_asset),
         ("human_approval", nodes.human_approval),
         ("calendar", nodes.calendar),
     ):
@@ -156,7 +161,8 @@ def build_graph(checkpointer: BaseCheckpointSaver[Any]) -> CompiledStateGraph[An
     g.add_conditional_edges(
         "validation", nodes.route_after_validation, ["content_creation", "save_drafts"]
     )
-    g.add_conditional_edges("save_drafts", nodes.route_after_save, ["human_approval", END])
+    g.add_edge("save_drafts", "creative_asset")
+    g.add_conditional_edges("creative_asset", nodes.route_after_images, ["human_approval", END])
     g.add_conditional_edges("human_approval", nodes.route_after_approval, ["calendar", END])
     g.add_edge("calendar", END)
     return g.compile(checkpointer=checkpointer)

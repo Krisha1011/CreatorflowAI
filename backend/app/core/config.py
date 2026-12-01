@@ -56,6 +56,15 @@ class Settings(BaseSettings):
     # Shown in Settings → Usage as the month's LLM spend target (USD).
     monthly_llm_budget_usd: float = 5.0
 
+    # --- images (Phase 7): Nano Banana 2 Lite, ~$0.0336 per 1K image (check pricing) ---
+    image_provider: Literal["gemini", "fake"] = "gemini"
+    gemini_image_model: str = "gemini-3.1-flash-lite-image"
+    image_timeout_s: int = 90
+    image_price_usd: float = 0.0336
+    # Images a workspace may generate per month unless its owner sets another limit.
+    default_monthly_image_limit: int = 50
+    image_max_bytes: int = 10 * 1024 * 1024
+
     # --- agent workflow (Phase 5) ---
     # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.
     checkpointer: Literal["postgres", "memory"] = "postgres"

@@ -127,7 +127,13 @@ export const insightHandlers = [
           published: published.filter((c) => c.platform === platform).length,
         })),
         pipeline: STATUSES.map((status) => ({ status, count: count((c) => c.status === status) })),
-        ai: { llm_calls: 12, tokens: 31_400, cost_usd: 0.042, agent_runs: db.runs.length },
+        ai: {
+          llm_calls: 12,
+          tokens: 31_400,
+          images: 4,
+          cost_usd: 0.17,
+          agent_runs: db.runs.length,
+        },
         recent_published: published.slice(0, 5),
       }
       return HttpResponse.json(body)

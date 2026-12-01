@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type { LoginResponse, Me, WorkspaceSummary } from '@/lib/types'
-import { db } from '../db'
+import { db, DEFAULT_VISUAL } from '../db'
 import { joinWithInvite } from './team'
 import { API, accessTokenFor, apiError, guarded, mockConfig, newId, sleep } from '../utils'
 
@@ -76,6 +76,7 @@ export const authHandlers = [
       industry: null,
       website: null,
       primary_platform: 'instagram',
+      visual: { ...DEFAULT_VISUAL },
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })

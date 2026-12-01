@@ -112,9 +112,15 @@ async def test_generation_saves_a_draft_with_sources_and_logs_the_call(
     assert v1["prompt_version"] == "content_create/v1" and v1["guideline_version"] == 1
 
     async with get_sessionmaker()() as s:
-        [call] = (await s.scalars(select(LLMCall))).all()
+        calls = (await s.scalars(select(LLMCall))).all()
+    [call] = [c for c in calls if c.purpose != "image_generate"]
     assert call.purpose == "content_create" and call.tokens_in == 1000
     assert float(call.cost_usd) > 0
+    # The Creative Asset step made the post's image (fake image model in tests).
+    [image] = item["images"]
+    assert (image["slot"], image["width"], image["height"]) == (0, 1080, 1350)  # Instagram 4:5
+    assert image["url"].startswith(f"/api/v1/media/posts/{item['id']}/")
+    assert [c.purpose for c in calls if c.purpose == "image_generate"] == ["image_generate"]
 
 
 async def test_prompt_keeps_documents_out_of_the_system_instruction(
@@ -163,7 +169,7 @@ async def test_invalid_model_output_gets_a_repair_retry(
     assert item["current"]["hook"] == GOOD["hook"]
     async with get_sessionmaker()() as s:
         purposes = sorted(c.purpose for c in (await s.scalars(select(LLMCall))).all())
-    assert purposes == ["content_create", "content_create_repair"]
+    assert purposes == ["content_create", "content_create_repair", "image_generate"]
 
 
 async def test_llm_failure_fails_the_job_with_a_message(

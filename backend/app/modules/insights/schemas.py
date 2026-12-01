@@ -7,7 +7,7 @@ itself knows.
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.brands.schemas import Platform
 from app.modules.content.schemas import ContentRead
@@ -84,9 +84,10 @@ class StatusCount(BaseModel):
 class AiUsage(BaseModel):
     model_config = _REQUIRED
 
-    llm_calls: int
+    llm_calls: int  # text calls (drafting, checks, revisions)
     tokens: int
-    cost_usd: float
+    images: int  # images generated
+    cost_usd: float  # text and images
     agent_runs: int
 
 
@@ -112,6 +113,12 @@ class UsageRead(BaseModel):
     tokens: int
     cost_usd: float
     budget_usd: float
+    images_generated: int
+    image_limit: int  # per month; the owner can change it
+
+
+class ImageLimitIn(BaseModel):
+    limit: int = Field(ge=0, le=1000)
 
 
 class IntegrationRead(BaseModel):

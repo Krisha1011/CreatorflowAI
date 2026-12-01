@@ -135,6 +135,11 @@ export type Notification = Omit<Schemas['NotificationRead'], 'kind'> & {
   kind: 'review_needed' | 'published' | 'publish_failed' | 'ingestion_ready'
 }
 
+// ---------- images (Phase 7) ----------
+export type BrandAsset = Schemas['BrandAssetRead']
+export type BrandVisual = Schemas['BrandVisual-Output']
+export type PostImage = Schemas['PostImage']
+
 export type ConnectedAccount = Schemas['IntegrationRead']
 export type Usage = Schemas['UsageRead']
 
