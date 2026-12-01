@@ -22,13 +22,7 @@ import {
 import { ApiError } from '@/lib/api'
 import { PLATFORM_LABEL, formatNumber } from '@/lib/format'
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_TONE, can } from '@/lib/permissions'
-import {
-  useIntegrations,
-  useRemoveMember,
-  useToggleIntegration,
-  useUpdateProfile,
-  useUsage,
-} from '@/lib/queries'
+import { useIntegrations, useRemoveMember, useUpdateProfile, useUsage } from '@/lib/queries'
 import { TeamCard } from './TeamCard'
 
 const profileSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(80) })
@@ -75,21 +69,9 @@ function ProfileCard() {
   )
 }
 
+/** Real account connections don't exist yet: publishing is simulated (ADR 0003). */
 function IntegrationsCard() {
-  const ws = useActiveWorkspace()
   const { data, isPending, error, refetch } = useIntegrations()
-  const toggle = useToggleIntegration()
-  const isOwner = ws?.role === 'owner'
-
-  async function onToggle(platform: string, connect: boolean) {
-    try {
-      await toggle.mutateAsync({ platform, connect })
-      toast.success(`${connect ? 'Connected' : 'Disconnected'} (simulated)`)
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Could not update the connection')
-    }
-  }
-
   return (
     <Card>
       <CardTitle title="Connected accounts" action={<Tag tone="gray">Simulated publishing</Tag>} />
@@ -106,24 +88,16 @@ function IntegrationsCard() {
               {a.connected ? (a.handle ?? 'Connected') : 'Not connected'}
             </span>
           </div>
-          {a.simulated && <Tag tone="gray">Simulated</Tag>}
-          {a.connected ? <Tag tone="green">Connected</Tag> : null}
-          <Button
-            size="sm"
-            variant={a.connected ? 'ghost' : 'light'}
-            disabled={!isOwner}
-            loading={toggle.isPending && toggle.variables?.platform === a.platform}
-            aria-label={`${a.connected ? 'Disconnect' : 'Connect'} ${PLATFORM_LABEL[a.platform]}`}
-            onClick={() => onToggle(a.platform, !a.connected)}
-          >
-            {a.connected ? 'Disconnect' : 'Connect'}
-          </Button>
+          {a.connected ? (
+            <Tag tone="green">Connected</Tag>
+          ) : (
+            <Tag tone="gray">Connecting comes later</Tag>
+          )}
         </div>
       ))}
       <Note>
-        {isOwner
-          ? 'Publishing is simulated (ADR 0003): no real posts are made and no platform tokens are stored.'
-          : 'Only workspace owners can manage connected accounts.'}
+        Publishing is simulated for now: scheduled posts are marked published at their time, but
+        nothing is posted to Instagram, LinkedIn or Facebook and no account tokens are stored.
       </Note>
     </Card>
   )
@@ -159,7 +133,10 @@ function UsageCard() {
             valueLabel={`$${data.cost_usd.toFixed(2)} of $${data.budget_usd.toFixed(0)}`}
             className="mt-2"
           />
-          <Note>Generation stops when the monthly LLM budget is reached.</Note>
+          <Note>
+            Real LLM calls this month in this workspace. Cost is estimated from the model&apos;s
+            per-token prices; the budget is a target, not a hard stop.
+          </Note>
         </>
       )}
     </Card>

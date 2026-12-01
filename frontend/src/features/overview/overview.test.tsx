@@ -8,18 +8,22 @@ describe('OverviewPage', () => {
 
   it('shows stats computed from the workspace data', async () => {
     renderRoute('/')
-    const created = (await screen.findByText('Content pieces created')).parentElement!
+    const created = (await screen.findByText('Posts created (30 days)')).parentElement!
     expect(await within(created).findByText('14')).toBeInTheDocument()
+    const published = screen.getByText('Posts published (30 days)').parentElement!
+    expect(within(published).getByText('2')).toBeInTheDocument()
+    expect(screen.queryByText('Engagement rate')).not.toBeInTheDocument()
     const scheduled = screen.getByText('Scheduled posts').parentElement!
     expect(within(scheduled).getByText('4')).toBeInTheDocument()
     expect(within(scheduled).getByText(/Across \d channels?/)).toBeInTheDocument()
-    expect(screen.getByText('1 need your review')).toBeInTheDocument()
+    expect(screen.getByText('1 waiting for review')).toBeInTheDocument()
   })
 
   it('lists upcoming content in schedule order with status', async () => {
     renderRoute('/')
     expect(await screen.findByText('Behind the scenes: Studio day')).toBeInTheDocument()
-    expect(screen.getByText('3 tips for better product photos')).toBeInTheDocument()
+    // Only scheduled posts are "upcoming"; an in-review post with a date isn't.
+    expect(screen.queryByText('3 tips for better product photos')).not.toBeInTheDocument()
     expect(screen.queryByText('Studio story')).not.toBeInTheDocument() // already published
     expect(screen.getByRole('link', { name: 'View calendar →' })).toHaveAttribute(
       'href',
@@ -27,9 +31,10 @@ describe('OverviewPage', () => {
     )
   })
 
-  it('shows channel performance and module shortcuts', async () => {
+  it('shows posts by channel and module shortcuts', async () => {
     renderRoute('/')
-    expect(await screen.findByRole('progressbar', { name: 'Instagram' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Posts by channel' })).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Instagram' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Manage brand →' })).toHaveAttribute(
       'href',
       '/brands/b_violet',

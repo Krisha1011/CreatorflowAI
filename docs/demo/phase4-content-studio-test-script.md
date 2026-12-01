@@ -1,5 +1,7 @@
 # Manual test — Phase 4: AI Content Studio
 
+> **Update 2026-12-01:** the demo accounts (demo@creatorflow.ai, ana@ and raj@violetatelier.studio) and the Violet Atelier / Northwind workspaces no longer exist. Use your own workspace and invite people for the editor and reviewer roles. The current end-to-end checklist is the crafty_k Manual Test Set.
+
 Tests real AI draft generation, validation, editing/versions and the review flow,
 using the **Ember & Wick** candle brand. Tick each row ✅ / ❌ and note what you saw.
 

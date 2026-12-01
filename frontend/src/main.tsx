@@ -6,11 +6,12 @@ import { createRouter } from '@/app/router'
 import './index.css'
 
 /**
- * Mock API (MSW). VITE_USE_MOCKS: 'true' (default) mocks everything, 'partial' sends
- * auth/workspaces/brands to the real backend, 'false' disables mocks entirely.
+ * Mock API (MSW), off unless asked for: the app talks to the real backend. Set
+ * VITE_USE_MOCKS=true (everything mocked, sample data) or 'partial' to demo without one.
  */
 async function enableMocks() {
-  if (import.meta.env.VITE_USE_MOCKS === 'false') return
+  const mode = import.meta.env.VITE_USE_MOCKS
+  if (mode !== 'true' && mode !== 'partial') return
   try {
     const { worker } = await import('./mocks/browser')
     // Registration normally takes <1s; where service workers are blocked it can

@@ -115,61 +115,12 @@ export type CampaignReviewState = Campaign['review_state']
 export type CampaignCreate = Schemas['CampaignCreate']
 export type CampaignUpdate = Schemas['CampaignUpdate']
 
-// ---------- analytics ----------
-export interface Kpi {
-  key: 'reach' | 'interactions' | 'saves' | 'link_clicks' | 'engagement_rate'
-  label: string
-  value: number
-  change_pct: number | null
-  unit?: '%'
-}
-
-export interface FormatPerformance {
-  format: string
-  engagement_rate: number
-  posts: number
-}
-
-export interface ChannelPerformance {
-  platform: Platform
-  engagement_rate: number
-  posts: number
-}
-
-export interface TimeseriesPoint {
-  date: ISODate
-  reach: number
-  interactions: number
-}
-
-export interface Insight {
-  id: ID
-  finding: string
-  evidence: { metric: string; value: string }[]
-  confidence: 'low' | 'medium' | 'high'
-  experiment: {
-    hypothesis: string
-    variant_a: string
-    variant_b: string
-    metric: string
-    duration_days: number
-    min_posts: number
-  } | null
-  source: 'seeded' | 'api'
-}
-
-export interface DashboardSummary {
-  content_created: number
-  content_created_change_pct: number
-  scheduled: number
-  scheduled_channels: number
-  engagement_rate: number
-  engagement_change_pct: number
-  active_campaigns: number
-  campaigns_need_review: number
-  upcoming: ContentItem[]
-  channels: ChannelPerformance[]
-}
+// ---------- overview & analytics (generated: real counts, no engagement yet) ----------
+export type DashboardSummary = Schemas['DashboardRead']
+export type ChannelActivity = Schemas['ChannelActivity']
+export type PlatformActivity = Schemas['PlatformActivity']
+export type Analytics = Schemas['AnalyticsRead']
+export type Kpi = Schemas['Kpi']
 
 // ---------- agents (generated, Phase 5) ----------
 export type WorkflowRun = Schemas['RunRead']
@@ -184,21 +135,8 @@ export type Notification = Omit<Schemas['NotificationRead'], 'kind'> & {
   kind: 'review_needed' | 'published' | 'publish_failed' | 'ingestion_ready'
 }
 
-export interface ConnectedAccount {
-  platform: Platform
-  handle: string | null
-  connected: boolean
-  simulated: boolean
-}
-
-export interface Usage {
-  period: string
-  llm_calls: number
-  tokens: number
-  cost_usd: number
-  budget_usd: number
-  generations: number
-}
+export type ConnectedAccount = Schemas['IntegrationRead']
+export type Usage = Schemas['UsageRead']
 
 export interface Page<T> {
   items: T[]

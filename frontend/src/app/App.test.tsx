@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute, signInAsDemo } from '@/test/utils'
@@ -24,11 +24,10 @@ describe('auth + shell', () => {
     expect(await screen.findByText('Enter a valid email')).toBeInTheDocument()
   })
 
-  it('signs in with the demo account and returns to the requested page', async () => {
-    const { router } = renderRoute('/calendar')
-    await userEvent.click(await screen.findByRole('button', { name: 'Try the demo workspace' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe('/calendar'))
-    expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+  it('has no demo shortcut on the login page', async () => {
+    renderRoute('/calendar')
+    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /demo/i })).not.toBeInTheDocument()
   })
 
   it('restores a session and renders the shell with a breadcrumb', async () => {

@@ -12,6 +12,7 @@ from app.modules.brands.router import router as brands_router
 from app.modules.campaigns.router import router as campaigns_router
 from app.modules.content.calendar import router as calendar_router
 from app.modules.content.router import router as content_router
+from app.modules.insights.router import router as insights_router
 from app.modules.jobs.router import router as jobs_router
 from app.modules.knowledge.router import router as knowledge_router
 from app.modules.notifications.router import router as notifications_router
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
         campaigns_router,
         calendar_router,
         notifications_router,
+        insights_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

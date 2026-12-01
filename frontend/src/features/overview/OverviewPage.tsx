@@ -19,11 +19,16 @@ import {
   STATUS_LABEL,
   formatChange,
   formatDateTime,
-  formatPct,
 } from '@/lib/format'
 import { can, canSee } from '@/lib/permissions'
 import { useActiveBrand, useDashboard } from '@/lib/queries'
 import { NeedsAttention } from './NeedsAttention'
+
+const trend = (pct: number | null | undefined) =>
+  pct === null || pct === undefined ? 'neutral' : pct >= 0 ? 'up' : 'down'
+
+const changeFoot = (pct: number | null) =>
+  pct === null ? 'No earlier 30 days to compare' : `${formatChange(pct)} vs the 30 days before`
 
 function Hero({ canCreate }: { canCreate: boolean }) {
   return (
@@ -82,7 +87,7 @@ const MODULES = [
   {
     eyebrow: '03 · Growth',
     title: 'AI Analytics',
-    text: 'Turn content performance into practical next steps.',
+    text: 'See what you create, approve and publish, and what the AI costs.',
     cta: 'Explore insights →',
     to: '/analytics',
   },
@@ -114,10 +119,11 @@ export function OverviewPage() {
       ) : (
         <div className="my-[18px] grid grid-cols-1 gap-4 sm:grid-cols-2 min-[950px]:grid-cols-4">
           <StatCard
-            label="Content pieces created"
+            label="Posts created (30 days)"
             loading={isPending}
             value={data?.content_created ?? 0}
-            foot={data && `${formatChange(data.content_created_change_pct)} this month`}
+            trend={trend(data?.content_created_change_pct)}
+            foot={data && changeFoot(data.content_created_change_pct)}
           />
           <StatCard
             label="Scheduled posts"
@@ -130,18 +136,18 @@ export function OverviewPage() {
             }
           />
           <StatCard
-            label="Engagement rate"
+            label="Posts published (30 days)"
             loading={isPending}
-            value={data ? formatPct(data.engagement_rate) : '—'}
-            trend={data && data.engagement_change_pct < 0 ? 'down' : 'up'}
-            foot={data && `${formatChange(data.engagement_change_pct)} vs last period`}
+            value={data?.published ?? 0}
+            trend={trend(data?.published_change_pct)}
+            foot={data && changeFoot(data.published_change_pct)}
           />
           <StatCard
             label="Campaigns active"
             loading={isPending}
             value={data?.active_campaigns ?? 0}
             trend={data?.campaigns_need_review ? 'down' : 'neutral'}
-            foot={data && `${data.campaigns_need_review} need your review`}
+            foot={data && `${data.campaigns_need_review} waiting for review`}
           />
         </div>
       )}
@@ -197,27 +203,28 @@ export function OverviewPage() {
                 )}
               </Card>
               <Card>
-                <CardTitle
-                  title="Channel performance"
-                  action={<span className="text-[10px] text-muted">Seeded demo metrics</span>}
-                />
+                <CardTitle title="Posts by channel" />
                 {data.channels.length ? (
-                  data.channels.map((ch) => (
-                    <ProgressBar
-                      key={ch.platform}
-                      label={PLATFORM_LABEL[ch.platform]}
-                      value={ch.engagement_rate * 10}
-                      valueLabel={`${formatPct(ch.engagement_rate)} · ${ch.posts} posts`}
-                    />
-                  ))
+                  data.channels.map((ch) => {
+                    const total = ch.in_progress + ch.scheduled + ch.published
+                    return (
+                      <ProgressBar
+                        key={ch.platform}
+                        label={PLATFORM_LABEL[ch.platform]}
+                        value={total ? (ch.published / total) * 100 : 0}
+                        valueLabel={`${ch.published} published · ${ch.scheduled} scheduled · ${ch.in_progress} in progress`}
+                      />
+                    )
+                  })
                 ) : (
                   <EmptyState
-                    title="No metrics yet"
-                    description="Publish content to see results."
+                    title="No posts yet"
+                    description="Posts you create show up here by channel."
                   />
                 )}
                 <Note>
-                  Engagement rate per channel from seeded sample data, not live platform metrics.
+                  Bars show the share already published. Reach and engagement come once real social
+                  accounts are connected.
                 </Note>
               </Card>
             </>

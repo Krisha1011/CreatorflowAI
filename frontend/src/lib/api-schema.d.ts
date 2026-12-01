@@ -875,6 +875,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dashboard Summary
+         * @description The Overview: real counts from this workspace (last 30 days vs the 30 before).
+         */
+        get: operations["dashboard_summary_api_v1_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analytics
+         * @description Real activity: posts created, approved and published, review time, AI usage.
+         */
+        get: operations["analytics_api_v1_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usage
+         * @description This month's real LLM calls, tokens and estimated cost.
+         */
+        get: operations["usage_api_v1_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Integrations
+         * @description Social accounts. None can be connected yet: publishing is simulated.
+         */
+        get: operations["integrations_api_v1_integrations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -898,6 +978,35 @@ export interface components {
              * Format: date-time
              */
             at: string;
+        };
+        /** AiUsage */
+        AiUsage: {
+            /** Llm Calls */
+            llm_calls: number;
+            /** Tokens */
+            tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Agent Runs */
+            agent_runs: number;
+        };
+        /** AnalyticsRead */
+        AnalyticsRead: {
+            /** Period Days */
+            period_days: number;
+            /** Kpis */
+            kpis: components["schemas"]["Kpi"][];
+            /** Timeseries */
+            timeseries: components["schemas"]["DayActivity"][];
+            /** By Format */
+            by_format: components["schemas"]["FormatActivity"][];
+            /** By Channel */
+            by_channel: components["schemas"]["PlatformActivity"][];
+            /** Pipeline */
+            pipeline: components["schemas"]["StatusCount"][];
+            ai: components["schemas"]["AiUsage"];
+            /** Recent Published */
+            recent_published: components["schemas"]["ContentRead"][];
         };
         /** AskIn */
         AskIn: {
@@ -1246,6 +1355,20 @@ export interface components {
             /** Status */
             status?: ("planning" | "active" | "completed" | "archived") | null;
         };
+        /** ChannelActivity */
+        ChannelActivity: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /** In Progress */
+            in_progress: number;
+            /** Scheduled */
+            scheduled: number;
+            /** Published */
+            published: number;
+        };
         /** ContentDetail */
         ContentDetail: {
             /**
@@ -1401,6 +1524,43 @@ export interface components {
              */
             created_at: string;
         };
+        /** DashboardRead */
+        DashboardRead: {
+            /** Period Days */
+            period_days: number;
+            /** Content Created */
+            content_created: number;
+            /** Content Created Change Pct */
+            content_created_change_pct: number | null;
+            /** Published */
+            published: number;
+            /** Published Change Pct */
+            published_change_pct: number | null;
+            /** Scheduled */
+            scheduled: number;
+            /** Scheduled Channels */
+            scheduled_channels: number;
+            /** Active Campaigns */
+            active_campaigns: number;
+            /** Campaigns Need Review */
+            campaigns_need_review: number;
+            /** Upcoming */
+            upcoming: components["schemas"]["ContentRead"][];
+            /** Channels */
+            channels: components["schemas"]["ChannelActivity"][];
+        };
+        /** DayActivity */
+        DayActivity: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Created */
+            created: number;
+            /** Published */
+            published: number;
+        };
         /**
          * DraftPayload
          * @description One shape for every MVP format; carousels add `slides`.
@@ -1464,6 +1624,15 @@ export interface components {
             alt_text: string | null;
             /** Slides */
             slides: components["schemas"]["Slide-Output"][] | null;
+        };
+        /** FormatActivity */
+        FormatActivity: {
+            /** Format */
+            format: string;
+            /** Created */
+            created: number;
+            /** Published */
+            published: number;
         };
         /** GenerateIn */
         GenerateIn: {
@@ -1606,6 +1775,20 @@ export interface components {
             version: string;
             /** Env */
             env: string;
+        };
+        /** IntegrationRead */
+        IntegrationRead: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /** Handle */
+            handle: string | null;
+            /** Connected */
+            connected: boolean;
+            /** Simulated */
+            simulated: boolean;
         };
         /** InvitationCreate */
         InvitationCreate: {
@@ -1789,6 +1972,19 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
+        /** Kpi */
+        Kpi: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | null;
+            /** Change Pct */
+            change_pct: number | null;
+            /** Unit */
+            unit: string | null;
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -1921,6 +2117,18 @@ export interface components {
             scheduled_at: string;
             /** Campaign Id */
             campaign_id?: string | null;
+        };
+        /** PlatformActivity */
+        PlatformActivity: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /** Created */
+            created: number;
+            /** Published */
+            published: number;
         };
         /** ProfileUpdate */
         ProfileUpdate: {
@@ -2245,6 +2453,13 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** StatusCount */
+        StatusCount: {
+            /** Status */
+            status: string;
+            /** Count */
+            count: number;
+        };
         /** StepRead */
         StepRead: {
             /**
@@ -2290,6 +2505,21 @@ export interface components {
             posts?: {
                 [key: string]: unknown;
             }[];
+        };
+        /** UsageRead */
+        UsageRead: {
+            /** Period */
+            period: string;
+            /** Generations */
+            generations: number;
+            /** Llm Calls */
+            llm_calls: number;
+            /** Tokens */
+            tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Budget Usd */
+            budget_usd: number;
         };
         /** UserRead */
         UserRead: {
@@ -4325,6 +4555,132 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dashboard_summary_api_v1_dashboard_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analytics_api_v1_analytics_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_api_v1_usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    integrations_api_v1_integrations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRead"][];
+                };
             };
             /** @description Validation Error */
             422: {

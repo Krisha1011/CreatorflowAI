@@ -1,13 +1,14 @@
 /** Dashboard, analytics, agent runs. */
 import { http, HttpResponse } from 'msw'
 import type {
+  Analytics,
   CampaignRunRequest,
-  ChannelPerformance,
+  ChannelActivity,
+  ContentItem,
   DashboardSummary,
-  Kpi,
   WorkflowRunDetail,
 } from '@/lib/types'
-import { db, formatPerformance, insights, run, timeseries } from '../db'
+import { db, run } from '../db'
 import { API, apiError, guarded, newId, notFound } from '../utils'
 import { decideCampaign, finishRun } from './planning'
 
@@ -16,13 +17,22 @@ function withLiveDrafts(r: WorkflowRunDetail): WorkflowRunDetail {
   return { ...r, drafts: r.drafts.map((d) => db.content.find((c) => c.id === d.id) ?? d) }
 }
 
-const channels: ChannelPerformance[] = [
-  { platform: 'instagram', engagement_rate: 7.8, posts: 31 },
-  { platform: 'linkedin', engagement_rate: 6.4, posts: 14 },
-  { platform: 'youtube', engagement_rate: 5.2, posts: 3 },
-  { platform: 'facebook', engagement_rate: 4.3, posts: 6 },
-]
+const CHANNELS = ['instagram', 'linkedin', 'facebook', 'youtube'] as const
+const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'published', 'failed'] as const
 
+function channelsOf(items: ContentItem[]): ChannelActivity[] {
+  return CHANNELS.filter((p) => items.some((c) => c.platform === p)).map((platform) => {
+    const mine = items.filter((c) => c.platform === platform)
+    return {
+      platform,
+      in_progress: mine.filter((c) => ['draft', 'in_review', 'approved'].includes(c.status)).length,
+      scheduled: mine.filter((c) => c.status === 'scheduled').length,
+      published: mine.filter((c) => c.status === 'published').length,
+    }
+  })
+}
+
+/** Same shapes as the API: real counts over the mock rows (no engagement numbers). */
 export const insightHandlers = [
   http.get(
     `${API}/dashboard/summary`,
@@ -30,71 +40,97 @@ export const insightHandlers = [
       const mine = db.content.filter((c) => ctx.brandIds.has(c.brand_id))
       const scheduled = mine.filter((c) => c.status === 'scheduled')
       const now = Date.now()
-      const upcoming = mine
+      const upcoming = scheduled
         .filter((c) => c.scheduled_at && new Date(c.scheduled_at).getTime() >= now)
-        .filter((c) => c.status !== 'published')
         .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))
         .slice(0, 5)
       const camps = db.campaigns.filter((c) => ctx.brandIds.has(c.brand_id))
       const summary: DashboardSummary = {
+        period_days: 30,
         content_created: mine.length,
-        content_created_change_pct: 18,
+        content_created_change_pct: null,
+        published: mine.filter((c) => c.status === 'published').length,
+        published_change_pct: null,
         scheduled: scheduled.length,
         scheduled_channels: new Set(scheduled.map((c) => c.platform)).size,
-        engagement_rate: 6.8,
-        engagement_change_pct: 1.2,
-        active_campaigns: camps.filter((c) => c.status === 'active' || c.status === 'needs_review')
-          .length,
-        campaigns_need_review: camps.filter((c) => c.status === 'needs_review').length,
+        active_campaigns: camps.filter((c) =>
+          ['planning', 'active', 'needs_review'].includes(c.status),
+        ).length,
+        campaigns_need_review: new Set(
+          mine.filter((c) => c.status === 'in_review' && c.campaign_id).map((c) => c.campaign_id),
+        ).size,
         upcoming,
-        channels: ctx.brandIds.has('b_violet') ? channels : [],
+        channels: channelsOf(mine),
       }
       return HttpResponse.json(summary)
     }),
   ),
 
   http.get(
-    `${API}/analytics/overview`,
-    guarded(() => {
-      const kpis: Kpi[] = [
-        { key: 'reach', label: 'Total reach', value: 84_200, change_pct: 14.6 },
-        { key: 'interactions', label: 'Interactions', value: 5_720, change_pct: 9.3 },
-        { key: 'saves', label: 'Saves', value: 1_240, change_pct: 21 },
-        { key: 'link_clicks', label: 'Link clicks', value: 860, change_pct: 7.8 },
-      ]
-      return HttpResponse.json({ kpis, source: 'seeded' })
-    }),
-  ),
-
-  http.get(
-    `${API}/analytics/by-format`,
-    guarded(() => HttpResponse.json({ items: formatPerformance })),
-  ),
-  http.get(
-    `${API}/analytics/by-channel`,
-    guarded(() => HttpResponse.json({ items: channels })),
-  ),
-
-  http.get(
-    `${API}/analytics/timeseries`,
-    guarded(({ request }) => {
+    `${API}/analytics`,
+    guarded(({ request, ctx }) => {
       const days = Number(new URL(request.url).searchParams.get('days') ?? 30)
-      return HttpResponse.json({ items: timeseries(Math.min(Math.max(days, 7), 90)) })
-    }),
-  ),
-
-  http.get(
-    `${API}/analytics/insights`,
-    guarded(() => HttpResponse.json({ items: insights })),
-  ),
-
-  http.get(
-    `${API}/analytics/top-content`,
-    guarded(({ ctx }) => {
-      const items = db.content
-        .filter((c) => ctx.brandIds.has(c.brand_id) && c.status === 'published')
-        .map((c, i) => ({ content: c, reach: 4200 - i * 700, engagement_rate: 8.1 - i * 1.3 }))
-      return HttpResponse.json({ items })
+      if (days < 7 || days > 90) return apiError(422, 'validation_error', 'Pick 7 to 90 days')
+      const mine = db.content.filter((c) => ctx.brandIds.has(c.brand_id))
+      const published = mine.filter((c) => c.status === 'published')
+      const count = (f: (c: ContentItem) => boolean) => mine.filter(f).length
+      const today = new Date()
+      const body: Analytics = {
+        period_days: days,
+        kpis: [
+          {
+            key: 'created',
+            label: 'Posts created',
+            value: mine.length,
+            change_pct: null,
+            unit: null,
+          },
+          {
+            key: 'approved',
+            label: 'Posts approved',
+            value: count((c) => ['approved', 'scheduled', 'published'].includes(c.status)),
+            change_pct: null,
+            unit: null,
+          },
+          {
+            key: 'published',
+            label: 'Posts published',
+            value: published.length,
+            change_pct: null,
+            unit: null,
+          },
+          {
+            key: 'review_hours',
+            label: 'Avg. time to approval',
+            value: 5.5,
+            change_pct: null,
+            unit: 'h',
+          },
+        ],
+        timeseries: Array.from({ length: days }, (_, i) => {
+          const d = new Date(today.getTime() - (days - 1 - i) * 86_400_000)
+          const day = d.toISOString().slice(0, 10)
+          return {
+            date: day,
+            created: count((c) => c.created_at.slice(0, 10) === day),
+            published: published.filter((c) => c.published_at?.slice(0, 10) === day).length,
+          }
+        }),
+        by_format: [...new Set(mine.map((c) => c.format))].map((format) => ({
+          format,
+          created: count((c) => c.format === format),
+          published: published.filter((c) => c.format === format).length,
+        })),
+        by_channel: CHANNELS.filter((p) => mine.some((c) => c.platform === p)).map((platform) => ({
+          platform,
+          created: count((c) => c.platform === platform),
+          published: published.filter((c) => c.platform === platform).length,
+        })),
+        pipeline: STATUSES.map((status) => ({ status, count: count((c) => c.status === status) })),
+        ai: { llm_calls: 12, tokens: 31_400, cost_usd: 0.042, agent_runs: db.runs.length },
+        recent_published: published.slice(0, 5),
+      }
+      return HttpResponse.json(body)
     }),
   ),
 
