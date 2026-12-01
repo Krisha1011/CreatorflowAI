@@ -23,13 +23,13 @@ describe('Brand Studio → Visual identity (owner)', () => {
     expect(await screen.findByRole('img', { name: 'Brand logo' })).toBeInTheDocument()
     expect(db.brandAssets.filter((a) => a.kind === 'logo')).toHaveLength(1)
 
-    const add = screen.getByRole('button', { name: 'Add product' })
-    expect(add).toBeDisabled() // needs a name and a photo
-    await userEvent.type(screen.getByLabelText('Product name'), 'Brand kit template')
-    await userEvent.upload(screen.getByLabelText('Product photo file'), file('kit.png'))
-    await userEvent.click(add)
+    await userEvent.upload(
+      screen.getByLabelText('Product photo files'),
+      file('brand-kit-template.png'),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Add 1 product' }))
     const list = await screen.findByRole('list', { name: 'Product photos' })
-    expect(within(list).getByLabelText('Product name for Brand kit template')).toBeInTheDocument()
+    expect(within(list).getByLabelText('Product name for Brand Kit Template')).toBeInTheDocument()
 
     await userEvent.clear(screen.getByLabelText('Social handle'))
     await userEvent.type(screen.getByLabelText('Social handle'), '@violetatelier')
@@ -142,5 +142,120 @@ describe('Settings → Usage', () => {
     await userEvent.type(limit, '120')
     await userEvent.click(screen.getByRole('button', { name: 'Save limit' }))
     await waitFor(() => expect(db.imageLimit).toBe(120))
+  })
+})
+
+describe('Bulk product photos (owner)', () => {
+  it('adds many photos at once, named from their files, after a review', async () => {
+    db.brandAssets.push({
+      id: 'ba_old',
+      brand_id: 'b_violet',
+      kind: 'product',
+      name: 'Gift Card',
+      mime_type: 'image/png',
+      width: 600,
+      height: 600,
+      size_bytes: 1000,
+      created_at: '2026-11-20T00:00:00Z',
+      url: '',
+      thumb_url: '',
+    })
+    signInAsDemo()
+    renderRoute('/brands/b_violet')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Visual identity' }))
+    await userEvent.upload(screen.getByLabelText('Product photo files'), [
+      file('blooming-hoop_embroidery-kit.jpg'),
+      file('IMG_4821.jpg'),
+      file('gift-card.png'),
+      file('notes.png'),
+    ])
+    const review = await screen.findByRole('region', { name: 'Photos to add' })
+    const r = within(review)
+    expect(r.getByText('4 photos to add')).toBeInTheDocument()
+    expect(r.getByLabelText('Name for blooming-hoop_embroidery-kit.jpg')).toHaveValue(
+      'Blooming Hoop Embroidery Kit',
+    )
+    expect(
+      r.getByText('This looks like a camera file name: type the product name'),
+    ).toBeInTheDocument()
+    expect(r.getByText('A product with this name already exists')).toBeInTheDocument()
+
+    // Fix the camera name, drop the duplicate and one more, then upload.
+    const camera = r.getByLabelText('Name for IMG_4821.jpg')
+    await userEvent.clear(camera)
+    expect(r.getByRole('button', { name: 'Add 4 products' })).toBeDisabled() // a name is empty
+    await userEvent.type(camera, 'Macrame Wall Hanging Kit')
+    await userEvent.click(r.getByRole('button', { name: 'Remove gift-card.png' }))
+    await userEvent.click(r.getByRole('button', { name: 'Remove notes.png' }))
+    await userEvent.click(r.getByRole('button', { name: 'Add 2 products' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Photos to add' })).not.toBeInTheDocument(),
+    )
+    expect(db.brandAssets.map((a) => a.name)).toEqual(
+      expect.arrayContaining(['Blooming Hoop Embroidery Kit', 'Macrame Wall Hanging Kit']),
+    )
+    expect(await screen.findByText('3 of 300')).toBeInTheDocument()
+  })
+
+  it('skips files that are not images', async () => {
+    signInAsDemo()
+    renderRoute('/brands/b_violet')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Visual identity' }))
+    await userEvent.upload(
+      screen.getByLabelText('Product photo files'),
+      [new File(['x'], 'price-list.pdf', { type: 'application/pdf' }), file('kit.png')],
+      { applyAccept: false },
+    )
+    expect(await screen.findByText('1 photo to add')).toBeInTheDocument()
+  })
+
+  it('searches a long product list', async () => {
+    for (let i = 1; i <= 9; i++) {
+      db.brandAssets.push({
+        id: `ba_${i}`,
+        brand_id: 'b_violet',
+        kind: 'product',
+        name: i === 9 ? 'Festive Diya Painting Kit' : `Kit number ${i}`,
+        mime_type: 'image/png',
+        width: 600,
+        height: 600,
+        size_bytes: 1000,
+        created_at: '2026-11-20T00:00:00Z',
+        url: '',
+        thumb_url: '',
+      })
+    }
+    signInAsDemo()
+    renderRoute('/brands/b_violet')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Visual identity' }))
+    await userEvent.type(await screen.findByLabelText('Search products'), 'diya')
+    const list = screen.getByRole('list', { name: 'Product photos' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
+  })
+  it('the Studio product picker can be searched', async () => {
+    for (let i = 1; i <= 9; i++) {
+      db.brandAssets.push({
+        id: `ba_${i}`,
+        brand_id: 'b_violet',
+        kind: 'product',
+        name: i === 9 ? 'Festive Diya Painting Kit' : `Kit number ${i}`,
+        mime_type: 'image/png',
+        width: 600,
+        height: 600,
+        size_bytes: 1000,
+        created_at: '2026-11-20T00:00:00Z',
+        url: '',
+        thumb_url: '',
+      })
+    }
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/studio')
+    await userEvent.type(await screen.findByLabelText('Search products'), 'diya')
+    const picker = screen.getByLabelText('Product')
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Pick from the brief automatically', 'Festive Diya Painting Kit'])
   })
 })

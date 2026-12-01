@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
-import { checkFile, splitList } from './helpers'
+import { checkFile, checkImage, looksLikeCameraName, nameFromFile, splitList } from './helpers'
 
 describe('BrandStudioPage', () => {
   it('loads the brand profile and guidelines', async () => {
@@ -76,5 +76,20 @@ describe('brand helpers', () => {
     const big = new File(['x'], 'big.pdf')
     Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 })
     expect(checkFile(big)).toMatch(/10 MB/)
+  })
+
+  it('names a product from its file name', () => {
+    expect(nameFromFile('blooming-hoop_embroidery-kit.jpg')).toBe('Blooming Hoop Embroidery Kit')
+    expect(nameFromFile('Diya  KIT--v2.PNG')).toBe('Diya KIT V2')
+    expect(looksLikeCameraName('IMG 4821')).toBe(true)
+    expect(looksLikeCameraName('DSC0042')).toBe(true)
+    expect(looksLikeCameraName('20240312 101500')).toBe(true)
+    expect(looksLikeCameraName('Image Kit')).toBe(false)
+    expect(looksLikeCameraName('Blooming Hoop Kit')).toBe(false)
+  })
+
+  it('accepts only images up to 10 MB', () => {
+    expect(checkImage(new File(['x'], 'a.jpg', { type: 'image/jpeg' }))).toBeNull()
+    expect(checkImage(new File(['x'], 'a.pdf', { type: 'application/pdf' }))).toMatch(/JPEG/)
   })
 })

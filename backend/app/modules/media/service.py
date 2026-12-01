@@ -13,7 +13,7 @@ from app.core.storage import get_store
 from app.modules.brands.models import BrandAsset
 from app.modules.brands.service import get_brand
 
-MAX_PRODUCTS = 30
+MAX_PRODUCTS = 300  # a big catalog: products are added in bulk
 log = logging.getLogger(__name__)
 
 

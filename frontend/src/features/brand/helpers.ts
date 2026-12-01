@@ -65,3 +65,42 @@ export function checkFile(file: File): string | null {
   if (file.size > MAX_BYTES) return 'Files must be 10 MB or smaller.'
   return null
 }
+
+// ---------- product photos (bulk upload) ----------
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp']
+export const MAX_PRODUCTS = 300
+
+/** "blooming-hoop_embroidery KIT.jpg" → "Blooming Hoop Embroidery KIT" */
+export function nameFromFile(filename: string): string {
+  const base = filename.replace(/\.[^.]+$/, '')
+  const words = base
+    .replace(/[_\-.]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+  return words
+    .map((w) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w))
+    .join(' ')
+    .slice(0, 120)
+}
+
+/** Names straight off a camera or phone (IMG 4821, DSC 0042, 20240312 101500). */
+export function looksLikeCameraName(name: string): boolean {
+  return (
+    /^(img|dsc|dscn|dcim|pxl|photo|image|screenshot|whatsapp image|picture)\s*\d[\d\s]*$/i.test(
+      name,
+    ) || /^[\d\s]+$/.test(name)
+  )
+}
+
+/** Returns an error message, or null when the image file is acceptable. */
+export function checkImage(file: File): string | null {
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (!IMAGE_TYPES.includes(file.type) && !IMAGE_EXT.includes(ext)) {
+    return 'Not a JPEG, PNG or WebP image'
+  }
+  if (file.size > MAX_BYTES) return 'Larger than 10 MB'
+  return null
+}

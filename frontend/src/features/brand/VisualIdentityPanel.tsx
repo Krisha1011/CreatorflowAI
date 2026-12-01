@@ -20,6 +20,8 @@ import {
   useUploadBrandAsset,
 } from '@/lib/queries'
 import type { Brand, BrandAsset, BrandVisual } from '@/lib/types'
+import { MAX_PRODUCTS } from './helpers'
+import { ProductUploader } from './ProductUploader'
 
 const ACCEPT = 'image/png,image/jpeg,image/webp'
 const POSITIONS: { value: BrandVisual['logo_position']; label: string }[] = [
@@ -139,41 +141,48 @@ function ProductRow({ brandId, asset }: { brandId: string; asset: BrandAsset }) 
 }
 
 function ProductsCard({ brandId, products }: { brandId: string; products: BrandAsset[] }) {
-  const upload = useUploadBrandAsset(brandId)
-  const input = useRef<HTMLInputElement>(null)
-  const [name, setName] = useState('')
-  const [file, setFile] = useState<File | null>(null)
-
-  async function add() {
-    if (!file || !name.trim()) return
-    try {
-      await upload.mutateAsync({ file, kind: 'product', name: name.trim() })
-      toast.success(`Added “${name.trim()}”`)
-      setName('')
-      setFile(null)
-      if (input.current) input.current.value = ''
-    } catch (e) {
-      toast.error(errorText(e, 'Could not upload the photo'))
-    }
-  }
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const shown = q ? products.filter((p) => p.name.toLowerCase().includes(q)) : products
 
   return (
     <Card>
       <CardTitle
         title="Product photos"
-        action={<span className="text-[10px] text-muted">{products.length} of 30</span>}
+        action={
+          <span className="text-[10px] text-muted">
+            {products.length} of {MAX_PRODUCTS}
+          </span>
+        }
       />
       <p className="mt-0 text-[12px]">
         Real photos of what you sell, each named after the product. When a post is about a product
         (picked in the Studio or named in the brief), the AI builds the scene around this photo, so
         it stays your real product.
       </p>
+      {products.length > 6 && (
+        <Field label="Search products" className="my-2">
+          <Input
+            type="search"
+            value={query}
+            placeholder="Type a product name"
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </Field>
+      )}
       {products.length ? (
-        <ul aria-label="Product photos" className="m-0 list-none p-0">
-          {products.map((p) => (
-            <ProductRow key={p.id} brandId={brandId} asset={p} />
-          ))}
-        </ul>
+        shown.length ? (
+          <ul
+            aria-label="Product photos"
+            className="m-0 max-h-[460px] list-none overflow-y-auto p-0"
+          >
+            {shown.map((p) => (
+              <ProductRow key={p.id} brandId={brandId} asset={p} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[12px] text-muted">No product matches “{query}”.</p>
+        )
       ) : (
         <EmptyState
           icon="📦"
@@ -181,36 +190,7 @@ function ProductsCard({ brandId, products }: { brandId: string; products: BrandA
           description="Without them the AI invents a scene from the brief alone."
         />
       )}
-      <div className="mt-3 grid gap-2 rounded-md bg-bg p-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
-        <Field label="Product name" className="my-0">
-          <Input
-            value={name}
-            maxLength={120}
-            placeholder="e.g. Blooming Hoop kit"
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <div>
-          <input
-            ref={input}
-            type="file"
-            accept={ACCEPT}
-            className="sr-only"
-            aria-label="Product photo file"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-          <Button variant="light" onClick={() => input.current?.click()}>
-            {file ? file.name.slice(0, 18) : 'Choose photo'}
-          </Button>
-        </div>
-        <Button
-          onClick={() => void add()}
-          loading={upload.isPending}
-          disabled={!file || !name.trim()}
-        >
-          Add product
-        </Button>
-      </div>
+      <ProductUploader brandId={brandId} existing={products.map((p) => p.name)} />
     </Card>
   )
 }
