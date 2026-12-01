@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     # USD per 1M tokens, for cost estimates in llm_calls. Check current Gemini pricing.
     llm_price_in_per_m: float = 0.30
     llm_price_out_per_m: float = 2.50
+    # Shown in Settings → Usage as the month's LLM spend target (USD).
+    monthly_llm_budget_usd: float = 5.0
 
     # --- agent workflow (Phase 5) ---
     # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.

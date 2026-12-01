@@ -79,7 +79,7 @@ services:
 
   backend:
     build: ../backend
-    command: sh -c "alembic upgrade head && python -m app.scripts.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     environment: *backend-env
     ports: ['8000:8000']
     volumes: ['../backend/app:/app/app', '../backend/alembic:/app/alembic']
@@ -113,7 +113,7 @@ services:
     build: ../frontend
     environment:
       VITE_API_BASE_URL: http://localhost:8000
-      VITE_USE_MOCKS: partial
+      VITE_USE_MOCKS: 'false'
       VITE_USE_POLLING: 'true' # file events don't cross Windows bind mounts
     ports: ['5173:5173']
     volumes: ['../frontend/src:/app/src']

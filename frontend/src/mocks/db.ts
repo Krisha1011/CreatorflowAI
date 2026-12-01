@@ -13,14 +13,11 @@ import type {
   ContentItem,
   ContentVersion,
   DraftPayload,
-  FormatPerformance,
-  Insight,
   Invitation,
   KnowledgeDocument,
   Member,
   Notification,
   Role,
-  TimeseriesPoint,
   User,
   ValidationReport,
   WorkflowRunDetail,
@@ -548,12 +545,10 @@ function seed() {
     },
   ]
 
-  const accounts: ConnectedAccount[] = [
-    { platform: 'instagram', handle: '@violetatelier', connected: true, simulated: true },
-    { platform: 'linkedin', handle: 'Violet Atelier', connected: true, simulated: true },
-    { platform: 'youtube', handle: null, connected: false, simulated: true },
-    { platform: 'facebook', handle: null, connected: false, simulated: true },
-  ]
+  // Like the API: no social account can be connected yet (publishing is simulated).
+  const accounts: ConnectedAccount[] = (['instagram', 'linkedin', 'facebook'] as const).map(
+    (platform) => ({ platform, handle: null, connected: false, simulated: true }),
+  )
 
   return {
     users,
@@ -651,73 +646,6 @@ export function run(
     })),
   }
 }
-
-// ---- analytics (seeded patterns: carousels earn more saves, LinkedIn mornings do better) ----
-export const formatPerformance: FormatPerformance[] = [
-  { format: 'Carousel posts', engagement_rate: 8.4, posts: 18 },
-  { format: 'Short-form video', engagement_rate: 7.2, posts: 11 },
-  { format: 'Single image', engagement_rate: 5.1, posts: 22 },
-  { format: 'Text-only', engagement_rate: 3.8, posts: 9 },
-]
-
-export function timeseries(days = 30): TimeseriesPoint[] {
-  const end = Date.UTC(2026, 10, 24)
-  return Array.from({ length: days }, (_, i) => {
-    const d = new Date(end - (days - 1 - i) * 86_400_000)
-    const wave = Math.sin(i / 3) * 400
-    const reach = Math.round(2400 + i * 38 + wave + (d.getUTCDay() === 2 ? 600 : 0))
-    return { date: d.toISOString().slice(0, 10), reach, interactions: Math.round(reach * 0.068) }
-  })
-}
-
-export const insights: Insight[] = [
-  {
-    id: 'in1',
-    finding: 'Educational carousels are associated with higher saves per reach than single images.',
-    evidence: [
-      { metric: 'Carousel save rate', value: '3.1%' },
-      { metric: 'Single-image save rate', value: '1.2%' },
-      { metric: 'Carousel posts', value: '18' },
-    ],
-    confidence: 'high',
-    experiment: {
-      hypothesis: 'A weekly practical-tips carousel series increases saves per reach.',
-      variant_a: 'Tips as carousel',
-      variant_b: 'Same tips as single image',
-      metric: 'saves ÷ reach',
-      duration_days: 28,
-      min_posts: 8,
-    },
-    source: 'seeded',
-  },
-  {
-    id: 'in2',
-    finding: 'LinkedIn posts published on weekday mornings are associated with higher engagement.',
-    evidence: [
-      { metric: 'Weekday 8–11 AM engagement', value: '6.9%' },
-      { metric: 'Other times engagement', value: '4.4%' },
-      { metric: 'LinkedIn posts', value: '14' },
-    ],
-    confidence: 'medium',
-    experiment: {
-      hypothesis: 'Posting at 9 AM vs 5 PM changes engagement rate for similar posts.',
-      variant_a: '9:00 AM IST',
-      variant_b: '5:00 PM IST',
-      metric: 'engagement rate',
-      duration_days: 21,
-      min_posts: 6,
-    },
-    source: 'seeded',
-  },
-  {
-    id: 'in3',
-    finding: 'Not enough YouTube data to compare calls to action yet.',
-    evidence: [{ metric: 'YouTube posts', value: '3' }],
-    confidence: 'low',
-    experiment: null,
-    source: 'seeded',
-  },
-]
 
 export type MockDb = ReturnType<typeof seed>
 export let db: MockDb = seed()

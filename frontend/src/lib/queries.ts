@@ -9,18 +9,16 @@ import { api, qs } from './api'
 import type {
   Brand,
   BrandGuidelines,
+  Analytics,
   Campaign,
   CampaignCreate,
-  ChannelPerformance,
   ConnectedAccount,
   ContentDetail,
   ContentItem,
   ContentStatus,
   DashboardSummary,
   DraftPayload,
-  FormatPerformance,
   GenerateRequest,
-  Insight,
   Invitation,
   InvitationIssued,
   InvitationPreview,
@@ -28,13 +26,11 @@ import type {
   JobRef,
   KnowledgeAnswer,
   KnowledgeDocument,
-  Kpi,
   Member,
   Role,
   Notification,
   Page,
   RetrievedChunk,
-  TimeseriesPoint,
   Usage,
   User,
   WorkflowRun,
@@ -421,66 +417,12 @@ export function useDashboard() {
   })
 }
 
-export function useAnalyticsOverview() {
+/** Real activity for the period: created/approved/published, review time, AI usage. */
+export function useAnalytics(days: number) {
   const ws = useWs()
   return useQuery({
-    queryKey: keys.analytics(ws, 'overview'),
-    queryFn: () => api.get<{ kpis: Kpi[]; source: 'seeded' | 'api' }>('/analytics/overview'),
-    enabled: !!ws,
-  })
-}
-
-export function useAnalyticsByFormat() {
-  const ws = useWs()
-  return useQuery({
-    queryKey: keys.analytics(ws, 'by-format'),
-    queryFn: () =>
-      api.get<{ items: FormatPerformance[] }>('/analytics/by-format').then((r) => r.items),
-    enabled: !!ws,
-  })
-}
-
-export function useAnalyticsByChannel() {
-  const ws = useWs()
-  return useQuery({
-    queryKey: keys.analytics(ws, 'by-channel'),
-    queryFn: () =>
-      api.get<{ items: ChannelPerformance[] }>('/analytics/by-channel').then((r) => r.items),
-    enabled: !!ws,
-  })
-}
-
-export function useTimeseries(days: number) {
-  const ws = useWs()
-  return useQuery({
-    queryKey: keys.analytics(ws, 'timeseries', { days }),
-    queryFn: () =>
-      api
-        .get<{ items: TimeseriesPoint[] }>(`/analytics/timeseries${qs({ days })}`)
-        .then((r) => r.items),
-    enabled: !!ws,
-  })
-}
-
-export function useInsights() {
-  const ws = useWs()
-  return useQuery({
-    queryKey: keys.analytics(ws, 'insights'),
-    queryFn: () => api.get<{ items: Insight[] }>('/analytics/insights').then((r) => r.items),
-    enabled: !!ws,
-  })
-}
-
-export function useTopContent() {
-  const ws = useWs()
-  return useQuery({
-    queryKey: keys.analytics(ws, 'top-content'),
-    queryFn: () =>
-      api
-        .get<{ items: { content: ContentItem; reach: number; engagement_rate: number }[] }>(
-          '/analytics/top-content',
-        )
-        .then((r) => r.items),
+    queryKey: keys.analytics(ws, 'activity', { days }),
+    queryFn: () => api.get<Analytics>(`/analytics${qs({ days })}`),
     enabled: !!ws,
   })
 }
@@ -659,18 +601,8 @@ export function useIntegrations() {
   const ws = useWs()
   return useQuery({
     queryKey: keys.integrations(ws),
-    queryFn: () => api.get<{ items: ConnectedAccount[] }>('/integrations').then((r) => r.items),
+    queryFn: () => api.get<ConnectedAccount[]>('/integrations'),
     enabled: !!ws,
-  })
-}
-
-export function useToggleIntegration() {
-  const ws = useWs()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ platform, connect }: { platform: string; connect: boolean }) =>
-      api.post<ConnectedAccount>(`/integrations/${platform}/${connect ? 'connect' : 'disconnect'}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.integrations(ws) }),
   })
 }
 

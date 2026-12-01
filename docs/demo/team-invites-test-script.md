@@ -1,5 +1,7 @@
 # Manual test — Team invitations & role-based dashboards
 
+> **Update 2026-12-01:** the demo accounts (demo@creatorflow.ai, ana@ and raj@violetatelier.studio) and the Violet Atelier / Northwind workspaces no longer exist. Use your own workspace and invite people for the editor and reviewer roles. The current end-to-end checklist is the crafty_k Manual Test Set.
+
 Roles are now **Owner, Editor, Reviewer** (Viewer was removed; any old viewers became reviewers).
 Tick each row ✅ / ❌.
 

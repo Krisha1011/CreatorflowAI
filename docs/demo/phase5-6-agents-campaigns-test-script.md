@@ -1,5 +1,7 @@
 # Manual test — Phases 5 & 6: AI agents, campaigns, calendar, publishing
 
+> **Update 2026-12-01:** the demo accounts (demo@creatorflow.ai, ana@ and raj@violetatelier.studio) and the Violet Atelier / Northwind workspaces no longer exist. Use your own workspace and invite people for the editor and reviewer roles. The current end-to-end checklist is the crafty_k Manual Test Set.
+
 Sign in as the workspace owner (e.g. `demo@creatorflow.ai` / `creatorflow-demo`, or your own).
 For reviewer checks use `ana@violetatelier.studio`, for editor checks `raj@violetatelier.studio`
 (same password). Publishing is **simulated**: nothing is posted to Instagram or LinkedIn.

@@ -43,19 +43,7 @@ export const settingsHandlers = [
 
   http.get(
     `${API}/integrations`,
-    guarded(() => HttpResponse.json({ items: db.accounts })),
-  ),
-
-  http.post(
-    `${API}/integrations/:platform/:action`,
-    guarded<{ platform: string; action: string }>(({ params, ctx }) => {
-      if (ctx.role !== 'owner') return apiError(403, 'forbidden', 'Only owners manage integrations')
-      const acc = db.accounts.find((a) => a.platform === params.platform)
-      if (!acc) return apiError(404, 'not_found', 'Unknown platform')
-      acc.connected = params.action === 'connect'
-      acc.handle = acc.connected ? (acc.handle ?? `@${ctx.workspace.slug}`) : null
-      return HttpResponse.json(acc)
-    }),
+    guarded(() => HttpResponse.json(db.accounts)),
   ),
 
   http.get(

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
 import {
   Area,
   AreaChart,
@@ -12,8 +11,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useActiveWorkspace } from '@/app/auth'
 import {
-  Button,
   Card,
   CardTitle,
   EmptyState,
@@ -22,56 +21,32 @@ import {
   Note,
   PageHeader,
   ProgressBar,
+  RowItem,
   Select,
   SkeletonCard,
   StatCard,
+  StatusBadge,
   Tag,
-  type TagTone,
 } from '@/components/ui'
-import { PLATFORM_LABEL, formatChange, formatCompact, formatNumber, formatPct } from '@/lib/format'
 import {
-  useAnalyticsByChannel,
-  useAnalyticsByFormat,
-  useAnalyticsOverview,
-  useInsights,
-  useTimeseries,
-  useTopContent,
-} from '@/lib/queries'
-import type { Insight, Kpi } from '@/lib/types'
+  FORMAT_ICON,
+  FORMAT_LABEL,
+  PLATFORM_LABEL,
+  STATUS_LABEL,
+  formatChange,
+  formatDateTime,
+  formatNumber,
+} from '@/lib/format'
+import { useAnalytics } from '@/lib/queries'
+import type { Analytics, ContentFormat, ContentStatus, Kpi } from '@/lib/types'
 
 const VIOLET = '#7657e8'
 const PINK = '#e96b9c'
 const MUTED = '#6b6c80'
 const tick = { fill: MUTED, fontSize: 10 }
+const tooltipStyle = { borderRadius: 9, border: '1px solid #ececf3', fontSize: 11 }
 
-function kpiValue(k: Kpi) {
-  if (k.unit === '%') return formatPct(k.value)
-  return k.key === 'reach' ? formatCompact(k.value) : formatNumber(k.value)
-}
-
-function Kpis() {
-  const { data, isPending, error, refetch } = useAnalyticsOverview()
-  if (error)
-    return <ErrorState error={error} onRetry={() => void refetch()} className="my-[18px]" />
-  const kpis = data?.kpis ?? Array.from({ length: 4 }, () => null)
-  return (
-    <div className="my-[18px] grid grid-cols-2 gap-4 min-[950px]:grid-cols-4">
-      {kpis.map((k, i) =>
-        k ? (
-          <StatCard
-            key={k.key}
-            label={k.label}
-            value={kpiValue(k)}
-            foot={`${formatChange(k.change_pct)} period-over-period`}
-            trend={k.change_pct === null ? 'neutral' : k.change_pct >= 0 ? 'up' : 'down'}
-          />
-        ) : (
-          <StatCard key={i} label="Loading" value="" loading={isPending} />
-        ),
-      )}
-    </div>
-  )
-}
+const formatName = (f: string) => FORMAT_LABEL[f as ContentFormat] ?? f.replace(/_/g, ' ')
 
 function shortDate(iso: string) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
@@ -81,33 +56,60 @@ function shortDate(iso: string) {
   })
 }
 
-function TrendChart({ days }: { days: number }) {
-  const { data, isPending, error, refetch } = useTimeseries(days)
+function KpiCard({ k, loading }: { k: Kpi | null; loading: boolean }) {
+  if (!k) return <StatCard label="Loading" value="" loading={loading} />
+  const empty = k.value === null
+  const value = empty ? '—' : k.unit === 'h' ? `${k.value} h` : formatNumber(k.value!)
+  // Faster approvals are better, so a drop in hours counts as "up".
+  const better =
+    k.change_pct === null ? null : k.key === 'review_hours' ? k.change_pct <= 0 : k.change_pct >= 0
+  return (
+    <StatCard
+      label={k.label}
+      value={value}
+      foot={
+        empty
+          ? 'Nothing approved in this period'
+          : k.change_pct === null
+            ? 'No earlier period to compare'
+            : `${formatChange(k.change_pct)} vs the period before`
+      }
+      trend={better === null ? 'neutral' : better ? 'up' : 'down'}
+    />
+  )
+}
+
+function ActivityChart({ data }: { data: Analytics }) {
+  const rows = data.timeseries
+  const created = rows.reduce((s, d) => s + d.created, 0)
+  const published = rows.reduce((s, d) => s + d.published, 0)
   return (
     <Card>
       <CardTitle
-        title="Reach and interactions over time"
-        action={<Tag tone="gray">Last {days} days</Tag>}
+        title="Posts created and published"
+        action={<Tag tone="gray">Last {data.period_days} days</Tag>}
       />
-      {isPending && <SkeletonCard lines={5} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && data.length > 0 && (
+      {created + published === 0 ? (
+        <EmptyState
+          icon="📈"
+          title="No activity in this period"
+          description="Posts you create and publish appear here day by day."
+        />
+      ) : (
         <>
           <div
             role="img"
-            aria-label={`Area chart of daily reach and interactions over the last ${days} days. Reach ranges from ${formatNumber(
-              Math.min(...data.map((d) => d.reach)),
-            )} to ${formatNumber(Math.max(...data.map((d) => d.reach)))}.`}
+            aria-label={`Area chart of posts per day over the last ${data.period_days} days: ${created} created and ${published} published in total.`}
             className="h-64 w-full"
           >
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+              <AreaChart data={rows} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="reachFill" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id="createdFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={VIOLET} stopOpacity={0.25} />
                     <stop offset="100%" stopColor={VIOLET} stopOpacity={0} />
                   </linearGradient>
-                  <linearGradient id="interFill" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id="publishedFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={PINK} stopOpacity={0.25} />
                     <stop offset="100%" stopColor={PINK} stopOpacity={0} />
                   </linearGradient>
@@ -121,318 +123,212 @@ function TrendChart({ days }: { days: number }) {
                   axisLine={false}
                   minTickGap={24}
                 />
-                <YAxis
-                  tickFormatter={(v: number) => formatCompact(v)}
-                  tick={tick}
-                  tickLine={false}
-                  axisLine={false}
-                  width={48}
-                />
-                <Tooltip
-                  labelFormatter={(l) => shortDate(String(l))}
-                  formatter={(v) => formatNumber(Number(v))}
-                  contentStyle={{ borderRadius: 9, border: '1px solid #ececf3', fontSize: 11 }}
-                />
+                <YAxis allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
+                <Tooltip labelFormatter={(l) => shortDate(String(l))} contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Area
                   type="monotone"
-                  dataKey="reach"
-                  name="Reach"
+                  dataKey="created"
+                  name="Created"
                   stroke={VIOLET}
                   strokeWidth={2}
-                  fill="url(#reachFill)"
+                  fill="url(#createdFill)"
                 />
                 <Area
                   type="monotone"
-                  dataKey="interactions"
-                  name="Interactions"
+                  dataKey="published"
+                  name="Published"
                   stroke={PINK}
                   strokeWidth={2}
-                  fill="url(#interFill)"
+                  fill="url(#publishedFill)"
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
           <table className="sr-only">
-            <caption>Daily reach and interactions</caption>
+            <caption>Posts created and published per day</caption>
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Reach</th>
-                <th>Interactions</th>
+                <th>Created</th>
+                <th>Published</th>
               </tr>
             </thead>
             <tbody>
-              {data.map((d) => (
+              {rows.map((d) => (
                 <tr key={d.date}>
                   <td>{d.date}</td>
-                  <td>{d.reach}</td>
-                  <td>{d.interactions}</td>
+                  <td>{d.created}</td>
+                  <td>{d.published}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </>
       )}
-      <Note>Correlation, not causation — insights use “associated with” wording.</Note>
     </Card>
   )
 }
 
-function FormatPerformance() {
-  const { data, isPending, error, refetch } = useAnalyticsByFormat()
+function FormatCard({ data }: { data: Analytics }) {
+  const max = Math.max(1, ...data.by_format.map((f) => f.created))
   return (
     <Card>
-      <CardTitle title="Content format performance" />
-      {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data?.map((f) => (
-        <ProgressBar
-          key={f.format}
-          label={f.format}
-          valueLabel={`${formatPct(f.engagement_rate)} engagement`}
-          value={f.engagement_rate * 10}
-        />
-      ))}
-      {data && !data.length && <EmptyState title="No format data yet" />}
-      <Note>Seeded sample metrics, not connected platform analytics.</Note>
+      <CardTitle title="By content format" />
+      {data.by_format.length ? (
+        data.by_format.map((f) => (
+          <ProgressBar
+            key={f.format}
+            label={formatName(f.format)}
+            value={(f.created / max) * 100}
+            valueLabel={`${f.created} created · ${f.published} published`}
+          />
+        ))
+      ) : (
+        <EmptyState title="No posts in this period" />
+      )}
     </Card>
   )
 }
 
-function ChannelChart() {
-  const { data, isPending, error, refetch } = useAnalyticsByChannel()
-  const rows = data?.map((c) => ({ ...c, name: PLATFORM_LABEL[c.platform] })) ?? []
+function ChannelCard({ data }: { data: Analytics }) {
+  const rows = data.by_channel.map((c) => ({
+    name: PLATFORM_LABEL[c.platform],
+    created: c.created,
+    published: c.published,
+  }))
   return (
     <Card>
-      <CardTitle title="Channel performance" />
-      {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && data.length > 0 && (
+      <CardTitle title="By channel" />
+      {rows.length ? (
         <>
           <div
             role="img"
-            aria-label={`Bar chart of engagement rate by channel: ${rows
-              .map((r) => `${r.name} ${formatPct(r.engagement_rate)}`)
-              .join(', ')}.`}
+            aria-label={`Bar chart of posts by channel: ${rows
+              .map((r) => `${r.name} ${r.created} created, ${r.published} published`)
+              .join('; ')}.`}
             className="h-56 w-full"
           >
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={rows} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+              <BarChart data={rows} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
                 <CartesianGrid stroke="#ececf3" vertical={false} />
                 <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} />
-                <YAxis
-                  yAxisId="rate"
-                  tick={tick}
-                  tickLine={false}
-                  axisLine={false}
-                  unit="%"
-                  width={40}
-                />
-                <YAxis
-                  yAxisId="posts"
-                  orientation="right"
-                  tick={tick}
-                  tickLine={false}
-                  axisLine={false}
-                  width={30}
-                />
-                <Tooltip
-                  contentStyle={{ borderRadius: 9, border: '1px solid #ececf3', fontSize: 11 }}
-                />
+                <YAxis allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={tooltipStyle} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar
-                  yAxisId="rate"
-                  dataKey="engagement_rate"
-                  name="Engagement %"
-                  fill={VIOLET}
-                  radius={[5, 5, 0, 0]}
-                />
-                <Bar
-                  yAxisId="posts"
-                  dataKey="posts"
-                  name="Posts"
-                  fill={PINK}
-                  radius={[5, 5, 0, 0]}
-                />
+                <Bar dataKey="created" name="Created" fill={VIOLET} radius={[5, 5, 0, 0]} />
+                <Bar dataKey="published" name="Published" fill={PINK} radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
           <ul className="sr-only">
             {rows.map((r) => (
-              <li key={r.platform}>
-                {r.name}: {formatPct(r.engagement_rate)} engagement, {r.posts} posts
+              <li key={r.name}>
+                {r.name}: {r.created} created, {r.published} published
               </li>
             ))}
           </ul>
         </>
+      ) : (
+        <EmptyState title="No posts in this period" />
       )}
-      {data && !data.length && <EmptyState title="No channel data yet" />}
     </Card>
   )
 }
 
-function TopContent() {
-  const { data, isPending, error, refetch } = useTopContent()
+function PipelineCard({ data }: { data: Analytics }) {
   return (
     <Card>
-      <CardTitle title="Top content" />
-      {isPending && <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && !data.length && (
+      <CardTitle title="Where every post is now" />
+      <ul aria-label="Posts by status" className="m-0 grid list-none gap-2 p-0">
+        {data.pipeline.map((p) => (
+          <li key={p.status} className="flex items-center justify-between gap-2 text-[12px]">
+            <StatusBadge status={p.status as ContentStatus} />
+            <b>
+              {p.count}
+              <span className="sr-only"> {STATUS_LABEL[p.status as ContentStatus]}</span>
+            </b>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function AiCard({ data }: { data: Analytics }) {
+  const { ai } = data
+  return (
+    <Card>
+      <CardTitle title="AI usage" action={<Tag tone="pink">Last {data.period_days} days</Tag>} />
+      <dl className="m-0 grid grid-cols-2 gap-3">
+        {[
+          ['Agent runs', formatNumber(ai.agent_runs)],
+          ['LLM calls', formatNumber(ai.llm_calls)],
+          ['Tokens', formatNumber(ai.tokens)],
+          ['Estimated cost', `$${ai.cost_usd.toFixed(3)}`],
+        ].map(([k, v]) => (
+          <div key={k} className="rounded-md bg-bg p-3">
+            <dt className="text-[10px] text-muted">{k}</dt>
+            <dd className="m-0 text-[16px] font-extrabold">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <Note>Cost is estimated from the model&apos;s published per-token prices.</Note>
+    </Card>
+  )
+}
+
+function RecentPublished({ data }: { data: Analytics }) {
+  const ws = useActiveWorkspace()
+  return (
+    <Card>
+      <CardTitle title="Recently published" />
+      {data.recent_published.length ? (
+        data.recent_published.map((c) => (
+          <RowItem
+            key={c.id}
+            icon={FORMAT_ICON[c.format]}
+            title={c.title}
+            subtitle={`${PLATFORM_LABEL[c.platform]} · ${
+              c.published_at ? formatDateTime(c.published_at, ws?.timezone) : ''
+            }`}
+            trailing={<StatusBadge status={c.status} />}
+          />
+        ))
+      ) : (
         <EmptyState
           title="Nothing published yet"
-          description="Published posts appear here with their reach."
+          description="Scheduled posts appear here once the publisher posts them."
         />
-      )}
-      {data && data.length > 0 && (
-        <table className="w-full table-fixed border-collapse text-[11px]">
-          <thead>
-            <tr className="text-left text-[10px] text-muted">
-              <th className="w-1/2 pb-2 font-semibold">Content</th>
-              <th className="hidden pb-2 font-semibold sm:table-cell">Platform</th>
-              <th className="pb-2 text-right font-semibold">Reach</th>
-              <th className="pb-2 text-right font-semibold">Eng.</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((r) => (
-              <tr key={r.content.id} className="border-t border-line">
-                <td className="truncate py-2 pr-2 font-semibold">
-                  {r.content.title}
-                  <span className="block font-normal text-muted sm:hidden">
-                    {PLATFORM_LABEL[r.content.platform]}
-                  </span>
-                </td>
-                <td className="hidden py-2 sm:table-cell">{PLATFORM_LABEL[r.content.platform]}</td>
-                <td className="py-2 text-right">{formatNumber(r.reach)}</td>
-                <td className="py-2 text-right">{formatPct(r.engagement_rate)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       )}
     </Card>
   )
 }
 
-const CONFIDENCE_TONE: Record<Insight['confidence'], TagTone> = {
-  high: 'green',
-  medium: 'orange',
-  low: 'gray',
-}
-
-const INSIGHT_ICON = ['💡', '⏱️', '🎯']
-
-function InsightCard({ insight, icon }: { insight: Insight; icon: string }) {
-  const [open, setOpen] = useState(false)
-  const navigate = useNavigate()
-  const evidenceId = `evidence-${insight.id}`
-  const exp = insight.experiment
-  return (
-    <article className="border-b border-line py-3 last:border-0">
-      <div className="flex items-start gap-[11px]">
-        <div
-          aria-hidden
-          className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[#f1efff] text-base"
-        >
-          {icon}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Tag tone={CONFIDENCE_TONE[insight.confidence]}>{insight.confidence} confidence</Tag>
-            {insight.source === 'seeded' && <Tag tone="gray">seeded</Tag>}
-          </div>
-          <b className="mt-1.5 block text-[12px]">{insight.finding}</b>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={evidenceId}
-            onClick={() => setOpen((o) => !o)}
-            className="mt-1.5 text-[11px] font-bold text-violet-ink"
-          >
-            {open ? '▾' : '▸'} Based on {insight.evidence.length} metric
-            {insight.evidence.length === 1 ? '' : 's'}
-          </button>
-          {open && (
-            <ul id={evidenceId} className="mt-1.5 mb-0 grid gap-1 pl-4 text-[11px] text-muted">
-              {insight.evidence.map((e) => (
-                <li key={e.metric}>
-                  {e.metric}: <b className="text-ink">{e.value}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-          {exp ? (
-            <div className="mt-2 rounded-r-lg border-l-3 border-violet bg-violet-wash px-[11px] py-[9px] text-[11px] text-[#5d5873]">
-              <b className="text-violet-ink">Suggested experiment: </b>
-              {exp.hypothesis}
-              <dl className="mt-1.5 mb-0 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
-                <dt className="text-muted">A vs B</dt>
-                <dd className="m-0">
-                  {exp.variant_a} vs {exp.variant_b}
-                </dd>
-                <dt className="text-muted">Metric</dt>
-                <dd className="m-0">{exp.metric}</dd>
-                <dt className="text-muted">Run for</dt>
-                <dd className="m-0">
-                  {exp.duration_days} days · min {exp.min_posts} posts
-                </dd>
-              </dl>
-              <Button
-                size="sm"
-                variant="light"
-                className="mt-2"
-                onClick={() => void navigate('/campaigns', { state: { prefill: exp.hypothesis } })}
-              >
-                Create experiment
-              </Button>
-            </div>
-          ) : (
-            <p className="mt-1.5 mb-0 text-[11px] text-muted">
-              Not enough data to suggest an experiment yet.
-            </p>
-          )}
-        </div>
-      </div>
-    </article>
-  )
-}
-
-function Insights() {
-  const { data, isPending, error, refetch } = useInsights()
+/** Reach, interactions and engagement need real platform data, which doesn't exist yet. */
+function EngagementCard() {
   return (
     <Card>
-      <CardTitle title="AI-generated insights" action={<Tag tone="pink">Insights Agent</Tag>} />
-      {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data && !data.length && (
-        <EmptyState title="No insights yet" description="Insights appear after the weekly run." />
-      )}
-      {data?.map((ins, i) => (
-        <InsightCard key={ins.id} insight={ins} icon={INSIGHT_ICON[i % INSIGHT_ICON.length]!} />
-      ))}
+      <CardTitle title="Reach and engagement" />
+      <EmptyState
+        icon="🔌"
+        title="Connect your accounts to see this"
+        description="Publishing is simulated for now, so nothing is measured on Instagram or LinkedIn yet. Reach, interactions and engagement appear here once real accounts are connected."
+      />
     </Card>
   )
 }
 
 export function AnalyticsPage() {
   const [days, setDays] = useState(30)
-  const overview = useAnalyticsOverview()
-  const seeded = overview.data?.source !== 'api'
+  const { data, isPending, error, refetch } = useAnalytics(days)
   return (
     <>
       <PageHeader
         eyebrow="Learn from every post"
         title="AI Content Analytics"
-        subtitle="Understand performance patterns and turn them into experiments."
-        action={
-          seeded ? (
-            <Tag tone="orange">Seeded demo data</Tag>
-          ) : (
-            <Tag tone="green">Live platform data</Tag>
-          )
-        }
+        subtitle="Real activity from your workspace: what you create, how fast it's approved, what's published."
+        action={<Tag tone="green">Live workspace data</Tag>}
       />
       <div className="flex justify-end">
         <Field label="Period" className="my-0 w-40">
@@ -443,16 +339,37 @@ export function AnalyticsPage() {
           </Select>
         </Field>
       </div>
-      <Kpis />
-      <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
-        <TrendChart days={days} />
-        <FormatPerformance />
-        <ChannelChart />
-        <Insights />
-      </div>
-      <div className="mt-4">
-        <TopContent />
-      </div>
+      {error ? (
+        <ErrorState error={error} onRetry={() => void refetch()} className="my-[18px]" />
+      ) : (
+        <div className="my-[18px] grid grid-cols-2 gap-4 min-[950px]:grid-cols-4">
+          {(data?.kpis ?? [null, null, null, null]).map((k, i) => (
+            <KpiCard key={k?.key ?? i} k={k} loading={isPending} />
+          ))}
+        </div>
+      )}
+      {isPending ? (
+        <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
+          <SkeletonCard lines={6} />
+          <SkeletonCard lines={6} />
+        </div>
+      ) : (
+        data && (
+          <>
+            <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
+              <ActivityChart data={data} />
+              <FormatCard data={data} />
+              <ChannelCard data={data} />
+              <PipelineCard data={data} />
+              <AiCard data={data} />
+              <EngagementCard />
+            </div>
+            <div className="mt-4">
+              <RecentPublished data={data} />
+            </div>
+          </>
+        )
+      )}
     </>
   )
 }

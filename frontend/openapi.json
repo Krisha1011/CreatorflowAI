@@ -3754,6 +3754,242 @@
           }
         }
       }
+    },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Dashboard Summary",
+        "description": "The Overview: real counts from this workspace (last 30 days vs the 30 before).",
+        "operationId": "dashboard_summary_api_v1_dashboard_summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Analytics",
+        "description": "Real activity: posts created, approved and published, review time, AI usage.",
+        "operationId": "analytics_api_v1_analytics_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 7,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Usage",
+        "description": "This month's real LLM calls, tokens and estimated cost.",
+        "operationId": "usage_api_v1_usage_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Integrations",
+        "description": "Social accounts. None can be connected yet: publishing is simulated.",
+        "operationId": "integrations_api_v1_integrations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntegrationRead"
+                  },
+                  "title": "Response Integrations Api V1 Integrations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3788,6 +4024,99 @@
         ],
         "title": "AIRevision",
         "description": "The AI rewrote this draft from a reviewer's request; the editor still checks it."
+      },
+      "AiUsage": {
+        "properties": {
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "agent_runs": {
+            "type": "integer",
+            "title": "Agent Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "llm_calls",
+          "tokens",
+          "cost_usd",
+          "agent_runs"
+        ],
+        "title": "AiUsage"
+      },
+      "AnalyticsRead": {
+        "properties": {
+          "period_days": {
+            "type": "integer",
+            "title": "Period Days"
+          },
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/Kpi"
+            },
+            "type": "array",
+            "title": "Kpis"
+          },
+          "timeseries": {
+            "items": {
+              "$ref": "#/components/schemas/DayActivity"
+            },
+            "type": "array",
+            "title": "Timeseries"
+          },
+          "by_format": {
+            "items": {
+              "$ref": "#/components/schemas/FormatActivity"
+            },
+            "type": "array",
+            "title": "By Format"
+          },
+          "by_channel": {
+            "items": {
+              "$ref": "#/components/schemas/PlatformActivity"
+            },
+            "type": "array",
+            "title": "By Channel"
+          },
+          "pipeline": {
+            "items": {
+              "$ref": "#/components/schemas/StatusCount"
+            },
+            "type": "array",
+            "title": "Pipeline"
+          },
+          "ai": {
+            "$ref": "#/components/schemas/AiUsage"
+          },
+          "recent_published": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRead"
+            },
+            "type": "array",
+            "title": "Recent Published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_days",
+          "kpis",
+          "timeseries",
+          "by_format",
+          "by_channel",
+          "pipeline",
+          "ai",
+          "recent_published"
+        ],
+        "title": "AnalyticsRead"
       },
       "AskIn": {
         "properties": {
@@ -4783,6 +5112,40 @@
         "type": "object",
         "title": "CampaignUpdate"
       },
+      "ChannelActivity": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "linkedin",
+              "youtube",
+              "facebook"
+            ],
+            "title": "Platform"
+          },
+          "in_progress": {
+            "type": "integer",
+            "title": "In Progress"
+          },
+          "scheduled": {
+            "type": "integer",
+            "title": "Scheduled"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "in_progress",
+          "scheduled",
+          "published"
+        ],
+        "title": "ChannelActivity"
+      },
       "ContentDetail": {
         "properties": {
           "id": {
@@ -5272,6 +5635,113 @@
         ],
         "title": "ContentVersionRead"
       },
+      "DashboardRead": {
+        "properties": {
+          "period_days": {
+            "type": "integer",
+            "title": "Period Days"
+          },
+          "content_created": {
+            "type": "integer",
+            "title": "Content Created"
+          },
+          "content_created_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Created Change Pct"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          },
+          "published_change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Change Pct"
+          },
+          "scheduled": {
+            "type": "integer",
+            "title": "Scheduled"
+          },
+          "scheduled_channels": {
+            "type": "integer",
+            "title": "Scheduled Channels"
+          },
+          "active_campaigns": {
+            "type": "integer",
+            "title": "Active Campaigns"
+          },
+          "campaigns_need_review": {
+            "type": "integer",
+            "title": "Campaigns Need Review"
+          },
+          "upcoming": {
+            "items": {
+              "$ref": "#/components/schemas/ContentRead"
+            },
+            "type": "array",
+            "title": "Upcoming"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelActivity"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_days",
+          "content_created",
+          "content_created_change_pct",
+          "published",
+          "published_change_pct",
+          "scheduled",
+          "scheduled_channels",
+          "active_campaigns",
+          "campaigns_need_review",
+          "upcoming",
+          "channels"
+        ],
+        "title": "DashboardRead"
+      },
+      "DayActivity": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "created",
+          "published"
+        ],
+        "title": "DayActivity"
+      },
       "DraftPayload-Input": {
         "properties": {
           "hook": {
@@ -5412,6 +5882,29 @@
         ],
         "title": "DraftPayload",
         "description": "One shape for every MVP format; carousels add `slides`."
+      },
+      "FormatActivity": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "title": "Format"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "format",
+          "created",
+          "published"
+        ],
+        "title": "FormatActivity"
       },
       "GenerateIn": {
         "properties": {
@@ -5713,6 +6206,47 @@
           "env"
         ],
         "title": "Health"
+      },
+      "IntegrationRead": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "linkedin",
+              "youtube",
+              "facebook"
+            ],
+            "title": "Platform"
+          },
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handle"
+          },
+          "connected": {
+            "type": "boolean",
+            "title": "Connected"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "handle",
+          "connected",
+          "simulated"
+        ],
+        "title": "IntegrationRead"
       },
       "InvitationCreate": {
         "properties": {
@@ -6111,6 +6645,60 @@
         ],
         "title": "KnowledgeList"
       },
+      "Kpi": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "value",
+          "change_pct",
+          "unit"
+        ],
+        "title": "Kpi"
+      },
       "LoginIn": {
         "properties": {
           "email": {
@@ -6444,6 +7032,35 @@
           "scheduled_at"
         ],
         "title": "PlannedItemIn"
+      },
+      "PlatformActivity": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "linkedin",
+              "youtube",
+              "facebook"
+            ],
+            "title": "Platform"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "published": {
+            "type": "integer",
+            "title": "Published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "created",
+          "published"
+        ],
+        "title": "PlatformActivity"
       },
       "ProfileUpdate": {
         "properties": {
@@ -7223,6 +7840,24 @@
         ],
         "title": "SourceRef"
       },
+      "StatusCount": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "count"
+        ],
+        "title": "StatusCount"
+      },
       "StepRead": {
         "properties": {
           "id": {
@@ -7321,6 +7956,44 @@
         },
         "type": "object",
         "title": "Strategy"
+      },
+      "UsageRead": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "title": "Period"
+          },
+          "generations": {
+            "type": "integer",
+            "title": "Generations"
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "budget_usd": {
+            "type": "number",
+            "title": "Budget Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "generations",
+          "llm_calls",
+          "tokens",
+          "cost_usd",
+          "budget_usd"
+        ],
+        "title": "UsageRead"
       },
       "UserRead": {
         "properties": {

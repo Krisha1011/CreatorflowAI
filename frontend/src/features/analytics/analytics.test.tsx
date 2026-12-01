@@ -13,47 +13,33 @@ beforeAll(() => {
 })
 
 describe('AnalyticsPage', () => {
-  it('shows KPIs from the API and labels data as seeded', async () => {
+  it('shows real workspace counts, not invented engagement', async () => {
     signInAsDemo()
     renderRoute('/analytics')
-    expect(await screen.findByText('84.2K')).toBeInTheDocument()
-    expect(screen.getByText('5,720')).toBeInTheDocument()
-    expect(screen.getByText('Seeded demo data')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'AI Content Analytics' })).toBeInTheDocument()
+    expect(await screen.findByText('Live workspace data')).toBeInTheDocument()
+    const created = (await screen.findByText('Posts created')).parentElement!
+    expect(within(created).getByText('14')).toBeInTheDocument()
+    const published = screen.getByText('Posts published').parentElement!
+    expect(within(published).getByText('2')).toBeInTheDocument()
+    expect(screen.queryByText('Seeded demo data')).not.toBeInTheDocument()
+    // Reach and engagement need connected accounts.
+    expect(screen.getByText('Connect your accounts to see this')).toBeInTheDocument()
   })
 
-  it('renders format performance rows', async () => {
+  it('breaks posts down by format and status', async () => {
     signInAsDemo()
     renderRoute('/analytics')
-    expect(await screen.findByText('Carousel posts')).toBeInTheDocument()
-    expect(screen.getByText('8.4% engagement')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar', { name: 'Carousel posts' })).toHaveAttribute(
-      'aria-valuenow',
-      '84',
-    )
+    expect(await screen.findByRole('progressbar', { name: 'Carousel outline' })).toBeInTheDocument()
+    const pipeline = screen.getByRole('list', { name: 'Posts by status' })
+    expect(within(pipeline).getAllByRole('listitem')).toHaveLength(6)
+    expect(screen.getByRole('heading', { name: 'Recently published' })).toBeInTheDocument()
   })
 
-  it('expands insight evidence and hides experiments for low-confidence insights', async () => {
+  it('reloads for another period', async () => {
     signInAsDemo()
     renderRoute('/analytics')
-    const finding = await screen.findByText(/Educational carousels are associated with/)
-    const card = finding.closest('article')!
-    expect(within(card).queryByText(/Carousel save rate/)).not.toBeInTheDocument()
-    const toggle = within(card).getByRole('button', { name: /Based on 3 metrics/ })
-    await userEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    expect(within(card).getByText(/Carousel save rate/)).toBeInTheDocument()
-
-    expect(screen.getAllByRole('button', { name: 'Create experiment' })).toHaveLength(2)
-    const low = screen.getByText(/Not enough YouTube data/).closest('article')!
-    expect(within(low).queryByRole('button', { name: 'Create experiment' })).not.toBeInTheDocument()
-  })
-
-  it('navigates to campaigns from Create experiment', async () => {
-    signInAsDemo()
-    const { router } = renderRoute('/analytics')
-    const [btn] = await screen.findAllByRole('button', { name: 'Create experiment' })
-    await userEvent.click(btn!)
-    expect(router.state.location.pathname).toBe('/campaigns')
+    await screen.findByText('Posts created')
+    await userEvent.selectOptions(screen.getByLabelText('Period'), '7')
+    expect(await screen.findAllByText('Last 7 days')).not.toHaveLength(0)
   })
 })

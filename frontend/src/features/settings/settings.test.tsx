@@ -14,12 +14,12 @@ describe('SettingsPage', () => {
     expect(within(list).getByLabelText('Role for Ana Reviewer')).toHaveValue('reviewer')
   })
 
-  it('disconnects a simulated account', async () => {
+  it('shows that no social account is connected yet', async () => {
     signInAsDemo()
     renderRoute('/settings')
-    await userEvent.click(await screen.findByRole('button', { name: 'Disconnect LinkedIn' }))
-    expect(await screen.findByRole('button', { name: 'Connect LinkedIn' })).toBeInTheDocument()
-    expect(db.accounts.find((a) => a.platform === 'linkedin')!.connected).toBe(false)
+    expect(await screen.findByText('LinkedIn')).toBeInTheDocument()
+    expect(screen.getAllByText('Not connected')).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /Connect|Disconnect/ })).not.toBeInTheDocument()
   })
 
   it('shows non-owners only their profile and role', async () => {

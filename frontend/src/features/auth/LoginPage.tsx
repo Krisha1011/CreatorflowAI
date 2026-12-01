@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { useAuth } from '@/app/auth'
 import { Button, Field, Input } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { DEMO_EMAIL, DEMO_PASSWORD } from '@/mocks/db'
 import { AuthCard } from './AuthCard'
 
 const schema = z.object({
@@ -21,7 +20,6 @@ export function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema) })
 
@@ -55,19 +53,6 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      {(import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'false') && (
-        <Button
-          variant="light"
-          className="mt-2 w-full"
-          onClick={() => {
-            setValue('email', DEMO_EMAIL)
-            setValue('password', DEMO_PASSWORD)
-            void onSubmit()
-          }}
-        >
-          Try the demo workspace
-        </Button>
-      )}
       <p className="mt-4 text-center text-[12px] text-muted">
         New here?{' '}
         <Link to="/signup" className="font-bold text-violet-ink">

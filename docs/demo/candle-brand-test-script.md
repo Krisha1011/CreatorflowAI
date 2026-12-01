@@ -1,5 +1,7 @@
 # Test script — "Ember & Wick" candle brand
 
+> **Update 2026-12-01:** the demo accounts (demo@creatorflow.ai, ana@ and raj@violetatelier.studio) and the Violet Atelier / Northwind workspaces no longer exist. Use your own workspace and invite people for the editor and reviewer roles. The current end-to-end checklist is the crafty_k Manual Test Set.
+
 A fictional brand for testing every screen quickly. Copy the values straight into the app.
 Open the app at http://localhost:5173 in Chrome or Edge (not the in-app preview pane).
 
