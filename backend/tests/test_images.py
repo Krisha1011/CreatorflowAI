@@ -6,6 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
 from PIL import Image
 
@@ -95,6 +96,21 @@ async def test_owner_uploads_a_logo_and_named_product_photos(
     assert (
         await client.delete(f"{API}/brand-assets/{product['id']}", headers=alice.headers)
     ).status_code == 204
+
+
+async def test_a_brand_has_a_product_limit(
+    client: AsyncClient, alice: Account, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.modules.media import service as media
+
+    assert media.MAX_PRODUCTS == 300
+    monkeypatch.setattr(media, "MAX_PRODUCTS", 2)
+    for name in ("Kit A", "Kit B"):
+        assert (await upload(client, alice, "product", png(alpha=False), name)).status_code == 201
+    res = await upload(client, alice, "product", png(alpha=False), "Kit C")
+    assert res.status_code == 409 and "up to 2 product photos" in res.json()["error"]["message"]
+    # The logo doesn't count as a product.
+    assert (await upload(client, alice, "logo", png())).status_code == 201
 
 
 async def test_uploads_are_checked_and_cleaned(client: AsyncClient, alice: Account) -> None:

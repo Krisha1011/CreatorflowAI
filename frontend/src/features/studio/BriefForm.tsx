@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Button, Field, FormGrid, Select, Textarea } from '@/components/ui'
+import { Button, Field, FormGrid, Input, Select, Textarea } from '@/components/ui'
 import { FORMAT_LABEL, PLATFORM_LABEL } from '@/lib/format'
 import {
   FORMATS,
@@ -66,6 +66,13 @@ export function BriefForm({
   })
 
   const format = watch('format')
+  // Big catalogs: type to narrow the list; the chosen product always stays in it.
+  const [productQuery, setProductQuery] = useState('')
+  const chosen = watch('product_id')
+  const q = productQuery.trim().toLowerCase()
+  const shownProducts = q
+    ? products.filter((p) => p.id === chosen || p.name.toLowerCase().includes(q))
+    : products
   useEffect(() => {
     if (format === 'linkedin_post') setValue('platform', 'linkedin')
   }, [format, setValue])
@@ -119,16 +126,27 @@ export function BriefForm({
           </Select>
         </Field>
         {products.length > 0 && (
-          <Field label="Product" hint="The image is built around this product photo.">
-            <Select {...register('product_id')}>
-              <option value="">Pick from the brief automatically</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <div className="grid content-start gap-1.5">
+            <Field label="Product" hint="The image is built around this product photo.">
+              <Select {...register('product_id')}>
+                <option value="">Pick from the brief automatically</option>
+                {shownProducts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {products.length > 8 && (
+              <Input
+                type="search"
+                aria-label="Search products"
+                placeholder={`Search ${products.length} products`}
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+              />
+            )}
+          </div>
         )}
       </FormGrid>
       <Button type="submit" loading={submitting} disabled={disabled}>

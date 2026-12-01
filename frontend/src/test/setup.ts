@@ -8,6 +8,10 @@ import { mockConfig } from '@/mocks/utils'
 // Generous async timeouts: full-app renders are slow when the machine is busy.
 configure({ asyncUtilTimeout: 4000 })
 
+// jsdom has no object URLs; photo previews (bulk product upload) use them.
+URL.createObjectURL ??= () => 'blob:preview'
+URL.revokeObjectURL ??= () => {}
+
 // jsdom has no ResizeObserver; Recharts' ResponsiveContainer needs one.
 globalThis.ResizeObserver ??= class {
   observe() {}
