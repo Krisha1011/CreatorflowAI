@@ -18,7 +18,7 @@ import {
   toast,
 } from '@/components/ui'
 import { ReviewStateTag } from '@/features/campaigns/CampaignReview'
-import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { ContentDrawer, type DrawerTab } from '@/features/content/ContentDrawer'
 import { PostThumb } from '@/features/content/PostImages'
 import { ApiError } from '@/lib/api'
 import { DEFAULT_TZ, FORMAT_LABEL, PLATFORM_LABEL, formatDate, formatDateTime } from '@/lib/format'
@@ -47,7 +47,7 @@ export function CampaignReviewPage() {
   const campaign = useCampaign(id)
   const content = useContentList({ campaign_id: id })
   const decide = useCampaignDecision()
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [open, setOpen] = useState<{ id: string; tab: DrawerTab } | null>(null)
   const [changesOpen, setChangesOpen] = useState(false)
   const [comment, setComment] = useState('')
   const act = useContentAction()
@@ -236,10 +236,19 @@ export function CampaignReviewPage() {
                   <Button
                     size="sm"
                     variant="light"
-                    onClick={() => setOpenId(item.id)}
+                    onClick={() => setOpen({ id: item.id, tab: 'edit' })}
                     aria-label={`Read ${item.title}`}
                   >
                     Read
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="light"
+                    onClick={() => setOpen({ id: item.id, tab: 'preview' })}
+                    aria-label={`Preview ${item.title}`}
+                    title="See how the post will look on its platform"
+                  >
+                    Preview
                   </Button>
                   {canReview && item.status === 'in_review' && (
                     <Button
@@ -258,7 +267,11 @@ export function CampaignReviewPage() {
         </Card>
       </div>
 
-      <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />
+      <ContentDrawer
+        contentId={open?.id ?? null}
+        initialTab={open?.tab}
+        onClose={() => setOpen(null)}
+      />
 
       <ConfirmDialog
         open={changesOpen}
