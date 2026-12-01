@@ -41,6 +41,9 @@ export const brandHandlers = [
   http.post(
     `${API}/brands`,
     guarded(async ({ request, ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change the brand')
+      }
       const body = (await request.json()) as Partial<Brand>
       if (!body.name?.trim()) return apiError(422, 'validation_error', 'Name is required')
       const now = new Date().toISOString()
@@ -71,6 +74,9 @@ export const brandHandlers = [
   http.put(
     `${API}/brands/:id`,
     guarded<IdParams>(async ({ request, params, ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change the brand')
+      }
       const brand = findBrand(params.id, ctx.brandIds)
       if (!brand) return notFound('Brand')
       const body = (await request.json()) as Partial<Brand>
@@ -96,6 +102,9 @@ export const brandHandlers = [
   http.put(
     `${API}/brands/:id/guidelines`,
     guarded<IdParams>(async ({ request, params, ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change the brand')
+      }
       if (!findBrand(params.id, ctx.brandIds)) return notFound('Brand')
       const body = (await request.json()) as Omit<
         BrandGuidelines,
@@ -128,6 +137,9 @@ export const brandHandlers = [
   http.post(
     `${API}/brands/:id/knowledge`,
     guarded<IdParams>(async ({ request, params, ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change the brand')
+      }
       if (!findBrand(params.id, ctx.brandIds)) return notFound('Brand')
       const form = await request.formData()
       const file = form.get('file')
@@ -161,6 +173,9 @@ export const brandHandlers = [
   http.delete(
     `${API}/knowledge/:id`,
     guarded<IdParams>(({ params, ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change the brand')
+      }
       const idx = db.knowledge.findIndex((d) => d.id === params.id && ctx.brandIds.has(d.brand_id))
       if (idx < 0) return notFound('Document')
       db.knowledge.splice(idx, 1)

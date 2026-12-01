@@ -155,7 +155,9 @@ export function BrandProfileForm({
           Guidelines v{guidelines.version} · saved {formatDate(guidelines.created_at)}
         </span>
         {readOnly ? (
-          <span className="text-[11px] text-muted">Viewers can't edit the brand profile.</span>
+          <span className="text-[11px] text-muted">
+            Only the workspace owner can change the brand profile.
+          </span>
         ) : (
           <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
             Save brand profile

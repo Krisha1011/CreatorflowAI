@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { can, canSee } from '@/lib/permissions'
@@ -63,11 +64,29 @@ describe('Role-based workspace', () => {
     expect(await screen.findByText('Read-only')).toBeInTheDocument()
   })
 
+  it('editor reads Brand Studio but cannot change it or upload documents', async () => {
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/brands/b_violet')
+    expect(await screen.findByText('Read-only')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Only the workspace owner can change the brand profile.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save brand profile' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Knowledge' }))
+    expect(
+      await screen.findByText(/Only the workspace owner uploads or removes brand documents/),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask' })).toBeInTheDocument() // can still ask
+  })
+
   it('permission table matches the backend rules', () => {
     expect(can('reviewer', 'content.edit')).toBe(true)
     expect(can('reviewer', 'content.submit')).toBe(false)
     expect(can('editor', 'content.review')).toBe(false)
-    expect(can('editor', 'brand.edit')).toBe(true)
+    expect(can('editor', 'brand.edit')).toBe(false) // brand policy is the owner's
+    expect(can('owner', 'brand.edit')).toBe(true)
     expect(can('owner', 'team.manage')).toBe(true)
     expect(can(undefined, 'content.edit')).toBe(false)
     expect(canSee('editor', 'approvals')).toBe(false)

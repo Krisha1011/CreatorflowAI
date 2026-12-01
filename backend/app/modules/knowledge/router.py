@@ -18,13 +18,14 @@ from app.modules.knowledge.schemas import (
     SearchIn,
     SearchOut,
 )
-from app.modules.workspaces.models import CAN_EDIT
+from app.modules.workspaces.models import OWNER_ONLY
 
 router = APIRouter(tags=["knowledge"])
 
-Editor = Annotated[
+BrandAdmin = Annotated[
     WorkspaceCtx,
-    Depends(require_role(CAN_EDIT, "Only owners and editors can change brand knowledge")),
+    # Brand documents are the owner's: everyone else can search and ask, not change.
+    Depends(require_role(OWNER_ONLY, "Only the workspace owner can change brand documents")),
 ]
 
 
@@ -38,7 +39,7 @@ async def list_knowledge(brand_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> 
 async def upload_knowledge(
     brand_id: uuid.UUID,
     session: SessionDep,
-    ctx: Editor,
+    ctx: BrandAdmin,
     file: Annotated[UploadFile, File()],
     doc_type: Annotated[DocType, Form()] = "guideline",
 ) -> KnowledgeDocumentRead:
@@ -59,7 +60,7 @@ async def upload_knowledge(
 
 
 @router.delete("/knowledge/{doc_id}", status_code=204)
-async def delete_knowledge(doc_id: uuid.UUID, session: SessionDep, ctx: Editor) -> Response:
+async def delete_knowledge(doc_id: uuid.UUID, session: SessionDep, ctx: BrandAdmin) -> Response:
     await service.delete_document(session, ctx.workspace_id, ctx.user.id, doc_id)
     return Response(status_code=204)
 

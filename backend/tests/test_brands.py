@@ -168,14 +168,42 @@ async def test_roles_control_who_can_change_brands(
     assert (await client.delete(url, headers=headers)).status_code == 403
 
 
-async def test_editor_can_edit_but_not_delete(
+async def test_only_the_owner_changes_the_brand(
     client: AsyncClient, alice: Account, bob: Account
 ) -> None:
+    """Brand profile and guidelines are the owner's policy; editors only read them."""
     await add_member(alice, bob, Role.editor)
     headers = as_member(bob, alice)
     url = f"{API}/brands/{alice.brand_id}"
-    assert (await client.put(url, json={"name": "Edited"}, headers=headers)).status_code == 200
+    assert (await client.get(url, headers=headers)).status_code == 200
+    assert (await client.get(f"{url}/guidelines", headers=headers)).status_code == 200
+    res = await client.put(url, json={"name": "Edited"}, headers=headers)
+    assert res.status_code == 403
+    assert res.json()["error"]["message"] == "Only the workspace owner can change the brand"
+    guidelines = (await client.get(f"{url}/guidelines", headers=alice.headers)).json()
+    body = {
+        k: guidelines[k]
+        for k in (
+            "voice",
+            "audience",
+            "words_to_use",
+            "words_to_avoid",
+            "claims_to_avoid",
+            "platforms",
+            "cta_style",
+            "emoji_policy",
+            "hashtag_policy",
+            "notes",
+        )
+    }
+    assert (await client.put(f"{url}/guidelines", json=body, headers=headers)).status_code == 403
+    new_brand = {"name": "Side brand"}
+    assert (await client.post(f"{API}/brands", json=new_brand, headers=headers)).status_code == 403
     assert (await client.delete(url, headers=headers)).status_code == 403
+    # The owner still can.
+    assert (
+        await client.put(url, json={"name": "Edited"}, headers=alice.headers)
+    ).status_code == 200
 
 
 async def test_members_endpoint(client: AsyncClient, alice: Account, bob: Account) -> None:

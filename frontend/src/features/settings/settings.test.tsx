@@ -26,7 +26,7 @@ describe('SettingsPage', () => {
     signInAsDemo('ws_north') // demo user is an editor there
     renderRoute('/settings')
     expect(await screen.findByRole('heading', { name: 'Your role' })).toBeInTheDocument()
-    expect(screen.getByText(/Creates posts with AI/)).toBeInTheDocument()
+    expect(screen.getByText(/Creates posts and campaigns with AI/)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Team' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Connected accounts' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Leave Northwind Agency' })).toBeInTheDocument()

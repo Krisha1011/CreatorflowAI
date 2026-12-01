@@ -15,12 +15,14 @@ from app.modules.brands.schemas import (
     GuidelinesIn,
     GuidelinesRead,
 )
-from app.modules.workspaces.models import CAN_EDIT, OWNER_ONLY
+from app.modules.workspaces.models import OWNER_ONLY
 
 router = APIRouter(prefix="/brands", tags=["brands"])
 
-Editor = Annotated[
-    WorkspaceCtx, Depends(require_role(CAN_EDIT, "Only owners and editors can change brands"))
+# Brand profile and guidelines are the owner's policy: editors and reviewers read them.
+BrandAdmin = Annotated[
+    WorkspaceCtx,
+    Depends(require_role(OWNER_ONLY, "Only the workspace owner can change the brand")),
 ]
 Owner = Annotated[WorkspaceCtx, Depends(require_role(OWNER_ONLY, "Only owners can delete brands"))]
 
@@ -36,7 +38,7 @@ async def list_brands(
 
 
 @router.post("", response_model=BrandRead, status_code=201)
-async def create_brand(data: BrandCreate, session: SessionDep, ctx: Editor) -> BrandRead:
+async def create_brand(data: BrandCreate, session: SessionDep, ctx: BrandAdmin) -> BrandRead:
     return BrandRead.model_validate(
         await service.create_brand(session, ctx.workspace_id, ctx.user.id, data)
     )
@@ -49,7 +51,7 @@ async def get_brand(brand_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> Brand
 
 @router.put("/{brand_id}", response_model=BrandRead)
 async def update_brand(
-    brand_id: uuid.UUID, data: BrandUpdate, session: SessionDep, ctx: Editor
+    brand_id: uuid.UUID, data: BrandUpdate, session: SessionDep, ctx: BrandAdmin
 ) -> BrandRead:
     return BrandRead.model_validate(
         await service.update_brand(session, ctx.workspace_id, ctx.user.id, brand_id, data)
@@ -69,6 +71,6 @@ async def get_guidelines(brand_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> 
 
 @router.put("/{brand_id}/guidelines", response_model=GuidelinesRead)
 async def save_guidelines(
-    brand_id: uuid.UUID, data: GuidelinesIn, session: SessionDep, ctx: Editor
+    brand_id: uuid.UUID, data: GuidelinesIn, session: SessionDep, ctx: BrandAdmin
 ) -> GuidelinesRead:
     return await service.save_guidelines(session, ctx.workspace_id, ctx.user.id, brand_id, data)

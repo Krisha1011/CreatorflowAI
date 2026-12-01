@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.ai.rag import embeddings
 from app.ai.rag.embeddings import EmbeddingError
@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.modules.knowledge import service
 from app.modules.knowledge.models import KnowledgeChunk
-from app.modules.workspaces.models import Role
+from app.modules.workspaces.models import Role, WorkspaceMember
 from app.workers.worker import ingest_document_job
 from tests.conftest import Account, FakePool
 from tests.test_brands import add_member, as_member
@@ -186,15 +186,33 @@ async def test_duplicate_upload_is_rejected(client: AsyncClient, alice: Account)
     assert res.status_code == 409 and res.json()["error"]["code"] == "duplicate"
 
 
-async def test_reviewer_cannot_upload_or_delete(
+async def test_only_the_owner_uploads_or_deletes_documents(
     client: AsyncClient, alice: Account, bob: Account
 ) -> None:
-    await add_member(alice, bob, Role.reviewer)
-    res = await upload(client, alice, headers=as_member(bob, alice))
-    assert res.status_code == 403
-    # ...but can read and search.
-    url = f"{API}/brands/{alice.brand_id}/knowledge"
-    assert (await client.get(url, headers=as_member(bob, alice))).status_code == 200
+    doc = (await upload(client, alice)).json()
+    await ingest(doc["id"])
+    for role in (Role.editor, Role.reviewer):
+        async with get_sessionmaker()() as s:
+            await s.execute(
+                delete(WorkspaceMember).where(
+                    WorkspaceMember.user_id == uuid.UUID(bob.user_id),
+                    WorkspaceMember.workspace_id == uuid.UUID(alice.workspace_id),
+                )
+            )
+            await s.commit()
+        await add_member(alice, bob, role)
+        h = as_member(bob, alice)
+        res = await upload(client, alice, headers=h)
+        assert res.status_code == 403, role
+        assert (
+            res.json()["error"]["message"] == "Only the workspace owner can change brand documents"
+        )
+        assert (await client.delete(f"{API}/knowledge/{doc['id']}", headers=h)).status_code == 403
+        # ...but they can still read, search and ask.
+        url = f"{API}/brands/{alice.brand_id}/knowledge"
+        assert (await client.get(url, headers=h)).status_code == 200
+        res = await client.post(f"{url}/search", json={"query": "claims"}, headers=h)
+        assert res.status_code == 200
 
 
 async def test_delete_removes_chunks_and_file(client: AsyncClient, alice: Account) -> None:
