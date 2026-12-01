@@ -78,6 +78,7 @@ def plan_slots(request: dict[str, Any], intent: str) -> list[Slot]:
                 tone=request.get("tone", "Friendly and engaging"),
                 goal=request.get("goal", "Engagement"),
                 angle="",
+                product_id=request.get("product_id"),
             )
         ]
     channels: list[str] = request["channels"]
@@ -97,6 +98,7 @@ def plan_slots(request: dict[str, Any], intent: str) -> list[Slot]:
                 tone=request.get("tone", "Friendly and engaging"),
                 goal=request.get("goal", "Engagement"),
                 angle="",
+                product_id=request.get("product_id"),
             )
         )
     return slots
@@ -117,6 +119,7 @@ async def _revision_intake(state: WorkflowState) -> Out:
         tone=str(brief.get("tone") or "Friendly and engaging"),
         goal=str(brief.get("goal") or "Engagement"),
         angle="",
+        product_id=brief.get("product_id"),
     )
     prior = Draft(
         key="p1",
@@ -323,6 +326,7 @@ def _request(state: WorkflowState, slot: Slot) -> GenerateIn:
         platform=slot["platform"],
         tone=slot["tone"][:60],
         goal=slot["goal"][:60],
+        product_id=slot.get("product_id"),
     )
 
 
@@ -538,7 +542,34 @@ async def save_drafts(state: WorkflowState) -> Out:
     return {"drafts": drafts}, summary
 
 
-def route_after_save(state: WorkflowState) -> str:
+# ---------- creative asset (Phase 7) ----------
+async def creative_asset(state: WorkflowState) -> Out:
+    """Give every saved post its finished image(s). An AI revision redoes the image
+    only when the reviewer's comment is about it. Image problems never fail the run:
+    the post says what went wrong and can be regenerated."""
+    from app.ai.images.creative import wants_new_image
+    from app.core.config import get_settings
+
+    if state["intent"] == "revise" and not wants_new_image(state.get("feedback") or ""):
+        return {}, "Kept the current image(s): the request was about the text"
+    ws, _ = _ids(state)
+    ids = [uuid.UUID(d["content_id"]) for d in state["drafts"] if d.get("content_id")]
+    if not ids:
+        return {}, "No posts to illustrate"
+    outcomes = await tools.generate_post_images(
+        "creative_asset", workspace_id=ws, content_ids=ids, run_id=uuid.UUID(state["run_id"])
+    )
+    made = sum(o.made for o in outcomes)
+    problems = [o.error for o in outcomes if o.error]
+    ctx = current()
+    ctx.cost_usd += made * get_settings().image_price_usd
+    summary = f"Made {_plural(made, 'image')} for {_plural(len(ids), 'post')}"
+    if problems:
+        summary += f" · {problems[0]}"
+    return {}, summary
+
+
+def route_after_images(state: WorkflowState) -> str:
     return "human_approval" if state["intent"] == "campaign" else "__end__"
 
 

@@ -115,23 +115,29 @@ class GeminiLLM:
     async def _post(
         self, client: httpx.AsyncClient, url: str, body: dict[str, Any]
     ) -> dict[str, Any]:
-        # Overload (429/503) is usually brief: back off 2s, 4s, 8s before giving up.
-        last = RETRIES - 1
-        for attempt in range(RETRIES):
-            try:
-                res = await client.post(url, json=body, headers={"x-goog-api-key": self._key})
-            except httpx.HTTPError as exc:
-                if attempt == last:
-                    raise LLMError(f"LLM request failed: {exc.__class__.__name__}") from exc
-            else:
-                if res.status_code == 200:
-                    out: dict[str, Any] = res.json()
-                    return out
-                if res.status_code not in (429, 500, 502, 503, 504) or attempt == last:
-                    msg = res.json().get("error", {}).get("message", res.text[:200])
-                    raise LLMError(f"LLM API error {res.status_code}: {msg}")
-            await asyncio.sleep(2 ** (attempt + 1))
-        raise LLMError("LLM request failed")
+        return await post_with_retry(client, url, body, self._key)
+
+
+async def post_with_retry(
+    client: httpx.AsyncClient, url: str, body: dict[str, Any], key: str
+) -> dict[str, Any]:
+    """POST to the Gemini API. Overload (429/503) is usually brief: back off 2s, 4s, 8s."""
+    last = RETRIES - 1
+    for attempt in range(RETRIES):
+        try:
+            res = await client.post(url, json=body, headers={"x-goog-api-key": key})
+        except httpx.HTTPError as exc:
+            if attempt == last:
+                raise LLMError(f"LLM request failed: {exc.__class__.__name__}") from exc
+        else:
+            if res.status_code == 200:
+                out: dict[str, Any] = res.json()
+                return out
+            if res.status_code not in (429, 500, 502, 503, 504) or attempt == last:
+                msg = res.json().get("error", {}).get("message", res.text[:200])
+                raise LLMError(f"LLM API error {res.status_code}: {msg}")
+        await asyncio.sleep(2 ** (attempt + 1))
+    raise LLMError("LLM request failed")
 
 
 class FakeLLM:

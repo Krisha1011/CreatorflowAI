@@ -2033,6 +2033,88 @@
         }
       }
     },
+    "/api/v1/content/{content_id}/images/regenerate": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Regenerate Images",
+        "description": "Make new image(s) for the post in the background; `image_pending` is true until\nthey're ready (poll the post).",
+        "operationId": "regenerate_images_api_v1_content__content_id__images_regenerate_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RegenerateImagesIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/content/{content_id}/{action}": {
       "post": {
         "tags": [
@@ -3932,6 +4014,71 @@
         }
       }
     },
+    "/api/v1/usage/image-limit": {
+      "put": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Set Image Limit",
+        "description": "Owner: the workspace's monthly image limit (0 turns image generation off).",
+        "operationId": "set_image_limit_api_v1_usage_image_limit_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageLimitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/integrations": {
       "get": {
         "tags": [
@@ -3990,6 +4137,273 @@
           }
         }
       }
+    },
+    "/api/v1/brands/{brand_id}/assets": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "summary": "List Assets",
+        "description": "The logo and product photos (everyone reads them; the Studio lists products).",
+        "operationId": "list_assets_api_v1_brands__brand_id__assets_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandAssetList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Upload Asset",
+        "description": "Upload the logo (replaces the old one) or a real product photo with its name.",
+        "operationId": "upload_asset_api_v1_brands__brand_id__assets_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_asset_api_v1_brands__brand_id__assets_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandAssetRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brand-assets/{asset_id}": {
+      "patch": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Rename Asset",
+        "operationId": "rename_asset_api_v1_brand_assets__asset_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrandAssetPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandAssetRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "media"
+        ],
+        "summary": "Delete Asset",
+        "operationId": "delete_asset_api_v1_brand_assets__asset_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4035,6 +4449,10 @@
             "type": "integer",
             "title": "Tokens"
           },
+          "images": {
+            "type": "integer",
+            "title": "Images"
+          },
           "cost_usd": {
             "type": "number",
             "title": "Cost Usd"
@@ -4048,6 +4466,7 @@
         "required": [
           "llm_calls",
           "tokens",
+          "images",
           "cost_usd",
           "agent_runs"
         ],
@@ -4311,6 +4730,35 @@
         ],
         "title": "Audience"
       },
+      "Body_upload_asset_api_v1_brands__brand_id__assets_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "logo",
+              "product"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "kind"
+        ],
+        "title": "Body_upload_asset_api_v1_brands__brand_id__assets_post"
+      },
       "Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post": {
         "properties": {
           "file": {
@@ -4335,6 +4783,109 @@
           "file"
         ],
         "title": "Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post"
+      },
+      "BrandAssetList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BrandAssetRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "BrandAssetList"
+      },
+      "BrandAssetPatch": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "BrandAssetPatch"
+      },
+      "BrandAssetRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "brand_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Brand Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "logo",
+              "product"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "mime_type": {
+            "type": "string",
+            "title": "Mime Type"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "readOnly": true
+          },
+          "thumb_url": {
+            "type": "string",
+            "title": "Thumb Url",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "brand_id",
+          "kind",
+          "name",
+          "mime_type",
+          "width",
+          "height",
+          "size_bytes",
+          "created_at",
+          "url",
+          "thumb_url"
+        ],
+        "title": "BrandAssetRead"
       },
       "BrandCreate": {
         "properties": {
@@ -4446,6 +4997,9 @@
             ],
             "title": "Primary Platform"
           },
+          "visual": {
+            "$ref": "#/components/schemas/BrandVisual-Output"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -4466,6 +5020,7 @@
           "industry",
           "website",
           "primary_platform",
+          "visual",
           "created_at",
           "updated_at"
         ],
@@ -4540,11 +5095,120 @@
               }
             ],
             "title": "Primary Platform"
+          },
+          "visual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrandVisual-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "title": "BrandUpdate",
         "description": "Partial update: only fields that are sent change."
+      },
+      "BrandVisual-Input": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Colors"
+          },
+          "font": {
+            "type": "string",
+            "const": "Aileron",
+            "title": "Font",
+            "default": "Aileron"
+          },
+          "logo_position": {
+            "type": "string",
+            "enum": [
+              "top-left",
+              "top-right",
+              "bottom-left",
+              "bottom-right"
+            ],
+            "title": "Logo Position",
+            "default": "bottom-right"
+          },
+          "logo_size": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 6.0,
+            "title": "Logo Size",
+            "default": 14
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Handle",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "BrandVisual",
+        "description": "How the brand looks on images: used when the app places the logo and writes\ncarousel text, and in the platform preview."
+      },
+      "BrandVisual-Output": {
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Colors"
+          },
+          "font": {
+            "type": "string",
+            "const": "Aileron",
+            "title": "Font",
+            "default": "Aileron"
+          },
+          "logo_position": {
+            "type": "string",
+            "enum": [
+              "top-left",
+              "top-right",
+              "bottom-left",
+              "bottom-right"
+            ],
+            "title": "Logo Position",
+            "default": "bottom-right"
+          },
+          "logo_size": {
+            "type": "integer",
+            "maximum": 30.0,
+            "minimum": 6.0,
+            "title": "Logo Size",
+            "default": 14
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Handle",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "colors",
+          "font",
+          "logo_position",
+          "logo_size",
+          "handle"
+        ],
+        "title": "BrandVisual",
+        "description": "How the brand looks on images: used when the app places the logo and writes\ncarousel text, and in the platform preview."
       },
       "CalendarPage": {
         "properties": {
@@ -5288,6 +5952,29 @@
               }
             ]
           },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/PostImage"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "image_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Error"
+          },
+          "image_pending": {
+            "type": "boolean",
+            "title": "Image Pending",
+            "default": false
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -5526,6 +6213,29 @@
                 "type": "null"
               }
             ]
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/PostImage"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "image_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Error"
+          },
+          "image_pending": {
+            "type": "boolean",
+            "title": "Image Pending",
+            "default": false
           },
           "updated_at": {
             "type": "string",
@@ -5952,6 +6662,18 @@
             "maxLength": 60,
             "title": "Goal",
             "default": "Engagement"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
           }
         },
         "type": "object",
@@ -6206,6 +6928,21 @@
           "env"
         ],
         "title": "Health"
+      },
+      "ImageLimitIn": {
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limit"
+        ],
+        "title": "ImageLimitIn"
       },
       "IntegrationRead": {
         "properties": {
@@ -7062,6 +7799,77 @@
         ],
         "title": "PlatformActivity"
       },
+      "PostImage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "slot": {
+            "type": "integer",
+            "title": "Slot"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "source": {
+            "type": "string",
+            "const": "ai_generated",
+            "title": "Source",
+            "default": "ai_generated"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": ""
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content_id",
+          "slot",
+          "width",
+          "height",
+          "source",
+          "model",
+          "product_id",
+          "created_at",
+          "url"
+        ],
+        "title": "PostImage",
+        "description": "One image of a post: slot 0 is the post image (or the first carousel slide)."
+      },
       "ProfileUpdate": {
         "properties": {
           "name": {
@@ -7118,6 +7926,26 @@
           "refresh_token"
         ],
         "title": "RefreshIn"
+      },
+      "RegenerateImagesIn": {
+        "properties": {
+          "slot": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot"
+          }
+        },
+        "type": "object",
+        "title": "RegenerateImagesIn",
+        "description": "Remake every image of the post, or only one carousel slide's (0-based)."
       },
       "RescheduleIn": {
         "properties": {
@@ -7718,6 +8546,18 @@
             "title": "Goal",
             "default": "Engagement"
           },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
           "intent": {
             "type": "string",
             "const": "single_post",
@@ -7982,6 +8822,14 @@
           "budget_usd": {
             "type": "number",
             "title": "Budget Usd"
+          },
+          "images_generated": {
+            "type": "integer",
+            "title": "Images Generated"
+          },
+          "image_limit": {
+            "type": "integer",
+            "title": "Image Limit"
           }
         },
         "type": "object",
@@ -7991,7 +8839,9 @@
           "llm_calls",
           "tokens",
           "cost_usd",
-          "budget_usd"
+          "budget_usd",
+          "images_generated",
+          "image_limit"
         ],
         "title": "UsageRead"
       },

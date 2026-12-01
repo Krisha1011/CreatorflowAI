@@ -10,6 +10,7 @@ import type {
   Brand,
   BrandGuidelines,
   Analytics,
+  BrandAsset,
   Campaign,
   CampaignCreate,
   ConnectedAccount,
@@ -49,6 +50,7 @@ export const keys = {
   brand: (ws: string | null, id: string) => ['ws', ws, 'brands', id] as const,
   guidelines: (ws: string | null, id: string) => ['ws', ws, 'brands', id, 'guidelines'] as const,
   knowledge: (ws: string | null, id: string) => ['ws', ws, 'brands', id, 'knowledge'] as const,
+  brandAssets: (ws: string | null, id: string) => ['ws', ws, 'brands', id, 'assets'] as const,
   content: (ws: string | null) => ['ws', ws, 'content'] as const,
   contentList: (ws: string | null, f: object) => ['ws', ws, 'content', 'list', f] as const,
   contentItem: (ws: string | null, id: string) => ['ws', ws, 'content', 'item', id] as const,
@@ -154,6 +156,64 @@ export function useUploadKnowledge(brandId: string) {
   })
 }
 
+// ---------------- brand images (logo, product photos) ----------------
+export function useBrandAssets(brandId: string | undefined) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: keys.brandAssets(ws, brandId ?? ''),
+    queryFn: () =>
+      api.get<{ items: BrandAsset[] }>(`/brands/${brandId}/assets`).then((r) => r.items),
+    enabled: !!ws && !!brandId,
+  })
+}
+
+export function useUploadBrandAsset(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ file, kind, name }: { file: File; kind: BrandAsset['kind']; name?: string }) => {
+      const form = new FormData()
+      form.append('file', file)
+      form.append('kind', kind)
+      form.append('name', name ?? '')
+      return api.post<BrandAsset>(`/brands/${brandId}/assets`, form)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.brandAssets(ws, brandId) }),
+  })
+}
+
+export function useRenameBrandAsset(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.patch<BrandAsset>(`/brand-assets/${id}`, { name }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.brandAssets(ws, brandId) }),
+  })
+}
+
+export function useDeleteBrandAsset(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/brand-assets/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.brandAssets(ws, brandId) }),
+  })
+}
+
+/** Remake a post's images (or one carousel slide's) in the background. */
+export function useRegenerateImages() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: ({ id, slot }: { id: string; slot?: number }) =>
+      api.post<ContentDetail>(
+        `/content/${id}/images/regenerate`,
+        slot === undefined ? {} : { slot },
+      ),
+    onSuccess: (item) => invalidate(item),
+  })
+}
+
 export function useDeleteKnowledge(brandId: string) {
   const ws = useWs()
   const qc = useQueryClient()
@@ -207,6 +267,8 @@ export function useContent(id: string | null | undefined) {
     queryKey: keys.contentItem(ws, id ?? ''),
     queryFn: () => api.get<ContentDetail>(`/content/${id}`),
     enabled: !!ws && !!id,
+    // Regenerate runs in the background: follow it until the new image is in.
+    refetchInterval: (q) => (q.state.data?.image_pending ? 2000 : false),
   })
 }
 
@@ -603,6 +665,15 @@ export function useIntegrations() {
     queryKey: keys.integrations(ws),
     queryFn: () => api.get<ConnectedAccount[]>('/integrations'),
     enabled: !!ws,
+  })
+}
+
+export function useSetImageLimit() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (limit: number) => api.put<Usage>('/usage/image-limit', { limit }),
+    onSuccess: (u) => qc.setQueryData(keys.usage(ws), u),
   })
 }
 

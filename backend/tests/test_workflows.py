@@ -88,6 +88,7 @@ async def test_campaign_runs_every_agent_and_pauses_for_approval(
         ("content_creation", "completed"),
         ("validation", "completed"),
         ("save_drafts", "completed"),
+        ("creative_asset", "completed"),
         ("human_approval", "running"),
     ]
     assert run["strategy"]["theme"] == "Monsoon evenings at home"
@@ -110,7 +111,13 @@ async def test_campaign_runs_every_agent_and_pauses_for_approval(
     assert creation["tokens_in"] == 2000 and creation["output_summary"] == "Wrote 2 drafts"
     # The strategy's angle reached the writer.
     async with get_sessionmaker()() as s:
-        calls = (await s.scalars(select(LLMCall).order_by(LLMCall.created_at))).all()
+        calls = (
+            await s.scalars(
+                select(LLMCall)
+                .where(LLMCall.purpose != "image_generate")
+                .order_by(LLMCall.created_at)
+            )
+        ).all()
     assert [c.node for c in calls] == ["content_strategy", "content_creation", "content_creation"]
     assert all(c.run_id == uuid.UUID(run["id"]) for c in calls)
 

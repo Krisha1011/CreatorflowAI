@@ -16,6 +16,7 @@ from app.modules.content.schemas import (
     ContentVersionRead,
     GenerateIn,
     JobRef,
+    RegenerateImagesIn,
     ReviewIn,
     ReviseIn,
 )
@@ -93,6 +94,21 @@ async def revise_with_ai(
         session, ctx.workspace_id, ctx.user, content_id, data.note if data else None
     )
     return JobRef(job_id=run.id, run_id=run.id)
+
+
+@router.post("/{content_id}/images/regenerate", response_model=ContentDetail, status_code=202)
+async def regenerate_images(
+    content_id: uuid.UUID,
+    session: SessionDep,
+    ctx: Editor,
+    data: RegenerateImagesIn | None = None,
+) -> ContentDetail:
+    """Make new image(s) for the post in the background; `image_pending` is true until
+    they're ready (poll the post)."""
+    asset = await service.request_images(
+        session, ctx.workspace_id, ctx.user, content_id, data.slot if data else None
+    )
+    return await _detail(session, asset)
 
 
 @router.post("/{content_id}/{action}", response_model=ContentDetail)

@@ -9,7 +9,7 @@ import type {
   JobEvent,
   ValidationReport,
 } from '@/lib/types'
-import { db, run } from '../db'
+import { db, NO_IMAGES, mockImages, run } from '../db'
 import { API, apiError, guarded, mockConfig, newId, notFound, sleep } from '../utils'
 
 type IdParams = { id: string }
@@ -215,6 +215,30 @@ export const contentHandlers = [
   ),
 
   http.post(
+    `${API}/content/:id/images/regenerate`,
+    guarded<{ id: string }>(async ({ request, params, ctx }) => {
+      const c = findContent(params.id, ctx.brandIds)
+      if (!c) return notFound('Content')
+      if (ctx.role === 'reviewer') {
+        return apiError(403, 'forbidden', 'Only owners and editors can create content')
+      }
+      const body = (await request.json().catch(() => ({}))) as { slot?: number }
+      const count = c.current.slides?.length || 1
+      const fresh = mockImages(`${c.id}_${Date.now()}`, count, c.platform).map((im) => ({
+        ...im,
+        content_id: c.id,
+      }))
+      c.images =
+        body.slot === undefined
+          ? fresh
+          : (c.images ?? []).map((im) => (im.slot === body.slot ? fresh[im.slot]! : im))
+      c.image_error = null
+      if (c.status === 'approved') c.status = 'in_review'
+      return HttpResponse.json(detail(c), { status: 202 })
+    }),
+  ),
+
+  http.post(
     `${API}/content/:id/:action`,
     guarded<{ id: string; action: string }>(async ({ request, params, ctx }) => {
       const t = TRANSITIONS[params.action]
@@ -270,6 +294,7 @@ export const contentHandlers = [
     `${API}/content/generate`,
     guarded(async ({ request, ctx }) => {
       const req = (await request.json()) as GenerateRequest
+      db.lastBrief = req
       if (!ctx.brandIds.has(req.brand_id)) return notFound('Brand')
       if (!req.brief || req.brief.trim().length < 10) {
         return apiError(422, 'validation_error', 'Brief must be at least 10 characters', [
@@ -379,6 +404,7 @@ export const contentHandlers = [
             { chunk_id: 'kd_2_ch1', label: 'Product Catalog p.3' },
           ],
           review_comment: null,
+          ...NO_IMAGES,
           created_at: now,
           updated_at: now,
         }

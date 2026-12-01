@@ -15,8 +15,9 @@ import {
   toast,
 } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { PostThumb } from '@/features/content/PostImages'
 import { cn } from '@/lib/cn'
-import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { copyText, postText } from '@/lib/postText'
 import { can } from '@/lib/permissions'
 import { useContentList } from '@/lib/queries'
@@ -77,12 +78,7 @@ function Row({
         onClick={onOpen}
         className="flex min-w-0 flex-1 items-start gap-3 bg-transparent p-0 text-left"
       >
-        <span
-          aria-hidden
-          className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[#f1efff] text-base"
-        >
-          {FORMAT_ICON[item.format]}
-        </span>
+        <PostThumb item={item} size={34} />
         <span className="min-w-0">
           <b className="block truncate text-[12px] text-ink">{item.title}</b>
           <span className="mt-0.5 block text-[10px] text-muted">

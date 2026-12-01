@@ -1,10 +1,21 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import Ctx, SessionDep
+from app.api.deps import Ctx, SessionDep, WorkspaceCtx, require_role
 from app.modules.insights import service
-from app.modules.insights.schemas import AnalyticsRead, DashboardRead, IntegrationRead, UsageRead
+from app.modules.insights.schemas import (
+    AnalyticsRead,
+    DashboardRead,
+    ImageLimitIn,
+    IntegrationRead,
+    UsageRead,
+)
+from app.modules.workspaces.models import OWNER_ONLY
+
+Owner = Annotated[
+    WorkspaceCtx, Depends(require_role(OWNER_ONLY, "Only the workspace owner can change limits"))
+]
 
 router = APIRouter(tags=["insights"])
 
@@ -29,6 +40,12 @@ async def analytics(
 async def usage(session: SessionDep, ctx: Ctx) -> UsageRead:
     """This month's real LLM calls, tokens and estimated cost."""
     return await service.usage(session, ctx.workspace_id)
+
+
+@router.put("/usage/image-limit", response_model=UsageRead)
+async def set_image_limit(data: ImageLimitIn, session: SessionDep, ctx: Owner) -> UsageRead:
+    """Owner: the workspace's monthly image limit (0 turns image generation off)."""
+    return await service.set_image_limit(session, ctx.workspace_id, ctx.user.id, data.limit)
 
 
 @router.get("/integrations", response_model=list[IntegrationRead])

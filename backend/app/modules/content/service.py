@@ -30,6 +30,24 @@ from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW, Role
 
 NOT_FOUND = AppError(404, "not_found", "Content not found")
+# Image-first platforms: a post can't be scheduled there without its image(s).
+NEEDS_IMAGE = {"instagram": "Instagram", "facebook": "Facebook"}
+MAX_SLIDES = 10
+
+
+def media_problem(asset: ContentAsset) -> str | None:
+    """Why the post's images aren't ready for publishing, if they aren't."""
+    name = NEEDS_IMAGE.get(asset.platform)
+    if not name:
+        return None
+    images = asset.images or []
+    if not images:
+        return f"{name} posts need an image before they can be scheduled. Use Regenerate image."
+    slides = (asset.current or {}).get("slides") or []
+    if slides and len(images) < min(len(slides), MAX_SLIDES):
+        return "Every carousel slide needs its image before scheduling. Use Regenerate image."
+    return None
+
 
 TRANSITIONS: dict[str, tuple[set[str], str, frozenset[Role]]] = {
     "submit": ({"draft"}, "in_review", CAN_EDIT),
@@ -271,7 +289,9 @@ async def transition(
         )
     now = datetime.now(UTC)
     if action == "schedule":
-        # Publishing checklist: approved (status), validation passed (above), a slot.
+        # Publishing checklist: approved (status), validation passed (above), images, a slot.
+        if problem := media_problem(asset):
+            raise AppError(409, "image_missing", problem)
         if not asset.scheduled_at:
             raise AppError(409, "no_slot", "Pick a date on the calendar first")
         if asset.scheduled_at <= now:
@@ -322,5 +342,50 @@ async def transition(
         diff={"status": {"from": before, "to": to}, "comment": asset.review_comment},
     )
     await session.commit()
+    await session.refresh(asset)
+    return asset
+
+
+async def request_images(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user: User,
+    content_id: uuid.UUID,
+    slot: int | None,
+) -> ContentAsset:
+    """Remake the post's image(s), or one carousel slide's, in the background worker.
+    A new image on an approved post sends it back to review, like a text edit."""
+    from app.modules.jobs import service as jobs
+
+    asset = await get_content(session, workspace_id, content_id)
+    if asset.status not in ("draft", "in_review", "approved"):
+        raise AppError(
+            409, "invalid_transition", f"Images can't be changed on a post that is {asset.status}"
+        )
+    if asset.image_pending:
+        raise AppError(409, "image_pending", "New images are already being made for this post")
+    if asset.status == "approved":
+        set_status(session, asset, "in_review", actor_id=user.id, note="new image")
+    asset.brief = {
+        **{k: v for k, v in (asset.brief or {}).items() if k != "image_error"},
+        "image_pending": True,
+    }
+    audit(
+        session,
+        actor_id=user.id,
+        workspace_id=workspace_id,
+        action="regenerate_image",
+        entity="content",
+        entity_id=asset.id,
+        diff={"slot": slot},
+    )
+    await session.commit()
+    try:
+        pool = await jobs.get_pool()  # module lookup: tests swap in a fake queue
+        await pool.enqueue_job("illustrate_job", str(asset.id), slot)
+    except Exception as exc:
+        asset.brief = {k: v for k, v in asset.brief.items() if k != "image_pending"}
+        await session.commit()
+        raise AppError(503, "queue_unavailable", "Background queue is unavailable") from exc
     await session.refresh(asset)
     return asset

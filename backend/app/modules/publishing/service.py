@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.core.audit import audit
 from app.core.db import get_sessionmaker
 from app.modules.content.models import ContentAsset
-from app.modules.content.service import set_status
+from app.modules.content.service import media_problem, set_status
 from app.modules.notifications.service import member_ids, notify
 from app.modules.publishing.publisher import PublishError, get_publisher
 from app.modules.workspaces.models import OWNER_ONLY
@@ -29,7 +29,7 @@ def checklist(item: ContentAsset) -> str | None:
         return "Validation errors must be fixed before publishing"
     if not (item.current or {}).get("body") and not (item.current or {}).get("hook"):
         return "The post is empty"
-    return None
+    return media_problem(item)
 
 
 async def publish_due(now: datetime | None = None) -> dict[str, int]:

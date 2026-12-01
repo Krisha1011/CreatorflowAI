@@ -12,6 +12,8 @@ from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.ai.images.creative import image_limit
+from app.core.audit import audit
 from app.core.config import get_settings
 from app.modules.campaigns.models import Campaign
 from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion, LLMCall
@@ -205,11 +207,15 @@ async def _approvals(
 
 
 async def _ai(session: AsyncSession, ws: uuid.UUID, a: datetime, b: datetime) -> AiUsage:
-    calls, tokens, cost = (
+    """Text calls and images are counted apart; the cost covers both."""
+    is_image = LLMCall.purpose == "image_generate"
+    text = ~is_image
+    calls, tokens, images, cost = (
         await session.execute(
             select(
-                func.count(),
-                func.coalesce(func.sum(LLMCall.tokens_in + LLMCall.tokens_out), 0),
+                func.count().filter(text),
+                func.coalesce(func.sum(LLMCall.tokens_in + LLMCall.tokens_out).filter(text), 0),
+                func.count().filter(is_image, LLMCall.status == "ok"),
                 func.coalesce(func.sum(LLMCall.cost_usd), 0),
             ).where(LLMCall.workspace_id == ws, LLMCall.created_at >= a, LLMCall.created_at < b)
         )
@@ -224,6 +230,7 @@ async def _ai(session: AsyncSession, ws: uuid.UUID, a: datetime, b: datetime) ->
     return AiUsage(
         llm_calls=int(calls),
         tokens=int(tokens),
+        images=int(images),
         cost_usd=round(float(cost), 4),
         agent_runs=int(runs or 0),
     )
@@ -365,7 +372,29 @@ async def usage(session: AsyncSession, workspace_id: uuid.UUID) -> UsageRead:
         tokens=ai.tokens,
         cost_usd=ai.cost_usd,
         budget_usd=get_settings().monthly_llm_budget_usd,
+        images_generated=ai.images,
+        image_limit=image_limit(await session.get(Workspace, workspace_id)),
     )
+
+
+async def set_image_limit(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, limit: int
+) -> UsageRead:
+    """Owner: how many images the workspace may generate per month."""
+    ws = await session.get(Workspace, workspace_id)
+    assert ws is not None
+    ws.settings_json = {**(ws.settings_json or {}), "monthly_image_limit": limit}
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="update",
+        entity="workspace",
+        entity_id=workspace_id,
+        diff={"monthly_image_limit": limit},
+    )
+    await session.commit()
+    return await usage(session, workspace_id)
 
 
 def integrations() -> list[IntegrationRead]:

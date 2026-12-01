@@ -48,6 +48,20 @@ class ContentAsset(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     external_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
     publish_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     publish_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The post's current images (Phase 7): [{id, slot, key, width, height, source,
+    # model, prompt, product_id, created_at}]; slot 0 = the post image or slide 1.
+    images: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
+
+    @property
+    def image_error(self) -> str | None:
+        """Why the last image step made no (or not all) images; None when fine."""
+        value = (self.brief or {}).get("image_error")
+        return str(value) if value else None
+
+    @property
+    def image_pending(self) -> bool:
+        """A regenerate request is queued or running."""
+        return bool((self.brief or {}).get("image_pending"))
 
     @property
     def ai_revision(self) -> dict[str, Any] | None:

@@ -22,7 +22,13 @@ import {
 import { ApiError } from '@/lib/api'
 import { PLATFORM_LABEL, formatNumber } from '@/lib/format'
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_TONE, can } from '@/lib/permissions'
-import { useIntegrations, useRemoveMember, useUpdateProfile, useUsage } from '@/lib/queries'
+import {
+  useIntegrations,
+  useRemoveMember,
+  useSetImageLimit,
+  useUpdateProfile,
+  useUsage,
+} from '@/lib/queries'
 import { TeamCard } from './TeamCard'
 
 const profileSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(80) })
@@ -103,7 +109,49 @@ function IntegrationsCard() {
   )
 }
 
+/** Owner: how many images the workspace may make per month (0 = no images). */
+function ImageLimit({ current }: { current: number }) {
+  const set = useSetImageLimit()
+  const [value, setValue] = useState(String(current))
+  const n = Number(value)
+  const valid = Number.isInteger(n) && n >= 0 && n <= 1000
+  return (
+    <form
+      className="mt-3 flex flex-wrap items-end gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        try {
+          await set.mutateAsync(n)
+          toast.success(`Monthly image limit set to ${n}`)
+        } catch (err) {
+          toast.error(err instanceof ApiError ? err.message : 'Could not save the limit')
+        }
+      }}
+    >
+      <Field label="Monthly image limit" className="my-0 w-40">
+        <Input
+          type="number"
+          min={0}
+          max={1000}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </Field>
+      <Button
+        type="submit"
+        size="sm"
+        variant="light"
+        loading={set.isPending}
+        disabled={!valid || n === current}
+      >
+        Save limit
+      </Button>
+    </form>
+  )
+}
+
 function UsageCard() {
+  const ws = useActiveWorkspace()
   const { data, isPending, error, refetch } = useUsage()
   return (
     <Card>
@@ -115,11 +163,12 @@ function UsageCard() {
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && (
         <>
-          <dl className="m-0 grid grid-cols-3 gap-3">
+          <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
               ['Generations', formatNumber(data.generations)],
               ['LLM calls', formatNumber(data.llm_calls)],
               ['Tokens', formatNumber(data.tokens)],
+              ['Images', formatNumber(data.images_generated)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-md bg-bg p-3">
                 <dt className="text-[10px] text-muted">{k}</dt>
@@ -133,9 +182,17 @@ function UsageCard() {
             valueLabel={`$${data.cost_usd.toFixed(2)} of $${data.budget_usd.toFixed(0)}`}
             className="mt-2"
           />
+          <ProgressBar
+            label="Images this month"
+            value={data.image_limit ? (data.images_generated / data.image_limit) * 100 : 100}
+            valueLabel={`${data.images_generated} of ${data.image_limit}`}
+            className="mt-2"
+          />
+          {ws?.role === 'owner' && <ImageLimit key={data.image_limit} current={data.image_limit} />}
           <Note>
-            Real LLM calls this month in this workspace. Cost is estimated from the model&apos;s
-            per-token prices; the budget is a target, not a hard stop.
+            Real AI calls this month in this workspace. Cost is estimated from the models&apos;
+            prices (text per token, about $0.03 per image); the budget is a target, not a hard stop.
+            When the image limit is reached, posts are still written, without images.
           </Note>
         </>
       )}

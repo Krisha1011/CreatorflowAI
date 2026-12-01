@@ -1,6 +1,12 @@
 import { http, HttpResponse } from 'msw'
-import type { Brand, BrandGuidelines, KnowledgeDocument, RetrievedChunk } from '@/lib/types'
-import { db } from '../db'
+import type {
+  Brand,
+  BrandAsset,
+  BrandGuidelines,
+  KnowledgeDocument,
+  RetrievedChunk,
+} from '@/lib/types'
+import { db, DEFAULT_VISUAL, SAMPLE_IMAGE } from '../db'
 import { API, MOCK_MODE, apiError, guarded, newId, notFound, sleep } from '../utils'
 
 type IdParams = { id: string }
@@ -55,6 +61,7 @@ export const brandHandlers = [
         industry: body.industry ?? null,
         website: body.website ?? null,
         primary_platform: body.primary_platform ?? 'instagram',
+        visual: { ...DEFAULT_VISUAL },
         created_at: now,
         updated_at: now,
       }
@@ -249,6 +256,73 @@ export const brandHandlers = [
         prompt_version: 'knowledge_answer/v1',
         sources,
       })
+    }),
+  ),
+
+  // ---------- brand images (Phase 7) ----------
+  http.get(
+    `${API}/brands/:id/assets`,
+    guarded<{ id: string }>(({ params, ctx }) => {
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      return HttpResponse.json({ items: db.brandAssets.filter((a) => a.brand_id === params.id) })
+    }),
+  ),
+
+  http.post(
+    `${API}/brands/:id/assets`,
+    guarded<{ id: string }>(async ({ request, params, ctx }) => {
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change brand images')
+      }
+      const form = await request.formData()
+      const kind = String(form.get('kind')) as BrandAsset['kind']
+      const name = String(form.get('name') ?? '').trim()
+      if (kind === 'product' && !name) {
+        return apiError(422, 'validation_error', 'Name the product this photo shows')
+      }
+      if (kind === 'logo') {
+        db.brandAssets = db.brandAssets.filter(
+          (a) => !(a.brand_id === params.id && a.kind === 'logo'),
+        )
+      }
+      const asset: BrandAsset = {
+        id: newId('ba'),
+        brand_id: params.id,
+        kind,
+        name: kind === 'logo' ? 'Logo' : name,
+        mime_type: 'image/png',
+        width: 600,
+        height: 600,
+        size_bytes: 12_000,
+        created_at: new Date().toISOString(),
+        url: SAMPLE_IMAGE,
+        thumb_url: SAMPLE_IMAGE,
+      }
+      db.brandAssets.push(asset)
+      return HttpResponse.json(asset, { status: 201 })
+    }),
+  ),
+
+  http.patch(
+    `${API}/brand-assets/:id`,
+    guarded<{ id: string }>(async ({ request, params, ctx }) => {
+      const a = db.brandAssets.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
+      if (!a) return notFound('Image')
+      if (ctx.role !== 'owner') return apiError(403, 'forbidden', 'Only the owner can do this')
+      a.name = ((await request.json()) as { name: string }).name
+      return HttpResponse.json(a)
+    }),
+  ),
+
+  http.delete(
+    `${API}/brand-assets/:id`,
+    guarded<{ id: string }>(({ params, ctx }) => {
+      const a = db.brandAssets.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
+      if (!a) return notFound('Image')
+      if (ctx.role !== 'owner') return apiError(403, 'forbidden', 'Only the owner can do this')
+      db.brandAssets = db.brandAssets.filter((x) => x.id !== a.id)
+      return new HttpResponse(null, { status: 204 })
     }),
   ),
 ]

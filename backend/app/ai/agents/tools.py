@@ -5,6 +5,7 @@ when the run was created), never from model output, so a prompt-injected documen
 can't make an agent read or write another tenant's data. Every use is logged.
 """
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Callable
@@ -36,6 +37,7 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "validation": frozenset({"get_brand_profile"}),
     "supervisor": frozenset({"load_content"}),
     "save_drafts": frozenset({"save_draft", "save_revision"}),
+    "creative_asset": frozenset({"generate_post_images"}),
     "human_approval": frozenset({"set_review_status"}),
     "calendar": frozenset({"propose_slots"}),
 }
@@ -302,3 +304,23 @@ async def propose_slots(
         )
         out.append({**it, "slot": local.isoformat()})
     return out
+
+
+async def generate_post_images(
+    node: str,
+    *,
+    workspace_id: uuid.UUID,
+    content_ids: list[uuid.UUID],
+    run_id: uuid.UUID | None,
+) -> list[Any]:
+    """Make each post's images (two posts at a time; each post also limits its own)."""
+    check(node, "generate_post_images")
+    from app.ai.images.creative import illustrate
+
+    gate = asyncio.Semaphore(2)
+
+    async def go(cid: uuid.UUID) -> Any:
+        async with gate:
+            return await illustrate(cid, run_id=run_id, node=node, workspace_id=workspace_id)
+
+    return list(await asyncio.gather(*(go(c) for c in content_ids)))

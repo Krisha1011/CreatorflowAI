@@ -7,7 +7,7 @@ import type {
   Platform,
   WorkflowRunDetail,
 } from '@/lib/types'
-import { db } from '../db'
+import { db, NO_IMAGES } from '../db'
 import { API, apiError, guarded, newId, notFound } from '../utils'
 import { findContent } from './content'
 
@@ -147,6 +147,7 @@ export const planningHandlers = [
         validation: { errors: [], warnings: [], voice_score: null },
         sources: [],
         review_comment: null,
+        ...NO_IMAGES,
         created_at: now,
         updated_at: now,
       }
@@ -316,6 +317,7 @@ export const planningHandlers = [
             validation: { errors: [], warnings: [], voice_score: 4.3 },
             sources: [{ chunk_id: 'kd_1_ch0', label: 'Brand Guidelines p.2' }],
             review_comment: null,
+            ...NO_IMAGES,
             created_at: now,
             updated_at: now,
           })

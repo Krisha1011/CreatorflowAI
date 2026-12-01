@@ -24,6 +24,8 @@ export const briefSchema = z.object({
   platform: z.enum(PLATFORMS),
   tone: z.string().min(1),
   goal: z.string().min(1),
+  // '' = let the app pick the product named in the brief (or the brand's only one).
+  product_id: z.string().optional(),
 })
 
 export type BriefValues = z.infer<typeof briefSchema>
@@ -41,9 +43,17 @@ export interface BriefFormProps {
   submitting?: boolean
   disabled?: boolean
   defaultValues?: Partial<BriefValues>
+  /** The brand's product photos: the image is built around the chosen one. */
+  products?: { id: string; name: string }[]
 }
 
-export function BriefForm({ onSubmit, submitting, disabled, defaultValues }: BriefFormProps) {
+export function BriefForm({
+  onSubmit,
+  submitting,
+  disabled,
+  defaultValues,
+  products = [],
+}: BriefFormProps) {
   const {
     register,
     handleSubmit,
@@ -108,6 +118,18 @@ export function BriefForm({ onSubmit, submitting, disabled, defaultValues }: Bri
             ))}
           </Select>
         </Field>
+        {products.length > 0 && (
+          <Field label="Product" hint="The image is built around this product photo.">
+            <Select {...register('product_id')}>
+              <option value="">Pick from the brief automatically</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </FormGrid>
       <Button type="submit" loading={submitting} disabled={disabled}>
         Generate content ✦

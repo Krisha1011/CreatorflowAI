@@ -17,8 +17,9 @@ import {
 } from '@/components/ui'
 import { CampaignReviewCard } from '@/features/campaigns/CampaignReview'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { PostThumb } from '@/features/content/PostImages'
 import { ApiError } from '@/lib/api'
-import { FORMAT_ICON, FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
 import { can, canSee } from '@/lib/permissions'
 import {
   useCampaign,
@@ -168,12 +169,7 @@ export function DraftsCard({ run }: { run: WorkflowRunDetail }) {
               key={d.id}
               className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0"
             >
-              <span
-                aria-hidden
-                className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[#f1efff] text-base"
-              >
-                {FORMAT_ICON[d.format]}
-              </span>
+              <PostThumb item={d} size={34} />
               <div className="min-w-0 flex-1">
                 <b className="block truncate text-[12px]">{d.title}</b>
                 <span className="block text-[10px] text-muted">

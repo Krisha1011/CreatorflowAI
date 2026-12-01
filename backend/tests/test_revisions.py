@@ -73,6 +73,7 @@ async def test_revise_with_ai_rewrites_from_the_reviewers_comment(
         "content_creation",
         "validation",
         "save_drafts",
+        "creative_asset",
     ]
     assert [d["id"] for d in run["drafts"]] == [item["id"]]
 

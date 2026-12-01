@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.modules.brands.schemas import Platform
+from app.modules.media.schemas import PostImage
 
 ContentFormat = Literal[
     "social_caption",
@@ -119,6 +120,10 @@ class ContentRead(BaseModel):
     sources: list[SourceRef]
     review_comment: str | None
     ai_revision: AIRevision | None = None
+    # Phase 7: the post's finished images (slot 0 = post image or slide 1).
+    images: list[PostImage] = Field(default_factory=list)
+    image_error: str | None = None
+    image_pending: bool = False
     updated_at: datetime
     created_at: datetime
 
@@ -139,6 +144,8 @@ class GenerateIn(BaseModel):
     platform: Platform
     tone: str = Field(default="Friendly and engaging", max_length=60)
     goal: str = Field(default="Engagement", max_length=60)
+    # Phase 7: the product photo to build the image around (else matched by name).
+    product_id: uuid.UUID | None = None
 
 
 class JobRef(BaseModel):
@@ -149,6 +156,12 @@ class JobRef(BaseModel):
 class ContentPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     payload: DraftPayload | None = None
+
+
+class RegenerateImagesIn(BaseModel):
+    """Remake every image of the post, or only one carousel slide's (0-based)."""
+
+    slot: int | None = Field(default=None, ge=0, le=9)
 
 
 class ReviseIn(BaseModel):

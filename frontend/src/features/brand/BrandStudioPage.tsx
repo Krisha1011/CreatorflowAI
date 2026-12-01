@@ -9,6 +9,7 @@ import { can } from '@/lib/permissions'
 import { useBrand, useGuidelines } from '@/lib/queries'
 import { BrandProfileForm } from './BrandProfileForm'
 import { KnowledgePanel } from './KnowledgePanel'
+import { VisualIdentityPanel } from './VisualIdentityPanel'
 
 const tabClass =
   '-mb-px border-b-2 border-transparent px-3 py-2 text-[12px] font-semibold text-muted data-[state=active]:border-violet data-[state=active]:text-violet-ink'
@@ -73,6 +74,9 @@ export function BrandStudioPage() {
           <Tabs.Trigger value="knowledge" className={tabClass}>
             Knowledge
           </Tabs.Trigger>
+          <Tabs.Trigger value="visual" className={tabClass}>
+            Visual identity
+          </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="profile" className="outline-none">
           {guidelines.error ? (
@@ -97,6 +101,9 @@ export function BrandStudioPage() {
           ) : (
             <SkeletonCard lines={5} />
           )}
+        </Tabs.Content>
+        <Tabs.Content value="visual" className="outline-none">
+          {brand.data ? <VisualIdentityPanel brand={brand.data} /> : <SkeletonCard lines={5} />}
         </Tabs.Content>
       </Tabs.Root>
     </>

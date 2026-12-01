@@ -248,7 +248,7 @@ async def accept_schedule(
     """Turn the Calendar agent's proposal into real slots: approved -> scheduled."""
     from datetime import UTC, datetime
 
-    from app.modules.content.service import set_status
+    from app.modules.content.service import media_problem, set_status
 
     run = await get_run(session, workspace_id, run_id)
     proposal = (run.result or {}).get("schedule_proposal") or []
@@ -270,6 +270,8 @@ async def accept_schedule(
         slot = by_id[a.id].astimezone(UTC)
         if a.status != "approved" or slot <= now or a.validation.get("errors"):
             continue  # edited since, already scheduled, or the slot has passed
+        if media_problem(a):
+            continue  # its image isn't ready; it can be scheduled once it is
         a.scheduled_at = slot
         set_status(session, a, "scheduled", actor_id=user_id, note="accepted agent schedule")
         scheduled += 1

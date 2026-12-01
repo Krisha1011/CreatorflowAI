@@ -20,6 +20,7 @@ class Slot(TypedDict):
     tone: str
     goal: str
     angle: str
+    product_id: str | None  # the product photo for the image (Phase 7)
 
 
 class Draft(TypedDict, total=False):

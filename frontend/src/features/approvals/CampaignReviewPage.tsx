@@ -19,15 +19,9 @@ import {
 } from '@/components/ui'
 import { ReviewStateTag } from '@/features/campaigns/CampaignReview'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { PostThumb } from '@/features/content/PostImages'
 import { ApiError } from '@/lib/api'
-import {
-  DEFAULT_TZ,
-  FORMAT_ICON,
-  FORMAT_LABEL,
-  PLATFORM_LABEL,
-  formatDate,
-  formatDateTime,
-} from '@/lib/format'
+import { DEFAULT_TZ, FORMAT_LABEL, PLATFORM_LABEL, formatDate, formatDateTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { useCampaign, useCampaignDecision, useContentAction, useContentList } from '@/lib/queries'
 import type { ContentItem } from '@/lib/types'
@@ -222,9 +216,7 @@ export function CampaignReviewPage() {
                   key={item.id}
                   className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0"
                 >
-                  <span aria-hidden className="text-base">
-                    {FORMAT_ICON[item.format]}
-                  </span>
+                  <PostThumb item={item} size={48} />
                   <div className="min-w-0 flex-1">
                     <b className="block truncate text-[12px]">{item.title}</b>
                     <span className="block text-[10px] text-muted">

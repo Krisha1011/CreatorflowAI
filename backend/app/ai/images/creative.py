@@ -1,0 +1,353 @@
+"""Creative Asset step: turn a saved post into its finished image(s).
+
+For each image: build a prompt from the post's visual brief and the brand's look, send
+the real product photo as a reference (so the product stays the brand's own), crop to
+the platform's size, then place the real logo and, on carousel slides, write the
+slide's text in the brand colours. The image model never draws text or logos.
+"""
+
+import asyncio
+import logging
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+
+from app.ai.images import compose
+from app.ai.images.provider import ImageError, get_image_model
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
+from app.core.storage import get_store
+from app.modules.brands.models import Brand, BrandAsset, BrandGuidelines
+from app.modules.content.models import ContentAsset, LLMCall
+from app.modules.workspaces.models import Workspace
+
+log = logging.getLogger(__name__)
+
+PROMPT_VERSION = "image_scene/v1"
+MAX_SLIDES = 10
+CONCURRENCY = 3
+# A reviewer comment about these means the AI rewrite should also redo the image.
+IMAGE_WORDS = re.compile(
+    r"\b(image|images|photo|photos|picture|pictures|visual|visuals|background|backdrop|"
+    r"colou?rs?|brighter|darker|lighting|slide image|thumbnail|graphic)\b",
+    re.IGNORECASE,
+)
+# Requests the app refuses before calling the model (it also refuses them itself).
+BLOCKED = re.compile(
+    r"\b(celebrit(y|ies)|famous (person|people)|look-?alike|disney|marvel|pixar|pok[eé]mon|"
+    r"mickey mouse|spider-?man|batman|superman|hello kitty|harry potter|star wars|barbie)\b",
+    re.IGNORECASE,
+)
+SAFETY = (
+    "Do not put any text, letters, numbers, logos, labels or watermarks anywhere in the "
+    "image. No real or recognisable people, no celebrities, no copyrighted or trademarked "
+    "characters. Photorealistic, natural light, uncluttered."
+)
+
+
+def wants_new_image(feedback: str) -> bool:
+    return bool(IMAGE_WORDS.search(feedback or ""))
+
+
+def blocked_reason(text: str) -> str | None:
+    m = BLOCKED.search(text or "")
+    return f"Images can't show “{m.group(0)}”" if m else None
+
+
+@dataclass
+class Outcome:
+    content_id: str
+    made: int
+    error: str | None = None
+
+
+def _pick_product(asset: ContentAsset, products: list[BrandAsset]) -> BrandAsset | None:
+    """The product the post is about: chosen in the brief, named in the text, or the
+    brand's only product."""
+    chosen = (asset.brief or {}).get("product_id")
+    if chosen:
+        for p in products:
+            if str(p.id) == str(chosen):
+                return p
+    text = " ".join(
+        str(x)
+        for x in (
+            asset.title,
+            (asset.brief or {}).get("brief", ""),
+            asset.current.get("hook", ""),
+            asset.current.get("body", ""),
+        )
+    ).lower()
+    named = [p for p in products if p.name and p.name.lower() in text]
+    if named:
+        return max(named, key=lambda p: len(p.name))  # the most specific name
+    return products[0] if len(products) == 1 else None
+
+
+def _scene_prompt(
+    *,
+    brand: Brand,
+    tone: str,
+    colors: list[str],
+    asset: ContentAsset,
+    product: BrandAsset | None,
+    slide: dict[str, Any] | None,
+    index: int,
+    total: int,
+) -> str:
+    look = f" Brand colours to echo in props and light: {', '.join(colors)}." if colors else ""
+    voice = f" Mood: {tone}." if tone else ""
+    if slide is None or index == 0:
+        brief = asset.current.get("visual_brief") or asset.title
+        if slide is not None:
+            brief = slide.get("visual_note") or brief
+        subject = (
+            f"Keep the product in the attached photo exactly as it is ({product.name}: same "
+            "shape, colours and packaging) and place it naturally as the hero of the scene."
+            if product
+            else "Show the scene the brief describes."
+        )
+        return (
+            f"A social media photo for {brand.name} ({asset.platform}). {subject} "
+            f"Scene: {brief}.{look}{voice} {SAFETY}"
+        )
+    note = slide.get("visual_note") or slide.get("heading") or asset.title
+    return (
+        f"Background photo for slide {index + 1} of {total} of a carousel by {brand.name} "
+        f"about “{slide.get('heading', '')}”. Scene: {note}.{look}{voice} Keep the lower "
+        f"half simple and calm: text will be placed there. {SAFETY}"
+    )
+
+
+async def _month_count(session: Any, workspace_id: uuid.UUID, tz_name: str) -> int:
+    local = datetime.now(UTC).astimezone(ZoneInfo(tz_name))
+    start = datetime(local.year, local.month, 1, tzinfo=local.tzinfo).astimezone(UTC)
+    n = await session.scalar(
+        select(func.count())
+        .select_from(LLMCall)
+        .where(
+            LLMCall.workspace_id == workspace_id,
+            LLMCall.purpose == "image_generate",
+            LLMCall.status == "ok",
+            LLMCall.created_at >= start,
+        )
+    )
+    return int(n or 0)
+
+
+def image_limit(ws: Workspace | None) -> int:
+    value = (ws.settings_json or {}).get("monthly_image_limit") if ws else None
+    return int(value) if value is not None else get_settings().default_monthly_image_limit
+
+
+async def _set_flags(content_id: uuid.UUID, **brief: Any) -> None:
+    async with get_sessionmaker()() as s:
+        asset = await s.get(ContentAsset, content_id)
+        if asset:
+            asset.brief = {
+                **{k: v for k, v in (asset.brief or {}).items() if k not in brief},
+                **{k: v for k, v in brief.items() if v is not None},
+            }
+            await s.commit()
+
+
+async def illustrate(
+    content_id: uuid.UUID,
+    *,
+    run_id: uuid.UUID | None = None,
+    slot: int | None = None,
+    node: str = "creative_asset",
+    workspace_id: uuid.UUID | None = None,
+) -> Outcome:
+    """Make (or remake, for one `slot`) the post's images. Never raises for image
+    problems: the post keeps working and says what went wrong."""
+    async with get_sessionmaker()() as s:
+        asset = await s.get(ContentAsset, content_id)
+        if (
+            asset is None
+            or asset.deleted_at is not None
+            or (workspace_id is not None and asset.workspace_id != workspace_id)
+        ):
+            return Outcome(str(content_id), 0, "Post not found")
+        brand = await s.get(Brand, asset.brand_id)
+        ws = await s.get(Workspace, asset.workspace_id)
+        rows = (
+            await s.scalars(select(BrandAsset).where(BrandAsset.brand_id == asset.brand_id))
+        ).all()
+        guide = await s.scalar(
+            select(BrandGuidelines)
+            .where(BrandGuidelines.brand_id == asset.brand_id)
+            .order_by(BrandGuidelines.version.desc())
+            .limit(1)
+        )
+        used = await _month_count(s, asset.workspace_id, ws.timezone if ws else "UTC")
+        limit = image_limit(ws)
+    assert brand is not None
+    products = [a for a in rows if a.kind == "product"]
+    logo = next((a for a in rows if a.kind == "logo"), None)
+    visual = brand.visual or {}
+    colors = list(visual.get("colors") or [])
+    tone = ((guide.voice or {}).get("tone") if guide else "") or ""
+    slides: list[dict[str, Any]] | None = asset.current.get("slides") or None
+    total = min(len(slides), MAX_SLIDES) if slides else 1
+    slots = [slot] if slot is not None else list(range(total))
+    slots = [i for i in slots if 0 <= i < total]
+    if not slots:
+        return Outcome(str(content_id), 0, "There is no such image to remake")
+
+    reason = blocked_reason(
+        " ".join(
+            [asset.current.get("visual_brief", "")]
+            + [x.get("visual_note", "") for x in slides or []]
+        )
+    )
+    if reason:
+        await _set_flags(content_id, image_error=reason, image_pending=None)
+        return Outcome(str(content_id), 0, reason)
+    if used + len(slots) > limit:
+        msg = f"Monthly image limit reached ({limit}). The owner can raise it in Settings → Usage."
+        await _set_flags(content_id, image_error=msg, image_pending=None)
+        return Outcome(str(content_id), 0, msg)
+
+    product = _pick_product(asset, products)
+    store = get_store()
+    reference = await store.get(product.storage_key) if product else None
+    logo_bytes = await store.get(logo.storage_key) if logo else None
+    aspect = compose.PLATFORM_ASPECT.get(asset.platform, "1:1")
+    size = compose.SIZES[aspect]
+    model = get_image_model()
+    gate = asyncio.Semaphore(CONCURRENCY)
+    position = str(visual.get("logo_position") or "bottom-right")
+    logo_size = int(visual.get("logo_size") or 14)
+
+    async def one(i: int) -> dict[str, Any]:
+        slide = slides[i] if slides else None
+        use_product = product if i == 0 else None
+        prompt = _scene_prompt(
+            brand=brand,
+            tone=tone,
+            colors=colors,
+            asset=asset,
+            product=use_product,
+            slide=slide,
+            index=i,
+            total=total,
+        )
+        async with gate:
+            try:
+                res = await model.generate(
+                    prompt=prompt,
+                    aspect=aspect,
+                    reference=reference if use_product else None,
+                    reference_mime=use_product.mime_type if use_product else None,
+                )
+            except ImageError as exc:
+                await _log(asset, run_id, node, model.model_name, 0, 0, 0, str(exc))
+                raise
+        img = compose.fit(compose.load(res.data), size)
+        if slide is not None:
+            img = compose.slide_text(
+                img,
+                heading=str(slide.get("heading") or ""),
+                text=str(slide.get("text") or ""),
+                number=f"{i + 1}/{total}",
+                colors=colors,
+            )
+        if logo_bytes:
+            # On slides the text band is at the bottom, so the logo goes top-left.
+            img = compose.overlay_logo(
+                img, logo_bytes, "top-left" if slide is not None else position, logo_size
+            )
+        image_id = uuid.uuid4().hex
+        key = f"content/{asset.workspace_id}/{asset.id}/{image_id}.jpg"
+        await store.put(key, compose.to_jpeg(img), "image/jpeg")
+        await _log(asset, run_id, node, res.model, res.tokens_in, res.tokens_out, res.latency_ms)
+        return {
+            "id": image_id,
+            "content_id": str(asset.id),
+            "slot": i,
+            "key": key,
+            "width": size[0],
+            "height": size[1],
+            "source": "ai_generated",
+            "model": res.model,
+            "prompt": prompt[:1500],
+            "product_id": str(use_product.id) if use_product else None,
+            "created_at": datetime.now(UTC).isoformat(),
+        }
+
+    results = await asyncio.gather(*(one(i) for i in slots), return_exceptions=True)
+    made = [r for r in results if isinstance(r, dict)]
+    failed = [r for r in results if isinstance(r, BaseException)]
+    for exc in failed:
+        if not isinstance(exc, ImageError):
+            log.exception("image step failed", exc_info=exc)
+    error = None
+    if failed:
+        first = failed[0]
+        why = str(first) if isinstance(first, ImageError) else "an unexpected error"
+        error = (
+            f"{len(failed)} of {len(slots)} images couldn't be made ({why}). Use Regenerate."
+            if made
+            else f"The image couldn't be made ({why}). Use Regenerate."
+        )
+
+    async with get_sessionmaker()() as s:
+        fresh = await s.get(ContentAsset, content_id)
+        if fresh is None:
+            return Outcome(str(content_id), len(made), error)
+        done = {m["slot"] for m in made}
+        old = [i for i in fresh.images or [] if i.get("slot") in done]
+        keep = [i for i in fresh.images or [] if i.get("slot") not in done]
+        fresh.images = sorted(keep + made, key=lambda i: i["slot"])
+        brief = {
+            k: v
+            for k, v in (fresh.brief or {}).items()
+            if k not in ("image_error", "image_pending")
+        }
+        if error:
+            brief["image_error"] = error
+        fresh.brief = brief
+        fresh.updated_at = datetime.now(UTC)
+        await s.commit()
+    for i in old:  # replaced files are no longer referenced
+        try:
+            await store.delete(i["key"])
+        except Exception:  # a missing file must not break the step
+            log.warning("could not delete an old image", extra={"key": i.get("key")})
+    return Outcome(str(content_id), len(made), error)
+
+
+async def _log(
+    asset: ContentAsset,
+    run_id: uuid.UUID | None,
+    node: str,
+    model: str,
+    tokens_in: int,
+    tokens_out: int,
+    latency_ms: int,
+    error: str | None = None,
+) -> None:
+    async with get_sessionmaker()() as s:
+        s.add(
+            LLMCall(
+                workspace_id=asset.workspace_id,
+                run_id=run_id,
+                node=node,
+                purpose="image_generate",
+                model=model,
+                prompt_version=PROMPT_VERSION,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+                cost_usd=0 if error else get_settings().image_price_usd,
+                latency_ms=latency_ms,
+                status="error" if error else "ok",
+                error=(error or None) and error[:500],
+            )
+        )
+        await s.commit()
