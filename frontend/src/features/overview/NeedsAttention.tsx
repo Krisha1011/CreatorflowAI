@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  BellRing,
   ChevronRight,
   Copy,
   Megaphone,
@@ -122,6 +123,8 @@ export function NeedsAttention() {
     <Card role="region" aria-label="Needs your attention">
       <CardTitle
         title="Needs your attention"
+        icon={<BellRing />}
+        tone="amber"
         action={<Tag tone="primary">{ROLE_LABEL[role]}</Tag>}
       />
       {isPending ? (

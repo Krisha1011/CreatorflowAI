@@ -1,9 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Ban, Check, Hash, ShieldAlert, ShieldCheck, Store, type LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import {
   AIHighlight,
   Button,
   Card,
+  CardTitle,
   Field,
   FormGrid,
   Input,
@@ -22,6 +25,24 @@ import {
   toFormValues,
   type BrandFormValues,
 } from './helpers'
+
+/** A field label with a small coloured icon, so each guardrail reads at a glance. */
+function IconLabel({
+  icon: Icon,
+  className,
+  children,
+}: {
+  icon: LucideIcon
+  className: string
+  children: ReactNode
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon aria-hidden className={`size-3.5 ${className}`} strokeWidth={2.2} />
+      {children}
+    </span>
+  )
+}
 
 export function BrandProfileForm({
   brand,
@@ -80,7 +101,11 @@ export function BrandProfileForm({
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
         <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
           <Card>
-            <h3 className="m-0 text-[14px] font-bold">Brand identity</h3>
+            <CardTitle
+              title="Brand identity"
+              subtitle="Who you are, who you talk to and how you sound"
+              icon={<Store />}
+            />
             <Field label="Brand / business name" error={errors.name?.message}>
               <Input {...register('name')} />
             </Field>
@@ -123,20 +148,49 @@ export function BrandProfileForm({
           </Card>
 
           <Card>
-            <h3 className="m-0 text-[14px] font-bold">Brand knowledge &amp; guardrails</h3>
-            <Field label="Words and phrases to use" hint="Comma-separated">
+            <CardTitle
+              title="Brand knowledge & guardrails"
+              subtitle="What the AI must say, and must never say"
+              icon={<ShieldCheck />}
+              tone="sage"
+            />
+            <Field
+              label={
+                <IconLabel icon={Check} className="text-sage-ink">
+                  Words and phrases to use
+                </IconLabel>
+              }
+              hint="Comma-separated"
+            >
               <Input {...register('words_to_use')} />
             </Field>
             <Field
-              label="Words to avoid"
+              label={
+                <IconLabel icon={Ban} className="text-red-ink">
+                  Words to avoid
+                </IconLabel>
+              }
               hint="Comma-separated; drafts containing these are blocked"
             >
               <Input {...register('words_to_avoid')} />
             </Field>
-            <Field label="Claims to avoid" hint="Comma-separated">
+            <Field
+              label={
+                <IconLabel icon={ShieldAlert} className="text-amber-ink">
+                  Claims to avoid
+                </IconLabel>
+              }
+              hint="Comma-separated"
+            >
               <Input {...register('claims_to_avoid')} />
             </Field>
-            <Field label="Hashtag policy">
+            <Field
+              label={
+                <IconLabel icon={Hash} className="text-teal-ink">
+                  Hashtag policy
+                </IconLabel>
+              }
+            >
               <Input {...register('hashtag_policy')} />
             </Field>
             <Field label="Brand guidelines / knowledge notes" error={errors.notes?.message}>

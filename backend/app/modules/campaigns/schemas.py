@@ -45,6 +45,8 @@ class CampaignCreate(_Dates):
     # Start the agents right away ("Create AI campaign outline").
     generate: bool = True
     posts: int = Field(default=5, ge=2, le=5)
+    # How the drafted posts should sound (the brand voice still applies).
+    tone: str = Field(default="Friendly and engaging", min_length=1, max_length=60)
 
 
 class CampaignUpdate(_Dates):

@@ -1,4 +1,4 @@
-import { Hash, ImageIcon, PenLine } from 'lucide-react'
+import { Bot, Eye, Hash, ImageIcon, PenLine, ShieldCheck, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -35,6 +35,7 @@ import type { ContentDetail, DraftPayload, JobRef } from '@/lib/types'
 import { useJobEvents } from '@/lib/useJobEvents'
 import { AgentTimeline } from './AgentTimeline'
 import { BriefForm, type BriefValues } from './BriefForm'
+import { StudioSteps } from './StudioSteps'
 import { Arrow } from '@/components/ui/Arrow'
 
 function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
@@ -42,14 +43,26 @@ function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
     // The real thing: how the finished post looks on its platform.
     return (
       <Card>
-        <CardTitle title="Creative preview" action={<Tag tone="rose">AI draft image</Tag>} />
+        <CardTitle
+          title="Creative preview"
+          subtitle="How the post will look"
+          icon={<Eye />}
+          tone="rose"
+          action={<Tag tone="rose">AI draft image</Tag>}
+        />
         <PostPreview item={item} />
       </Card>
     )
   }
   return (
     <Card>
-      <CardTitle title="Creative preview" action={<Tag tone="rose">AI concept</Tag>} />
+      <CardTitle
+        title="Creative preview"
+        subtitle="Your post appears here"
+        icon={<Eye />}
+        tone="rose"
+        action={<Tag tone="rose">AI concept</Tag>}
+      />
       <div className="my-2.5 overflow-hidden rounded-md border border-line bg-paper">
         <div
           aria-hidden
@@ -210,18 +223,27 @@ export function StudioPage() {
   }
 
   const running = generate.isPending || stream.running
+  // Which "how it works" step is lit: brief, agents working, or the finished draft.
+  const step = stream.done?.content_id ? 2 : job || running ? 1 : 0
 
   return (
     <>
       <PageHeader
         eyebrow="One brief. Multiple creative outputs."
         title="AI Content Studio"
-        subtitle="Generate content concepts tailored to your brand and selected platform."
-        action={<Tag>LLM + Brand RAG</Tag>}
+        subtitle="Write one brief; the AI drafts the post and its image in your brand voice."
+        icon={<Sparkles />}
+        action={
+          <Tag tone="sage">
+            <ShieldCheck aria-hidden className="size-3.5" />
+            Uses your brand memory
+          </Tag>
+        }
       />
+      <StudioSteps current={step} />
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
         <Card className="min-w-0">
-          <CardTitle title="Content brief" />
+          <CardTitle title="Content brief" subtitle="Tell the AI what to make" icon={<PenLine />} />
           {brandsPending ? (
             <SkeletonCard lines={4} />
           ) : brandsError ? (
@@ -238,8 +260,14 @@ export function StudioPage() {
             />
           ) : (
             <>
-              <p className="m-0 text-[12.5px] text-muted">
-                Brand: <b className="text-ink">{brand.name}</b>
+              <p className="m-0 inline-flex items-center gap-2 rounded-full border border-line bg-subtle/70 py-1 pr-3 pl-1 text-[12.5px] text-muted">
+                <span
+                  aria-hidden
+                  className="grid size-6 place-items-center rounded-full bg-linear-135 from-primary-hi to-sage text-[11px] font-semibold text-on-primary"
+                >
+                  {brand.name.slice(0, 1).toUpperCase()}
+                </span>
+                Brand: <b className="font-semibold text-ink">{brand.name}</b>
               </p>
               <BriefForm
                 onSubmit={start}
@@ -252,7 +280,10 @@ export function StudioPage() {
           {job && (
             <div className="mt-4">
               <div className="mb-1 flex items-center justify-between gap-2">
-                <b className="text-[13px]">Agent run</b>
+                <b className="inline-flex items-center gap-2 text-[14px] font-semibold">
+                  <Bot aria-hidden className="size-4 text-primary" />
+                  Agent run
+                </b>
                 {lastBrief && stream.done && (
                   <Button
                     size="sm"

@@ -7,6 +7,8 @@ from httpx import AsyncClient
 
 from app.ai.agents.runner import run_workflow
 from app.ai.llm import provider
+from app.core.db import get_sessionmaker
+from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import Role
 from tests.conftest import Account, FakePool
 from tests.test_brands import add_member, as_member
@@ -27,6 +29,17 @@ async def drafted_campaign(client: AsyncClient, acct: Account) -> dict[str, Any]
     provider.set_llm(SeqLLM(STRATEGY, GOOD))
     assert await run_workflow(uuid.UUID(c["run_id"])) == "awaiting_approval"
     return dict((await client.get(f"{API}/campaigns/{c['id']}", headers=acct.headers)).json())
+
+
+async def test_a_new_campaign_drafts_its_posts_in_the_chosen_tone(
+    client: AsyncClient, alice: Account
+) -> None:
+    body = campaign_body(alice, posts=2, tone="Storytelling")
+    c = (await client.post(f"{API}/campaigns", json=body, headers=alice.headers)).json()
+    async with get_sessionmaker()() as s:
+        run = await s.get(WorkflowRun, uuid.UUID(c["run_id"]))
+        assert run is not None
+        assert run.request["tone"] == "Storytelling" and run.request["campaign_id"] == c["id"]
 
 
 async def posts(client: AsyncClient, acct: Account, cid: str) -> list[dict[str, Any]]:

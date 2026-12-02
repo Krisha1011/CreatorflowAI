@@ -128,7 +128,10 @@ export function BriefForm({
         </Field>
         {products.length > 0 && (
           <div className="grid content-start gap-1.5">
-            <Field label="Product" hint="The image is built around this product photo.">
+            <Field
+              label="Product"
+              hint="The image is built around this product's photo. With no photo, the AI draws it from your brief."
+            >
               <Select {...register('product_id')}>
                 <option value="">Pick from the brief automatically</option>
                 {shownProducts.map((p) => (

@@ -15,7 +15,7 @@ import {
 import { ApiError } from '@/lib/api'
 import { DEFAULT_TZ, PLATFORM_LABEL } from '@/lib/format'
 import { useActiveBrand, useCreateCampaign } from '@/lib/queries'
-import { CAMPAIGN_OBJECTIVES, PLATFORMS } from '@/lib/types'
+import { CAMPAIGN_OBJECTIVES, PLATFORMS, TONES } from '@/lib/types'
 import { Arrow, ArrowBack } from '@/components/ui/Arrow'
 
 const base = z.object({
@@ -38,6 +38,7 @@ const base = z.object({
   // Start the agents right away: strategy + drafts for this campaign.
   generate: z.boolean(),
   posts: z.coerce.number().int().min(2).max(5),
+  tone: z.string().min(1).max(60),
 })
 const dates = base.pick({ start_date: true, end_date: true })
 
@@ -67,6 +68,7 @@ export function defaultWizardValues(
     audience_message: '',
     generate: true,
     posts: 5,
+    tone: TONES[0],
     ...prefill,
   }
 }
@@ -128,6 +130,7 @@ function WizardForm({
         channels: v.channels,
         generate: v.generate,
         posts: v.posts,
+        tone: v.tone,
       })
       toast.success(
         v.generate ? 'Campaign created: the agents are drafting its posts' : 'Campaign created',
@@ -199,18 +202,27 @@ function WizardForm({
         </Field>
         <label className="my-2 flex items-center gap-2 text-[13px]">
           <input type="checkbox" className="size-4 accent-primary" {...register('generate')} />
-          Draft the posts with AI agents (strategy, drafts, validation)
+          Draft the posts and images with AI now (you check them before anything goes for review)
         </label>
         {watch('generate') && (
-          <Field label="Posts to draft" className="max-w-[160px]">
-            <Select {...register('posts')}>
-              {[2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n} posts
-                </option>
-              ))}
-            </Select>
-          </Field>
+          <FormGrid>
+            <Field label="Posts to draft">
+              <Select {...register('posts')}>
+                {[2, 3, 4, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {n} posts
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Tone">
+              <Select {...register('tone')}>
+                {TONES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </Select>
+            </Field>
+          </FormGrid>
         )}
       </div>
 

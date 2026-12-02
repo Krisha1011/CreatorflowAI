@@ -1,6 +1,6 @@
-import { Megaphone } from 'lucide-react'
+import { Megaphone, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   Button,
   Card,
@@ -106,8 +106,10 @@ function BriefBuilder({ onStart }: { onStart: (prefill: Partial<CampaignWizardVa
 
 export function CampaignsPage() {
   const campaigns = useCampaigns()
+  // /campaigns?new=1 (the "New campaign" button on Activity logs) opens the form.
+  const [params, setParams] = useSearchParams()
   const [wizard, setWizard] = useState<{ open: boolean; prefill?: Partial<CampaignWizardValues> }>({
-    open: false,
+    open: params.get('new') === '1',
   })
 
   return (
@@ -115,8 +117,13 @@ export function CampaignsPage() {
       <PageHeader
         eyebrow="Coordinate creative work"
         title="Campaign Manager"
-        subtitle="Organize content around a goal, audience, message, and publishing plan."
-        action={<Button onClick={() => setWizard({ open: true })}>＋ New campaign</Button>}
+        subtitle="Plan a campaign once; the AI agents draft every post and image, and you check them before review."
+        action={
+          <Button onClick={() => setWizard({ open: true })}>
+            <Plus aria-hidden />
+            New campaign
+          </Button>
+        }
       />
 
       {campaigns.isPending ? (
@@ -132,7 +139,12 @@ export function CampaignsPage() {
           icon={<Megaphone />}
           title="No campaigns yet"
           description="Group your content around a goal. The Strategy Agent proposes pillars and drafts."
-          action={<Button onClick={() => setWizard({ open: true })}>＋ New campaign</Button>}
+          action={
+            <Button onClick={() => setWizard({ open: true })}>
+              <Plus aria-hidden />
+              New campaign
+            </Button>
+          }
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1100px]:grid-cols-3">
@@ -147,7 +159,10 @@ export function CampaignsPage() {
       <CampaignWizard
         open={wizard.open}
         prefill={wizard.prefill}
-        onOpenChange={(open) => setWizard((w) => ({ ...w, open }))}
+        onOpenChange={(open) => {
+          setWizard((w) => ({ ...w, open }))
+          if (!open && params.has('new')) setParams({}, { replace: true })
+        }}
       />
     </>
   )

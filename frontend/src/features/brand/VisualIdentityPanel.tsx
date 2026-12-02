@@ -1,4 +1,4 @@
-import { Package, X } from 'lucide-react'
+import { Image as ImageIcon, Package, Plus, SwatchBook, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   Button,
@@ -56,7 +56,7 @@ function LogoCard({ brandId, logo }: { brandId: string; logo: BrandAsset | undef
 
   return (
     <Card>
-      <CardTitle title="Logo" />
+      <CardTitle title="Logo" subtitle="Placed on every image the AI makes" icon={<ImageIcon />} />
       <div className="flex flex-wrap items-center gap-4">
         <div
           className={`grid size-[120px] shrink-0 place-items-center overflow-hidden rounded-md border border-line ${checker}`}
@@ -150,6 +150,9 @@ function ProductsCard({ brandId, products }: { brandId: string; products: BrandA
     <Card>
       <CardTitle
         title="Product photos"
+        subtitle="The AI builds each image around these"
+        icon={<Package />}
+        tone="sage"
         action={
           <span className="text-[11.5px] text-muted">
             {products.length} of {MAX_PRODUCTS}
@@ -224,7 +227,13 @@ function LookCard({ brand }: { brand: Brand }) {
 
   return (
     <Card>
-      <CardTitle title="Brand look" action={<Tag tone="gray">Font: {v.font}</Tag>} />
+      <CardTitle
+        title="Brand look"
+        subtitle="Colours, logo placement and your handle"
+        icon={<SwatchBook />}
+        tone="amber"
+        action={<Tag tone="gray">Font: {v.font}</Tag>}
+      />
       <Field
         label="Brand colours"
         hint="Used for carousel text accents and to guide the image style (up to 4)."
@@ -257,7 +266,8 @@ function LookCard({ brand }: { brand: Brand }) {
           ))}
           {colors.length < 4 && (
             <Button size="sm" variant="ghost" onClick={() => setColors([...colors, '#8a3442'])}>
-              ＋ Colour
+              <Plus aria-hidden />
+              Colour
             </Button>
           )}
         </div>

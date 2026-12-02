@@ -1,4 +1,4 @@
-import { Lock } from 'lucide-react'
+import { BookOpen, Lock, Palette, ShieldCheck } from 'lucide-react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router'
@@ -9,12 +9,13 @@ import { ApiError } from '@/lib/api'
 import { can } from '@/lib/permissions'
 import { useBrand, useGuidelines } from '@/lib/queries'
 import { BrandProfileForm } from './BrandProfileForm'
+import { BrandSetup } from './BrandSetup'
 import { KnowledgePanel } from './KnowledgePanel'
 import { VisualIdentityPanel } from './VisualIdentityPanel'
 import { Arrow } from '@/components/ui/Arrow'
 
 const tabClass =
-  'rounded-[10px] px-3.5 py-1.5 text-[13.5px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink data-[state=active]:bg-paper data-[state=active]:text-ink data-[state=active]:shadow-card'
+  'inline-flex items-center gap-2 rounded-[10px] px-3.5 py-1.5 text-[13.5px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink data-[state=active]:bg-paper data-[state=active]:text-ink data-[state=active]:shadow-card'
 
 export function BrandStudioPage() {
   const { id = '' } = useParams()
@@ -38,6 +39,7 @@ export function BrandStudioPage() {
           ? `Set the context the AI follows when creating content for ${brand.data.name}.`
           : 'Set the context the AI should follow when creating content.'
       }
+      icon={<Palette />}
       action={readOnly ? <Tag tone="gray">Read-only</Tag> : undefined}
     />
   )
@@ -68,18 +70,22 @@ export function BrandStudioPage() {
   return (
     <>
       {header}
+      {brand.data && <BrandSetup brand={brand.data} guidelines={guidelines.data} />}
       <Tabs.Root defaultValue="profile">
         <Tabs.List
           aria-label="Brand sections"
           className="mb-5 inline-flex flex-wrap gap-1 rounded-[14px] border border-line bg-ink/[0.04] p-1"
         >
           <Tabs.Trigger value="profile" className={tabClass}>
+            <ShieldCheck aria-hidden className="size-4" />
             Profile &amp; guardrails
           </Tabs.Trigger>
           <Tabs.Trigger value="knowledge" className={tabClass}>
+            <BookOpen aria-hidden className="size-4" />
             Knowledge
           </Tabs.Trigger>
           <Tabs.Trigger value="visual" className={tabClass}>
+            <Palette aria-hidden className="size-4" />
             Visual identity
           </Tabs.Trigger>
         </Tabs.List>

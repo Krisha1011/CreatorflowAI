@@ -108,7 +108,7 @@ export function Sidebar() {
     { area: 'analytics', to: '/analytics', label: 'AI Analytics', icon: ChartLine },
   ])
   const intelligence: NavItem[] = visible([
-    { area: 'agents', to: '/agents', label: 'AI Agents', icon: Bot },
+    { area: 'agents', to: '/agents', label: 'Activity logs', icon: Bot },
     { area: 'settings', to: '/settings', label: 'Settings', icon: Settings },
   ])
 

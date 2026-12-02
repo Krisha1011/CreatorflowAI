@@ -17,7 +17,7 @@ from app.ai.llm.provider import LLMResult
 from app.ai.rag.retrieval import Retrieved
 from app.modules.content.schemas import DraftPayload, GenerateIn, ValidationReport
 
-PROMPT_VERSION = "content_create/v1"
+PROMPT_VERSION = "content_create/v2"
 _PROMPTS = Path(__file__).resolve().parents[2] / "ai" / "llm" / "prompts"
 _SYSTEM = Template((_PROMPTS / "content_create_v1.md").read_text(encoding="utf-8"))
 AUTHOR = "Content Creation Agent"
@@ -39,7 +39,9 @@ FORMAT_RULES = {
         "- body: 2-5 short paragraphs (blank line between them).\n"
         "- cta: one clear call to action in the brand's style.\n"
         "- hashtags: follow the hashtag policy.\n"
-        "- visual_brief: what the photo or graphic should show (subject, light, colours, crop).\n"
+        "- visual_brief: the photo for this exact brief. Start with the main subject the brief"
+        " is about, described concretely (what it is, shape, materials, colours), then the"
+        " setting, light and crop. Write it so the image can be made without a product photo.\n"
         "- alt_text: one sentence describing the visual for screen readers.\n"
         "- slides: empty list."
     ),
@@ -50,7 +52,9 @@ FORMAT_RULES = {
         "- body: the caption posted with the carousel, 1-3 short paragraphs.\n"
         "- cta: the call to action for the caption.\n"
         "- hashtags: follow the hashtag policy.\n"
-        "- visual_brief: the overall look of the carousel.\n"
+        "- visual_brief: the cover photo for this exact brief: the main subject described"
+        " concretely (what it is, shape, materials, colours), then setting, light and the"
+        " overall look of the carousel.\n"
         "- alt_text: one sentence describing the cover."
     ),
     "linkedin_post": (
@@ -58,7 +62,8 @@ FORMAT_RULES = {
         "- body: 120-250 words, short paragraphs, professional but human; a story or insight.\n"
         "- cta: end with a question or invitation that starts a conversation.\n"
         "- hashtags: 3 relevant hashtags at most.\n"
-        "- visual_brief: an optional image idea.\n"
+        "- visual_brief: an image that fits this exact brief, with its main subject described"
+        " concretely (what it is, shape, materials, colours) and the setting.\n"
         "- alt_text: one sentence describing that image.\n"
         "- slides: empty list."
     ),

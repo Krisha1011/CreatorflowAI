@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
+import { Bot, History, Megaphone, ShieldCheck } from 'lucide-react'
 import {
-  AIHighlight,
   Card,
   CardTitle,
   EmptyState,
@@ -8,83 +8,36 @@ import {
   PageHeader,
   SkeletonCard,
   Tag,
+  buttonClass,
 } from '@/components/ui'
 import { useActiveWorkspace } from '@/app/auth'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { useRuns } from '@/lib/queries'
 import { RunStatusTag } from './RunStatusTag'
-import { StartCampaign } from './StartCampaign'
 import { INTENT_LABEL, formatCost, formatDuration } from './runStatus'
 import { Arrow } from '@/components/ui/Arrow'
-
-const AGENTS = [
-  {
-    n: '01',
-    name: 'Brand Intelligence Agent',
-    desc: 'Maintains approved brand voice, audience, product facts, and content rules using retrieved knowledge.',
-    tag: 'RAG',
-  },
-  {
-    n: '02',
-    name: 'Content Strategy Agent',
-    desc: 'Turns goals and audience context into content pillars, campaign themes, and briefs.',
-    tag: 'LLM planning',
-  },
-  {
-    n: '03',
-    name: 'Content Creation Agent',
-    desc: 'Drafts captions, scripts, carousel outlines, blog structures, and platform variants.',
-    tag: 'LLM generation',
-  },
-  {
-    n: '04',
-    name: 'Creative Asset Agent',
-    desc: 'Creates visual briefs and can call an approved image-generation service for draft assets.',
-    tag: 'Multimodal tools',
-  },
-  {
-    n: '05',
-    name: 'Calendar & Campaign Agent',
-    desc: 'Organizes drafts, proposes schedules, checks content balance, and manages approval states.',
-    tag: 'Tool calling',
-  },
-  {
-    n: '06',
-    name: 'Performance Insights Agent',
-    desc: 'Analyzes connected metrics, detects patterns, and proposes measurable content experiments.',
-    tag: 'Analytics + LLM',
-  },
-]
-
-function AgentCard({ n, name, desc, tag }: (typeof AGENTS)[number]) {
-  return (
-    <article className="rounded-md border border-line bg-paper p-[15px]">
-      <small className="text-[11px] font-semibold tracking-[0.08em] text-primary">AGENT {n}</small>
-      <h2 className="my-1.5 text-[13px] font-bold">{name}</h2>
-      <p className="m-0 mb-2 text-[12.5px] text-muted">{desc}</p>
-      <Tag>{tag}</Tag>
-    </article>
-  )
-}
 
 function RunHistory() {
   const ws = useActiveWorkspace()
   const { data, isPending, error, refetch } = useRuns()
   return (
-    <Card className="mt-4">
+    <Card>
       <CardTitle
         title="Run history"
-        action={<span className="text-[11.5px] text-muted">Every workflow run, traced</span>}
+        subtitle="Every run, with its steps, time and cost"
+        icon={<History />}
+        tone="teal"
       />
       {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data && !data.length && (
         <EmptyState
+          icon={<Bot />}
           title="No runs yet"
-          description="Start a campaign run above, or generate a post in the AI Content Studio."
+          description="Create a campaign in Campaign Manager, or a post in the AI Content Studio, and the agents' work shows up here."
           action={
-            <Link to="/studio" className="text-[13px] font-bold text-primary-ink">
+            <Link to="/studio" className="text-[13px] font-semibold text-primary-ink">
               Open studio <Arrow />
             </Link>
           }
@@ -143,32 +96,24 @@ export function AgentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Specialized intelligence, coordinated"
-        title="CreatorFlow AI Agents"
-        subtitle="Agents collaborate to move from brand context to reviewed content and insights."
-        action={<Tag tone="sage">Human approval built in</Tag>}
+        eyebrow="What the AI has been doing"
+        title="Activity logs"
+        subtitle="Every time the agents plan a campaign or write a post, the run shows up here with its steps, time and cost. Nothing is published without a person's approval."
+        icon={<Bot />}
+        action={
+          can(ws?.role, 'content.create') ? (
+            <Link to="/campaigns?new=1" className={buttonClass('primary')}>
+              <Megaphone aria-hidden />
+              New campaign
+            </Link>
+          ) : (
+            <Tag tone="sage">
+              <ShieldCheck aria-hidden className="size-3.5" />
+              Human approval built in
+            </Tag>
+          )
+        }
       />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 min-[950px]:grid-cols-3">
-        {AGENTS.map((a) => (
-          <AgentCard key={a.n} {...a} />
-        ))}
-      </div>
-      <article className="mt-4 rounded-md border border-dashed border-line bg-paper p-[15px]">
-        <small className="text-[11px] font-semibold tracking-[0.08em] text-muted">
-          ROUTING NODE
-        </small>
-        <h2 className="my-1.5 text-[13px] font-bold">Supervisor (routing node)</h2>
-        <p className="m-0 text-[12.5px] text-muted">
-          6 specialist agents plus 1 supervisor: the supervisor reads the request, decides the
-          intent (single post, campaign, insights) and routes work between specialists. It never
-          writes content itself.
-        </p>
-      </article>
-      <AIHighlight title="Orchestration layer — LangGraph:" className="mt-4">
-        Brand context → strategy → content draft → policy and quality checks → human approval →
-        scheduling → performance analysis.
-      </AIHighlight>
-      {can(ws?.role, 'content.create') && <StartCampaign />}
       <RunHistory />
     </>
   )

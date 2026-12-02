@@ -5,17 +5,16 @@ import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('AgentsPage', () => {
-  it('shows the 6 agent cards and the supervisor', async () => {
+  it('is the activity log; campaigns are created in Campaign Manager', async () => {
     signInAsDemo()
     renderRoute('/agents')
-    expect(
-      await screen.findByRole('heading', { name: 'CreatorFlow AI Agents' }),
-    ).toBeInTheDocument()
-    for (const n of ['01', '02', '03', '04', '05', '06']) {
-      expect(screen.getByText(`AGENT ${n}`)).toBeInTheDocument()
-    }
-    expect(screen.getByText('Performance Insights Agent')).toBeInTheDocument()
-    expect(screen.getByText('Supervisor (routing node)')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Activity logs' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Run history' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Start a campaign run' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'New campaign' })).toHaveAttribute(
+      'href',
+      '/campaigns?new=1',
+    )
   })
 
   it('lists the seeded runs with their status', async () => {
@@ -27,34 +26,7 @@ describe('AgentsPage', () => {
     expect(screen.getByText('Awaiting approval')).toBeInTheDocument()
   })
 
-  it('starts a campaign run and opens it', async () => {
-    signInAsDemo()
-    const { router } = renderRoute('/agents')
-    const form = await screen.findByRole('form', { name: 'Start a campaign run' })
-    await userEvent.type(
-      within(form).getByLabelText('Campaign objective'),
-      'Launch the spring candle collection',
-    )
-    await userEvent.selectOptions(within(form).getByLabelText('Posts'), '2')
-    await userEvent.click(within(form).getByRole('button', { name: 'Run the agents' }))
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/agents\/runs\/run_/))
-    const created = db.runs[0]!
-    expect(created.intent).toBe('campaign')
-    expect(created.request).toMatchObject({ posts: 2, channels: ['instagram', 'linkedin'] })
-  })
-
-  it('validates the campaign form', async () => {
-    signInAsDemo()
-    renderRoute('/agents')
-    const form = await screen.findByRole('form', { name: 'Start a campaign run' })
-    await userEvent.click(within(form).getByLabelText('Instagram'))
-    await userEvent.click(within(form).getByLabelText('LinkedIn'))
-    await userEvent.click(within(form).getByRole('button', { name: 'Run the agents' }))
-    expect(await within(form).findByText('Pick at least one channel')).toBeInTheDocument()
-    expect(within(form).getByText(/at least 10 characters/)).toBeInTheDocument()
-  })
-
-  it('reviewers cannot start runs', async () => {
+  it('reviewers do not see the agents page', async () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/agents')
     expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
@@ -79,7 +51,7 @@ describe('RunDetailPage', () => {
     signInAsDemo()
     renderRoute('/agents/runs/nope')
     expect(await screen.findByText('Run not found')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to AI Agents' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Activity logs' })).toHaveAttribute(
       'href',
       '/agents',
     )

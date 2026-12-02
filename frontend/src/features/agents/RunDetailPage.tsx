@@ -43,7 +43,7 @@ const STEP_ICON: Record<
 function BackLink() {
   return (
     <Link to="/agents" className="text-[13px] font-bold text-primary-ink no-underline">
-      <ArrowBack /> All agents and runs
+      <ArrowBack /> All activity
     </Link>
   )
 }
@@ -73,7 +73,7 @@ export function RunDetailPage() {
           description="This run doesn't exist or belongs to another workspace."
           action={
             <Link to="/agents" className="text-[13px] font-bold text-primary-ink">
-              Back to AI Agents <Arrow />
+              Back to Activity logs <Arrow />
             </Link>
           }
         />

@@ -3,12 +3,17 @@ import {
   CalendarClock,
   CalendarDays,
   ChartLine,
+  ChartPie,
   ChevronRight,
+  Compass,
   FilePlus2,
   Megaphone,
+  Moon,
   Palette,
   Send,
   Sparkles,
+  Sun,
+  Sunrise,
   type LucideIcon,
 } from 'lucide-react'
 import { Link } from 'react-router'
@@ -20,6 +25,7 @@ import {
   ErrorState,
   Note,
   PageHeader,
+  PlatformIcon,
   ProgressBar,
   RowItem,
   SkeletonCard,
@@ -33,6 +39,7 @@ import { PLATFORM_LABEL, STATUS_LABEL, formatChange, formatDateTime } from '@/li
 import { can, canSee } from '@/lib/permissions'
 import { useActiveBrand, useDashboard } from '@/lib/queries'
 import { NeedsAttention } from './NeedsAttention'
+import { Pipeline } from './Pipeline'
 
 const trend = (pct: number | null | undefined) =>
   pct === null || pct === undefined ? 'neutral' : pct >= 0 ? 'up' : 'down'
@@ -42,7 +49,11 @@ const changeFoot = (pct: number | null) =>
 
 function greeting() {
   const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  return h < 12
+    ? { text: 'Good morning', icon: <Sunrise /> }
+    : h < 18
+      ? { text: 'Good afternoon', icon: <Sun /> }
+      : { text: 'Good evening', icon: <Moon /> }
 }
 
 const SHORTCUTS: { title: string; text: string; cta: string; to: string; icon: LucideIcon }[] = [
@@ -91,7 +102,7 @@ function Shortcuts({ canCreate }: { canCreate: boolean }) {
   )
   return (
     <Card>
-      <CardTitle title="Shortcuts" />
+      <CardTitle title="Shortcuts" icon={<Compass />} tone="sage" />
       <ul className="m-0 grid list-none gap-1 p-0">
         {items.map((m) => {
           const Icon = m.icon
@@ -128,6 +139,7 @@ export function OverviewPage() {
   const ws = useActiveWorkspace()
   const canCreate = can(ws?.role, 'content.create')
   const first = me?.user.name.split(/\s+/)[0]
+  const hello = greeting()
 
   return (
     <>
@@ -137,7 +149,8 @@ export function OverviewPage() {
           day: 'numeric',
           month: 'long',
         })}
-        title={`${greeting()}${first ? `, ${first}` : ''}`}
+        title={`${hello.text}${first ? `, ${first}` : ''}`}
+        icon={hello.icon}
         subtitle="Here is where your content stands today."
         action={
           canCreate ? (
@@ -157,7 +170,7 @@ export function OverviewPage() {
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} className="mb-5" />
       ) : (
-        <div className="cf-stagger mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 min-[1100px]:grid-cols-4">
+        <div className="cf-stagger mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 min-[1100px]:grid-cols-4">
           <StatCard
             label="Posts created (30 days)"
             icon={<FilePlus2 />}
@@ -196,6 +209,10 @@ export function OverviewPage() {
         </div>
       )}
 
+      <div className="mb-4">
+        <Pipeline />
+      </div>
+
       <div className="grid grid-cols-1 items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* Left: what to do, then what's coming. */}
         <div className="grid min-w-0 gap-4">
@@ -207,6 +224,7 @@ export function OverviewPage() {
               <Card>
                 <CardTitle
                   title="Upcoming content"
+                  icon={<CalendarClock />}
                   action={
                     <Link to="/calendar" className={buttonClass('outline', 'sm')}>
                       View calendar <Arrow />
@@ -246,17 +264,20 @@ export function OverviewPage() {
           ) : (
             data && (
               <Card>
-                <CardTitle title="Posts by channel" />
+                <CardTitle title="Posts by channel" icon={<ChartPie />} tone="amber" />
                 {data.channels.length ? (
                   data.channels.map((ch) => {
                     const total = ch.in_progress + ch.scheduled + ch.published
                     return (
-                      <ProgressBar
-                        key={ch.platform}
-                        label={PLATFORM_LABEL[ch.platform]}
-                        value={total ? (ch.published / total) * 100 : 0}
-                        valueLabel={`${ch.published} published · ${ch.scheduled} scheduled · ${ch.in_progress} in progress`}
-                      />
+                      <div key={ch.platform} className="flex items-end gap-3">
+                        <PlatformIcon platform={ch.platform} size={32} className="mb-px" />
+                        <ProgressBar
+                          className="min-w-0 flex-1"
+                          label={PLATFORM_LABEL[ch.platform]}
+                          value={total ? (ch.published / total) * 100 : 0}
+                          valueLabel={`${ch.published} published · ${ch.scheduled} scheduled · ${ch.in_progress} in progress`}
+                        />
+                      </div>
                     )
                   })
                 ) : (
