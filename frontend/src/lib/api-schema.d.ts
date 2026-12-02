@@ -1416,6 +1416,11 @@ export interface components {
              * @default 5
              */
             posts: number;
+            /**
+             * Tone
+             * @default Friendly and engaging
+             */
+            tone: string;
         };
         /** CampaignDecisionIn */
         CampaignDecisionIn: {

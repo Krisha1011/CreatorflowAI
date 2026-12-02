@@ -161,7 +161,7 @@ export const routes = [
             <AgentsPage />
           </RoleGate>
         ),
-        handle: h('AI Agents'),
+        handle: h('Activity logs'),
       },
       {
         // Reviewers open runs from Approvals to approve them, so no role gate here.

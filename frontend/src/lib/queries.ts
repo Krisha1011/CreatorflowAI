@@ -36,7 +36,6 @@ import type {
   WorkflowRun,
   WorkflowRunDetail,
   RunStatus,
-  CampaignRunRequest,
 } from './types'
 
 function useWs() {
@@ -518,15 +517,6 @@ function useInvalidateRuns() {
       qc.invalidateQueries({ queryKey: keys.runs(ws) }),
       qc.invalidateQueries({ queryKey: ['ws', ws, 'content'] }),
     ])
-}
-
-export function useStartCampaign() {
-  const invalidate = useInvalidateRuns()
-  return useMutation({
-    mutationFn: (body: CampaignRunRequest) =>
-      api.post<WorkflowRunDetail>('/workflows/runs', { ...body, intent: 'campaign' }),
-    onSuccess: invalidate,
-  })
 }
 
 export function useRunDecision() {

@@ -170,7 +170,11 @@ async def list_campaigns(session: AsyncSession, workspace_id: uuid.UUID) -> list
 
 
 async def start_outline(
-    session: AsyncSession, c: Campaign, user_id: uuid.UUID, posts: int
+    session: AsyncSession,
+    c: Campaign,
+    user_id: uuid.UUID,
+    posts: int,
+    tone: str = "Friendly and engaging",
 ) -> WorkflowRun:
     """Strategy agent -> parallel drafts -> validation -> approval -> slot proposal."""
     from app.modules.workflows import service as workflows
@@ -188,6 +192,7 @@ async def start_outline(
             channels=channels,
             posts=posts,
             goal=GOAL_FOR.get(c.objective, "Brand awareness"),
+            tone=tone,
         ),
     )
     c.run_id = run.id
@@ -227,7 +232,7 @@ async def create_campaign(
     await session.commit()
     await session.refresh(c)
     if data.generate:
-        await start_outline(session, c, user_id, data.posts)
+        await start_outline(session, c, user_id, data.posts, data.tone)
         await session.refresh(c)
     return c
 

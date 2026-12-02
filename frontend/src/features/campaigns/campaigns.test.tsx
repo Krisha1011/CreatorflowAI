@@ -1,7 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
+import { server } from '@/mocks/server'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('CampaignsPage', () => {
@@ -20,7 +22,7 @@ describe('CampaignsPage', () => {
     signInAsDemo()
     renderRoute('/campaigns')
     await screen.findByRole('link', { name: 'Brand Awareness Month' })
-    await userEvent.click(screen.getByRole('button', { name: '＋ New campaign' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New campaign' }))
     const dialog = await screen.findByRole('dialog')
 
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Instagram' }))
@@ -41,7 +43,7 @@ describe('CampaignsPage', () => {
     signInAsDemo()
     const { router } = renderRoute('/campaigns')
     await screen.findByRole('link', { name: 'Brand Awareness Month' })
-    await userEvent.click(screen.getByRole('button', { name: '＋ New campaign' }))
+    await userEvent.click(screen.getByRole('button', { name: 'New campaign' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Campaign name'), 'Holiday gift guide')
     await userEvent.click(within(dialog).getByRole('checkbox', { name: 'LinkedIn' }))
@@ -67,6 +69,31 @@ describe('CampaignsPage', () => {
     expect(await screen.findByText('Educate')).toBeInTheDocument()
     expect(screen.getByText('Show the process')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Linked content (5)' })).toBeInTheDocument()
+  })
+
+  it('opens from the AI agent page link and sends the chosen tone', async () => {
+    let sent: Record<string, unknown> | null = null
+    server.use(
+      http.post('*/campaigns', async ({ request }) => {
+        sent = (await request.clone().json()) as Record<string, unknown>
+        // no response: the normal mock handler answers
+      }),
+    )
+    signInAsDemo()
+    const { router } = renderRoute('/campaigns?new=1')
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Campaign name'), 'Christmas gifting')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
+    await userEvent.type(
+      await within(dialog).findByLabelText('Audience and key message'),
+      'Gift buyers who want a hands-on present.',
+    )
+    await userEvent.selectOptions(within(dialog).getByLabelText('Tone'), 'Storytelling')
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Create AI campaign outline' }),
+    )
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/campaigns\/cp_/))
+    expect(sent).toMatchObject({ generate: true, tone: 'Storytelling' })
   })
 
   it('prefills the wizard from the brief builder', async () => {

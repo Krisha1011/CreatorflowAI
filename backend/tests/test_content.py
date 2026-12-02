@@ -109,7 +109,7 @@ async def test_generation_saves_a_draft_with_sources_and_logs_the_call(
     assert src["label"].startswith("guide.md")
     [v1] = item["versions"]
     assert (v1["version"], v1["edited_by_user"], v1["model"]) == (1, False, "seq-llm")
-    assert v1["prompt_version"] == "content_create/v1" and v1["guideline_version"] == 1
+    assert v1["prompt_version"] == "content_create/v2" and v1["guideline_version"] == 1
 
     async with get_sessionmaker()() as s:
         calls = (await s.scalars(select(LLMCall))).all()

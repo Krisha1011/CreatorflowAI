@@ -1,4 +1,17 @@
-import { AlertTriangle, FileText, Trash2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  BookMarked,
+  BookOpen,
+  CloudUpload,
+  FileText,
+  History,
+  Info,
+  Lock,
+  MessageCircleQuestion,
+  Package,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
   Button,
@@ -20,6 +33,13 @@ import { ApiError } from '@/lib/api'
 import { useDeleteKnowledge, useKnowledge, useUploadKnowledge } from '@/lib/queries'
 import type { DocType, KnowledgeDocument } from '@/lib/types'
 import { checkFile, formatBytes } from './helpers'
+
+const DOC_TYPE_ICON: Record<DocType, LucideIcon> = {
+  guideline: BookMarked,
+  product: Package,
+  faq: MessageCircleQuestion,
+  past_post: History,
+}
 
 const DOC_TYPE_LABEL: Record<DocType, string> = {
   guideline: 'Brand guideline',
@@ -57,7 +77,12 @@ function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean 
 
   return (
     <Card>
-      <CardTitle title="Upload knowledge" />
+      <CardTitle
+        title="Upload knowledge"
+        subtitle="Teach the AI about your brand"
+        icon={<CloudUpload />}
+        tone="sage"
+      />
       <p className="mt-0 text-[12.5px] text-muted">
         Guidelines, product facts, FAQs and past posts are chunked, embedded and searchable only for
         this brand.
@@ -107,6 +132,8 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
     <Card>
       <CardTitle
         title="Knowledge files"
+        subtitle="What the AI reads before it writes"
+        icon={<BookOpen />}
         action={data && <span className="text-[11.5px] text-muted">{data.length} files</span>}
       />
       {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
@@ -121,7 +148,10 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
       {data?.map((d) => (
         <RowItem
           key={d.id}
-          icon={<FileText />}
+          icon={(() => {
+            const Icon = DOC_TYPE_ICON[d.doc_type] ?? FileText
+            return <Icon />
+          })()}
           title={d.filename}
           subtitle={
             <>
@@ -180,13 +210,15 @@ export function KnowledgePanel({ brandId, readOnly }: { brandId: string; readOnl
       <DocumentList brandId={brandId} readOnly={readOnly} />
       <div className="grid content-start gap-4">
         {readOnly ? (
-          <p className="m-0 rounded-md border border-line bg-bg p-3 text-[12.5px] text-muted">
+          <p className="m-0 flex gap-2.5 rounded-[14px] border border-line bg-subtle/70 p-3.5 text-[12.5px] text-muted">
+            <Lock aria-hidden className="mt-px size-4 shrink-0" />
             Only the workspace owner uploads or removes brand documents.
           </p>
         ) : (
           <UploadCard brandId={brandId} readOnly={readOnly} />
         )}
-        <p className="m-0 rounded-md border border-line bg-bg p-3 text-[12.5px] text-muted">
+        <p className="m-0 flex gap-2.5 rounded-[14px] border border-line bg-subtle/70 p-3.5 text-[12.5px] text-muted">
+          <Info aria-hidden className="mt-px size-4 shrink-0 text-teal-ink" />
           The AI reads these documents for every draft and campaign and shows which ones it used
           under Sources used. Files flagged for instruction-like text are left out.
         </p>

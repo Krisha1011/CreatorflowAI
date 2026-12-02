@@ -1,4 +1,4 @@
-import { Circle, CircleCheck } from 'lucide-react'
+import { Circle, CircleCheck, Plus } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -185,7 +185,12 @@ export function CalendarPage() {
             : 'Your weekly publishing plan across channels (view only).'
         }
         action={
-          canPlan ? <Button onClick={() => setAdding(true)}>＋ Add content</Button> : undefined
+          canPlan ? (
+            <Button onClick={() => setAdding(true)}>
+              <Plus aria-hidden />
+              Add content
+            </Button>
+          ) : undefined
         }
       />
 

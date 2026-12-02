@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { IconTile, type IconTone } from './IconTile'
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /** Lifts on hover, for cards that open something. */
@@ -23,15 +24,29 @@ export function Card({ className, interactive, ...rest }: CardProps) {
 export function CardTitle({
   title,
   action,
+  icon,
+  tone = 'primary',
+  subtitle,
   className,
 }: {
   title: ReactNode
   action?: ReactNode
+  /** A Lucide icon shown in a coloured tile before the title. */
+  icon?: ReactNode
+  tone?: IconTone
+  /** One short line under the title saying what the card is for. */
+  subtitle?: ReactNode
   className?: string
 }) {
   return (
     <div className={cn('mb-4 flex items-center justify-between gap-3', className)}>
-      <h3 className="m-0 text-[16px] font-semibold">{title}</h3>
+      <div className="flex min-w-0 items-center gap-3">
+        {icon && <IconTile tone={tone}>{icon}</IconTile>}
+        <div className="min-w-0">
+          <h3 className="m-0 text-[16px] leading-tight font-semibold">{title}</h3>
+          {subtitle && <p className="m-0 mt-0.5 text-[12.5px] text-muted">{subtitle}</p>}
+        </div>
+      </div>
       {action}
     </div>
   )

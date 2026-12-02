@@ -5302,6 +5302,13 @@
             "minimum": 2.0,
             "title": "Posts",
             "default": 5
+          },
+          "tone": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Tone",
+            "default": "Friendly and engaging"
           }
         },
         "type": "object",

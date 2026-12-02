@@ -183,6 +183,27 @@ async def test_the_product_picked_in_the_studio_wins(client: AsyncClient, alice:
     assert item["images"][0]["product_id"] == other["id"]
 
 
+async def test_without_a_matching_photo_the_image_follows_the_request(
+    client: AsyncClient, alice: Account
+) -> None:
+    # The brand's only photo is a candle; this post is about something else.
+    await upload(client, alice, "product", png(alpha=False), "Jasmine Courtyard")
+    m = model()
+    draft = {
+        **GOOD,
+        "hook": "Gift sets are back.",
+        "body": "A wooden gift box with three tealights.",
+        "visual_brief": "A wooden gift box holding three tealights on a linen cloth.",
+    }
+    request = "Announce our new wooden gift box with three tealights for Christmas"
+    item = await generate(client, alice, SeqLLM(draft), brief=request)
+    [call] = m.calls
+    assert call["reference"] is False  # the candle photo is not reused
+    assert request in call["prompt"] and "wooden gift box holding three" in call["prompt"]
+    assert "no photo of the item" in call["prompt"]
+    assert item["images"][0]["product_id"] is None
+
+
 async def test_a_carousel_gets_one_image_per_slide(client: AsyncClient, alice: Account) -> None:
     await upload(client, alice, "product", png(alpha=False), "Jasmine Courtyard")
     slides = [

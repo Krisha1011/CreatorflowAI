@@ -28,7 +28,7 @@ from app.modules.workspaces.models import Workspace
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "image_scene/v1"
+PROMPT_VERSION = "image_scene/v2"
 MAX_SLIDES = 10
 CONCURRENCY = 3
 # A reviewer comment about these means the AI rewrite should also redo the image.
@@ -67,8 +67,10 @@ class Outcome:
 
 
 def _pick_product(asset: ContentAsset, products: list[BrandAsset]) -> BrandAsset | None:
-    """The product the post is about: chosen in the brief, named in the text, or the
-    brand's only product."""
+    """The product the post is about: the one picked in the Studio, or one named in the
+    brief or the post. With no match there is no reference photo, and the image is made
+    from the request and the visual brief alone. (A brand's only photo is not used for
+    every post: a post about a product with no photo would show the wrong one.)"""
     chosen = (asset.brief or {}).get("product_id")
     if chosen:
         for p in products:
@@ -86,7 +88,7 @@ def _pick_product(asset: ContentAsset, products: list[BrandAsset]) -> BrandAsset
     named = [p for p in products if p.name and p.name.lower() in text]
     if named:
         return max(named, key=lambda p: len(p.name))  # the most specific name
-    return products[0] if len(products) == 1 else None
+    return None
 
 
 def _scene_prompt(
@@ -106,12 +108,21 @@ def _scene_prompt(
         brief = asset.current.get("visual_brief") or asset.title
         if slide is not None:
             brief = slide.get("visual_note") or brief
-        subject = (
-            f"Keep the product in the attached photo exactly as it is ({product.name}: same "
-            "shape, colours and packaging) and place it naturally as the hero of the scene."
-            if product
-            else "Show the scene the brief describes."
-        )
+        if product:
+            subject = (
+                f"Keep the product in the attached photo exactly as it is ({product.name}: "
+                "same shape, colours and packaging) and place it naturally as the hero of "
+                "the scene."
+            )
+        else:
+            # No photo to copy: the editor's own request decides what the picture shows.
+            request = str((asset.brief or {}).get("brief") or "").strip()
+            about = f" The post is about: “{request[:600]}”." if request else ""
+            subject = (
+                f"There is no photo of the item, so create it from this description.{about} "
+                "Make the main subject exactly what the post is about, shown realistically "
+                "and clearly as the hero of the image, without brand names on it."
+            )
         return (
             f"A social media photo for {brand.name} ({asset.platform}). {subject} "
             f"Scene: {brief}.{look}{voice} {SAFETY}"

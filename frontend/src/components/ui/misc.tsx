@@ -70,20 +70,33 @@ export function PageHeader({
   title,
   subtitle,
   action,
+  icon,
 }: {
   eyebrow?: ReactNode
   title: ReactNode
   subtitle?: ReactNode
   action?: ReactNode
+  /** A Lucide icon (or a logo) shown in a large gradient tile beside the title. */
+  icon?: ReactNode
 }) {
   return (
     <div className="mt-1 mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-      <div className="min-w-0">
-        {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-        <h1 className="my-1 text-[30px] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[34px]">
-          {title}
-        </h1>
-        {subtitle && <p className="m-0 max-w-[68ch] text-[14.5px] text-muted">{subtitle}</p>}
+      <div className="flex min-w-0 items-center gap-4">
+        {icon && (
+          <span
+            aria-hidden
+            className="hidden size-14 shrink-0 place-items-center overflow-hidden rounded-[18px] bg-linear-135 from-primary-hi to-sage text-on-primary shadow-btn sm:grid [&_svg]:size-7 [&_svg]:stroke-[1.7]"
+          >
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+          <h1 className="my-1 text-[30px] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[34px]">
+            {title}
+          </h1>
+          {subtitle && <p className="m-0 max-w-[68ch] text-[14.5px] text-muted">{subtitle}</p>}
+        </div>
       </div>
       {action && <div className="flex flex-wrap gap-2">{action}</div>}
     </div>

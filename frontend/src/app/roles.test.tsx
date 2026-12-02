@@ -23,7 +23,7 @@ describe('Role-based workspace', () => {
       'Campaign Manager',
       'Approvals',
       'AI Analytics',
-      'AI Agents',
+      'Activity logs',
       'Settings',
     ])
   })
@@ -44,7 +44,7 @@ describe('Role-based workspace', () => {
     const links = await navLinks()
     expect(links).toContain('Approvals')
     expect(links).not.toContain('AI Content Studio')
-    expect(links).not.toContain('AI Agents')
+    expect(links).not.toContain('Activity logs')
     expect(links).not.toContain('Changes requested')
     expect(links).not.toContain('Brand Studio')
     expect(links).not.toContain('Campaign Manager')
