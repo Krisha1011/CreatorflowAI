@@ -222,12 +222,26 @@ export const contentHandlers = [
       if (ctx.role === 'reviewer') {
         return apiError(403, 'forbidden', 'Only owners and editors can create content')
       }
-      const body = (await request.json().catch(() => ({}))) as { slot?: number }
+      const body = (await request.json().catch(() => ({}))) as {
+        slot?: number
+        feedback?: string
+        mode?: 'new' | 'edit'
+      }
+      if (body.mode === 'edit' && !body.feedback?.trim()) {
+        return apiError(422, 'validation_error', 'Write what should change in the image')
+      }
+      db.lastImageRequest = body
       const count = c.current.slides?.length || 1
-      const fresh = mockImages(`${c.id}_${Date.now()}`, count, c.platform).map((im) => ({
-        ...im,
-        content_id: c.id,
-      }))
+      const old = new Map((c.images ?? []).map((im) => [im.slot, im]))
+      const fresh = mockImages(`${c.id}_${Date.now()}`, count, c.platform).map((im) => {
+        const prev = old.get(im.slot)
+        return {
+          ...im,
+          content_id: c.id,
+          feedback: body.feedback?.trim() || null,
+          previous: prev ? [{ ...prev, previous: [] }, ...(prev.previous ?? [])].slice(0, 2) : [],
+        }
+      })
       c.images =
         body.slot === undefined
           ? fresh
@@ -235,6 +249,33 @@ export const contentHandlers = [
       c.image_error = null
       if (c.status === 'approved') c.status = 'in_review'
       return HttpResponse.json(detail(c), { status: 202 })
+    }),
+  ),
+
+  http.post(
+    `${API}/content/:id/images/:imageId/restore`,
+    guarded<{ id: string; imageId: string }>(async ({ params, ctx }) => {
+      const c = findContent(params.id, ctx.brandIds)
+      if (!c) return notFound('Content')
+      if (ctx.role === 'reviewer') {
+        return apiError(403, 'forbidden', 'Only owners and editors can create content')
+      }
+      const images = c.images ?? []
+      const n = images.findIndex((im) => im.previous?.some((p) => p.id === params.imageId))
+      if (n < 0) return notFound('Image')
+      const cur = images[n]!
+      const pick = cur.previous.find((p) => p.id === params.imageId)!
+      const demoted = { ...cur, previous: [] }
+      images[n] = {
+        ...cur,
+        id: pick.id,
+        url: pick.url,
+        feedback: pick.feedback ?? null,
+        created_at: pick.created_at,
+        previous: [demoted, ...cur.previous.filter((p) => p.id !== params.imageId)],
+      }
+      if (c.status === 'approved') c.status = 'in_review'
+      return HttpResponse.json(detail(c))
     }),
   ),
 

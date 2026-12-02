@@ -112,7 +112,15 @@ async def post_image_file(
 ) -> Response:
     _checked(f"{API}/media/posts/{content_id}/{image_id}", exp, sig)
     asset = await session.scalar(select(ContentAsset).where(ContentAsset.id == content_id))
-    image = next((i for i in (asset.images if asset else []) if i.get("id") == image_id), None)
+    image = next(
+        (
+            v
+            for i in (asset.images if asset else [])
+            for v in (i, *(i.get("previous") or []))
+            if v.get("id") == image_id
+        ),
+        None,
+    )
     if not image:
         raise NOT_FOUND
     return _file(await get_store().get(image["key"]), "image/jpeg")

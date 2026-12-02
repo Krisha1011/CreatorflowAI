@@ -2039,7 +2039,7 @@
           "content"
         ],
         "summary": "Regenerate Images",
-        "description": "Make new image(s) for the post in the background; `image_pending` is true until\nthey're ready (poll the post).",
+        "description": "Make new image(s) for the post in the background, following the team's notes\nwhen given; `image_pending` is true until they're ready (poll the post).",
         "operationId": "regenerate_images_api_v1_content__content_id__images_regenerate_post",
         "security": [
           {
@@ -2093,6 +2093,80 @@
         },
         "responses": {
           "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content/{content_id}/images/{image_id}/restore": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "Restore Image",
+        "description": "Bring back an earlier version of one of the post's images.",
+        "operationId": "restore_image_api_v1_content__content_id__images__image_id__restore_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Image Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
@@ -7850,6 +7924,24 @@
             ],
             "title": "Product Id"
           },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "previous": {
+            "items": {
+              "$ref": "#/components/schemas/PreviousImage"
+            },
+            "type": "array",
+            "title": "Previous"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -7871,11 +7963,56 @@
           "source",
           "model",
           "product_id",
+          "feedback",
+          "previous",
           "created_at",
           "url"
         ],
         "title": "PostImage",
         "description": "One image of a post: slot 0 is the post image (or the first carousel slide)."
+      },
+      "PreviousImage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "content_id": {
+            "type": "string",
+            "title": "Content Id"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content_id",
+          "feedback",
+          "created_at",
+          "url"
+        ],
+        "title": "PreviousImage",
+        "description": "An earlier version of a post image, kept so it can be brought back."
       },
       "ProfileUpdate": {
         "properties": {
@@ -7948,11 +8085,32 @@
               }
             ],
             "title": "Slot"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "new",
+              "edit"
+            ],
+            "title": "Mode",
+            "default": "new"
           }
         },
         "type": "object",
         "title": "RegenerateImagesIn",
-        "description": "Remake every image of the post, or only one carousel slide's (0-based)."
+        "description": "Remake every image of the post, or only one carousel slide's (0-based).\n\n`feedback` says what should change (\"darker background, add marigolds\"). `mode`\n\"new\" makes a fresh scene with the notes; \"edit\" keeps the current image and changes\nonly what the notes ask (it needs notes)."
       },
       "RescheduleIn": {
         "properties": {

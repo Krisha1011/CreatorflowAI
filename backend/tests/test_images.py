@@ -275,19 +275,116 @@ async def test_regenerate_makes_new_images_in_the_background(
     url = f"{API}/content/{item['id']}/images/regenerate"
     res = await client.post(url, headers=alice.headers)
     assert res.status_code == 202 and res.json()["image_pending"] is True
-    assert fakes.calls[-1][:2] == ("illustrate_job", (item["id"], None))
+    assert fakes.calls[-1][:2] == ("illustrate_job", (item["id"], None, None, "new"))
     again = await client.post(url, headers=alice.headers)
     assert again.status_code == 409  # one at a time
 
     await illustrate(uuid.UUID(item["id"]), slot=None, node="regenerate")  # the worker job
     fresh = (await client.get(f"{API}/content/{item['id']}", headers=alice.headers)).json()
-    assert fresh["image_pending"] is False and fresh["images"][0]["id"] != old["id"]
-    store = get_store()
-    assert isinstance(store, MemoryStore)
-    assert not any(old["id"] in k for k in store.objects)  # the replaced file is gone
+    image = fresh["images"][0]
+    assert fresh["image_pending"] is False and image["id"] != old["id"]
+    # The replaced image is kept as an earlier version and can still be opened.
+    assert [p["id"] for p in image["previous"]] == [old["id"]]
+    assert (await client.get(image["previous"][0]["url"])).status_code == 200
 
     await add_member(alice, bob, Role.reviewer)
     assert (await client.post(url, headers=as_member(bob, alice))).status_code == 403
+
+
+async def test_regenerate_follows_the_teams_notes(
+    client: AsyncClient, alice: Account, fakes: FakePool
+) -> None:
+    m = model()
+    item = await generate(client, alice, SeqLLM(GOOD))
+    url = f"{API}/content/{item['id']}/images/regenerate"
+    notes = "Darker  background, add   marigold flowers"
+    res = await client.post(url, json={"feedback": notes}, headers=alice.headers)
+    assert res.status_code == 202
+    tidy = "Darker background, add marigold flowers"
+    assert fakes.calls[-1][1] == (item["id"], None, tidy, "new")
+
+    await illustrate(uuid.UUID(item["id"]), node="regenerate", feedback=tidy, mode="new")
+    call = m.calls[-1]
+    assert f"\u201c{tidy}\u201d" in call["prompt"] and "Amber jar on linen" in call["prompt"]
+    assert call["prompt"].rstrip().endswith("uncluttered.")  # the safety rules stay last
+    fresh = (await client.get(f"{API}/content/{item['id']}", headers=alice.headers)).json()
+    assert fresh["images"][0]["feedback"] == tidy
+
+
+async def test_change_this_image_edits_the_current_picture(
+    client: AsyncClient, alice: Account
+) -> None:
+    await upload(client, alice, "logo", png())
+    m = model()
+    item = await generate(client, alice, SeqLLM(GOOD))
+    url = f"{API}/content/{item['id']}/images/regenerate"
+    # "Change this image" needs notes.
+    res = await client.post(url, json={"mode": "edit"}, headers=alice.headers)
+    assert res.status_code == 422
+
+    notes = "Make the jar a little bigger"
+    res = await client.post(url, json={"mode": "edit", "feedback": notes}, headers=alice.headers)
+    assert res.status_code == 202
+    await illustrate(uuid.UUID(item["id"]), node="regenerate", feedback=notes, mode="edit")
+    call = m.calls[-1]
+    assert call["reference"] is True and call["prompt"].startswith("Edit the attached")
+    assert notes in call["prompt"] and "remove it" not in call["prompt"]  # sent without logo
+    fresh = (await client.get(f"{API}/content/{item['id']}", headers=alice.headers)).json()
+    assert fresh["images"][0]["previous"][0]["id"] == item["images"][0]["id"]
+
+
+async def test_notes_are_checked_and_edit_needs_an_image(
+    client: AsyncClient, alice: Account
+) -> None:
+    set_image_model(FakeImageModel(error="no image"))
+    item = await generate(client, alice, SeqLLM(GOOD))
+    assert item["images"] == []
+    url = f"{API}/content/{item['id']}/images/regenerate"
+    res = await client.post(
+        url, json={"mode": "edit", "feedback": "brighter"}, headers=alice.headers
+    )
+    assert res.status_code == 409 and res.json()["error"]["code"] == "no_image"
+    res = await client.post(
+        url, json={"feedback": "Add Mickey Mouse next to the jar"}, headers=alice.headers
+    )
+    assert res.status_code == 422 and res.json()["error"]["code"] == "blocked_request"
+    too_long = {"feedback": "x" * 301}
+    assert (await client.post(url, json=too_long, headers=alice.headers)).status_code == 422
+
+
+async def test_earlier_images_can_be_brought_back(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    model()
+    item = await generate(client, alice, SeqLLM(GOOD))
+    first = item["images"][0]["id"]
+    cid = uuid.UUID(item["id"])
+    for _ in range(3):
+        await illustrate(cid, node="regenerate")
+    now = (await client.get(f"{API}/content/{item['id']}", headers=alice.headers)).json()
+    image = now["images"][0]
+    assert len(image["previous"]) == 2  # only the last two are kept
+    store = get_store()
+    assert isinstance(store, MemoryStore)
+    assert not any(first in k for k in store.objects)  # older files are removed
+
+    base = f"{API}/content/{item['id']}"
+    await client.post(f"{base}/submit", headers=alice.headers)
+    await client.post(f"{base}/approve", headers=alice.headers)
+    back = image["previous"][1]["id"]
+    await add_member(alice, bob, Role.reviewer)
+    forbidden = await client.post(f"{base}/images/{back}/restore", headers=as_member(bob, alice))
+    assert forbidden.status_code == 403
+    res = await client.post(f"{base}/images/{back}/restore", headers=alice.headers)
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "in_review"  # a different image goes back to review
+    restored = body["images"][0]
+    assert restored["id"] == back and restored["slot"] == 0
+    assert [p["id"] for p in restored["previous"]] == [image["id"], image["previous"][0]["id"]]
+    assert (await client.get(restored["url"])).status_code == 200
+    missing = await client.post(f"{base}/images/nope/restore", headers=alice.headers)
+    assert missing.status_code == 404
 
 
 async def test_a_new_image_on_an_approved_post_goes_back_to_review(
@@ -326,10 +423,12 @@ async def test_ai_revision_redoes_the_image_only_when_asked(
     model()
     item = await sent_back(client, alice, "Use a brighter background photo.")
     first = item["images"][0]["id"]
+    m = model()
     rev = (await revise(client, alice, item["id"])).json()
     assert await run_workflow(uuid.UUID(rev["run_id"])) == "completed"
     after = (await client.get(f"{API}/content/{item['id']}", headers=alice.headers)).json()
     assert after["images"][0]["id"] != first
+    assert "Use a brighter background photo." in m.calls[-1]["prompt"]  # the comment guides it
 
     text_only = await sent_back(client, alice, "Mention the 45-hour burn time.")
     before = text_only["images"][0]["id"]

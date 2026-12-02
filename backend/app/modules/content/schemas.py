@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.modules.brands.schemas import Platform
 from app.modules.media.schemas import PostImage
@@ -158,10 +158,31 @@ class ContentPatch(BaseModel):
     payload: DraftPayload | None = None
 
 
+ImageMode = Literal["new", "edit"]
+
+
 class RegenerateImagesIn(BaseModel):
-    """Remake every image of the post, or only one carousel slide's (0-based)."""
+    """Remake every image of the post, or only one carousel slide's (0-based).
+
+    `feedback` says what should change ("darker background, add marigolds"). `mode`
+    "new" makes a fresh scene with the notes; "edit" keeps the current image and changes
+    only what the notes ask (it needs notes)."""
 
     slot: int | None = Field(default=None, ge=0, le=9)
+    feedback: str | None = Field(default=None, max_length=300)
+    mode: ImageMode = "new"
+
+    @field_validator("feedback")
+    @classmethod
+    def _tidy(cls, v: str | None) -> str | None:
+        v = " ".join((v or "").split())
+        return v or None
+
+    @model_validator(mode="after")
+    def _edit_needs_notes(self) -> "RegenerateImagesIn":
+        if self.mode == "edit" and not self.feedback:
+            raise ValueError("Write what should change in the image")
+        return self
 
 
 class ReviseIn(BaseModel):

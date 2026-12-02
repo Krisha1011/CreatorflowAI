@@ -494,10 +494,30 @@ export interface paths {
         put?: never;
         /**
          * Regenerate Images
-         * @description Make new image(s) for the post in the background; `image_pending` is true until
-         *     they're ready (poll the post).
+         * @description Make new image(s) for the post in the background, following the team's notes
+         *     when given; `image_pending` is true until they're ready (poll the post).
          */
         post: operations["regenerate_images_api_v1_content__content_id__images_regenerate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/content/{content_id}/images/{image_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Image
+         * @description Bring back an earlier version of one of the post's images.
+         */
+        post: operations["restore_image_api_v1_content__content_id__images__image_id__restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2399,6 +2419,29 @@ export interface components {
             model: string;
             /** Product Id */
             product_id: string | null;
+            /** Feedback */
+            feedback: string | null;
+            /** Previous */
+            previous: components["schemas"]["PreviousImage"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Url */
+            readonly url: string;
+        };
+        /**
+         * PreviousImage
+         * @description An earlier version of a post image, kept so it can be brought back.
+         */
+        PreviousImage: {
+            /** Id */
+            id: string;
+            /** Content Id */
+            content_id: string;
+            /** Feedback */
+            feedback: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2432,10 +2475,22 @@ export interface components {
         /**
          * RegenerateImagesIn
          * @description Remake every image of the post, or only one carousel slide's (0-based).
+         *
+         *     `feedback` says what should change ("darker background, add marigolds"). `mode`
+         *     "new" makes a fresh scene with the notes; "edit" keeps the current image and changes
+         *     only what the notes ask (it needs notes).
          */
         RegenerateImagesIn: {
             /** Slot */
             slot?: number | null;
+            /** Feedback */
+            feedback?: string | null;
+            /**
+             * Mode
+             * @default new
+             * @enum {string}
+             */
+            mode: "new" | "edit";
         };
         /** RescheduleIn */
         RescheduleIn: {
@@ -4051,6 +4106,40 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_image_api_v1_content__content_id__images__image_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

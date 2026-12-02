@@ -22,6 +22,7 @@ import {
   ValidationList,
 } from '@/features/content/ContentDrawer'
 import { PostPreview } from '@/features/content/PostPreview'
+import { PostImages } from '@/features/content/PostImages'
 import { ApiError } from '@/lib/api'
 import {
   useActiveBrand,
@@ -142,6 +143,7 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
       <div className="mb-2">
         <ValidationList report={item.validation} />
       </div>
+      <PostImages item={item} canChange />
       <DraftFields value={draft} onChange={setDraft} disabled={!editable} />
       <div className="mb-3">
         <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Sources used</div>

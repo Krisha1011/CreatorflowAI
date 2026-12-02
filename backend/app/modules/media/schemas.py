@@ -44,6 +44,22 @@ class BrandAssetPatch(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 
 
+class PreviousImage(BaseModel):
+    """An earlier version of a post image, kept so it can be brought back."""
+
+    model_config = _REQUIRED
+
+    id: str
+    content_id: str
+    feedback: str | None = None
+    created_at: datetime
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def url(self) -> str:
+        return signed_url(f"{API}/media/posts/{self.content_id}/{self.id}")
+
+
 class PostImage(BaseModel):
     """One image of a post: slot 0 is the post image (or the first carousel slide)."""
 
@@ -57,6 +73,10 @@ class PostImage(BaseModel):
     source: Literal["ai_generated"] = "ai_generated"
     model: str = ""
     product_id: str | None = None
+    # The team's notes this image was made from (Regenerate with notes), if any.
+    feedback: str | None = None
+    # Earlier versions of this slot, newest first (up to MAX_PREVIOUS).
+    previous: list[PreviousImage] = Field(default_factory=list)
     created_at: datetime
 
     @computed_field  # type: ignore[prop-decorator]

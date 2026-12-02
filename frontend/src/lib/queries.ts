@@ -200,14 +200,34 @@ export function useDeleteBrandAsset(brandId: string) {
 }
 
 /** Remake a post's images (or one carousel slide's) in the background. */
+export interface RegenerateImagesVars {
+  id: string
+  slot?: number
+  /** What should change, in the team's words ("darker background, add marigolds"). */
+  feedback?: string
+  /** "edit" changes the current image; "new" makes a fresh scene (the default). */
+  mode?: 'new' | 'edit'
+}
+
 export function useRegenerateImages() {
   const invalidate = useInvalidateContent()
   return useMutation({
-    mutationFn: ({ id, slot }: { id: string; slot?: number }) =>
-      api.post<ContentDetail>(
-        `/content/${id}/images/regenerate`,
-        slot === undefined ? {} : { slot },
-      ),
+    mutationFn: ({ id, slot, feedback, mode }: RegenerateImagesVars) =>
+      api.post<ContentDetail>(`/content/${id}/images/regenerate`, {
+        ...(slot === undefined ? {} : { slot }),
+        ...(feedback?.trim() ? { feedback: feedback.trim() } : {}),
+        ...(mode ? { mode } : {}),
+      }),
+    onSuccess: (item) => invalidate(item),
+  })
+}
+
+/** Bring back an earlier version of one of the post's images. */
+export function useRestoreImage() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: ({ id, imageId }: { id: string; imageId: string }) =>
+      api.post<ContentDetail>(`/content/${id}/images/${imageId}/restore`),
     onSuccess: (item) => invalidate(item),
   })
 }

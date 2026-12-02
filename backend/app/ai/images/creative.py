@@ -28,8 +28,10 @@ from app.modules.workspaces.models import Workspace
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "image_scene/v2"
+PROMPT_VERSION = "image_scene/v3"
 MAX_SLIDES = 10
+# Earlier versions kept per image so the team can bring one back.
+MAX_PREVIOUS = 2
 CONCURRENCY = 3
 # A reviewer comment about these means the AI rewrite should also redo the image.
 IMAGE_WORDS = re.compile(
@@ -101,9 +103,11 @@ def _scene_prompt(
     slide: dict[str, Any] | None,
     index: int,
     total: int,
+    feedback: str | None = None,
 ) -> str:
     look = f" Brand colours to echo in props and light: {', '.join(colors)}." if colors else ""
     voice = f" Mood: {tone}." if tone else ""
+    asks = _team_notes(feedback)
     if slide is None or index == 0:
         brief = asset.current.get("visual_brief") or asset.title
         if slide is not None:
@@ -125,13 +129,47 @@ def _scene_prompt(
             )
         return (
             f"A social media photo for {brand.name} ({asset.platform}). {subject} "
-            f"Scene: {brief}.{look}{voice} {SAFETY}"
+            f"Scene: {brief}.{look}{voice}{asks} {SAFETY}"
         )
     note = slide.get("visual_note") or slide.get("heading") or asset.title
     return (
         f"Background photo for slide {index + 1} of {total} of a carousel by {brand.name} "
         f"about “{slide.get('heading', '')}”. Scene: {note}.{look}{voice} Keep the lower "
-        f"half simple and calm: text will be placed there. {SAFETY}"
+        f"half simple and calm: text will be placed there.{asks} {SAFETY}"
+    )
+
+
+def _team_notes(feedback: str | None) -> str:
+    """The team's notes as quoted data: they describe the picture, never the rules."""
+    if not feedback:
+        return ""
+    return (
+        f" Changes the team asked for (follow them exactly): “{feedback[:300]}”."
+        " Any product must stay exactly the same."
+    )
+
+
+def _edit_prompt(
+    *,
+    brand: Brand,
+    asset: ContentAsset,
+    feedback: str,
+    slide: dict[str, Any] | None,
+    clean: bool,
+) -> str:
+    """Change the attached (current) image only where the team's notes ask."""
+    overlays = (
+        ""
+        if clean
+        else " If the attached image shows any text, logo or dark text band, remove it and "
+        "continue the scene there."
+    )
+    calm = " Keep the lower half simple and calm: text will be placed there." if slide else ""
+    return (
+        f"Edit the attached social media photo for {brand.name} ({asset.platform}). Change "
+        f"only what the team asked for, following it exactly: “{feedback[:300]}”. Keep "
+        "everything else the same: the composition, the scene and any product exactly as it "
+        f"is (same shape, colours and packaging).{overlays}{calm} {SAFETY}"
     )
 
 
@@ -174,9 +212,15 @@ async def illustrate(
     slot: int | None = None,
     node: str = "creative_asset",
     workspace_id: uuid.UUID | None = None,
+    feedback: str | None = None,
+    mode: str = "new",
 ) -> Outcome:
-    """Make (or remake, for one `slot`) the post's images. Never raises for image
-    problems: the post keeps working and says what went wrong."""
+    """Make (or remake, for one `slot`) the post's images. `feedback` is the team's
+    notes on what should change; `mode` "edit" changes the current image where the notes
+    ask, "new" makes a fresh scene that follows them. Earlier versions are kept so they
+    can be brought back. Never raises for image problems: the post keeps working and
+    says what went wrong."""
+    feedback = " ".join((feedback or "").split()) or None
     async with get_sessionmaker()() as s:
         asset = await s.get(ContentAsset, content_id)
         if (
@@ -213,7 +257,7 @@ async def illustrate(
 
     reason = blocked_reason(
         " ".join(
-            [asset.current.get("visual_brief", "")]
+            [asset.current.get("visual_brief", ""), feedback or ""]
             + [x.get("visual_note", "") for x in slides or []]
         )
     )
@@ -235,32 +279,47 @@ async def illustrate(
     gate = asyncio.Semaphore(CONCURRENCY)
     position = str(visual.get("logo_position") or "bottom-right")
     logo_size = int(visual.get("logo_size") or 14)
+    current = {int(i["slot"]): i for i in asset.images or [] if "slot" in i}
 
     async def one(i: int) -> dict[str, Any]:
         slide = slides[i] if slides else None
         use_product = product if i == 0 else None
-        prompt = _scene_prompt(
-            brand=brand,
-            tone=tone,
-            colors=colors,
-            asset=asset,
-            product=use_product,
-            slide=slide,
-            index=i,
-            total=total,
-        )
+        now = current.get(i) if mode == "edit" and feedback else None
+        if now is not None:
+            # Change the current picture: send the one without logo and text if kept.
+            clean = bool(now.get("raw_key"))
+            ref: bytes | None = await store.get(now["raw_key"] if clean else now["key"])
+            ref_mime: str | None = "image/jpeg"
+            prompt = _edit_prompt(
+                brand=brand, asset=asset, feedback=feedback or "", slide=slide, clean=clean
+            )
+        else:
+            ref = reference if use_product else None
+            ref_mime = use_product.mime_type if use_product else None
+            prompt = _scene_prompt(
+                brand=brand,
+                tone=tone,
+                colors=colors,
+                asset=asset,
+                product=use_product,
+                slide=slide,
+                index=i,
+                total=total,
+                feedback=feedback,
+            )
         async with gate:
             try:
                 res = await model.generate(
-                    prompt=prompt,
-                    aspect=aspect,
-                    reference=reference if use_product else None,
-                    reference_mime=use_product.mime_type if use_product else None,
+                    prompt=prompt, aspect=aspect, reference=ref, reference_mime=ref_mime
                 )
             except ImageError as exc:
                 await _log(asset, run_id, node, model.model_name, 0, 0, 0, str(exc))
                 raise
         img = compose.fit(compose.load(res.data), size)
+        image_id = uuid.uuid4().hex
+        # The picture before logo and text, so a later "change this image" can use it.
+        raw_key = f"content/{asset.workspace_id}/{asset.id}/{image_id}.raw.jpg"
+        await store.put(raw_key, compose.to_jpeg(img), "image/jpeg")
         if slide is not None:
             img = compose.slide_text(
                 img,
@@ -274,7 +333,6 @@ async def illustrate(
             img = compose.overlay_logo(
                 img, logo_bytes, "top-left" if slide is not None else position, logo_size
             )
-        image_id = uuid.uuid4().hex
         key = f"content/{asset.workspace_id}/{asset.id}/{image_id}.jpg"
         await store.put(key, compose.to_jpeg(img), "image/jpeg")
         await _log(asset, run_id, node, res.model, res.tokens_in, res.tokens_out, res.latency_ms)
@@ -283,12 +341,15 @@ async def illustrate(
             "content_id": str(asset.id),
             "slot": i,
             "key": key,
+            "raw_key": raw_key,
             "width": size[0],
             "height": size[1],
             "source": "ai_generated",
             "model": res.model,
             "prompt": prompt[:1500],
             "product_id": str(use_product.id) if use_product else None,
+            "feedback": feedback,
+            "mode": "edit" if now is not None else "new",
             "created_at": datetime.now(UTC).isoformat(),
         }
 
@@ -313,8 +374,17 @@ async def illustrate(
         if fresh is None:
             return Outcome(str(content_id), len(made), error)
         done = {m["slot"] for m in made}
-        old = [i for i in fresh.images or [] if i.get("slot") in done]
+        replaced = {i["slot"]: i for i in fresh.images or [] if i.get("slot") in done}
         keep = [i for i in fresh.images or [] if i.get("slot") not in done]
+        old: list[dict[str, Any]] = []  # versions dropped past MAX_PREVIOUS
+        for m in made:
+            prev = replaced.get(m["slot"])
+            if prev is None:
+                continue
+            earlier = [{k: v for k, v in prev.items() if k != "previous"}]
+            earlier += list(prev.get("previous") or [])
+            m["previous"], dropped = earlier[:MAX_PREVIOUS], earlier[MAX_PREVIOUS:]
+            old += dropped
         fresh.images = sorted(keep + made, key=lambda i: i["slot"])
         brief = {
             k: v
@@ -326,11 +396,14 @@ async def illustrate(
         fresh.brief = brief
         fresh.updated_at = datetime.now(UTC)
         await s.commit()
-    for i in old:  # replaced files are no longer referenced
-        try:
-            await store.delete(i["key"])
-        except Exception:  # a missing file must not break the step
-            log.warning("could not delete an old image", extra={"key": i.get("key")})
+    for i in old:  # versions no longer kept: their files aren't referenced any more
+        for k in (i.get("key"), i.get("raw_key")):
+            if not k:
+                continue
+            try:
+                await store.delete(k)
+            except Exception:  # a missing file must not break the step
+                log.warning("could not delete an old image", extra={"key": k})
     return Outcome(str(content_id), len(made), error)
 
 
