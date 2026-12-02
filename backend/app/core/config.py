@@ -48,17 +48,19 @@ class Settings(BaseSettings):
 
     # --- generation LLM (ADR 0004): Gemini now, Claude later behind the same interface ---
     llm_provider: Literal["gemini", "fake"] = "gemini"
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
     llm_timeout_s: int = 45
-    # USD per 1M tokens, for cost estimates in llm_calls. Check current Gemini pricing.
-    llm_price_in_per_m: float = 0.30
-    llm_price_out_per_m: float = 2.50
+    # USD per 1M tokens, for cost estimates in llm_calls. Gemini 3.8 Flash: $0.75 / $3.75
+    # until 31 Dec 2026, then $1.50 / $7.50 from 1 Jan 2027 (set LLM_PRICE_IN_PER_M /
+    # LLM_PRICE_OUT_PER_M then, or change these). Check current Gemini pricing.
+    llm_price_in_per_m: float = 0.75
+    llm_price_out_per_m: float = 3.75
     # Shown in Settings → Usage as the month's LLM spend target (USD).
     monthly_llm_budget_usd: float = 5.0
 
-    # --- images (Phase 7): Nano Banana 2 Lite, ~$0.0336 per 1K image (check pricing) ---
+    # --- images: Nano Banana 2.1, $0.0336 per 1K image + $1.50 per 1M input tokens ---
     image_provider: Literal["gemini", "fake"] = "gemini"
-    gemini_image_model: str = "gemini-3.1-flash-lite-image"
+    gemini_image_model: str = "gemini-nano-banana-2.1"
     image_timeout_s: int = 90
     image_price_usd: float = 0.0336
     # Images a workspace may generate per month unless its owner sets another limit.

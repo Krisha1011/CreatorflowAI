@@ -51,13 +51,13 @@ def mock_http(monkeypatch: pytest.MonkeyPatch) -> Callable[..., list[httpx.Reque
 
 async def test_request_shape_and_parsing(mock_http: Callable[..., list[httpx.Request]]) -> None:
     seen = mock_http(lambda _r: httpx.Response(200, json=gemini_reply({"answer": "25 candles"})))
-    llm = GeminiLLM("test-key", "gemini-2.5-flash", timeout_s=5)
+    llm = GeminiLLM("test-key", "gemini-3.8-flash", timeout_s=5)
     out = await llm.generate_json(system="RULES", user="CONTEXT + Q", schema=SCHEMA)
 
     assert out.data == {"answer": "25 candles"}
-    assert (out.tokens_in, out.tokens_out, out.model) == (120, 15, "gemini-2.5-flash")
+    assert (out.tokens_in, out.tokens_out, out.model) == (120, 15, "gemini-3.8-flash")
     [req] = seen
-    assert req.url.path.endswith("/models/gemini-2.5-flash:generateContent")
+    assert req.url.path.endswith("/models/gemini-3.8-flash:generateContent")
     assert req.headers["x-goog-api-key"] == "test-key"
     assert "key=" not in str(req.url)  # the key never goes in the URL
     body = json.loads(req.content)
