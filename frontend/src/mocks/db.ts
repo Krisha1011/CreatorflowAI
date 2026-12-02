@@ -91,6 +91,8 @@ export function mockImages(contentId: string, count: number, platform = 'instagr
     source: 'ai_generated' as const,
     model: 'mock-image',
     product_id: null,
+    feedback: null,
+    previous: [],
     created_at: CREATED,
     url: SAMPLE_IMAGE,
   }))
@@ -597,6 +599,8 @@ function seed() {
     imageLimit: 50,
     /** The last Studio brief sent (tests check what the form posted). */
     lastBrief: null as GenerateRequest | null,
+    /** The last Regenerate image request (tests check the notes and mode). */
+    lastImageRequest: null as { slot?: number; feedback?: string; mode?: string } | null,
     users,
     workspaces,
     brands,

@@ -312,8 +312,10 @@ async def generate_post_images(
     workspace_id: uuid.UUID,
     content_ids: list[uuid.UUID],
     run_id: uuid.UUID | None,
+    feedback: str | None = None,
 ) -> list[Any]:
-    """Make each post's images (two posts at a time; each post also limits its own)."""
+    """Make each post's images (two posts at a time; each post also limits its own).
+    `feedback` is a reviewer's comment about the image, which the new scene follows."""
     check(node, "generate_post_images")
     from app.ai.images.creative import illustrate
 
@@ -321,6 +323,8 @@ async def generate_post_images(
 
     async def go(cid: uuid.UUID) -> Any:
         async with gate:
-            return await illustrate(cid, run_id=run_id, node=node, workspace_id=workspace_id)
+            return await illustrate(
+                cid, run_id=run_id, node=node, workspace_id=workspace_id, feedback=feedback
+            )
 
     return list(await asyncio.gather(*(go(c) for c in content_ids)))

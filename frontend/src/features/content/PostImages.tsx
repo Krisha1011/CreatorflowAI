@@ -1,9 +1,12 @@
-import { RefreshCw } from 'lucide-react'
-import { Button, Tag, toast } from '@/components/ui'
+import { History, MessageSquareText, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { Button, Modal, Tag, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { useRegenerateImages } from '@/lib/queries'
-import type { ContentItem } from '@/lib/types'
+import { useRestoreImage } from '@/lib/queries'
+import type { ContentItem, PostImage } from '@/lib/types'
 import { FormatIcon } from '@/components/ui/FormatIcon'
+import { formatDateTime } from '@/lib/format'
+import { RegenerateImageDialog } from './RegenerateImage'
 
 const CHANGEABLE = ['draft', 'in_review', 'approved']
 
@@ -23,32 +26,87 @@ export async function downloadImages(item: ContentItem): Promise<void> {
   }
 }
 
+/** Earlier versions of one image, with "Use this one" to bring it back. */
+function EarlierVersions({
+  item,
+  image,
+  label,
+  onClose,
+}: {
+  item: ContentItem
+  image: PostImage | null
+  label: string
+  onClose: () => void
+}) {
+  const restore = useRestoreImage()
+  const earlier = image?.previous ?? []
+  async function use(id: string) {
+    try {
+      await restore.mutateAsync({ id: item.id, imageId: id })
+      toast.success('Earlier image brought back', {
+        description:
+          item.status === 'approved'
+            ? 'The post goes back to review with this image.'
+            : 'The one you replaced is kept too.',
+      })
+      onClose()
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not bring the image back')
+    }
+  }
+  return (
+    <Modal
+      open={!!image}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Earlier versions of ${label}`}
+      description="The last two versions are kept. Bringing one back keeps the current one too."
+    >
+      <ul aria-label="Earlier versions" className="m-0 grid list-none grid-cols-2 gap-3 p-0">
+        {earlier.map((v, n) => (
+          <li key={v.id} className="min-w-0">
+            <img
+              src={v.url}
+              alt={`Earlier version ${n + 1}`}
+              className="block w-full rounded-md border border-line object-cover"
+              style={image ? { aspectRatio: `${image.width} / ${image.height}` } : undefined}
+            />
+            <span className="mt-1 block text-[11.5px] text-muted">
+              {formatDateTime(v.created_at)}
+            </span>
+            {v.feedback && (
+              <span className="block truncate text-[11.5px] text-ink-soft" title={v.feedback}>
+                “{v.feedback}”
+              </span>
+            )}
+            <Button
+              size="sm"
+              variant="light"
+              className="mt-1.5 w-full"
+              loading={restore.isPending && restore.variables?.imageId === v.id}
+              onClick={() => void use(v.id)}
+            >
+              Use this one
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  )
+}
+
 /**
  * The post's images in the editor: thumbnails labelled "AI draft", what's happening
- * (being made / failed), and Regenerate for the whole post or one carousel slide.
+ * (being made / failed), Regenerate with the team's notes for the whole post or one
+ * carousel slide, and earlier versions to bring back.
  */
 export function PostImages({ item, canChange }: { item: ContentItem; canChange: boolean }) {
-  const regen = useRegenerateImages()
+  // null = closed; `slot` undefined = every image of the post.
+  const [regen, setRegen] = useState<{ slot?: number } | null>(null)
+  const [history, setHistory] = useState<PostImage | null>(null)
   const images = item.images ?? []
   const allowed = canChange && CHANGEABLE.includes(item.status) && !item.image_pending
   const carousel = images.length > 1
-
-  async function run(slot?: number) {
-    try {
-      await regen.mutateAsync({ id: item.id, slot })
-      toast.success(
-        slot === undefined ? 'Making new images…' : `Making a new image for slide ${slot + 1}…`,
-        {
-          description:
-            item.status === 'approved'
-              ? 'The post goes back to review with the new image.'
-              : undefined,
-        },
-      )
-    } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Could not start a new image')
-    }
-  }
+  const notes = !carousel ? images[0]?.feedback : null
 
   return (
     <section aria-label="Images" className="mb-3 rounded-md border border-line p-3">
@@ -57,13 +115,8 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
         {images.length > 0 && <Tag tone="rose">AI draft</Tag>}
         {item.image_pending && <Tag tone="primary">Making new image…</Tag>}
         {allowed && (
-          <Button
-            size="sm"
-            variant="light"
-            className="ml-auto"
-            loading={regen.isPending && regen.variables?.slot === undefined}
-            onClick={() => void run()}
-          >
+          <Button size="sm" variant="light" className="ml-auto" onClick={() => setRegen({})}>
+            <RefreshCw aria-hidden />
             {images.length ? 'Regenerate image' + (carousel ? 's' : '') : 'Make image'}
           </Button>
         )}
@@ -93,10 +146,21 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
                   type="button"
                   className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary-ink"
                   aria-label={`Regenerate slide ${im.slot + 1}`}
-                  onClick={() => void run(im.slot)}
+                  onClick={() => setRegen({ slot: im.slot })}
                 >
                   <RefreshCw aria-hidden className="size-3.5" />
                   Slide {im.slot + 1}
+                </button>
+              )}
+              {allowed && (im.previous?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="mt-1 flex items-center gap-1 text-[12px] font-medium text-muted hover:text-ink"
+                  aria-label={`Earlier versions of ${carousel ? `slide ${im.slot + 1}` : 'the image'}`}
+                  onClick={() => setHistory(im)}
+                >
+                  <History aria-hidden className="size-3.5" />
+                  Earlier ({im.previous.length})
                 </button>
               )}
             </li>
@@ -106,10 +170,32 @@ export function PostImages({ item, canChange }: { item: ContentItem; canChange: 
         !item.image_pending &&
         !item.image_error && <p className="m-0 text-[12.5px] text-muted">No image yet.</p>
       )}
+      {notes && (
+        <p className="mt-1.5 mb-0 flex items-start gap-1.5 text-[12px] text-ink-soft">
+          <MessageSquareText aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted" />
+          <span>
+            Made from your notes: <q>{notes}</q>
+          </span>
+        </p>
+      )}
       <p className="mt-2 mb-0 text-[11.5px] text-muted">
         Made by AI around your real product photo; the app adds your logo
         {carousel ? ' and the slide text' : ''}. A person approves it with the post.
       </p>
+      {regen && (
+        <RegenerateImageDialog
+          item={item}
+          slot={regen.slot}
+          open
+          onOpenChange={(o) => !o && setRegen(null)}
+        />
+      )}
+      <EarlierVersions
+        item={item}
+        image={history}
+        label={history && carousel ? `slide ${history.slot + 1}` : 'the image'}
+        onClose={() => setHistory(null)}
+      />
     </section>
   )
 }

@@ -346,24 +346,42 @@ async def transition(
     return asset
 
 
-async def request_images(
-    session: AsyncSession,
-    workspace_id: uuid.UUID,
-    user: User,
-    content_id: uuid.UUID,
-    slot: int | None,
-) -> ContentAsset:
-    """Remake the post's image(s), or one carousel slide's, in the background worker.
-    A new image on an approved post sends it back to review, like a text edit."""
-    from app.modules.jobs import service as jobs
-
-    asset = await get_content(session, workspace_id, content_id)
+def _check_images_changeable(asset: ContentAsset) -> None:
     if asset.status not in ("draft", "in_review", "approved"):
         raise AppError(
             409, "invalid_transition", f"Images can't be changed on a post that is {asset.status}"
         )
     if asset.image_pending:
         raise AppError(409, "image_pending", "New images are already being made for this post")
+
+
+async def request_images(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user: User,
+    content_id: uuid.UUID,
+    slot: int | None,
+    feedback: str | None = None,
+    mode: str = "new",
+) -> ContentAsset:
+    """Remake the post's image(s), or one carousel slide's, in the background worker,
+    following the team's notes when there are any (`mode` "edit" changes the current
+    image, "new" makes a fresh scene). A new image on an approved post sends it back
+    to review, like a text edit."""
+    from app.ai.images.creative import blocked_reason
+    from app.modules.jobs import service as jobs
+
+    asset = await get_content(session, workspace_id, content_id)
+    _check_images_changeable(asset)
+    reason = blocked_reason(feedback or "")
+    if reason:
+        raise AppError(422, "blocked_request", reason)
+    if mode == "edit":
+        slots = {i.get("slot") for i in asset.images or []}
+        if not slots or (slot is not None and slot not in slots):
+            raise AppError(
+                409, "no_image", "There is no image to change yet. Choose New scene instead."
+            )
     if asset.status == "approved":
         set_status(session, asset, "in_review", actor_id=user.id, note="new image")
     asset.brief = {
@@ -377,15 +395,56 @@ async def request_images(
         action="regenerate_image",
         entity="content",
         entity_id=asset.id,
-        diff={"slot": slot},
+        diff={"slot": slot, "mode": mode, "feedback": feedback},
     )
     await session.commit()
     try:
         pool = await jobs.get_pool()  # module lookup: tests swap in a fake queue
-        await pool.enqueue_job("illustrate_job", str(asset.id), slot)
+        await pool.enqueue_job("illustrate_job", str(asset.id), slot, feedback, mode)
     except Exception as exc:
         asset.brief = {k: v for k, v in asset.brief.items() if k != "image_pending"}
         await session.commit()
         raise AppError(503, "queue_unavailable", "Background queue is unavailable") from exc
+    await session.refresh(asset)
+    return asset
+
+
+async def restore_image(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user: User,
+    content_id: uuid.UUID,
+    image_id: str,
+) -> ContentAsset:
+    """Bring back an earlier version of one image; the current one becomes a previous
+    version, so this can be undone the same way. Approved posts go back to review."""
+    asset = await get_content(session, workspace_id, content_id)
+    _check_images_changeable(asset)
+    images = [dict(i) for i in asset.images or []]
+    for n, cur in enumerate(images):
+        earlier = list(cur.get("previous") or [])
+        pick = next((p for p in earlier if p.get("id") == image_id), None)
+        if pick is None:
+            continue
+        others = [p for p in earlier if p.get("id") != image_id]
+        demoted = {k: v for k, v in cur.items() if k != "previous"}
+        images[n] = {**demoted, **pick, "previous": [demoted, *others]}
+        break
+    else:
+        raise AppError(404, "not_found", "That earlier image wasn't found")
+    if asset.status == "approved":
+        set_status(session, asset, "in_review", actor_id=user.id, note="earlier image restored")
+    asset.images = images
+    asset.updated_at = datetime.now(UTC)
+    audit(
+        session,
+        actor_id=user.id,
+        workspace_id=workspace_id,
+        action="restore_image",
+        entity="content",
+        entity_id=asset.id,
+        diff={"image_id": image_id},
+    )
+    await session.commit()
     await session.refresh(asset)
     return asset

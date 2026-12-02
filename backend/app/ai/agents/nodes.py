@@ -545,7 +545,7 @@ async def save_drafts(state: WorkflowState) -> Out:
 # ---------- creative asset (Phase 7) ----------
 async def creative_asset(state: WorkflowState) -> Out:
     """Give every saved post its finished image(s). An AI revision redoes the image
-    only when the reviewer's comment is about it. Image problems never fail the run:
+    only when the reviewer's comment is about it, and the new image follows that comment. Image problems never fail the run:
     the post says what went wrong and can be regenerated."""
     from app.ai.images.creative import wants_new_image
     from app.core.config import get_settings
@@ -556,8 +556,14 @@ async def creative_asset(state: WorkflowState) -> Out:
     ids = [uuid.UUID(d["content_id"]) for d in state["drafts"] if d.get("content_id")]
     if not ids:
         return {}, "No posts to illustrate"
+    # On a revision the reviewer's words about the image guide the new one.
+    notes = (state.get("feedback") or "").strip() if state["intent"] == "revise" else ""
     outcomes = await tools.generate_post_images(
-        "creative_asset", workspace_id=ws, content_ids=ids, run_id=uuid.UUID(state["run_id"])
+        "creative_asset",
+        workspace_id=ws,
+        content_ids=ids,
+        run_id=uuid.UUID(state["run_id"]),
+        feedback=notes[:300] or None,
     )
     made = sum(o.made for o in outcomes)
     problems = [o.error for o in outcomes if o.error]

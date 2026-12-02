@@ -75,13 +75,69 @@ describe('Post images and preview', () => {
     expect(within(preview).getByText('Violet Atelier')).toBeInTheDocument()
   })
 
-  it('regenerates the image', async () => {
+  it("regenerates the image with the team's notes", async () => {
     const c = db.content.find((x) => x.id === 'c8')! // a draft
     const first = c.images![0]!.id
     signInAsDemo()
     const drawer = await openDrawer(c.title)
     await userEvent.click(drawer.getByRole('button', { name: 'Regenerate image' }))
+    const box = within(await screen.findByRole('dialog', { name: 'Regenerate image' }))
+    // "Change this image" is picked first and needs notes.
+    expect(box.getByRole('radio', { name: /Change this image/ })).toBeChecked()
+    expect(box.getByRole('button', { name: 'Regenerate' })).toBeDisabled()
+
+    await userEvent.type(
+      box.getByLabelText('What should change in this image?'),
+      'Add marigold flowers',
+    )
+    await userEvent.click(box.getByRole('button', { name: 'More festive' }))
+    expect(box.getByRole('button', { name: 'More festive' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(box.getByLabelText('What should change in this image?')).toHaveValue(
+      'Add marigold flowers, make it more festive',
+    )
+    await userEvent.click(box.getByRole('button', { name: 'Regenerate' }))
     await waitFor(() => expect(c.images![0]!.id).not.toBe(first))
+    expect(db.lastImageRequest).toEqual({
+      feedback: 'Add marigold flowers, make it more festive',
+      mode: 'edit',
+    })
+    expect(
+      await drawer.findByText('Add marigold flowers, make it more festive'),
+    ).toBeInTheDocument()
+  })
+
+  it('can make a new scene without notes', async () => {
+    const c = db.content.find((x) => x.id === 'c8')!
+    signInAsDemo()
+    const drawer = await openDrawer(c.title)
+    await userEvent.click(drawer.getByRole('button', { name: 'Regenerate image' }))
+    const box = within(await screen.findByRole('dialog', { name: 'Regenerate image' }))
+    await userEvent.click(box.getByRole('radio', { name: /New scene/ }))
+    await userEvent.click(box.getByRole('button', { name: 'Regenerate' }))
+    await waitFor(() => expect(db.lastImageRequest).toEqual({ mode: 'new' }))
+  })
+
+  it('brings back an earlier image', async () => {
+    const c = db.content.find((x) => x.id === 'c8')!
+    const first = c.images![0]!.id
+    signInAsDemo()
+    const drawer = await openDrawer(c.title)
+    await userEvent.click(drawer.getByRole('button', { name: 'Regenerate image' }))
+    const box = within(await screen.findByRole('dialog', { name: 'Regenerate image' }))
+    await userEvent.click(box.getByRole('radio', { name: /New scene/ }))
+    await userEvent.click(box.getByRole('button', { name: 'Regenerate' }))
+    await userEvent.click(
+      await drawer.findByRole('button', { name: 'Earlier versions of the image' }),
+    )
+    const earlier = within(
+      await screen.findByRole('dialog', { name: 'Earlier versions of the image' }),
+    )
+    await userEvent.click(earlier.getByRole('button', { name: 'Use this one' }))
+    await waitFor(() => expect(c.images![0]!.id).toBe(first))
+    expect(c.images![0]!.previous).toHaveLength(1)
   })
 
   it('says why a post has no image', async () => {

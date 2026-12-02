@@ -103,11 +103,24 @@ async def regenerate_images(
     ctx: Editor,
     data: RegenerateImagesIn | None = None,
 ) -> ContentDetail:
-    """Make new image(s) for the post in the background; `image_pending` is true until
-    they're ready (poll the post)."""
+    """Make new image(s) for the post in the background, following the team's notes
+    when given; `image_pending` is true until they're ready (poll the post)."""
+    data = data or RegenerateImagesIn()
     asset = await service.request_images(
-        session, ctx.workspace_id, ctx.user, content_id, data.slot if data else None
+        session, ctx.workspace_id, ctx.user, content_id, data.slot, data.feedback, data.mode
     )
+    return await _detail(session, asset)
+
+
+@router.post("/{content_id}/images/{image_id}/restore", response_model=ContentDetail)
+async def restore_image(
+    content_id: uuid.UUID,
+    image_id: str,
+    session: SessionDep,
+    ctx: Editor,
+) -> ContentDetail:
+    """Bring back an earlier version of one of the post's images."""
+    asset = await service.restore_image(session, ctx.workspace_id, ctx.user, content_id, image_id)
     return await _detail(session, asset)
 
 

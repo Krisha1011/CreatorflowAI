@@ -54,11 +54,19 @@ async def run_workflow_job(
     return await run_workflow(uuid.UUID(run_id), resume=resume)
 
 
-async def illustrate_job(_ctx: dict[str, Any], content_id: str, slot: int | None = None) -> str:
-    """Remake a post's image(s), or one slide's (Regenerate image)."""
+async def illustrate_job(
+    _ctx: dict[str, Any],
+    content_id: str,
+    slot: int | None = None,
+    feedback: str | None = None,
+    mode: str = "new",
+) -> str:
+    """Remake a post's image(s), or one slide's (Regenerate image), with the team's notes."""
     from app.ai.images.creative import illustrate
 
-    outcome = await illustrate(uuid.UUID(content_id), slot=slot, node="regenerate")
+    outcome = await illustrate(
+        uuid.UUID(content_id), slot=slot, node="regenerate", feedback=feedback, mode=mode
+    )
     return outcome.error or f"made {outcome.made}"
 
 
