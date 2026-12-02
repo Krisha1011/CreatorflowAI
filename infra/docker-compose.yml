@@ -12,7 +12,8 @@ x-backend-env: &backend-env
   S3_SECRET_KEY: ${S3_SECRET_KEY:-creatorflow-dev-secret}
   S3_BUCKET: ${S3_BUCKET:-creatorflow}
   LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
-  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+  GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-gemini-nano-banana-2.1}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-auto}
