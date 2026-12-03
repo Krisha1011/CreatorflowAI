@@ -126,6 +126,34 @@ services:
       timeout: 5s
       retries: 10
 
+  # ---- HTTPS tunnel (optional): open CreatorFlow on a phone or give Instagram a public
+  # address. Start with:  docker compose -f infra/docker-compose.yml --env-file .env --profile tunnel up -d --build web ngrok
+  # Needs NGROK_AUTHTOKEN and NGROK_DOMAIN in .env (free ngrok account). Only the app
+  # goes through the tunnel: the database, Redis, storage and Mailpit stay private.
+  web:
+    profiles: [tunnel]
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile.web
+    ports: ['8088:80'] # the same built app on this computer: http://localhost:8088
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1/']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ngrok:
+    profiles: [tunnel]
+    image: ngrok/ngrok:3-alpine
+    command: http web:80 --url=https://${NGROK_DOMAIN:-missing.ngrok-free.app} --log=stdout
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    depends_on:
+      web: { condition: service_healthy }
+    restart: unless-stopped
+
 volumes:
   pgdata:
   storagedata:
