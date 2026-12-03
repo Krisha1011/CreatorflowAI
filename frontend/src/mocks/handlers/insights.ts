@@ -39,9 +39,9 @@ export const insightHandlers = [
     guarded(({ ctx }) => {
       const mine = db.content.filter((c) => ctx.brandIds.has(c.brand_id))
       const scheduled = mine.filter((c) => c.status === 'scheduled')
-      const now = Date.now()
+      // Due posts (time passed, not marked posted yet) stay listed, first.
       const upcoming = scheduled
-        .filter((c) => c.scheduled_at && new Date(c.scheduled_at).getTime() >= now)
+        .filter((c) => c.scheduled_at)
         .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))
         .slice(0, 5)
       const camps = db.campaigns.filter((c) => ctx.brandIds.has(c.brand_id))

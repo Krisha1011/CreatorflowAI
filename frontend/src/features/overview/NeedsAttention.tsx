@@ -6,6 +6,7 @@ import {
   Megaphone,
   PartyPopper,
   PenLine,
+  Send,
   Undo2,
   type LucideIcon,
 } from 'lucide-react'
@@ -48,7 +49,27 @@ export function NeedsAttention() {
   )
   const ready = items.filter((i) => i.status === 'approved').length
 
+  // Scheduled posts whose time has come: shared from the owner's phone, then marked posted.
+  const now = new Date()
+  const due = items.filter(
+    (i) => i.status === 'scheduled' && !!i.scheduled_at && new Date(i.scheduled_at) <= now,
+  )
+
   const tasks: Task[] = []
+  if (can(role, 'content.post') && due.length) {
+    const [only] = due
+    tasks.push({
+      key: 'due',
+      icon: Send,
+      tone: 'bg-amber-soft text-amber-ink',
+      text:
+        due.length === 1
+          ? `“${only.title}” is due: post it from your phone, then tap I posted it`
+          : `${due.length} posts are due: post them from your phone, then tap I posted it`,
+      to: due.length === 1 ? `/content?tab=approved&open=${only.id}` : '/content?tab=approved',
+      cta: 'Post now',
+    })
+  }
   if (can(role, 'content.review') && campaignsInReview.length) {
     const [only] = campaignsInReview
     tasks.push({
