@@ -83,6 +83,22 @@ describe('Post to Instagram from the phone (hand-off)', () => {
     }
   })
 
+  it('shows each panel once after a post is approved in the drawer', async () => {
+    const c = db.content.find((x) => x.id === 'c4')! // in review, Instagram, no campaign
+    c.validation.errors = []
+    c.images = mockImages(c.id, 1)
+    stubPhone({ canShare: true })
+    const errors = vi.spyOn(console, 'error')
+    signInAsDemo()
+    renderRoute(`/content?open=${c.id}`)
+    const drawer = within(await screen.findByRole('dialog'))
+    await userEvent.click(await drawer.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(c.status).toBe('approved'))
+    expect(await drawer.findAllByRole('region', { name: 'Schedule' })).toHaveLength(1)
+    expect(drawer.getAllByRole('region', { name: 'Post to Instagram' })).toHaveLength(1)
+    expect(errors.mock.calls.some((args) => String(args[0]).includes('same key'))).toBe(false)
+  })
+
   it('asks for an image first', async () => {
     const c = db.content.find((x) => x.id === 'c12')!
     c.images = []
