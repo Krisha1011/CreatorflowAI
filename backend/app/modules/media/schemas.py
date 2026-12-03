@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from app.core.signing import signed_url
 
@@ -78,6 +78,16 @@ class PostImage(BaseModel):
     # Earlier versions of this slot, newest first (up to MAX_PREVIOUS).
     previous: list[PreviousImage] = Field(default_factory=list)
     created_at: datetime
+    # Whether "Change this image" works: it needs the copy saved before logo and slide
+    # text (`raw_key`), which only images made since that copy existed have.
+    editable: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _editable(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "raw_key" in data:
+            data = {**data, "editable": bool(data["raw_key"])}
+        return data
 
     @computed_field  # type: ignore[prop-decorator]
     @property

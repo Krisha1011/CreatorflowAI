@@ -352,6 +352,53 @@ async def test_notes_are_checked_and_edit_needs_an_image(
     assert (await client.post(url, json=too_long, headers=alice.headers)).status_code == 422
 
 
+async def _drop_clean_copies(content_id: str) -> None:
+    """Make the post look like one whose images were made before clean copies existed."""
+    from app.core.db import get_sessionmaker
+    from app.modules.content.models import ContentAsset
+
+    async with get_sessionmaker()() as s:
+        asset = await s.get(ContentAsset, uuid.UUID(content_id))
+        assert asset is not None
+        asset.images = [{k: v for k, v in i.items() if k != "raw_key"} for i in asset.images]
+        await s.commit()
+
+
+async def test_older_images_are_never_sent_to_have_their_logo_removed(
+    client: AsyncClient, alice: Account
+) -> None:
+    await upload(client, alice, "logo", png())
+    m = model()
+    item = await generate(client, alice, SeqLLM(GOOD))
+    assert item["images"][0]["editable"] is True
+    await _drop_clean_copies(item["id"])
+    old = (await client.get(f"{API}/content/{item['id']}", headers=alice.headers)).json()
+    assert old["images"][0]["editable"] is False and "raw_key" not in old["images"][0]
+
+    url = f"{API}/content/{item['id']}/images/regenerate"
+    res = await client.post(
+        url, json={"mode": "edit", "feedback": "add a cake"}, headers=alice.headers
+    )
+    assert res.status_code == 409 and res.json()["error"]["code"] == "not_editable"
+
+    # Even if an edit job arrives for such an image, it becomes a new scene with the notes.
+    await illustrate(uuid.UUID(item["id"]), node="regenerate", feedback="add a cake", mode="edit")
+    call = m.calls[-1]
+    assert call["prompt"].startswith("A social media photo") and "add a cake" in call["prompt"]
+    assert "remove" not in call["prompt"].lower()
+
+
+async def test_a_safety_refusal_says_what_to_do(client: AsyncClient, alice: Account) -> None:
+    model()
+    item = await generate(client, alice, SeqLLM(GOOD))
+    set_image_model(
+        FakeImageModel(error="The image model returned no image (reason: IMAGE_SAFETY)")
+    )
+    out = await illustrate(uuid.UUID(item["id"]), node="regenerate", feedback="add a cake")
+    assert out.error and "safety filter refused it" in out.error
+    assert "different wording" in out.error and "IMAGE_SAFETY" not in out.error
+
+
 async def test_earlier_images_can_be_brought_back(
     client: AsyncClient, alice: Account, bob: Account
 ) -> None:

@@ -15,6 +15,14 @@
           t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       } catch (e) {}
+      // Light effects on slower computers (4 or fewer CPU threads, or 4 GB or less of
+      // memory): no moving blurred glows or frosted glass. 'cf-effects' = 'full' | 'lite'
+      // in localStorage overrides it.
+      try {
+        var fx = localStorage.getItem('cf-effects')
+        var slow = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4
+        if (fx === 'lite' || (fx !== 'full' && slow)) document.documentElement.dataset.lite = ''
+      } catch (e) {}
     </script>
   </head>
   <body>

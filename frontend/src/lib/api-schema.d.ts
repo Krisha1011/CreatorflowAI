@@ -2428,6 +2428,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
             /** Url */
             readonly url: string;
         };

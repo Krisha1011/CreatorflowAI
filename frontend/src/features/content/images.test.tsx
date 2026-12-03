@@ -120,6 +120,23 @@ describe('Post images and preview', () => {
     await waitFor(() => expect(db.lastImageRequest).toEqual({ mode: 'new' }))
   })
 
+  it('offers only a new scene for images made before Change this image', async () => {
+    const c = db.content.find((x) => x.id === 'c8')!
+    c.images = c.images!.map((im) => ({ ...im, editable: false }))
+    signInAsDemo()
+    const drawer = await openDrawer(c.title)
+    await userEvent.click(drawer.getByRole('button', { name: 'Regenerate image' }))
+    const box = within(await screen.findByRole('dialog', { name: 'Regenerate image' }))
+    expect(box.getByRole('radio', { name: /Change this image/ })).toBeDisabled()
+    expect(box.getByRole('radio', { name: /^New scene/ })).toBeChecked()
+    expect(box.getByText(/Not for images made before this option/)).toBeInTheDocument()
+    await userEvent.type(box.getByLabelText('What should change in this image?'), 'add a cake')
+    await userEvent.click(box.getByRole('button', { name: 'Regenerate' }))
+    await waitFor(() =>
+      expect(db.lastImageRequest).toEqual({ feedback: 'add a cake', mode: 'new' }),
+    )
+  })
+
   it('brings back an earlier image', async () => {
     const c = db.content.find((x) => x.id === 'c8')!
     const first = c.images![0]!.id
