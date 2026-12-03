@@ -13,7 +13,12 @@ from app.ai.llm import provider
 from app.core.db import get_sessionmaker
 from app.modules.content.models import ContentAsset, ContentStatusHistory
 from app.modules.content.schemas import DraftPayload
-from app.modules.publishing.publisher import PublishError, PublishResult, set_publisher
+from app.modules.publishing.publisher import (
+    HandoffPublisher,
+    PublishError,
+    PublishResult,
+    set_publisher,
+)
 from app.modules.publishing.service import publish_due
 from app.modules.workspaces.models import Role
 from tests.conftest import Account, FakePool
@@ -396,3 +401,80 @@ async def test_submit_notifies_reviewers(client: AsyncClient, alice: Account, bo
 
 def test_draft_payload_defaults() -> None:
     assert DraftPayload().hook == ""
+
+
+# ---------- hand-off (post from the phone) ----------
+async def test_handoff_reminds_once_and_keeps_the_post_scheduled(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    set_publisher(HandoffPublisher())
+    post = await approved_post(client, alice)
+    # Written by an editor: only the owner (who posts) is reminded.
+    await add_member(alice, bob, Role.editor)
+    async with get_sessionmaker()() as s:
+        a = await s.get(ContentAsset, uuid.UUID(post["id"]))
+        assert a is not None
+        a.created_by = uuid.UUID(bob.user_id)
+        await s.commit()
+    url = f"{API}/content/{post['id']}"
+    await slot(client, alice, post["id"], NOW + timedelta(days=1))
+    await client.post(f"{url}/schedule", headers=alice.headers)
+    assert await publish_due() == {"published": 0, "failed": 0, "reminded": 0}  # not due yet
+
+    await make_due(post["id"])
+    assert await publish_due() == {"published": 0, "failed": 0, "reminded": 1}
+    assert await publish_due() == {"published": 0, "failed": 0, "reminded": 0}  # only once
+    item = (await client.get(url, headers=alice.headers)).json()
+    assert item["status"] == "scheduled" and item["published_url"] is None
+    [n] = (await client.get(f"{API}/notifications", headers=alice.headers)).json()["items"]
+    assert n["kind"] == "post_due"
+    assert "Post to Instagram" in n["message"] and n["link"].endswith(f"open={post['id']}")
+    editor_bell = (await client.get(f"{API}/notifications", headers=as_member(bob, alice))).json()
+    assert not [i for i in editor_bell["items"] if i["kind"] == "post_due"]
+
+    # A new time means a new reminder.
+    await slot(client, alice, post["id"], NOW + timedelta(days=2))
+    await make_due(post["id"])
+    assert await publish_due() == {"published": 0, "failed": 0, "reminded": 1}
+
+
+async def test_mark_posted_from_phone(client: AsyncClient, alice: Account, bob: Account) -> None:
+    post = await approved_post(client, alice)
+    url = f"{API}/content/{post['id']}"
+    bad = await client.post(
+        f"{url}/posted", json={"url": "instagram.com/p/x"}, headers=alice.headers
+    )
+    assert bad.status_code == 422
+
+    await add_member(alice, bob, Role.editor)
+    res = await client.post(f"{url}/posted", json={}, headers=as_member(bob, alice))
+    assert res.status_code == 403  # only owners post to the brand's accounts
+
+    link = "https://www.instagram.com/p/abc123/"
+    done = await client.post(f"{url}/posted", json={"url": f"  {link} "}, headers=alice.headers)
+    assert done.status_code == 200
+    body = done.json()
+    assert body["status"] == "published" and body["published_url"] == link
+    assert body["published_at"] is not None
+    again = await client.post(f"{url}/posted", headers=alice.headers)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "invalid_transition"
+
+    async with get_sessionmaker()() as s:
+        last = (
+            await s.scalars(
+                select(ContentStatusHistory)
+                .where(ContentStatusHistory.content_id == uuid.UUID(post["id"]))
+                .order_by(ContentStatusHistory.created_at.desc())
+            )
+        ).first()
+    assert last is not None and (last.from_status, last.to_status, last.source) == (
+        "approved",
+        "published",
+        "handoff",
+    )
+
+
+async def test_drafts_cannot_be_marked_posted(client: AsyncClient, alice: Account) -> None:
+    item = await generate(client, alice, SeqLLM(GOOD))
+    res = await client.post(f"{API}/content/{item['id']}/posted", headers=alice.headers)
+    assert res.status_code == 409

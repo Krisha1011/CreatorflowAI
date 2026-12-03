@@ -20,6 +20,7 @@ export type Permission =
   | 'integrations.manage'
   | 'calendar.plan'
   | 'content.copy'
+  | 'content.post'
 
 const RULES: Record<Permission, readonly Role[]> = {
   'brand.edit': ['owner'],
@@ -32,6 +33,8 @@ const RULES: Record<Permission, readonly Role[]> = {
   // Planning the calendar and copying posts out to publish: the people who create.
   'calendar.plan': ['owner', 'editor'],
   'content.copy': ['owner', 'editor'],
+  // Sharing to the brand's social accounts from the phone, and the reminders for it.
+  'content.post': ['owner'],
 }
 
 export function can(role: Role | undefined | null, permission: Permission): boolean {

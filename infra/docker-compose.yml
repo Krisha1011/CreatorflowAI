@@ -19,6 +19,13 @@ x-backend-env: &backend-env
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-auto}
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
   RATE_LIMIT_BACKEND: redis
+  # handoff: at a post's time the team is reminded to post it from a phone (no auto-posting)
+  PUBLISH_MODE: ${PUBLISH_MODE:-handoff}
+  MORNING_REMINDER_HOUR: ${MORNING_REMINDER_HOUR:-8}
+  # Phone notifications (Web Push): keys from `python -m app.scripts.vapid_keys`
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  VAPID_SUBJECT: ${VAPID_SUBJECT:-https://${NGROK_DOMAIN:-}}
   # Team invitation emails: real SMTP (Gmail) once SMTP_PASSWORD is set in .env,
   # otherwise they're caught by Mailpit (http://localhost:8025) and never leave the machine.
   EMAIL_PROVIDER: ${EMAIL_PROVIDER:-auto}

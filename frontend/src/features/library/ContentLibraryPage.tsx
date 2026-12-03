@@ -122,7 +122,8 @@ export function ContentLibraryPage() {
   const initialTab = tabs.find((t) => t.key === params.get('tab'))?.key ?? 'all'
   const [tab, setTab] = useState<TabKey>(initialTab)
   const [platform, setPlatform] = useState<Platform | ''>('')
-  const [openId, setOpenId] = useState<string | null>(null)
+  // ?open=<id> (from a "time to post" notification) opens that post straight away.
+  const [openId, setOpenId] = useState<string | null>(params.get('open'))
 
   const all = data ?? []
   const count = (key: TabKey) => all.filter(TABS.find((t) => t.key === key)!.match).length

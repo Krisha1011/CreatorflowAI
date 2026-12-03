@@ -39,13 +39,27 @@ class SimulatedPublisher:
         )
 
 
+class HandoffPublisher:
+    """Posts nothing itself: at a post's time the team is reminded to share it from a
+    phone (Post to Instagram), then marks it posted (content.service.mark_posted)."""
+
+    name = "handoff"
+    handoff = True
+
+    async def publish(self, item: ContentAsset, *, idempotency_key: str) -> PublishResult:
+        raise PublishError("In hand-off mode posts are shared from a phone")
+
+
 _publisher: Publisher | None = None
 
 
 def get_publisher() -> Publisher:
     global _publisher
     if _publisher is None:
-        _publisher = SimulatedPublisher()
+        from app.core.config import get_settings
+
+        handoff = get_settings().publish_mode == "handoff"
+        _publisher = HandoffPublisher() if handoff else SimulatedPublisher()
     return _publisher
 
 

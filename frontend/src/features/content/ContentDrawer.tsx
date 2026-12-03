@@ -28,6 +28,7 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { can, canSee } from '@/lib/permissions'
 import { PostImages, downloadImages } from './PostImages'
+import { PostOnPhone } from './PostOnPhone'
 import { PostPreview } from './PostPreview'
 import { ReviseWithAI } from './ReviseWithAI'
 import { SchedulePanel } from './SchedulePanel'
@@ -364,16 +365,24 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <StatusBadge status={item.status} />
-            {item.published_url && (
+            {item.published_url ? (
               <a
                 href={item.published_url}
                 target="_blank"
                 rel="noreferrer"
                 className="text-[12.5px] text-primary-ink"
               >
-                View post (simulated)
+                View post
+                {item.published_url.includes('simulated.creatorflow.local') ? ' (simulated)' : ''}
                 <ExternalLink aria-hidden className="ml-1 inline size-3.5 align-[-0.15em]" />
               </a>
+            ) : (
+              item.status === 'published' &&
+              item.published_at && (
+                <span className="text-[12.5px] text-muted">
+                  Posted {formatDateTime(item.published_at, ws?.timezone)}
+                </span>
+              )
             )}
           </div>
 
@@ -393,6 +402,13 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
           {item.status === 'approved' && canSubmit && (
             <SchedulePanel key={item.updated_at} item={item} tz={ws?.timezone ?? 'Asia/Kolkata'} />
           )}
+
+          {(item.status === 'approved' ||
+            item.status === 'scheduled' ||
+            item.status === 'failed') &&
+            can(ws?.role, 'content.post') && (
+              <PostOnPhone key={item.updated_at} item={item} dirty={dirty} />
+            )}
 
           {item.review_comment && item.status === 'draft' && (
             <AIHighlight title="Reviewer asked for changes:">

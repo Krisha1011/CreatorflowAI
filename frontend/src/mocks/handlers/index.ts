@@ -43,6 +43,8 @@ const REAL_ROUTES = [
   `${API}/calendar/:id`,
   `${API}/notifications`,
   `${API}/notifications/read`,
+  `${API}/notifications/push`,
+  `${API}/notifications/push/:action`,
   // Phase 5: agent workflow runs
   `${API}/workflows/runs`,
   `${API}/workflows/runs/:id`,

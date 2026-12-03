@@ -16,16 +16,21 @@ from app.modules.content.schemas import (
     ContentVersionRead,
     GenerateIn,
     JobRef,
+    MarkPostedIn,
     RegenerateImagesIn,
     ReviewIn,
     ReviseIn,
 )
-from app.modules.workspaces.models import CAN_EDIT, CAN_EDIT_CONTENT
+from app.modules.workspaces.models import CAN_EDIT, CAN_EDIT_CONTENT, OWNER_ONLY
 
 router = APIRouter(prefix="/content", tags=["content"])
 
 Editor = Annotated[
     WorkspaceCtx, Depends(require_role(CAN_EDIT, "Only owners and editors can create content"))
+]
+# Sharing to the brand's social accounts (hand-off) is the owner's job.
+Poster = Annotated[
+    WorkspaceCtx, Depends(require_role(OWNER_ONLY, "Only owners post to social media"))
 ]
 
 
@@ -121,6 +126,20 @@ async def restore_image(
 ) -> ContentDetail:
     """Bring back an earlier version of one of the post's images."""
     asset = await service.restore_image(session, ctx.workspace_id, ctx.user, content_id, image_id)
+    return await _detail(session, asset)
+
+
+@router.post("/{content_id}/posted", response_model=ContentDetail)
+async def mark_posted(
+    content_id: uuid.UUID,
+    session: SessionDep,
+    ctx: Poster,
+    data: MarkPostedIn | None = None,
+) -> ContentDetail:
+    """Hand-off: the post was shared from a phone; mark it published (with its link)."""
+    asset = await service.mark_posted(
+        session, ctx.workspace_id, ctx.user, content_id, data.url if data else None
+    )
     return await _detail(session, asset)
 
 

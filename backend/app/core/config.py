@@ -71,6 +71,24 @@ class Settings(BaseSettings):
     # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.
     checkpointer: Literal["postgres", "memory"] = "postgres"
 
+    # --- publishing ---
+    # handoff = nothing is posted automatically: when a post's time comes the team is
+    # reminded to share it from a phone (Post to Instagram) and marks it posted.
+    # simulated = the post is marked published at its time (tests and demos).
+    publish_mode: Literal["handoff", "simulated"] = "simulated"
+
+    # Morning "posting today" reminder, in each workspace's own time zone (hour, 0-23).
+    morning_reminder_hour: int = 8
+
+    # --- phone notifications (Web Push) ---
+    # Make a key pair with: python -m app.scripts.vapid_keys >> ../.env
+    # Without keys the bell still works; only lock-screen notifications are off.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    # Who runs this server, for the push services: mailto:you@example.com or an https URL.
+    # Empty = APP_BASE_URL when it's https.
+    vapid_subject: str = ""
+
     # --- email (team invitations) ---
     # auto = real SMTP (e.g. Gmail) when SMTP_PASSWORD is set, else the local Mailpit
     # catcher (nothing leaves the machine). memory = tests.
