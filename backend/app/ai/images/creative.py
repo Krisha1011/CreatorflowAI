@@ -155,22 +155,30 @@ def _edit_prompt(
     asset: ContentAsset,
     feedback: str,
     slide: dict[str, Any] | None,
-    clean: bool,
 ) -> str:
-    """Change the attached (current) image only where the team's notes ask."""
-    overlays = (
-        ""
-        if clean
-        else " If the attached image shows any text, logo or dark text band, remove it and "
-        "continue the scene there."
-    )
+    """Change the attached (current) image only where the team's notes ask. The image
+    sent is always the clean copy (no logo, no slide text): asking the model to remove
+    a logo or text makes it refuse (IMAGE_SAFETY)."""
     calm = " Keep the lower half simple and calm: text will be placed there." if slide else ""
     return (
         f"Edit the attached social media photo for {brand.name} ({asset.platform}). Change "
         f"only what the team asked for, following it exactly: “{feedback[:300]}”. Keep "
         "everything else the same: the composition, the scene and any product exactly as it "
-        f"is (same shape, colours and packaging).{overlays}{calm} {SAFETY}"
+        f"is (same shape, colours and packaging).{calm} {SAFETY}"
     )
+
+
+def _why(exc: BaseException) -> str:
+    """A plain reason for the team, from the model's error."""
+    if not isinstance(exc, ImageError):
+        return "an unexpected error"
+    text = str(exc)
+    if "SAFETY" in text or "PROHIBITED" in text or "BLOCKLIST" in text:
+        return (
+            "the image model's safety filter refused it; try different wording in your "
+            "notes, or choose New scene"
+        )
+    return text
 
 
 async def _month_count(session: Any, workspace_id: uuid.UUID, tz_name: str) -> int:
@@ -285,14 +293,13 @@ async def illustrate(
         slide = slides[i] if slides else None
         use_product = product if i == 0 else None
         now = current.get(i) if mode == "edit" and feedback else None
+        if now is not None and not now.get("raw_key"):
+            now = None  # no clean copy (an older image): a new scene that follows the notes
         if now is not None:
-            # Change the current picture: send the one without logo and text if kept.
-            clean = bool(now.get("raw_key"))
-            ref: bytes | None = await store.get(now["raw_key"] if clean else now["key"])
+            # Change the current picture, sent without the logo and slide text.
+            ref: bytes | None = await store.get(now["raw_key"])
             ref_mime: str | None = "image/jpeg"
-            prompt = _edit_prompt(
-                brand=brand, asset=asset, feedback=feedback or "", slide=slide, clean=clean
-            )
+            prompt = _edit_prompt(brand=brand, asset=asset, feedback=feedback or "", slide=slide)
         else:
             ref = reference if use_product else None
             ref_mime = use_product.mime_type if use_product else None
@@ -361,8 +368,7 @@ async def illustrate(
             log.exception("image step failed", exc_info=exc)
     error = None
     if failed:
-        first = failed[0]
-        why = str(first) if isinstance(first, ImageError) else "an unexpected error"
+        why = _why(failed[0])
         error = (
             f"{len(failed)} of {len(slots)} images couldn't be made ({why}). Use Regenerate."
             if made

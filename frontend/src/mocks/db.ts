@@ -93,6 +93,7 @@ export function mockImages(contentId: string, count: number, platform = 'instagr
     product_id: null,
     feedback: null,
     previous: [],
+    editable: true,
     created_at: CREATED,
     url: SAMPLE_IMAGE,
   }))

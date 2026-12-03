@@ -50,7 +50,10 @@ export function RegenerateImageDialog({
   const regen = useRegenerateImages()
   const images = item.images ?? []
   const current = slot === undefined ? images[0] : images.find((i) => i.slot === slot)
-  const canEdit = slot === undefined ? images.length > 0 : !!current
+  const targets = slot === undefined ? images : current ? [current] : []
+  // "Change this image" needs the clean copy saved since that option arrived.
+  const older = targets.length > 0 && targets.some((i) => !i.editable)
+  const canEdit = targets.length > 0 && !older
   const [notes, setNotes] = useState('')
   const [picked, setMode] = useState<Mode>('edit')
   // With no image yet there is nothing to change: a new scene it is.
@@ -161,7 +164,9 @@ export function RegenerateImageDialog({
             {
               value: 'edit',
               title: 'Change this image',
-              text: 'Keep the scene, only apply your notes',
+              text: older
+                ? 'Not for images made before this option: use New scene'
+                : 'Keep the scene, only apply your notes',
               icon: <Wand2 aria-hidden className="size-4" />,
               disabled: !canEdit,
             },

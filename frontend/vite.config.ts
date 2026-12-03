@@ -12,9 +12,12 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
-    // Docker on Windows doesn't forward file events through bind mounts; poll instead.
+    // Docker on Windows doesn't forward file events through bind mounts; poll instead,
+    // once a second (faster polling costs a lot of CPU on a small laptop).
     watch:
-      process.env.VITE_USE_POLLING === 'true' ? { usePolling: true, interval: 300 } : undefined,
+      process.env.VITE_USE_POLLING === 'true'
+        ? { usePolling: true, interval: 1000, binaryInterval: 3000 }
+        : undefined,
   },
   test: {
     environment: 'jsdom',

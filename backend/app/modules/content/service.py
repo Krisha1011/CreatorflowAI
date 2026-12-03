@@ -377,10 +377,16 @@ async def request_images(
     if reason:
         raise AppError(422, "blocked_request", reason)
     if mode == "edit":
-        slots = {i.get("slot") for i in asset.images or []}
-        if not slots or (slot is not None and slot not in slots):
+        targets = [i for i in asset.images or [] if slot is None or i.get("slot") == slot]
+        if not targets:
             raise AppError(
                 409, "no_image", "There is no image to change yet. Choose New scene instead."
+            )
+        if not all(i.get("raw_key") for i in targets):
+            raise AppError(
+                409,
+                "not_editable",
+                "This image was made before “Change this image” existed. Choose New scene instead.",
             )
     if asset.status == "approved":
         set_status(session, asset, "in_review", actor_id=user.id, note="new image")

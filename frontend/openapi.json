@@ -7947,6 +7947,11 @@
             "format": "date-time",
             "title": "Created At"
           },
+          "editable": {
+            "type": "boolean",
+            "title": "Editable",
+            "default": false
+          },
           "url": {
             "type": "string",
             "title": "Url",
@@ -7966,6 +7971,7 @@
           "feedback",
           "previous",
           "created_at",
+          "editable",
           "url"
         ],
         "title": "PostImage",

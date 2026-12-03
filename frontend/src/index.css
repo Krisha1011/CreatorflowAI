@@ -424,6 +424,31 @@ button {
   }
 }
 
+/* Light effects (slower computers, set in index.html): the same look, but nothing
+   that makes the graphics chip redraw big blurs on every frame. */
+:root[data-lite] .cf-glow {
+  animation: none;
+  will-change: auto;
+  mix-blend-mode: normal;
+}
+:root[data-lite] .cf-grain {
+  display: none;
+}
+:root[data-lite] .cf-ring {
+  animation: none;
+}
+:root[data-lite] [class*='backdrop-blur'] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-lite] aside[class*='backdrop-blur'],
+:root[data-lite] header[class*='backdrop-blur'] {
+  background-color: var(--color-paper);
+}
+:root[data-lite] .cf-overlay {
+  background-color: color-mix(in srgb, var(--color-bg-deep) 80%, transparent);
+}
+
 /* Link arrows nudge in the direction they point. */
 .cf-arrow,
 .cf-arrow-back {
