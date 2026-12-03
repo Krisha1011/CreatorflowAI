@@ -31,6 +31,7 @@ import {
   SkeletonCard,
   StatCard,
   StatusBadge,
+  Tag,
   buttonClass,
 } from '@/components/ui'
 import { Arrow } from '@/components/ui/Arrow'
@@ -232,19 +233,32 @@ export function OverviewPage() {
                   }
                 />
                 {data.upcoming.length ? (
-                  data.upcoming.map((c) => (
-                    <RowItem
-                      key={c.id}
-                      icon={<FormatIcon format={c.format} />}
-                      title={c.title}
-                      subtitle={`${PLATFORM_LABEL[c.platform]} · ${
-                        c.scheduled_at
-                          ? formatDateTime(c.scheduled_at, ws?.timezone)
-                          : 'Unscheduled'
-                      } · ${STATUS_LABEL[c.status]}`}
-                      trailing={<StatusBadge status={c.status} />}
-                    />
-                  ))
+                  data.upcoming.map((c) => {
+                    // Its time has passed but nobody tapped "I posted it" yet.
+                    const due = !!c.scheduled_at && new Date(c.scheduled_at) <= new Date()
+                    return (
+                      <RowItem
+                        key={c.id}
+                        icon={<FormatIcon format={c.format} />}
+                        title={
+                          <Link
+                            to={`/content?tab=approved&open=${c.id}`}
+                            className="text-ink no-underline hover:underline"
+                          >
+                            {c.title}
+                          </Link>
+                        }
+                        subtitle={`${PLATFORM_LABEL[c.platform]} · ${
+                          c.scheduled_at
+                            ? formatDateTime(c.scheduled_at, ws?.timezone)
+                            : 'Unscheduled'
+                        } · ${due ? 'Due: not marked as posted yet' : STATUS_LABEL[c.status]}`}
+                        trailing={
+                          due ? <Tag tone="amber">Due</Tag> : <StatusBadge status={c.status} />
+                        }
+                      />
+                    )
+                  })
                 ) : (
                   <EmptyState
                     icon={<CalendarDays />}

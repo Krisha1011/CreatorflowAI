@@ -125,13 +125,15 @@ async def dashboard(
             .group_by(ContentAsset.platform)
         )
     ).all()
+    # Scheduled posts in time order. Ones whose time has passed come first: in hand-off
+    # mode they stay scheduled until someone shares them and taps "I posted it".
     upcoming = (
         await session.scalars(
             select(ContentAsset)
             .where(
                 *_live(workspace_id),
                 ContentAsset.status == "scheduled",
-                ContentAsset.scheduled_at >= now,
+                ContentAsset.scheduled_at.is_not(None),
             )
             .order_by(ContentAsset.scheduled_at)
             .limit(5)

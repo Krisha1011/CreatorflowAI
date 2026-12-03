@@ -109,3 +109,23 @@ async def test_numbers_stay_inside_their_workspace(
     assert (await get(client, bob, "/usage"))["llm_calls"] == 0
     res = await client.get(f"{API}/analytics?days=3", headers=alice.headers)
     assert res.status_code == 422  # 7-90 days
+
+
+async def test_due_posts_stay_in_upcoming_until_marked_posted(
+    client: AsyncClient, alice: Account
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from tests.test_push import schedule_at
+
+    past = await schedule_at(client, alice, datetime.now(UTC) - timedelta(hours=2))
+    later = await schedule_at(client, alice, datetime.now(UTC) + timedelta(days=1))
+    d = (await client.get(f"{API}/dashboard/summary", headers=alice.headers)).json()
+    assert [u["id"] for u in d["upcoming"]] == [past, later]  # the due one first
+    assert d["scheduled"] == 2 and d["published"] == 0
+
+    res = await client.post(f"{API}/content/{past}/posted", headers=alice.headers)
+    assert res.status_code == 200
+    d = (await client.get(f"{API}/dashboard/summary", headers=alice.headers)).json()
+    assert [u["id"] for u in d["upcoming"]] == [later]
+    assert d["published"] == 1
