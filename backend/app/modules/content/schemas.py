@@ -193,3 +193,19 @@ class ReviseIn(BaseModel):
 
 class ReviewIn(BaseModel):
     comment: str | None = Field(default=None, max_length=2000)
+
+
+class MarkPostedIn(BaseModel):
+    """Hand-off: the post was shared from a phone. `url` = its link, if pasted."""
+
+    url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("url")
+    @classmethod
+    def _https_link(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        if not v:
+            return None
+        if not v.startswith("https://") or any(c.isspace() for c in v):
+            raise ValueError("Paste the post's link, starting with https://")
+        return v

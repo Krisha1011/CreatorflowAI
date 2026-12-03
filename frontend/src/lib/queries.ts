@@ -30,6 +30,7 @@ import type {
   Role,
   Notification,
   Page,
+  PushStatus,
   RetrievedChunk,
   Usage,
   User,
@@ -324,6 +325,16 @@ export function useContentAction() {
   })
 }
 
+/** Hand-off: the post was shared from a phone; mark it published (with its link). */
+export function useMarkPosted() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: ({ id, url }: { id: string; url?: string }) =>
+      api.post<ContentDetail>(`/content/${id}/posted`, url ? { url } : {}),
+    onSuccess: invalidate,
+  })
+}
+
 /** Editor: let the AI rewrite a sent-back draft from the reviewer's comment. */
 export function useReviseWithAI() {
   return useMutation({
@@ -574,6 +585,34 @@ export function useMarkNotificationsRead() {
     mutationFn: () => api.post('/notifications/read'),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.notifications(ws) }),
   })
+}
+
+/** Phone notifications: the server's public key and how many of my devices get them. */
+export function usePushStatus() {
+  const ws = useWs()
+  return useQuery({
+    queryKey: ['push'],
+    queryFn: () => api.get<PushStatus>('/notifications/push'),
+    enabled: !!ws,
+  })
+}
+
+export function usePushSubscription() {
+  const qc = useQueryClient()
+  const done = () => qc.invalidateQueries({ queryKey: ['push'] })
+  return {
+    subscribe: useMutation({
+      mutationFn: (sub: PushSubscriptionJSON) => api.post('/notifications/push/subscribe', sub),
+      onSuccess: done,
+    }),
+    unsubscribe: useMutation({
+      mutationFn: (endpoint: string) => api.post('/notifications/push/unsubscribe', { endpoint }),
+      onSuccess: done,
+    }),
+    test: useMutation({
+      mutationFn: () => api.post<{ sent: number }>('/notifications/push/test'),
+    }),
+  }
 }
 
 export function useMembers() {

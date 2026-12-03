@@ -14,7 +14,8 @@ from app.core.db import get_sessionmaker
 from app.core.logging import configure_logging
 from app.modules.jobs.models import Job
 from app.modules.knowledge import service as knowledge
-from app.modules.publishing.service import publish_due
+from app.modules.notifications.push import push_pending
+from app.modules.publishing.service import publish_due, remind_today
 from app.modules.workflows.models import WorkflowRun
 
 
@@ -71,8 +72,12 @@ async def illustrate_job(
 
 
 async def publish_due_job(_ctx: dict[str, Any]) -> dict[str, int]:
-    """Every minute: publish scheduled posts whose time has come (simulated publisher)."""
-    return await publish_due()
+    """Every minute: posts whose time has come (published, or a "time to post" reminder
+    in hand-off mode), the morning "posting today" reminder, then phone notifications."""
+    counts = await publish_due()
+    counts["told_today"] = await remind_today()
+    counts["pushed"] = await push_pending()
+    return counts
 
 
 async def startup(ctx: dict[str, Any]) -> None:

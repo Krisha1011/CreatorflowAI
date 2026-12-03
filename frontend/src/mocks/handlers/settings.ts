@@ -23,6 +23,12 @@ export const settingsHandlers = [
     }),
   ),
 
+  // Phone notifications need the real server (the mock API is itself a service worker).
+  http.get(
+    `${API}/notifications/push`,
+    guarded(() => HttpResponse.json({ public_key: null, devices: 0 })),
+  ),
+
   http.get(
     `${API}/workspace/members`,
     guarded(({ ctx }) => HttpResponse.json({ items: membersOf(ctx.workspace.id) })),

@@ -280,6 +280,30 @@ export const contentHandlers = [
   ),
 
   http.post(
+    `${API}/content/:id/posted`,
+    guarded<{ id: string }>(async ({ request, params, ctx }) => {
+      const c = findContent(params.id, ctx.brandIds)
+      if (!c) return notFound('Content')
+      if (!['owner', 'editor'].includes(ctx.role)) {
+        return apiError(403, 'forbidden', 'Only owners and editors can do this')
+      }
+      if (!['approved', 'scheduled', 'failed'].includes(c.status)) {
+        return apiError(
+          409,
+          'invalid_transition',
+          `Can't mark content that is ${c.status} as posted`,
+        )
+      }
+      const body = (await request.json().catch(() => ({}))) as { url?: string }
+      c.status = 'published'
+      c.published_url = body.url ?? null
+      c.published_at = new Date().toISOString()
+      c.updated_at = c.published_at
+      return HttpResponse.json(detail(c))
+    }),
+  ),
+
+  http.post(
     `${API}/content/:id/:action`,
     guarded<{ id: string; action: string }>(async ({ request, params, ctx }) => {
       const t = TRANSITIONS[params.action]

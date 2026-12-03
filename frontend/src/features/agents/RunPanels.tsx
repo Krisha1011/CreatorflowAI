@@ -336,8 +336,8 @@ export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
       )}
       <Note>
         One post a day from tomorrow, at each platform&apos;s usual best time in your workspace time
-        zone. You can drag them to other days on the calendar; the publisher posts them (simulated)
-        at their time.
+        zone. You can drag them to other days on the calendar. At each post&apos;s time the
+        workspace owner is reminded to post it from their phone (Post to Instagram).
       </Note>
     </Card>
   )

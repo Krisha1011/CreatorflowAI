@@ -29,6 +29,7 @@ import {
   useUpdateProfile,
   useUsage,
 } from '@/lib/queries'
+import { PhoneNotificationsCard } from './PhoneNotificationsCard'
 import { TeamCard } from './TeamCard'
 
 const profileSchema = z.object({ name: z.string().trim().min(1, 'Name is required').max(80) })
@@ -80,7 +81,7 @@ function IntegrationsCard() {
   const { data, isPending, error, refetch } = useIntegrations()
   return (
     <Card>
-      <CardTitle title="Connected accounts" action={<Tag tone="gray">Simulated publishing</Tag>} />
+      <CardTitle title="Connected accounts" action={<Tag tone="gray">Post from your phone</Tag>} />
       {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {data?.map((a) => (
@@ -102,8 +103,9 @@ function IntegrationsCard() {
         </div>
       ))}
       <Note>
-        Publishing is simulated for now: scheduled posts are marked published at their time, but
-        nothing is posted to Instagram, LinkedIn or Facebook and no account tokens are stored.
+        No account is connected yet, so CreatorFlow never posts by itself. When a post&apos;s time
+        comes you get a reminder: open the post on your phone, tap Post to Instagram (or another
+        app), share it there, then tap I posted it. No account passwords or tokens are stored.
       </Note>
     </Card>
   )
@@ -257,6 +259,7 @@ export function SettingsPage() {
       />
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
         <ProfileCard />
+        <PhoneNotificationsCard />
         {isOwner ? (
           <>
             <UsageCard />

@@ -27,7 +27,7 @@ export function SchedulePanel({ item, tz }: { item: ContentDetail; tz: string })
     try {
       await reschedule.mutateAsync({ id: item.id, scheduled_at: inputsToUtcIso(date, time, tz) })
       await act.mutateAsync({ id: item.id, action: 'schedule' })
-      toast.success('Scheduled: it will be published (simulated) at that time')
+      toast.success('Scheduled: at that time the owner is reminded to post it from their phone')
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Could not schedule')
     }

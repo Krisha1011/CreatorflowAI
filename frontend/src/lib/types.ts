@@ -132,8 +132,15 @@ export type SlotProposal = Schemas['SlotProposal']
 
 // ---------- misc ----------
 export type Notification = Omit<Schemas['NotificationRead'], 'kind'> & {
-  kind: 'review_needed' | 'published' | 'publish_failed' | 'ingestion_ready'
+  kind:
+    | 'review_needed'
+    | 'published'
+    | 'publish_failed'
+    | 'post_due'
+    | 'posts_today'
+    | 'ingestion_ready'
 }
+export type PushStatus = Schemas['PushStatus']
 
 // ---------- images (Phase 7) ----------
 export type BrandAsset = Schemas['BrandAssetRead']

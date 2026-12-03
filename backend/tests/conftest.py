@@ -25,6 +25,7 @@ os.environ.update(
     EMBEDDING_PROVIDER="fake",
     LLM_PROVIDER="fake",
     CHECKPOINTER="memory",
+    PUBLISH_MODE="simulated",
     GEMINI_API_KEY="",
     JWT_SECRET="test-secret-at-least-32-bytes-long-xx",
 )

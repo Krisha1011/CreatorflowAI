@@ -59,6 +59,10 @@ TRANSITIONS: dict[str, tuple[set[str], str, frozenset[Role]]] = {
 }
 
 
+# Hand-off: a post shared from a phone can be marked posted from these statuses.
+POSTABLE = {"approved", "scheduled", "failed"}
+
+
 def set_status(
     session: AsyncSession,
     asset: ContentAsset,
@@ -296,6 +300,8 @@ async def transition(
             raise AppError(409, "no_slot", "Pick a date on the calendar first")
         if asset.scheduled_at <= now:
             raise AppError(409, "in_past", "That time has passed. Pick a new slot first")
+    if action == "schedule":
+        asset.publish_attempts = 0  # hand-off: a new reminder for the new time
     if action == "retry":
         asset.publish_error = None
         if not asset.scheduled_at or asset.scheduled_at < now:
@@ -450,6 +456,40 @@ async def restore_image(
         entity="content",
         entity_id=asset.id,
         diff={"image_id": image_id},
+    )
+    await session.commit()
+    await session.refresh(asset)
+    return asset
+
+
+async def mark_posted(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user: User,
+    content_id: uuid.UUID,
+    url: str | None,
+) -> ContentAsset:
+    """Hand-off: someone shared the post from their phone; record it as published."""
+    asset = await get_content(session, workspace_id, content_id)
+    if asset.status not in POSTABLE:
+        raise AppError(
+            409, "invalid_transition", f"Can't mark content that is {asset.status} as posted"
+        )
+    before = asset.status
+    asset.published_at = datetime.now(UTC)
+    asset.published_url = url
+    asset.publish_error = None
+    if not asset.external_id:
+        asset.external_id = f"handoff-{asset.id.hex[:16]}"
+    set_status(session, asset, "published", actor_id=user.id, source="handoff")
+    audit(
+        session,
+        actor_id=user.id,
+        workspace_id=workspace_id,
+        action="publish",
+        entity="content",
+        entity_id=asset.id,
+        diff={"status": {"from": before, "to": "published"}, "publisher": "handoff", "url": url},
     )
     await session.commit()
     await session.refresh(asset)

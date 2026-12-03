@@ -141,6 +141,10 @@ function NotificationsMenu() {
               </span>
             </DM.Item>
           ))}
+          <DM.Separator className="my-1 h-px bg-line" />
+          <DM.Item className={cn(menuItem, 'text-[12.5px] text-muted')} asChild>
+            <Link to="/settings">Get these on your phone</Link>
+          </DM.Item>
         </DM.Content>
       </DM.Portal>
     </DM.Root>

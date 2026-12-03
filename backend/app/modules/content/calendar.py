@@ -187,6 +187,7 @@ async def reschedule(
     await check_slot(session, ctx.workspace_id, when, asset.campaign_id)
     before = asset.scheduled_at
     asset.scheduled_at = when
+    asset.publish_attempts = 0  # hand-off: a new reminder for the new time
     asset.updated_at = datetime.now(UTC)
     audit(
         session,

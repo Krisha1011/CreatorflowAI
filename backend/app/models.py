@@ -12,7 +12,7 @@ from app.modules.content.models import (
 )
 from app.modules.jobs.models import Job
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeDocument
-from app.modules.notifications.models import Notification
+from app.modules.notifications.models import Notification, PushSubscription
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
 from app.modules.workspaces.models import Role, Workspace, WorkspaceInvitation, WorkspaceMember
 
@@ -29,6 +29,7 @@ __all__ = [
     "KnowledgeDocument",
     "LLMCall",
     "Notification",
+    "PushSubscription",
     "RefreshToken",
     "Role",
     "User",
