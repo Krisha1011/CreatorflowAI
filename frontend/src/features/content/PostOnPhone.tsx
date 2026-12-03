@@ -105,7 +105,7 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
           {instagram ? ' (or Advanced settings → Schedule this post)' : ''}.
         </li>
         <li>
-          Come back here and tap <b>I posted it</b>.
+          Come back here and tap <b>I posted it</b>, so the Overview counts it.
         </li>
       </ol>
 
@@ -125,6 +125,27 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
         </p>
       )}
 
+      {shared && (
+        <div
+          role="status"
+          className="mb-2.5 rounded-md bg-sage-soft px-3 py-2.5 text-[13px] text-sage-ink"
+        >
+          <b className="block">Did it post on {where}?</b>
+          <span className="text-[12.5px]">
+            Once it&apos;s up, mark it here so the Overview and Analytics count it.
+          </span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => void posted()} loading={markPosted.isPending}>
+              <CircleCheck aria-hidden className="size-4" />
+              Yes, mark as posted
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setShared(false)}>
+              Not yet
+            </Button>
+          </div>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2">
         {hasImages && (files.isPending || shareable) && (
           <Button size="sm" onClick={share} loading={files.isPending} disabled={dirty}>
@@ -132,6 +153,14 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
             Post to {where}
           </Button>
         )}
+        <Button
+          size="sm"
+          variant="light"
+          onClick={() => void posted()}
+          loading={markPosted.isPending && !shared}
+        >
+          <CircleCheck aria-hidden className="size-4" />I posted it
+        </Button>
         <Button size="sm" variant="ghost" onClick={copyCaption} disabled={dirty}>
           Copy caption
         </Button>
@@ -143,24 +172,22 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
         </p>
       )}
 
-      <div className="mt-3 border-t border-line pt-3">
-        <Field label={`Link to the ${where} post (optional)`} error={linkError}>
-          <Input
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-            inputMode="url"
-            placeholder={instagram ? 'https://www.instagram.com/p/…' : 'https://…'}
-          />
-        </Field>
-        <Button
-          size="sm"
-          variant={shared ? 'primary' : 'light'}
-          onClick={() => void posted()}
-          loading={markPosted.isPending}
-        >
-          <CircleCheck aria-hidden className="size-4" />I posted it
-        </Button>
-      </div>
+      <details className="mt-3 border-t border-line pt-2 text-[12.5px]" open={!!linkError}>
+        <summary className="cursor-pointer text-muted">
+          Add the link to the {where} post (optional)
+        </summary>
+        <div className="mt-2">
+          <Field label={`Link to the ${where} post (optional)`} error={linkError}>
+            <Input
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              inputMode="url"
+              placeholder={instagram ? 'https://www.instagram.com/p/…' : 'https://…'}
+            />
+          </Field>
+          <span className="text-muted">Saved when you tap I posted it.</span>
+        </div>
+      </details>
     </section>
   )
 }
