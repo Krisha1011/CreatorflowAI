@@ -400,14 +400,18 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
           )}
 
           {item.status === 'approved' && canSubmit && (
-            <SchedulePanel key={item.updated_at} item={item} tz={ws?.timezone ?? 'Asia/Kolkata'} />
+            <SchedulePanel
+              key={`schedule-${item.updated_at}`}
+              item={item}
+              tz={ws?.timezone ?? 'Asia/Kolkata'}
+            />
           )}
 
           {(item.status === 'approved' ||
             item.status === 'scheduled' ||
             item.status === 'failed') &&
             can(ws?.role, 'content.post') && (
-              <PostOnPhone key={item.updated_at} item={item} dirty={dirty} />
+              <PostOnPhone key={`phone-${item.updated_at}`} item={item} dirty={dirty} />
             )}
 
           {item.review_comment && item.status === 'draft' && (
