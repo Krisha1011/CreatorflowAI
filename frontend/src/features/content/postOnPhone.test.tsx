@@ -44,9 +44,24 @@ describe('Post to Instagram from the phone (hand-off)', () => {
     expect(files).toHaveLength(1)
     expect(files[0]!.name).toMatch(/^Moodboard-Monday-1\.jpg$/)
 
+    // Back from the share menu: CreatorFlow asks whether it went up.
+    const ask = await panel.findByRole('status')
+    expect(within(ask).getByText('Did it post on Instagram?')).toBeInTheDocument()
+    await userEvent.click(within(ask).getByRole('button', { name: 'Yes, mark as posted' }))
+    await waitFor(() => expect(c.status).toBe('published'))
+    expect(c.published_url).toBeNull()
+  })
+
+  it('marks it posted with the post link, checking the link first', async () => {
+    const c = db.content.find((x) => x.id === 'c12')!
+    c.images = mockImages(c.id, 1)
+    stubPhone({ canShare: true })
+    const panel = await openPost(c.id)
+    await userEvent.click(panel.getByText(/Add the link to the Instagram post/))
     await userEvent.type(panel.getByLabelText(/Link to the Instagram post/), 'instagram.com/p/x')
     await userEvent.click(panel.getByRole('button', { name: 'I posted it' }))
     expect(await panel.findByText(/starting with https:\/\//)).toBeInTheDocument()
+    expect(c.status).toBe('failed')
 
     await userEvent.clear(panel.getByLabelText(/Link to the Instagram post/))
     await userEvent.type(

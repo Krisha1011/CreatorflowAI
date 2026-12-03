@@ -19,6 +19,7 @@ import {
 import { Link } from 'react-router'
 import { useActiveWorkspace, useAuth } from '@/app/auth'
 import {
+  Button,
   Card,
   CardTitle,
   EmptyState,
@@ -33,12 +34,14 @@ import {
   StatusBadge,
   Tag,
   buttonClass,
+  toast,
 } from '@/components/ui'
+import { ApiError } from '@/lib/api'
 import { Arrow } from '@/components/ui/Arrow'
 import { FormatIcon } from '@/components/ui/FormatIcon'
 import { PLATFORM_LABEL, STATUS_LABEL, formatChange, formatDateTime } from '@/lib/format'
 import { can, canSee } from '@/lib/permissions'
-import { useActiveBrand, useDashboard } from '@/lib/queries'
+import { useActiveBrand, useDashboard, useMarkPosted } from '@/lib/queries'
 import { NeedsAttention } from './NeedsAttention'
 import { Pipeline } from './Pipeline'
 
@@ -254,7 +257,16 @@ export function OverviewPage() {
                             : 'Unscheduled'
                         } · ${due ? 'Due: not marked as posted yet' : STATUS_LABEL[c.status]}`}
                         trailing={
-                          due ? <Tag tone="amber">Due</Tag> : <StatusBadge status={c.status} />
+                          due ? (
+                            <span className="flex flex-wrap items-center justify-end gap-2">
+                              <Tag tone="amber">Due</Tag>
+                              {can(ws?.role, 'content.post') && (
+                                <MarkPostedButton id={c.id} title={c.title} />
+                              )}
+                            </span>
+                          ) : (
+                            <StatusBadge status={c.status} />
+                          )
                         }
                       />
                     )
@@ -308,5 +320,29 @@ export function OverviewPage() {
         </div>
       </div>
     </>
+  )
+}
+
+/** Owner: the post went out from the phone; count it as published. */
+function MarkPostedButton({ id, title }: { id: string; title: string }) {
+  const mark = useMarkPosted()
+  return (
+    <Button
+      size="sm"
+      variant="light"
+      aria-label={`Mark “${title}” as posted`}
+      loading={mark.isPending}
+      onClick={() =>
+        mark.mutate(
+          { id },
+          {
+            onSuccess: () => toast.success('Marked as posted'),
+            onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save'),
+          },
+        )
+      }
+    >
+      Mark as posted
+    </Button>
   )
 }

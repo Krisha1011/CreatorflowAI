@@ -1,4 +1,5 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
 import { TEST_NOW } from '@/test/setup'
@@ -69,6 +70,11 @@ describe('OverviewPage', () => {
     expect(
       within(row as HTMLElement).getByText(/Due: not marked as posted yet/),
     ).toBeInTheDocument()
+
+    // Already shared from the phone: one tap counts it.
+    await userEvent.click(screen.getByRole('button', { name: `Mark “${c.title}” as posted` }))
+    await waitFor(() => expect(c.status).toBe('published'))
+    expect(await screen.findByText('Marked as posted')).toBeInTheDocument()
   })
 
   it('only tells owners that a post is due', async () => {
