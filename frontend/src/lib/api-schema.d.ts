@@ -1245,6 +1245,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Onboarding
+         * @description Where onboarding is and what it waits on: questions, the draft or sample posts.
+         */
+        get: operations["get_onboarding_api_v1_onboarding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start
+         * @description Start the onboarding agent. Follow it on /workflows/runs/{run_id}/events.
+         */
+        post: operations["start_api_v1_onboarding_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answers
+         * @description Reply to the follow-up questions (and mark which photos are products).
+         */
+        post: operations["answers_api_v1_onboarding_answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm
+         * @description Save the (edited) draft to the brand. Nothing is saved before this.
+         */
+        post: operations["confirm_api_v1_onboarding_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/samples/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sample Feedback
+         * @description "Sounds like me", or "Not quite" with what's off (the posts are rewritten once).
+         */
+        post: operations["sample_feedback_api_v1_onboarding_samples_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skip
+         * @description Set the brand up by hand instead.
+         */
+        post: operations["skip_api_v1_onboarding_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Proposals
+         * @description Changes the agent suggests from new documents, photos or edits (pending only).
+         */
+        get: operations["list_proposals_api_v1_brands__brand_id__proposals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/proposals/{proposal_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept */
+        post: operations["accept_api_v1_brands__brand_id__proposals__proposal_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/proposals/{proposal_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["dismiss_api_v1_brands__brand_id__proposals__proposal_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1325,6 +1499,18 @@ export interface components {
             ai: components["schemas"]["AiUsage"];
             /** Recent Published */
             recent_published: components["schemas"]["ContentRead"][];
+        };
+        /**
+         * AnswersIn
+         * @description Replies to the follow-up questions (question id -> text).
+         */
+        AnswersIn: {
+            /** Answers */
+            answers?: {
+                [key: string]: string;
+            };
+            /** Products */
+            products?: components["schemas"]["ProductPick"][];
         };
         /** AskIn */
         AskIn: {
@@ -1872,6 +2058,12 @@ export interface components {
             /** Published */
             published: number;
         };
+        /** ConfirmIn */
+        ConfirmIn: {
+            draft: components["schemas"]["DraftProfile-Input"];
+            /** Products */
+            products?: components["schemas"]["ProductPick"][];
+        };
         /** ConnectIn */
         ConnectIn: {
             /**
@@ -1879,6 +2071,12 @@ export interface components {
              * @default
              */
             back_to: string;
+            /**
+             * Return To
+             * @default settings
+             * @enum {string}
+             */
+            return_to: "settings" | "onboarding";
         };
         /** ConnectOut */
         ConnectOut: {
@@ -2159,6 +2357,163 @@ export interface components {
             /** Slides */
             slides: components["schemas"]["Slide-Output"][] | null;
         };
+        /**
+         * DraftProfile
+         * @description The drafted profile, as the owner sees and edits it before Confirm.
+         */
+        "DraftProfile-Input": {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Industry */
+            industry?: string | null;
+            /** Website */
+            website?: string | null;
+            /**
+             * Primary Platform
+             * @default instagram
+             * @enum {string}
+             */
+            primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /** Colors */
+            colors?: string[];
+            /**
+             * Handle
+             * @default
+             */
+            handle: string;
+            /** Logo Url */
+            logo_url?: string | null;
+            /**
+             * Voice Tone
+             * @default
+             */
+            voice_tone: string;
+            /** Voice Traits */
+            voice_traits?: string[];
+            /** Audience */
+            audience?: string[];
+            /** Pain Points */
+            pain_points?: string[];
+            /** Words To Use */
+            words_to_use?: string[];
+            /** Words To Avoid */
+            words_to_avoid?: string[];
+            /** Claims To Avoid */
+            claims_to_avoid?: string[];
+            /**
+             * Cta Style
+             * @default
+             */
+            cta_style: string;
+            /**
+             * Emoji Policy
+             * @default light
+             * @enum {string}
+             */
+            emoji_policy: "none" | "light" | "expressive";
+            /**
+             * Hashtag Policy
+             * @default
+             */
+            hashtag_policy: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /**
+         * DraftProfile
+         * @description The drafted profile, as the owner sees and edits it before Confirm.
+         */
+        "DraftProfile-Output": {
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Industry */
+            industry: string | null;
+            /** Website */
+            website: string | null;
+            /**
+             * Primary Platform
+             * @default instagram
+             * @enum {string}
+             */
+            primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            /** Colors */
+            colors: string[];
+            /**
+             * Handle
+             * @default
+             */
+            handle: string;
+            /** Logo Url */
+            logo_url: string | null;
+            /**
+             * Voice Tone
+             * @default
+             */
+            voice_tone: string;
+            /** Voice Traits */
+            voice_traits: string[];
+            /** Audience */
+            audience: string[];
+            /** Pain Points */
+            pain_points: string[];
+            /** Words To Use */
+            words_to_use: string[];
+            /** Words To Avoid */
+            words_to_avoid: string[];
+            /** Claims To Avoid */
+            claims_to_avoid: string[];
+            /**
+             * Cta Style
+             * @default
+             */
+            cta_style: string;
+            /**
+             * Emoji Policy
+             * @default light
+             * @enum {string}
+             */
+            emoji_policy: "none" | "light" | "expressive";
+            /**
+             * Hashtag Policy
+             * @default
+             */
+            hashtag_policy: string;
+            /**
+             * Notes
+             * @default
+             */
+            notes: string;
+        };
+        /** Dropped */
+        Dropped: {
+            /** Field */
+            field: string;
+            /** Reason */
+            reason: string;
+        };
+        /** FeedbackIn */
+        FeedbackIn: {
+            /** Fits */
+            fits: boolean;
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+        };
         /** FormatActivity */
         FormatActivity: {
             /** Format */
@@ -2316,6 +2671,13 @@ export interface components {
         ImageLimitIn: {
             /** Limit */
             limit: number;
+        };
+        /** InstagramInfo */
+        InstagramInfo: {
+            /** Available */
+            available: boolean;
+            /** Username */
+            username: string | null;
         };
         /** InstagramStatus */
         InstagramStatus: {
@@ -2634,12 +2996,78 @@ export interface components {
              */
             created_at: string;
         };
+        /**
+         * OnboardingAnswers
+         * @description Step 2 of the wizard. Every question can be skipped.
+         */
+        OnboardingAnswers: {
+            /** Kind */
+            kind?: ("creator" | "brand" | "agency") | null;
+            /**
+             * About
+             * @default
+             */
+            about: string;
+            /** Goal */
+            goal?: ("comment" | "follow" | "buy" | "book" | "visit") | null;
+            /**
+             * Website
+             * @default
+             */
+            website: string;
+        };
+        /**
+         * OnboardingRead
+         * @description Where onboarding is, and what it is waiting on (if anything).
+         */
+        OnboardingRead: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_started" | "answering" | "running" | "needs_input" | "draft_ready" | "samples" | "done" | "skipped" | "failed";
+            /** Run Id */
+            run_id: string | null;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            answers: components["schemas"]["OnboardingAnswers"];
+            instagram: components["schemas"]["InstagramInfo"];
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+            draft: components["schemas"]["DraftProfile-Output"] | null;
+            /** Evidence */
+            evidence: {
+                [key: string]: string;
+            };
+            /** Dropped */
+            dropped: components["schemas"]["Dropped"][];
+            /** Products */
+            products: components["schemas"]["Photo"][];
+            /** Samples */
+            samples: components["schemas"]["SamplePost"][];
+            /** Sample Round */
+            sample_round: number;
+            /** Error */
+            error: string | null;
+        };
         /** Page[BrandRead] */
         Page_BrandRead_: {
             /** Items */
             items: components["schemas"]["BrandRead"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /** Photo */
+        Photo: {
+            /** N */
+            n: number;
+            /** Image Url */
+            image_url: string;
+            /** Label */
+            label: string;
         };
         /** PlannedItemIn */
         PlannedItemIn: {
@@ -2744,10 +3172,57 @@ export interface components {
             /** Url */
             readonly url: string;
         };
+        /** ProductPick */
+        ProductPick: {
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+        };
         /** ProfileUpdate */
         ProfileUpdate: {
             /** Name */
             name: string;
+        };
+        /** ProposalList */
+        ProposalList: {
+            /** Items */
+            items: components["schemas"]["ProposalRead"][];
+        };
+        /** ProposalRead */
+        ProposalRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "document" | "product_photo" | "manual_edit";
+            /** Source Ref */
+            source_ref: string | null;
+            /** Field */
+            field: string;
+            /** Field Label */
+            field_label: string;
+            /** Current Value */
+            current_value: unknown;
+            /** Proposed Value */
+            proposed_value: unknown;
+            /** Evidence */
+            evidence: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "dismissed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** PushEndpointIn */
         PushEndpointIn: {
@@ -2778,6 +3253,22 @@ export interface components {
         PushTestResult: {
             /** Sent */
             sent: number;
+        };
+        /** Question */
+        Question: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "voice" | "products" | "audience";
+            /** Text */
+            text: string;
+            /** Hint */
+            hint: string;
+            /** Photos */
+            photos: components["schemas"]["Photo"][];
         };
         /** Readiness */
         Readiness: {
@@ -2881,12 +3372,12 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update";
             /**
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "awaiting_approval" | "completed" | "failed";
+            status: "queued" | "running" | "awaiting_approval" | "awaiting_input" | "completed" | "failed";
             /**
              * Approval Status
              * @enum {string}
@@ -2954,12 +3445,12 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update";
             /**
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "awaiting_approval" | "completed" | "failed";
+            status: "queued" | "running" | "awaiting_approval" | "awaiting_input" | "completed" | "failed";
             /**
              * Approval Status
              * @enum {string}
@@ -2994,6 +3485,17 @@ export interface components {
         RunReviewIn: {
             /** Comment */
             comment?: string | null;
+        };
+        /** SamplePost */
+        SamplePost: {
+            /** Hook */
+            hook: string;
+            /** Body */
+            body: string;
+            /** Cta */
+            cta: string;
+            /** Hashtags */
+            hashtags: string[];
         };
         /** SearchIn */
         SearchIn: {
@@ -5939,6 +6441,309 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_onboarding_api_v1_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_onboarding_start_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingAnswers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answers_api_v1_onboarding_answers_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_onboarding_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_feedback_api_v1_onboarding_samples_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_api_v1_onboarding_skip_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_proposals_api_v1_brands__brand_id__proposals_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_api_v1_brands__brand_id__proposals__proposal_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_api_v1_brands__brand_id__proposals__proposal_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalRead"];
                 };
             };
             /** @description Validation Error */

@@ -14,7 +14,12 @@ import type {
   Campaign,
   CampaignCreate,
   Integrations,
+  BrandProposal,
   BrandSuggestion,
+  DraftProfile,
+  Onboarding,
+  OnboardingAnswers,
+  ProductPick,
   AutofillInput,
   ContentDetail,
   ContentItem,
@@ -735,11 +740,13 @@ export function useInstagramAccount() {
 }
 
 /** Owner: start Meta's login; resolves with the link to send the browser to. */
-export function useConnectInstagram() {
+/** The Meta login link; after it, Meta returns to Settings or to the onboarding wizard. */
+export function useConnectInstagram(returnTo: 'settings' | 'onboarding' = 'settings') {
   return useMutation({
     mutationFn: () =>
       api.post<{ url: string }>('/integrations/instagram/connect', {
         back_to: window.location.origin,
+        return_to: returnTo,
       }),
   })
 }
@@ -777,5 +784,65 @@ export function useUsage() {
     queryKey: keys.usage(ws),
     queryFn: () => api.get<Usage>('/usage'),
     enabled: !!ws,
+  })
+}
+
+// ---------- onboarding ----------
+const onboardingKey = (ws: string | null) => ['ws', ws, 'onboarding'] as const
+
+/** Owner: where onboarding is. While the agent works, ask again every 2 seconds. */
+export function useOnboarding(enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: onboardingKey(ws),
+    queryFn: () => api.get<Onboarding>('/onboarding'),
+    enabled: !!ws && enabled,
+    refetchInterval: (q) => (q.state.data?.status === 'running' ? 2000 : false),
+  })
+}
+
+function useOnboardingStep<T>(path: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: T) => api.post<Onboarding>(`/onboarding/${path}`, body),
+    onSuccess: (data) => {
+      qc.setQueryData(onboardingKey(ws), data)
+      void qc.invalidateQueries({ queryKey: ['ws', ws, 'brands'] })
+    },
+  })
+}
+
+export const useStartOnboarding = () => useOnboardingStep<OnboardingAnswers>('start')
+export const useAnswerOnboarding = () =>
+  useOnboardingStep<{ answers: Record<string, string>; products: ProductPick[] }>('answers')
+export const useConfirmOnboarding = () =>
+  useOnboardingStep<{ draft: DraftProfile; products: ProductPick[] }>('confirm')
+export const useSampleFeedback = () =>
+  useOnboardingStep<{ fits: boolean; comment?: string }>('samples/feedback')
+export const useSkipOnboarding = () => useOnboardingStep<Record<string, never>>('skip')
+
+// ---------- brand change proposals ----------
+const proposalsKey = (ws: string | null, brandId: string) =>
+  ['ws', ws, 'brands', brandId, 'proposals'] as const
+
+export function useProposals(brandId: string, enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: proposalsKey(ws, brandId),
+    queryFn: () => api.get<{ items: BrandProposal[] }>(`/brands/${brandId}/proposals`),
+    select: (d) => d.items,
+    enabled: !!ws && enabled,
+  })
+}
+
+/** Accept or dismiss one proposal; accepting changes the brand, so refresh it too. */
+export function useDecideProposal(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: 'accept' | 'dismiss' }) =>
+      api.post<BrandProposal>(`/brands/${brandId}/proposals/${id}/${action}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['ws', ws, 'brands'] }),
   })
 }

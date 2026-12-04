@@ -11,6 +11,7 @@ import { useBrand, useGuidelines } from '@/lib/queries'
 import { AutofillCard } from './AutofillCard'
 import { BrandProfileForm } from './BrandProfileForm'
 import { KnowledgePanel } from './KnowledgePanel'
+import { ProposalsPanel } from './ProposalsPanel'
 import { VisualIdentityPanel } from './VisualIdentityPanel'
 import { Arrow } from '@/components/ui/Arrow'
 
@@ -96,6 +97,7 @@ export function BrandStudioPage() {
           </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="profile" className="outline-none">
+          {!readOnly && brand.data && <ProposalsPanel brandId={brand.data.id} />}
           {showAutofill && brand.data && guidelines.data && (
             <AutofillCard
               brand={brand.data}

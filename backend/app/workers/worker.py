@@ -35,6 +35,26 @@ async def ping_job(_ctx: dict[str, Any], job_id: str) -> str:
     return "pong"
 
 
+async def _propose_from_document(document_id: uuid.UUID) -> None:
+    """A new brand document may change the profile: queue a brand check (proposals only)."""
+    from app.modules.knowledge.models import KnowledgeDocument
+    from app.modules.onboarding.proposals import start_update
+
+    async with get_sessionmaker()() as session:
+        doc = await session.get(KnowledgeDocument, document_id)
+        if doc is None:
+            return
+        await start_update(
+            session,
+            workspace_id=doc.workspace_id,
+            brand_id=doc.brand_id,
+            user_id=doc.created_by,
+            source="document",
+            source_ref=doc.filename,
+            extra={"document_id": str(doc.id)},
+        )
+
+
 async def ingest_document_job(_ctx: dict[str, Any], job_id: str, document_id: str) -> str:
     """Extract → chunk → embed → index one uploaded brand document."""
     await _set(job_id, status="running", progress=10)
@@ -43,6 +63,7 @@ async def ingest_document_job(_ctx: dict[str, Any], job_id: str, document_id: st
         status, error, chunks = doc.status, doc.error, doc.chunk_count
     if status == "ready":
         await _set(job_id, status="done", progress=100, result={"chunks": chunks})
+        await _propose_from_document(uuid.UUID(document_id))
     else:
         await _set(job_id, status="failed", error=error)
     return status

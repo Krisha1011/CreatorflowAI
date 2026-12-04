@@ -55,6 +55,18 @@ async def upload_asset(
         name=name,
         data=data,
     )
+    if kind == "product":
+        from app.modules.onboarding.proposals import start_update
+
+        await start_update(
+            session,
+            workspace_id=ctx.workspace_id,
+            brand_id=brand_id,
+            user_id=ctx.user.id,
+            source="product_photo",
+            source_ref=asset.name,
+            extra={"asset_id": str(asset.id)},
+        )
     return BrandAssetRead.model_validate(asset)
 
 

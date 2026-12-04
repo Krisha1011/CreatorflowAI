@@ -6,6 +6,7 @@ const TONE: Record<RunStatus, TagTone> = {
   running: 'primary',
   queued: 'primary',
   awaiting_approval: 'amber',
+  awaiting_input: 'amber',
   failed: 'red',
 }
 
@@ -14,6 +15,7 @@ const LABEL: Record<RunStatus, string> = {
   running: 'Running',
   queued: 'Queued',
   awaiting_approval: 'Awaiting approval',
+  awaiting_input: 'Waiting for you',
   failed: 'Failed',
 }
 

@@ -24,6 +24,7 @@ import { can, canSee } from '@/lib/permissions'
 import { useDashboard, useMarkPosted } from '@/lib/queries'
 import { InsightsSnapshot } from './InsightsSnapshot'
 import { NeedsAttention } from './NeedsAttention'
+import { SetupCard } from './SetupCard'
 
 function greeting() {
   const h = new Date().getHours()
@@ -64,6 +65,7 @@ export function OverviewPage() {
       />
 
       <div className="grid max-w-[860px] gap-4">
+        {can(ws?.role, 'brand.edit') && <SetupCard />}
         <NeedsAttention />
 
         {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}

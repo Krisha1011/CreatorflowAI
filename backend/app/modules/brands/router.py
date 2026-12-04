@@ -78,7 +78,29 @@ async def get_guidelines(brand_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> 
 async def save_guidelines(
     brand_id: uuid.UUID, data: GuidelinesIn, session: SessionDep, ctx: BrandAdmin
 ) -> GuidelinesRead:
-    return await service.save_guidelines(session, ctx.workspace_id, ctx.user.id, brand_id, data)
+    before = (await service.latest_guidelines(session, ctx.workspace_id, brand_id)).model_dump(
+        include=set(GuidelinesIn.model_fields)
+    )
+    saved = await service.save_guidelines(session, ctx.workspace_id, ctx.user.id, brand_id, data)
+    after = data.model_dump()
+    changes = {
+        k: {"from": before.get(k), "to": after[k]}
+        for k in after
+        if k != "platforms" and before.get(k) != after[k]
+    }
+    if changes:
+        from app.modules.onboarding.proposals import start_update
+
+        await start_update(
+            session,
+            workspace_id=ctx.workspace_id,
+            brand_id=brand_id,
+            user_id=ctx.user.id,
+            source="manual_edit",
+            source_ref="your edit",
+            extra={"changes": changes},
+        )
+    return saved
 
 
 @router.post("/{brand_id}/autofill", response_model=BrandSuggestion)

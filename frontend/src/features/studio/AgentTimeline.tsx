@@ -1,5 +1,6 @@
 import { Check, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
+import { ONBOARDING_NODES } from '@/features/agents/runStatus'
 import type { JobEvent } from '@/lib/types'
 
 export const NODE_LABEL: Record<string, string> = {
@@ -12,6 +13,7 @@ export const NODE_LABEL: Record<string, string> = {
   save_drafts: 'Save drafts',
   human_approval: 'Human approval',
   calendar: 'Calendar & Campaign',
+  ...ONBOARDING_NODES,
   end: 'Result',
 }
 
@@ -25,7 +27,8 @@ interface StepRow {
 export function toSteps(events: JobEvent[]): StepRow[] {
   const rows: StepRow[] = []
   for (const e of events) {
-    if (e.status === 'done' || e.status === 'awaiting_approval') continue
+    if (e.status === 'done' || e.status === 'awaiting_approval' || e.status === 'awaiting_input')
+      continue
     // "progress" only updates the message of a step that is still running;
     // "waiting" (paused for approval) shows as an open step.
     const status = e.status === 'progress' || e.status === 'waiting' ? 'started' : e.status
