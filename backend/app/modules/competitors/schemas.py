@@ -39,7 +39,8 @@ class CompetitorList(BaseModel):
     max_tracked: int
     instagram_connected: bool  # needed to check accounts
     run: DiscoveryRun | None  # the latest discovery run
-    items: list[CompetitorRead]
+    items: list[CompetitorRead]  # followed and suggested
+    dismissed: list[CompetitorRead]  # hidden and never suggested again, until undone
 
 
 class DiscoverIn(BaseModel):

@@ -7842,6 +7842,13 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "dismissed": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorRead"
+            },
+            "type": "array",
+            "title": "Dismissed"
           }
         },
         "type": "object",
@@ -7850,7 +7857,8 @@
           "max_tracked",
           "instagram_connected",
           "run",
-          "items"
+          "items",
+          "dismissed"
         ],
         "title": "CompetitorList"
       },

@@ -465,6 +465,37 @@ async def test_add_by_username_or_website(
     assert len((await listing(client, alice))["items"]) == 3
 
 
+async def test_a_dismissed_one_is_listed_apart_and_can_be_undone(
+    client: AsyncClient, alice: Account, fakes: FakePool
+) -> None:
+    ws, brand = uuid.UUID(alice.workspace_id), uuid.UUID(alice.brand_id)
+    async with get_sessionmaker()() as s:
+        for name in ("adidas", "nike"):
+            s.add(
+                Competitor(
+                    workspace_id=ws, brand_id=brand, key=name, username=name, name=name, score=60
+                )
+            )
+        await s.commit()
+    data = await listing(client, alice)
+    assert data["dismissed"] == []
+    ids = {c["username"]: c["id"] for c in data["items"]}
+    url = f"{API}/brands/{alice.brand_id}/competitors/{ids['adidas']}"
+
+    res = await client.patch(url, json={"status": "dismissed"}, headers=alice.headers)
+    assert res.status_code == 200
+    data = await listing(client, alice)
+    assert [c["username"] for c in data["items"]] == ["nike"]
+    assert [c["username"] for c in data["dismissed"]] == ["adidas"]
+
+    # Undo: back to the suggestions.
+    res = await client.patch(url, json={"status": "suggested"}, headers=alice.headers)
+    assert res.status_code == 200
+    data = await listing(client, alice)
+    assert {c["username"] for c in data["items"]} == {"adidas", "nike"}
+    assert data["dismissed"] == []
+
+
 async def test_at_most_five_followed(client: AsyncClient, alice: Account, fakes: FakePool) -> None:
     ws, brand = uuid.UUID(alice.workspace_id), uuid.UUID(alice.brand_id)
     async with get_sessionmaker()() as s:

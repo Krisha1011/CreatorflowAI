@@ -41,6 +41,18 @@ describe('Competitors', () => {
     await userEvent.click(within(yarn).getByRole('button', { name: 'Dismiss' }))
     await waitFor(() => expect(screen.queryByText('Yarn Friends')).not.toBeInTheDocument())
 
+    // A dismiss by mistake can be undone from the Dismissed list.
+    await userEvent.click(screen.getByText('Dismissed (1)'))
+    const dismissed = screen.getByRole('list', { name: 'Dismissed' })
+    expect(within(dismissed).getByText('@yarnfriends')).toBeInTheDocument()
+    await userEvent.click(
+      within(dismissed).getByRole('button', { name: 'Undo dismiss: @yarnfriends' }),
+    )
+    expect(await screen.findByText('@yarnfriends is back in Suggestions')).toBeInTheDocument()
+    const back = await screen.findByRole('region', { name: 'Suggestions' })
+    expect(await within(back).findByText('Yarn Friends')).toBeInTheDocument()
+    expect(screen.queryByText(/^Dismissed \(/)).not.toBeInTheDocument()
+
     // Adding by hand: an unreadable account says why; a website goes in as a website.
     const add = screen.getByLabelText('Instagram username or website')
     await userEvent.type(add, '@ghost.brand')

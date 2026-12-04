@@ -1,4 +1,4 @@
-import { AtSign, Globe, Plus, Radar, RefreshCw, Search } from 'lucide-react'
+import { AtSign, Globe, Plus, Radar, RefreshCw, Search, Undo2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -118,6 +118,9 @@ export function CompetitorsPage() {
               />
             )}
             {owner && data.instagram_connected && <AddCard brandId={brand.id} />}
+            {owner && !!data.dismissed.length && (
+              <DismissedList items={data.dismissed} brandId={brand.id} />
+            )}
           </>
         )}
       </div>
@@ -202,6 +205,59 @@ function Section({
         <p className="m-0 text-[13px] text-muted">{empty}</p>
       )}
     </section>
+  )
+}
+
+/** Dismissed accounts are hidden and never suggested again; Undo puts one back in the
+ * suggestions. Closed by default so it stays out of the way. */
+function DismissedList({ items, brandId }: { items: Competitor[]; brandId: string }) {
+  const update = useUpdateCompetitor(brandId)
+
+  function undo(c: Competitor) {
+    const handle = c.username ? `@${c.username}` : (c.website ?? c.name)
+    update.mutate(
+      { id: c.id, status: 'suggested' },
+      {
+        onSuccess: () => toast.success(`${handle} is back in Suggestions`),
+        onError: (e) => toast.error(errorText(e, 'Could not undo that')),
+      },
+    )
+  }
+
+  return (
+    <details className="group">
+      <summary className="cursor-pointer text-[13px] font-medium text-muted select-none">
+        Dismissed ({items.length})
+      </summary>
+      <p className="m-0 mt-2 text-[12.5px] text-muted">
+        We don’t suggest these again. Undo to see one in Suggestions.
+      </p>
+      <ul aria-label="Dismissed" className="m-0 mt-2 grid list-none gap-1.5 p-0">
+        {items.map((c) => (
+          <li
+            key={c.id}
+            className="flex items-center gap-3 rounded-[10px] border border-line bg-paper px-3 py-2"
+          >
+            <span className="min-w-0 flex-1 truncate text-[13px]">
+              <b>{c.username ? `@${c.username}` : (c.website ?? c.name)}</b>
+              {c.followers !== null && (
+                <span className="text-muted"> · {formatCompact(c.followers)} followers</span>
+              )}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={update.isPending}
+              aria-label={`Undo dismiss: ${c.username ? `@${c.username}` : c.name}`}
+              onClick={() => undo(c)}
+            >
+              <Undo2 aria-hidden />
+              Undo
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

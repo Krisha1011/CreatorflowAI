@@ -71,15 +71,18 @@ function sample(brandId: string, market: string): MockCompetitor[] {
 }
 
 function listing(brandId: string): CompetitorList {
+  const mine = db.competitors.filter((c) => c.brand_id === brandId)
+  const out = ({ brand_id: _b, ...c }: MockCompetitor): Competitor => c
   return {
     market: db.competitorMarket[brandId] ?? 'India',
     max_tracked: MAX_TRACKED,
     instagram_connected: !!db.integrations.instagram.account,
     run: db.competitorRuns[brandId] ?? null,
-    items: db.competitors
-      .filter((c) => c.brand_id === brandId && c.status !== 'dismissed')
+    items: mine
+      .filter((c) => c.status !== 'dismissed')
       .sort((a, b) => (a.status === b.status ? b.score - a.score : a.status === 'tracked' ? -1 : 1))
-      .map(({ brand_id: _b, ...c }) => c),
+      .map(out),
+    dismissed: mine.filter((c) => c.status === 'dismissed').map(out),
   }
 }
 
