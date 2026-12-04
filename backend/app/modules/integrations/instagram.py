@@ -242,6 +242,15 @@ def clean_username(text: str) -> str | None:
     return t if _USERNAME.match(t) and not t.startswith(".") else None
 
 
+# Meta refuses every account the same way when the login lacks a permission
+# (Business Discovery needs pages_read_engagement as well as instagram_basic).
+_NO_PERMISSION = (3, 10, 200)
+NO_DISCOVERY_PERMISSION = (
+    "Instagram didn't allow CreatorFlow to read other accounts. Add pages_read_engagement to the "
+    "app's Facebook Login configuration in Meta, then reconnect Instagram in Settings."
+)
+
+
 async def business_discovery(ig_id: str, token: str, username: str) -> dict[str, Any] | None:
     """Another Business or Creator account's public profile and last 12 posts, read with
     Meta's Business Discovery (the connected account's own token, read-only).
@@ -260,9 +269,11 @@ async def business_discovery(ig_id: str, token: str, username: str) -> dict[str,
                 fields=f"business_discovery.username({name}){{{_DISCOVERY_FIELDS}}}",
             )
         except GraphError as exc:
+            if exc.code in _NO_PERMISSION:
+                raise GraphError(NO_DISCOVERY_PERMISSION, exc.code) from exc
             if exc.code in (190, 4, 17, 32, 613):  # login expired, or rate limited
                 raise
-            return None  # not found, personal account, or not allowed
+            return None  # not found, or a personal account
     bd = data.get("business_discovery") or {}
     if not bd.get("username"):
         return None
