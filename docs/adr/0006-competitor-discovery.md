@@ -51,8 +51,10 @@ usernames and needs extra Meta approval.
    the owner clicks "Find again".
 
 ## Meta limits
-- Business Discovery needs the `instagram_basic` and (for Facebook Login) `pages_read_engagement`
-  permissions in the app's login configuration. In development mode it works for tester
+- Business Discovery needs `instagram_basic`, `instagram_manage_insights` and
+  `pages_read_engagement` in the app's login configuration (plus `ads_read` or `ads_management`
+  when the Page role comes through Business Manager). Without them Meta answers every account
+  with error #10, and the run stops with that message. In development mode it works for tester
   accounts; going live needs App Review.
 - Only Business and Creator accounts can be read. A competitor with a personal account can only
   be followed by its website.

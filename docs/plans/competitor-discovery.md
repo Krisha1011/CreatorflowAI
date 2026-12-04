@@ -123,7 +123,7 @@ but can't change it. Reviewers don't see it. *(To confirm.)*
 
 ## Before building: setup in Meta
 
-- Business Discovery likely needs **`pages_read_engagement`** added to the app's login
+- Business Discovery needs **`instagram_manage_insights`** and **`pages_read_engagement`** added to the app's login
   configuration in the Meta dashboard (the owner does this), then reconnecting Instagram.
   Development mode works with the tester account; going live needs App Review.
 - Google Search grounding needs a paid Gemini key (free up to 5,000 searches a month for Gemini

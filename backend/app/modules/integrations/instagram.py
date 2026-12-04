@@ -243,11 +243,13 @@ def clean_username(text: str) -> str | None:
 
 
 # Meta refuses every account the same way when the login lacks a permission
-# (Business Discovery needs pages_read_engagement as well as instagram_basic).
+# (Business Discovery needs instagram_basic, instagram_manage_insights and
+# pages_read_engagement).
 _NO_PERMISSION = (3, 10, 200)
 NO_DISCOVERY_PERMISSION = (
-    "Instagram didn't allow CreatorFlow to read other accounts. Add pages_read_engagement to the "
-    "app's Facebook Login configuration in Meta, then reconnect Instagram in Settings."
+    "Instagram didn't allow CreatorFlow to read other accounts. Add instagram_manage_insights and "
+    "pages_read_engagement to the app's Facebook Login configuration in Meta, then reconnect "
+    "Instagram in Settings."
 )
 
 
