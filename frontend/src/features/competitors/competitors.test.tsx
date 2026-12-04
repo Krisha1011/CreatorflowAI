@@ -65,6 +65,19 @@ describe('Competitors', () => {
     expect(await screen.findByRole('region', { name: 'Following (2 of 5)' })).toBeInTheDocument()
   })
 
+  it('an empty "Looking in" searches the whole world', async () => {
+    signInAsDemo()
+    connect()
+    renderRoute('/competitors')
+    const where = await screen.findByLabelText('Looking in')
+    expect(where).toHaveAccessibleDescription('A country, or Anywhere for the whole world')
+    await userEvent.clear(where)
+    await userEvent.click(screen.getByRole('button', { name: 'Find again' }))
+    await waitFor(() => expect(db.competitorMarket.b_violet).toBe('Anywhere'))
+    await screen.findByRole('region', { name: 'Suggestions' })
+    expect(screen.queryByText(/Also in/)).not.toBeInTheDocument()
+  })
+
   it('asks the owner to connect Instagram first', async () => {
     signInAsDemo()
     renderRoute('/competitors')

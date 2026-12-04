@@ -14,6 +14,7 @@ const MAX_TRACKED = 5
 
 function sample(brandId: string, market: string): MockCompetitor[] {
   const now = new Date().toISOString()
+  const also = market === 'Anywhere' ? [] : [`Also in ${market}`]
   const base = {
     brand_id: brandId,
     website: null,
@@ -37,7 +38,7 @@ function sample(brandId: string, market: string): MockCompetitor[] {
       score: 88,
       reasons: [
         'Also sells handmade crochet toys',
-        `Also in ${market}`,
+        ...also,
         'About your size (3.1k followers)',
         'Posted 2 days ago',
       ],
@@ -52,7 +53,7 @@ function sample(brandId: string, market: string): MockCompetitor[] {
       engagement_rate: 0.018,
       label: 'leader',
       score: 74,
-      reasons: ['A leading amigurumi brand', `Also in ${market}`, '13× your followers'],
+      reasons: ['A leading amigurumi brand', ...also, '13× your followers'],
     },
     {
       ...base,
@@ -112,7 +113,14 @@ export const competitorHandlers = [
       if (denied) return denied
       if (!ctx.brandIds.has(params.id)) return notFound('Brand')
       const body = (await request.json()) as { market?: string | null }
-      const market = body.market?.trim() || db.competitorMarket[params.id] || 'India'
+      // Like the server: an empty box or "anywhere"/"worldwide" means the whole world.
+      const typed = body.market?.trim()
+      const market =
+        typed === undefined
+          ? db.competitorMarket[params.id] || 'India'
+          : /^(|any(where)?|world(wide)?|whole world|global|everywhere)$/i.test(typed)
+            ? 'Anywhere'
+            : typed
       db.competitorMarket[params.id] = market
       const keep = db.competitors.filter(
         (c) => c.brand_id !== params.id || c.status !== 'suggested',

@@ -109,8 +109,10 @@ async def load_profile(state: CompetitorState) -> Out:
     brand, g = await get_brand_profile("load_profile", ws, brand_id)
     ctx = await tools.competitor_context("load_profile", ws, brand_id)
     market = str((state.get("request") or {}).get("market") or "")
+    if market == scoring.WORLDWIDE:
+        market = ""  # the whole world: no country to prefer
     names = ctx["owner_names"]
-    summary = f"Looking in {market}" if market else "Looking everywhere"
+    summary = f"Looking in {market}" if market else "Looking worldwide"
     if names:
         summary += f" · {len(names)} name{'' if len(names) == 1 else 's'} from you"
     return {
@@ -175,7 +177,12 @@ async def find_candidates(state: CompetitorState) -> Out:
     user = (
         f"Brand profile: {state.get('profile', '')}\n"
         f"Its Instagram account: @{own.get('username', '')}\n"
-        f"Market: {state.get('market') or 'anywhere'}\n"
+        + (
+            f"Market: {state['market']}\n"
+            if state.get("market")
+            else "Market: the whole world. Don't limit it to one country: give the brands that "
+            "compete worldwide, with their main global Instagram accounts.\n"
+        )
         + (f"The owner says customers compare them with: {named}\n" if named else "")
         + (f"Don't suggest: {', '.join(sorted(skip))}\n" if skip else "")
     )

@@ -377,6 +377,41 @@ async def test_a_category_leader_is_kept_even_when_its_posts_look_less_close(
     assert "old.yarn" not in items  # leaders still have to be active
 
 
+async def test_anywhere_searches_the_whole_world(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    await setup(client, alice, Graph())
+    llm = FindLLM()
+    provider.set_llm(llm)
+
+    assert await discover(client, alice, fakes, {"market": "anywhere"}) == "completed"
+    data = await listing(client, alice)
+    assert data["market"] == "Anywhere"  # kept for the next search
+    assert "Market: the whole world" in llm.calls[-1]["user"]
+    assert "Market: India" not in llm.calls[-1]["user"]
+    # No country to prefer: the brand's main (global) account, not its India one.
+    found = by_name(data["items"])
+    assert "amigurumi.world" in found and "amigurumi.world.india" not in found
+    assert not any(r.startswith("Also in") for c in data["items"] for r in c["reasons"])
+    async with get_sessionmaker()() as s:
+        run = await s.get(WorkflowRun, uuid.UUID(data["run"]["id"]))
+        assert run is not None and run.title == "Finding competitors worldwide"
+
+    # An empty box means the whole world too; no market given keeps the last choice.
+    for body in ({"market": ""}, {"market": " Worldwide "}, {}):
+        await discover(client, alice, fakes, body)
+        assert (await listing(client, alice))["market"] == "Anywhere"
+    await discover(client, alice, fakes, {"market": "Sri Lanka"})
+    assert (await listing(client, alice))["market"] == "Sri Lanka"
+
+
+def test_what_counts_as_anywhere() -> None:
+    assert scoring.chosen_market(None) is None  # nothing given: the default (timezone)
+    for raw in ("", "  ", "Anywhere", "WORLDWIDE", "global", "whole  world", "everywhere."):
+        assert scoring.chosen_market(raw) == scoring.WORLDWIDE
+    assert scoring.chosen_market("  United   States ") == "United States"
+
+
 async def test_without_web_search_it_falls_back_to_the_model(
     client: AsyncClient, alice: Account, fakes: FakePool, web: Any
 ) -> None:
