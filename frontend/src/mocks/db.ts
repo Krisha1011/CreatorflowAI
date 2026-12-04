@@ -11,7 +11,9 @@ import type {
   Brand,
   BrandGuidelines,
   Campaign,
-  ConnectedAccount,
+  Integrations,
+  AutofillInput,
+  SocialAccount,
   ContentItem,
   ContentVersion,
   DraftPayload,
@@ -70,6 +72,16 @@ export const SAMPLE_IMAGE =
   )
 
 /** New posts start without images (the Creative Asset step adds them). */
+/** A connected Instagram account, for tests that turn posting on. */
+export const CONNECTED: SocialAccount = {
+  platform: 'instagram',
+  username: 'violet.studio',
+  name: 'Violet',
+  picture_url: null,
+  connected_at: '2026-11-20T10:00:00Z',
+  token_expires_at: null,
+}
+
 export const NO_IMAGES = { images: [], image_error: null, image_pending: false }
 
 export const DEFAULT_VISUAL: Brand['visual'] = {
@@ -589,10 +601,8 @@ function seed() {
     },
   ]
 
-  // Like the API: no social account can be connected yet (publishing is simulated).
-  const accounts: ConnectedAccount[] = (['instagram', 'linkedin', 'facebook'] as const).map(
-    (platform) => ({ platform, handle: null, connected: false, simulated: true }),
-  )
+  // Like a server without Meta app keys: posts are shared from a phone.
+  const integrations: Integrations = { instagram: { available: false, account: null } }
 
   const brandAssets: BrandAsset[] = []
 
@@ -602,6 +612,8 @@ function seed() {
     lastBrief: null as GenerateRequest | null,
     /** The last Regenerate image request (tests check the notes and mode). */
     lastImageRequest: null as { slot?: number; feedback?: string; mode?: string } | null,
+    /** The last brand auto-fill request (where it was asked to look). */
+    lastAutofill: null as AutofillInput | null,
     users,
     workspaces,
     brands,
@@ -613,7 +625,7 @@ function seed() {
     versions,
     runs,
     notifications,
-    accounts,
+    integrations,
     /** refresh token -> user id */
     refreshTokens: new Map<string, string>(),
     invitations: [] as MockInvite[],
@@ -673,7 +685,10 @@ export function run(
     started_at: started,
     duration_ms: status === 'awaiting_approval' ? null : duration,
     total_tokens: tokens,
-    cost_usd: Math.round(tokens * 0.000009 * 1000) / 1000,
+    // Text from the tokens; one image per post on a finished run.
+    text_cost_usd: Math.round(tokens * 0.000009 * 1000) / 1000,
+    image_cost_usd: status === 'failed' ? 0 : 0.034,
+    cost_usd: Math.round((tokens * 0.000009 + (status === 'failed' ? 0 : 0.034)) * 1000) / 1000,
     trace_id: `tr_${id}`,
     approval_status: status === 'awaiting_approval' ? 'pending' : 'none',
     request: {},

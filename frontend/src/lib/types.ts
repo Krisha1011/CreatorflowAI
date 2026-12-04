@@ -145,9 +145,12 @@ export type PushStatus = Schemas['PushStatus']
 // ---------- images (Phase 7) ----------
 export type BrandAsset = Schemas['BrandAssetRead']
 export type BrandVisual = Schemas['BrandVisual-Output']
+export type BrandSuggestion = Schemas['BrandSuggestion']
+export type AutofillInput = Schemas['AutofillIn']
 export type PostImage = Schemas['PostImage']
 
-export type ConnectedAccount = Schemas['IntegrationRead']
+export type Integrations = Schemas['Integrations']
+export type SocialAccount = Schemas['AccountRead']
 export type Usage = Schemas['UsageRead']
 
 export interface Page<T> {

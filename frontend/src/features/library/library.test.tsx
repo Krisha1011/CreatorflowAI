@@ -5,7 +5,7 @@ import { postText } from '@/lib/postText'
 import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
-describe('Content Library', () => {
+describe('Content', () => {
   let writeText: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
@@ -21,13 +21,14 @@ describe('Content Library', () => {
     expect(within(list).getByText('Client spotlight')).toBeInTheDocument()
     expect(within(list).getByText('Our creative process explained')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('tab', { name: /Ready to post/ }))
+    await userEvent.click(screen.getByRole('tab', { name: /To schedule/ }))
     const ready = screen.getByRole('list', { name: 'Posts' })
     expect(within(ready).getByText('Client spotlight')).toBeInTheDocument() // approved
     expect(within(ready).queryByText('Our creative process explained')).not.toBeInTheDocument() // draft
 
-    await userEvent.click(screen.getByRole('tab', { name: /In review/ }))
-    expect(screen.getByRole('list', { name: 'Posts' })).toHaveTextContent(
+    // The owner reviews right here.
+    await userEvent.click(screen.getByRole('tab', { name: /To review/ }))
+    expect(await screen.findByTestId('row-c4')).toHaveTextContent(
       '3 tips for better product photos',
     )
   })
@@ -41,11 +42,12 @@ describe('Content Library', () => {
     expect(within(list).getByText('Weekly idea')).toBeInTheDocument()
   })
 
-  it('copies a post as ready-to-paste text', async () => {
-    renderRoute('/content')
-    const list = await screen.findByRole('list', { name: 'Posts' })
-    const row = within(list).getByText('Client spotlight').closest('li')!
-    await userEvent.click(within(row).getByRole('button', { name: 'Copy post' }))
+  it('copies a post as ready-to-paste text from the More menu', async () => {
+    renderRoute('/content?open=c11')
+    const drawer = within(await screen.findByRole('dialog'))
+    await drawer.findByText('Client spotlight')
+    await userEvent.click(drawer.getByRole('button', { name: 'More actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy post' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())
     const text = writeText.mock.calls[0]![0] as string
     expect(text.startsWith('Client spotlight')).toBe(true)
@@ -57,8 +59,7 @@ describe('Content Library', () => {
     c11.campaign_id = null // no campaign date limits for this check
     renderRoute('/content')
     const list = await screen.findByRole('list', { name: 'Posts' })
-    const row = within(list).getByText('Client spotlight').closest('li')!
-    await userEvent.click(within(row).getByRole('button', { name: 'Open' }))
+    await userEvent.click(within(list).getByRole('button', { name: /Client spotlight/ }))
     const panel = await screen.findByRole('region', { name: 'Schedule' })
     const date = within(panel).getByLabelText('Date')
     await userEvent.clear(date)
@@ -70,13 +71,51 @@ describe('Content Library', () => {
     expect(await screen.findByRole('tab', { name: /Versions/ })).toBeInTheDocument()
   })
 
-  it('opens a post in the editor drawer', async () => {
+  it('opens a post showing where it is and only its next step', async () => {
     renderRoute('/content')
     const list = await screen.findByRole('list', { name: 'Posts' })
-    const row = within(list).getByText('Client spotlight').closest('li')!
-    await userEvent.click(within(row).getByRole('button', { name: 'Open' }))
-    const drawer = await screen.findByRole('dialog')
-    expect(within(drawer).getByRole('button', { name: 'Copy post' })).toBeInTheDocument()
+    await userEvent.click(within(list).getByRole('button', { name: /Client spotlight/ }))
+    const drawer = within(await screen.findByRole('dialog'))
+    const strip = await drawer.findByRole('list', { name: 'Where this post is' })
+    expect(within(strip).getByText('Approved').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+    // Approved: the next step is picking a time; posting now is one tap away, not shown.
+    expect(drawer.getByRole('region', { name: 'Schedule' })).toBeInTheDocument()
+    expect(drawer.queryByRole('region', { name: 'Post to Instagram' })).not.toBeInTheDocument()
+    expect(drawer.getByRole('button', { name: 'Post it now instead' })).toBeInTheDocument()
+    expect(drawer.queryByRole('button', { name: 'Copy post' })).not.toBeInTheDocument()
+  })
+
+  it('lets an owner approve their own draft in one tap, then schedule it', async () => {
+    const c = db.content.find((x) => x.status === 'draft' && !x.campaign_id && !x.review_comment)!
+    c.validation.errors = []
+    renderRoute(`/content?open=${c.id}`)
+    const drawer = within(await screen.findByRole('dialog'))
+    await userEvent.click(await drawer.findByRole('button', { name: 'Approve & schedule' }))
+    await waitFor(() => expect(c.status).toBe('approved'))
+    expect(await drawer.findByRole('region', { name: 'Schedule' })).toBeInTheDocument()
+  })
+
+  it('solo: no review tabs, and drafts are approved, not sent for review', async () => {
+    const ws = db.workspaces.find((w) => w.id === 'ws_violet')!
+    ws.members = ws.members.filter((m) => m.role === 'owner')
+    const c = db.content.find((x) => x.status === 'draft' && !x.campaign_id && !x.review_comment)!
+    renderRoute('/content')
+    await screen.findByRole('list', { name: 'Posts' })
+    await waitFor(() =>
+      expect(screen.queryByRole('tab', { name: /To review/ })).not.toBeInTheDocument(),
+    )
+    expect(screen.queryByRole('tab', { name: /Changes requested/ })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(c.title) }))
+    const drawer = within(await screen.findByRole('dialog'))
+    const strip = await drawer.findByRole('list', { name: 'Where this post is' })
+    expect(within(strip).queryByText('Review')).not.toBeInTheDocument()
+    expect(drawer.getByRole('button', { name: 'Approve & schedule' })).toBeInTheDocument()
+    await userEvent.click(drawer.getByRole('button', { name: 'More actions' }))
+    expect(screen.queryByRole('menuitem', { name: /Send for review/ })).not.toBeInTheDocument()
   })
 })
 

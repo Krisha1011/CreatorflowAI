@@ -49,7 +49,29 @@ export const settingsHandlers = [
 
   http.get(
     `${API}/integrations`,
-    guarded(() => HttpResponse.json(db.accounts)),
+    guarded(() => HttpResponse.json(db.integrations)),
+  ),
+
+  http.post(
+    `${API}/integrations/instagram/connect`,
+    guarded(({ ctx }) => {
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only owners connect and post to social accounts')
+      }
+      if (!db.integrations.instagram.available) {
+        return apiError(409, 'not_configured', "Instagram isn't set up on this server")
+      }
+      return HttpResponse.json({ url: 'https://www.facebook.com/dialog/oauth?config_id=test' })
+    }),
+  ),
+
+  http.delete(
+    `${API}/integrations/instagram`,
+    guarded(({ ctx }) => {
+      if (ctx.role !== 'owner') return apiError(403, 'forbidden', 'Only owners can do this')
+      db.integrations.instagram.account = null
+      return new HttpResponse(null, { status: 204 })
+    }),
   ),
 
   http.get(
@@ -60,7 +82,7 @@ export const settingsHandlers = [
         period: 'November 2026',
         llm_calls: db.runs.reduce((s, r) => s + r.steps.length, 0),
         tokens,
-        cost_usd: Math.round(db.runs.reduce((s, r) => s + r.cost_usd, 0) * 100) / 100,
+        cost_usd: Math.round(db.runs.reduce((s, r) => s + (r.cost_usd ?? 0), 0) * 100) / 100,
         budget_usd: 20,
         generations: db.runs.filter((r) => r.intent === 'single_post').length,
         images_generated: 4,

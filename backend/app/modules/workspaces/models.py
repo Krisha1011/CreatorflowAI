@@ -24,6 +24,8 @@ CAN_EDIT: frozenset[Role] = frozenset({Role.owner, Role.editor})
 CAN_EDIT_CONTENT: frozenset[Role] = frozenset({Role.owner, Role.editor, Role.reviewer})
 CAN_REVIEW: frozenset[Role] = frozenset({Role.owner, Role.reviewer})
 OWNER_ONLY: frozenset[Role] = frozenset({Role.owner})
+# AI cost (money) is the owner's; everyone else gets it blank.
+SEES_COST: frozenset[Role] = OWNER_ONLY
 INVITABLE: frozenset[Role] = frozenset({Role.editor, Role.reviewer})
 
 

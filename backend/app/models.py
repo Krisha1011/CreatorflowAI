@@ -10,6 +10,7 @@ from app.modules.content.models import (
     ContentVersion,
     LLMCall,
 )
+from app.modules.integrations.models import SocialAccount
 from app.modules.jobs.models import Job
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeDocument
 from app.modules.notifications.models import Notification, PushSubscription
@@ -32,6 +33,7 @@ __all__ = [
     "PushSubscription",
     "RefreshToken",
     "Role",
+    "SocialAccount",
     "User",
     "WorkflowRun",
     "WorkflowStep",

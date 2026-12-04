@@ -177,13 +177,8 @@ export function CalendarPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Plan with consistency"
-        title="Content Calendar"
-        subtitle={
-          canPlan
-            ? 'Your weekly publishing plan across channels. Drag an item to another day to reschedule.'
-            : 'Your weekly publishing plan across channels (view only).'
-        }
+        title="Calendar"
+        subtitle={canPlan ? 'Drag a post to another day to move it.' : undefined}
         action={
           canPlan ? (
             <Button onClick={() => setAdding(true)}>

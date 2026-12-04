@@ -25,7 +25,6 @@ from app.modules.insights.schemas import (
     DashboardRead,
     DayActivity,
     FormatActivity,
-    IntegrationRead,
     Kpi,
     PlatformActivity,
     StatusCount,
@@ -209,16 +208,17 @@ async def _approvals(
 
 
 async def _ai(session: AsyncSession, ws: uuid.UUID, a: datetime, b: datetime) -> AiUsage:
-    """Text calls and images are counted apart; the cost covers both."""
+    """Text calls and images are counted and priced apart."""
     is_image = LLMCall.purpose == "image_generate"
     text = ~is_image
-    calls, tokens, images, cost = (
+    calls, tokens, images, text_cost, image_cost = (
         await session.execute(
             select(
                 func.count().filter(text),
                 func.coalesce(func.sum(LLMCall.tokens_in + LLMCall.tokens_out).filter(text), 0),
                 func.count().filter(is_image, LLMCall.status == "ok"),
-                func.coalesce(func.sum(LLMCall.cost_usd), 0),
+                func.coalesce(func.sum(LLMCall.cost_usd).filter(text), 0),
+                func.coalesce(func.sum(LLMCall.cost_usd).filter(is_image), 0),
             ).where(LLMCall.workspace_id == ws, LLMCall.created_at >= a, LLMCall.created_at < b)
         )
     ).one()
@@ -233,7 +233,11 @@ async def _ai(session: AsyncSession, ws: uuid.UUID, a: datetime, b: datetime) ->
         llm_calls=int(calls),
         tokens=int(tokens),
         images=int(images),
-        cost_usd=round(float(cost), 4),
+        cost_usd=round(float(text_cost) + float(image_cost), 4),
+        text_cost_usd=round(float(text_cost), 4),
+        image_cost_usd=round(float(image_cost), 4),
+        text_model=get_settings().gemini_model,
+        image_model=get_settings().gemini_image_model,
         agent_runs=int(runs or 0),
     )
 
@@ -372,7 +376,7 @@ async def usage(session: AsyncSession, workspace_id: uuid.UUID) -> UsageRead:
         generations=int(generations or 0),
         llm_calls=ai.llm_calls,
         tokens=ai.tokens,
-        cost_usd=ai.cost_usd,
+        cost_usd=ai.cost_usd or 0.0,
         budget_usd=get_settings().monthly_llm_budget_usd,
         images_generated=ai.images,
         image_limit=image_limit(await session.get(Workspace, workspace_id)),
@@ -397,11 +401,3 @@ async def set_image_limit(
     )
     await session.commit()
     return await usage(session, workspace_id)
-
-
-def integrations() -> list[IntegrationRead]:
-    """No social account can be connected yet: publishing is simulated (ADR 0003)."""
-    return [
-        IntegrationRead(platform=cast(Any, p), handle=None, connected=False, simulated=True)
-        for p in CHANNELS
-    ]

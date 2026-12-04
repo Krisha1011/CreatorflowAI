@@ -9,6 +9,7 @@ import {
   ErrorState,
   PageHeader,
   ProgressBar,
+  ProgressStrip,
   RowItem,
   SkeletonCard,
   StatusBadge,
@@ -24,8 +25,9 @@ import {
   formatDate,
   formatDateTime,
 } from '@/lib/format'
+import { STAGE_LABEL, stagesFor, type Stage } from '@/lib/flow'
 import { useCampaign, useContentList } from '@/lib/queries'
-import { CONTENT_STATUSES, type ContentItem } from '@/lib/types'
+import { CONTENT_STATUSES, type Campaign, type ContentItem } from '@/lib/types'
 import { AgentRunCard } from './AgentRunCard'
 import { CampaignReviewCard } from './CampaignReview'
 import { CampaignStatusTag, campaignProgress } from './shared'
@@ -51,6 +53,16 @@ function ContentRow({ item, onOpen, tz }: { item: ContentItem; onOpen: () => voi
       />
     </button>
   )
+}
+
+/** Where the whole campaign is: it is reviewed and approved as one package. */
+function campaignStage(c: Campaign, items: ContentItem[]): Stage {
+  if (c.review_state === 'in_review') return 'review'
+  if (c.review_state !== 'approved') return 'draft'
+  const live = items.filter((i) => i.status !== 'draft' && i.status !== 'in_review')
+  if (live.length && live.every((i) => i.status === 'published')) return 'posted'
+  if (live.length && live.every((i) => i.status !== 'approved')) return 'scheduled'
+  return 'approved'
 }
 
 export function CampaignDetailPage() {
@@ -106,6 +118,12 @@ export function CampaignDetailPage() {
         title={c.name}
         subtitle={`${formatDate(c.start_date, tz)} – ${formatDate(c.end_date, tz)}`}
         action={<CampaignStatusTag status={c.status} />}
+      />
+      <ProgressStrip
+        label="Where this campaign is"
+        steps={stagesFor(false)}
+        current={campaignStage(c, items)}
+        labels={STAGE_LABEL}
       />
 
       <AgentRunCard campaign={c} />
@@ -199,7 +217,7 @@ export function CampaignDetailPage() {
             <p className="m-0 text-[12.5px] text-muted">
               Nothing on the calendar yet. Approved pieces can be placed on the{' '}
               <Link to="/calendar" className="text-primary-ink">
-                Content Calendar
+                Calendar
               </Link>
               .
             </p>

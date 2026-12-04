@@ -139,3 +139,36 @@ class GuidelinesRead(GuidelinesIn):
     brand_id: uuid.UUID
     version: int
     created_at: datetime
+
+
+class AutofillIn(BaseModel):
+    """Where to look. Any mix; at least one."""
+
+    website: str | None = Field(default=None, max_length=300)
+    use_instagram: bool = False
+    about: str | None = Field(default=None, max_length=2000)
+
+
+class BrandSuggestion(BaseModel):
+    """What the AI found. Nothing is saved until the owner confirms it."""
+
+    name: str
+    description: str
+    industry: str | None
+    website: str | None
+    audience: list[str]
+    voice: str
+    emoji_policy: Literal["none", "light", "expressive"]
+    words_to_use: list[str]
+    words_to_avoid: list[str]
+    hashtag_policy: str
+    cta_style: str
+    colors: list[str]
+    logo_url: str | None
+    # A small PNG of the logo (data: URL) to show on the confirm screen.
+    logo_preview: str | None
+    sources: list[str]
+
+
+class LogoFromUrl(BaseModel):
+    url: str = Field(max_length=2000)

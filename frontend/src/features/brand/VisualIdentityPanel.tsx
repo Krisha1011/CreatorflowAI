@@ -56,7 +56,7 @@ function LogoCard({ brandId, logo }: { brandId: string; logo: BrandAsset | undef
 
   return (
     <Card>
-      <CardTitle title="Logo" subtitle="Placed on every image the AI makes" icon={<ImageIcon />} />
+      <CardTitle title="Logo" icon={<ImageIcon />} />
       <div className="flex flex-wrap items-center gap-4">
         <div
           className={`grid size-[120px] shrink-0 place-items-center overflow-hidden rounded-md border border-line ${checker}`}
@@ -150,7 +150,6 @@ function ProductsCard({ brandId, products }: { brandId: string; products: BrandA
     <Card>
       <CardTitle
         title="Product photos"
-        subtitle="The AI builds each image around these"
         icon={<Package />}
         tone="sage"
         action={
@@ -229,7 +228,6 @@ function LookCard({ brand }: { brand: Brand }) {
     <Card>
       <CardTitle
         title="Brand look"
-        subtitle="Colours, logo placement and your handle"
         icon={<SwatchBook />}
         tone="amber"
         action={<Tag tone="gray">Font: {v.font}</Tag>}
@@ -302,9 +300,6 @@ function LookCard({ brand }: { brand: Brand }) {
       <Button onClick={() => void save()} loading={update.isPending} disabled={!valid}>
         Save brand look
       </Button>
-      <Note>
-        On carousel slides the logo moves to the top-left so it never covers the slide text.
-      </Note>
     </Card>
   )
 }

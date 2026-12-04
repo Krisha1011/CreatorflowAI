@@ -18,9 +18,8 @@ import {
   CardTitle,
   EmptyState,
   ErrorState,
-  Field,
-  Note,
   PageHeader,
+  PageTabs,
   ProgressBar,
   RowItem,
   Select,
@@ -37,6 +36,7 @@ import {
   formatDateTime,
   formatNumber,
 } from '@/lib/format'
+import { canSee } from '@/lib/permissions'
 import { useAnalytics } from '@/lib/queries'
 import type { Analytics, ContentFormat, ContentStatus, Kpi } from '@/lib/types'
 import { FormatIcon } from '@/components/ui/FormatIcon'
@@ -264,29 +264,6 @@ function PipelineCard({ data }: { data: Analytics }) {
   )
 }
 
-function AiCard({ data }: { data: Analytics }) {
-  const { ai } = data
-  return (
-    <Card>
-      <CardTitle title="AI usage" action={<Tag tone="rose">Last {data.period_days} days</Tag>} />
-      <dl className="m-0 grid grid-cols-2 gap-3">
-        {[
-          ['Agent runs', formatNumber(ai.agent_runs)],
-          ['LLM calls', formatNumber(ai.llm_calls)],
-          ['Tokens', formatNumber(ai.tokens)],
-          ['Estimated cost', `$${ai.cost_usd.toFixed(3)}`],
-        ].map(([k, v]) => (
-          <div key={k} className="rounded-md bg-bg p-3">
-            <dt className="text-[11.5px] text-muted">{k}</dt>
-            <dd className="font-display m-0 text-[18px] font-semibold">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <Note>Cost is estimated from the model&apos;s published per-token prices.</Note>
-    </Card>
-  )
-}
-
 function RecentPublished({ data }: { data: Analytics }) {
   const ws = useActiveWorkspace()
   return (
@@ -328,26 +305,41 @@ function EngagementCard() {
   )
 }
 
+/** Insights = results (this page) and the Activity log (AI runs and what they cost). */
+export function InsightsTabs() {
+  const ws = useActiveWorkspace()
+  return (
+    <PageTabs
+      label="Insights"
+      tabs={[
+        { to: '/analytics', label: 'Results' },
+        ...(canSee(ws?.role, 'agents') ? [{ to: '/agents', label: 'Activity log' }] : []),
+      ]}
+    />
+  )
+}
+
 export function AnalyticsPage() {
   const [days, setDays] = useState(30)
   const { data, isPending, error, refetch } = useAnalytics(days)
   return (
     <>
       <PageHeader
-        eyebrow="Learn from every post"
-        title="AI Content Analytics"
-        subtitle="Real activity from your workspace: what you create, how fast it's approved, what's published."
-        action={<Tag tone="sage">Live workspace data</Tag>}
-      />
-      <div className="flex justify-end">
-        <Field label="Period" className="my-0 w-40">
-          <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+        title="Insights"
+        action={
+          <Select
+            aria-label="Period"
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+            className="w-40"
+          >
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
             <option value={90}>Last 90 days</option>
           </Select>
-        </Field>
-      </div>
+        }
+      />
+      <InsightsTabs />
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} className="my-[18px]" />
       ) : (
@@ -370,7 +362,6 @@ export function AnalyticsPage() {
               <FormatCard data={data} />
               <ChannelCard data={data} />
               <PipelineCard data={data} />
-              <AiCard data={data} />
               <EngagementCard />
             </div>
             <div className="mt-4">

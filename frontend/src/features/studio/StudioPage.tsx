@@ -1,4 +1,4 @@
-import { Bot, Eye, Hash, ImageIcon, PenLine, ShieldCheck, Sparkles } from 'lucide-react'
+import { Bot, CircleCheck, Eye, ImageIcon, PenLine } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -7,12 +7,10 @@ import {
   CardTitle,
   EmptyState,
   ErrorState,
-  Note,
   PageHeader,
-  RowItem,
   SkeletonCard,
   StatusBadge,
-  Tag,
+  buttonClass,
   toast,
 } from '@/components/ui'
 import {
@@ -33,76 +31,29 @@ import {
   useGenerate,
 } from '@/lib/queries'
 import type { ContentDetail, DraftPayload, JobRef } from '@/lib/types'
+import { useApproveNow, useApprovesOwnDrafts } from '@/lib/flow'
 import { useJobEvents } from '@/lib/useJobEvents'
 import { AgentTimeline } from './AgentTimeline'
 import { BriefForm, type BriefValues } from './BriefForm'
-import { StudioSteps } from './StudioSteps'
+import { CreateTabs } from './CreateTabs'
 import { Arrow } from '@/components/ui/Arrow'
 
 function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
-  if (item) {
-    // The real thing: how the finished post looks on its platform.
-    return (
-      <Card>
-        <CardTitle
-          title="Creative preview"
-          subtitle="How the post will look"
-          icon={<Eye />}
-          tone="rose"
-          action={<Tag tone="rose">AI draft image</Tag>}
-        />
-        <PostPreview item={item} />
-      </Card>
-    )
-  }
   return (
     <Card>
-      <CardTitle
-        title="Creative preview"
-        subtitle="Your post appears here"
-        icon={<Eye />}
-        tone="rose"
-        action={<Tag tone="rose">AI concept</Tag>}
-      />
-      <div className="my-2.5 overflow-hidden rounded-md border border-line bg-paper">
+      <CardTitle title="Preview" icon={<Eye />} tone="rose" />
+      {item ? (
+        // The real thing: how the finished post looks on its platform.
+        <PostPreview item={item} />
+      ) : (
         <div
           aria-hidden
-          className="relative grid h-[150px] place-items-center overflow-hidden bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)]"
+          className="relative grid h-[220px] place-items-center overflow-hidden rounded-md bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)]"
         >
           <ImageIcon className="size-9 text-on-primary/90" strokeWidth={1.5} />
-          <span className="absolute inset-0 animate-shimmer bg-linear-to-r from-transparent via-white/20 to-transparent bg-size-[200%_100%]" />
         </div>
-        <div className="p-3.5">
-          <b className="block text-[14px] font-semibold">Small details. Better product photos.</b>
-          <p className="my-1.5 text-[12.5px] text-muted">
-            Your post appears here with its finished image once it's generated.
-          </p>
-          <div className="flex flex-wrap gap-1">
-            {['#CreativeTips', '#BrandBuilding'].map((h) => (
-              <Tag key={h}>{h}</Tag>
-            ))}
-          </div>
-        </div>
-      </div>
-      <RowItem
-        icon={<PenLine />}
-        title="Caption and hook"
-        subtitle="Opening line, body copy and call to action."
-      />
-      <RowItem
-        icon={<Hash />}
-        title="Hashtag suggestions"
-        subtitle="Relevant topic and audience discovery terms."
-      />
-      <RowItem
-        icon={<ImageIcon />}
-        title="Finished image"
-        subtitle="An AI scene around your real product photo, with your logo placed by the app."
-      />
-      <Note>
-        Drafts are written by Gemini from this brand's profile and documents, checked against its
-        rules, and need a reviewer's approval before anything is published.
-      </Note>
+      )}
+      {!item && <p className="mt-2 mb-0 text-[12.5px] text-muted">Your post appears here.</p>}
     </Card>
   )
 }
@@ -115,14 +66,78 @@ function ResultPanel({ contentId, runId }: { contentId: string; runId: string | 
   return <DraftEditor key={item.updated_at} item={item} runId={runId} />
 }
 
+/** After the hand-off: the draft has left the Studio; say where it went and what's next. */
+function HandedOff({ item, onSchedule }: { item: ContentDetail; onSchedule: () => void }) {
+  const approved = item.status === 'approved'
+  return (
+    <section
+      aria-label="Generated draft"
+      role="status"
+      className="mt-5 animate-rise rounded-lg border border-sage/30 bg-sage-soft p-4 text-sage-ink"
+    >
+      <b className="flex items-center gap-2 text-[15px]">
+        <CircleCheck aria-hidden className="size-5" />
+        {approved ? 'Approved' : 'Sent for review'}
+      </b>
+      <p className="mt-1 mb-3 text-[13px]">
+        {approved
+          ? 'Next: pick a time to post it.'
+          : "A reviewer will approve it or send it back. You'll be told either way."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {approved ? (
+          <Button size="sm" onClick={onSchedule}>
+            Schedule
+          </Button>
+        ) : (
+          <Link to="/content?tab=in_review" className={buttonClass('light', 'sm')}>
+            See it in Content
+          </Link>
+        )}
+      </div>
+    </section>
+  )
+}
+
 function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | null }) {
   const edit = useEditContent(item.id)
   const act = useContentAction()
+  const approveNow = useApproveNow()
+  // Owners approve their own drafts; editors send theirs to a reviewer.
+  const approvesOwn = useApprovesOwnDrafts()
   const [draft, setDraft] = useState<DraftPayload>(item.current)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(item.current)
   const editable = item.status === 'draft'
+  const blocked = item.validation.errors.length > 0
+  const drawer = (
+    <ContentDrawer contentId={drawerOpen ? item.id : null} onClose={() => setDrawerOpen(false)} />
+  )
+
+  if (item.status === 'approved' || item.status === 'in_review') {
+    return (
+      <>
+        <HandedOff item={item} onSchedule={() => setDrawerOpen(true)} />
+        {drawer}
+      </>
+    )
+  }
+
+  async function handOff() {
+    try {
+      if (approvesOwn) {
+        await approveNow.run(item.id)
+        toast.success('Approved: next, pick a time')
+        setDrawerOpen(true)
+      } else {
+        await act.mutateAsync({ id: item.id, action: 'submit' })
+        toast.success('Sent for review')
+      }
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not do that')
+    }
+  }
 
   return (
     <section
@@ -149,50 +164,40 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
         <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Sources used</div>
         <SourceChips sources={item.sources} />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="light"
-          disabled={!dirty}
-          loading={edit.isPending}
-          onClick={async () => {
-            try {
-              await edit.mutateAsync({ payload: draft })
-              toast.success('Saved as a new version')
-            } catch (e) {
-              toast.error(e instanceof ApiError ? e.message : 'Save failed')
-            }
-          }}
-        >
-          Save draft
-        </Button>
-        {item.status === 'draft' && (
+      <div className="flex flex-wrap items-center gap-2">
+        {dirty && (
           <Button
-            disabled={dirty || item.validation.errors.length > 0}
-            title={
-              dirty
-                ? 'Save your edits first'
-                : item.validation.errors.length
-                  ? 'Fix validation errors first'
-                  : undefined
-            }
-            loading={act.isPending}
+            variant="light"
+            loading={edit.isPending}
             onClick={async () => {
               try {
-                await act.mutateAsync({ id: item.id, action: 'submit' })
-                toast.success('Sent for review')
+                await edit.mutateAsync({ payload: draft })
+                toast.success('Saved as a new version')
               } catch (e) {
-                toast.error(e instanceof ApiError ? e.message : 'Could not send for review')
+                toast.error(e instanceof ApiError ? e.message : 'Save failed')
               }
             }}
           >
-            Send for review
+            Save edits
+          </Button>
+        )}
+        {item.status === 'draft' && (
+          <Button
+            disabled={dirty || blocked}
+            title={
+              dirty ? 'Save your edits first' : blocked ? 'Fix the problems above first' : undefined
+            }
+            loading={act.isPending || approveNow.isPending}
+            onClick={() => void handOff()}
+          >
+            {approvesOwn ? 'Approve & schedule' : 'Send for review'}
           </Button>
         )}
         <Button variant="ghost" onClick={() => setDrawerOpen(true)}>
           Open in editor
         </Button>
       </div>
-      <ContentDrawer contentId={drawerOpen ? item.id : null} onClose={() => setDrawerOpen(false)} />
+      {drawer}
     </section>
   )
 }
@@ -225,27 +230,14 @@ export function StudioPage() {
   }
 
   const running = generate.isPending || stream.running
-  // Which "how it works" step is lit: brief, agents working, or the finished draft.
-  const step = stream.done?.content_id ? 2 : job || running ? 1 : 0
 
   return (
     <>
-      <PageHeader
-        eyebrow="One brief. Multiple creative outputs."
-        title="AI Content Studio"
-        subtitle="Write one brief; the AI drafts the post and its image in your brand voice."
-        icon={<Sparkles />}
-        action={
-          <Tag tone="sage">
-            <ShieldCheck aria-hidden className="size-3.5" />
-            Uses your brand memory
-          </Tag>
-        }
-      />
-      <StudioSteps current={step} />
+      <PageHeader title="Create" />
+      <CreateTabs />
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
         <Card className="min-w-0">
-          <CardTitle title="Content brief" subtitle="Tell the AI what to make" icon={<PenLine />} />
+          <CardTitle title="What should the post be about?" icon={<PenLine />} />
           {brandsPending ? (
             <SkeletonCard lines={4} />
           ) : brandsError ? (
@@ -256,7 +248,7 @@ export function StudioPage() {
               description="The AI needs your brand voice and guidelines before it can write."
               action={
                 <Link to="/brands" className="text-[13px] font-semibold text-primary-ink">
-                  Open Brand Studio <Arrow />
+                  Set up your brand <Arrow />
                 </Link>
               }
             />

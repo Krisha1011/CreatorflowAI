@@ -1,8 +1,8 @@
 import {
   BadgeCheck,
-  BellRing,
+  CalendarPlus,
   ChevronRight,
-  Copy,
+  ListTodo,
   Megaphone,
   PartyPopper,
   PenLine,
@@ -12,8 +12,9 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
-import { Card, CardTitle, SkeletonCard, Tag } from '@/components/ui'
-import { ROLE_LABEL, can, canSee } from '@/lib/permissions'
+import { Card, CardTitle, SkeletonCard } from '@/components/ui'
+import { isDue, useSolo } from '@/lib/flow'
+import { can } from '@/lib/permissions'
 import { useCampaigns, useContentList } from '@/lib/queries'
 
 interface Task {
@@ -27,9 +28,10 @@ interface Task {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** The few things this person should do next, based on their role and real content. */
+/** Home: the few things this person should do now, each with one button. */
 export function NeedsAttention() {
   const ws = useActiveWorkspace()
+  const solo = useSolo()
   const { data, isPending } = useContentList()
   const campaignList = useCampaigns()
   const role = ws?.role
@@ -50,10 +52,8 @@ export function NeedsAttention() {
   const ready = items.filter((i) => i.status === 'approved').length
 
   // Scheduled posts whose time has come: shared from the owner's phone, then marked posted.
-  const now = new Date()
-  const due = items.filter(
-    (i) => i.status === 'scheduled' && !!i.scheduled_at && new Date(i.scheduled_at) <= now,
-  )
+  const due = items.filter((i) => isDue(i))
+  const reviewTo = role === 'reviewer' ? '/approvals' : '/content?tab=review'
 
   const tasks: Task[] = []
   if (can(role, 'content.post') && due.length) {
@@ -66,7 +66,7 @@ export function NeedsAttention() {
         due.length === 1
           ? `“${only.title}” is due: post it from your phone, then tap I posted it`
           : `${due.length} posts are due: post them from your phone, then tap I posted it`,
-      to: due.length === 1 ? `/content?tab=approved&open=${only.id}` : '/content?tab=approved',
+      to: due.length === 1 ? `/content?tab=scheduled&open=${only.id}` : '/content?tab=scheduled',
       cta: 'Post now',
     })
   }
@@ -80,7 +80,7 @@ export function NeedsAttention() {
         campaignsInReview.length === 1
           ? `Campaign “${only.name}” (${plural(only.in_review_count, 'post', 'posts')}) is waiting for your review`
           : `${campaignsInReview.length} campaigns are waiting for your review`,
-      to: campaignsInReview.length === 1 ? `/approvals/campaigns/${only.id}` : '/approvals',
+      to: campaignsInReview.length === 1 ? `/approvals/campaigns/${only.id}` : reviewTo,
       cta: 'Review campaign',
     })
   }
@@ -90,18 +90,18 @@ export function NeedsAttention() {
       icon: BadgeCheck,
       tone: 'bg-amber-soft text-amber-ink',
       text: `${plural(inReview, 'post is', 'posts are')} waiting for your review`,
-      to: '/approvals',
+      to: reviewTo,
       cta: 'Review now',
     })
   }
-  if (can(role, 'content.submit') && sentBack) {
+  if (can(role, 'content.submit') && !solo && sentBack) {
     tasks.push({
       key: 'sent-back',
       icon: Undo2,
       tone: 'bg-rose-soft text-rose-ink',
       text: `${plural(sentBack, 'draft was', 'drafts were')} sent back with reviewer comments`,
-      to: canSee(role, 'changes') ? '/changes' : '/content?tab=draft',
-      cta: 'Revise with AI',
+      to: '/content?tab=changes',
+      cta: 'Fix it',
     })
   }
   if (can(role, 'content.submit') && campaignsToSend.length) {
@@ -118,36 +118,35 @@ export function NeedsAttention() {
       cta: 'Check & send',
     })
   }
+  // Owners approve their own drafts; editors send theirs for review.
+  const approvesOwn = can(role, 'content.review')
   if (can(role, 'content.submit') && drafts) {
     tasks.push({
       key: 'drafts',
       icon: PenLine,
       tone: 'bg-subtle text-ink-soft',
-      text: `${plural(drafts, 'draft is', 'drafts are')} not sent for review yet`,
+      text: approvesOwn
+        ? `${plural(drafts, 'draft is', 'drafts are')} waiting for your approval`
+        : `${plural(drafts, 'draft is', 'drafts are')} not sent for review yet`,
       to: '/content?tab=draft',
       cta: 'Open drafts',
     })
   }
-  // Copying a post out to publish is for the people who create (reviewers only look).
-  if (can(role, 'content.copy') && ready) {
+  // Approved posts wait for a time; the people who plan the calendar pick it.
+  if (can(role, 'calendar.plan') && ready) {
     tasks.push({
       key: 'ready',
-      icon: Copy,
+      icon: CalendarPlus,
       tone: 'bg-sage-soft text-sage-ink',
-      text: `${plural(ready, 'post is', 'posts are')} approved and ready to post`,
+      text: `${plural(ready, 'post is', 'posts are')} approved: pick a time to post`,
       to: '/content?tab=approved',
-      cta: 'Copy & post',
+      cta: 'Schedule',
     })
   }
 
   return (
-    <Card role="region" aria-label="Needs your attention">
-      <CardTitle
-        title="Needs your attention"
-        icon={<BellRing />}
-        tone="amber"
-        action={<Tag tone="primary">{ROLE_LABEL[role]}</Tag>}
-      />
+    <Card role="region" aria-label="To do">
+      <CardTitle title="To do" icon={<ListTodo />} tone="amber" />
       {isPending ? (
         <SkeletonCard lines={2} className="border-0 p-0 shadow-none" />
       ) : tasks.length ? (

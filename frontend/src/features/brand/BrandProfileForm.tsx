@@ -1,9 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Ban, Check, Hash, ShieldAlert, ShieldCheck, Store, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { ChevronDown } from 'lucide-react'
+import { Controller, useForm, type Control } from 'react-hook-form'
 import {
-  AIHighlight,
   Button,
   Card,
   CardTitle,
@@ -18,32 +16,43 @@ import { ApiError } from '@/lib/api'
 import { PLATFORM_LABEL, formatDate } from '@/lib/format'
 import { useSaveGuidelines, useUpdateBrand, type GuidelinesInput } from '@/lib/queries'
 import { PLATFORMS, type Brand, type BrandGuidelines } from '@/lib/types'
-import {
-  VOICE_OPTIONS,
-  brandSchema as schema,
-  splitList,
-  toFormValues,
-  type BrandFormValues,
-} from './helpers'
+import { VOICE_OPTIONS, brandSchema as schema, toFormValues, type BrandFormValues } from './helpers'
+import { ChoiceChips, TagInput } from './Pickers'
 
-/** A field label with a small coloured icon, so each guardrail reads at a glance. */
-function IconLabel({
-  icon: Icon,
-  className,
-  children,
+const EMOJI = [
+  { value: 'none' as const, label: 'No emoji' },
+  { value: 'light' as const, label: 'A few' },
+  { value: 'expressive' as const, label: 'Lots' },
+]
+
+type TermField = 'audience' | 'words_to_use' | 'words_to_avoid' | 'claims_to_avoid'
+
+/** A TagInput bound to the form. Field hands it the id, so its label points at it. */
+function ControlledTags({
+  control,
+  name,
+  disabled,
+  ...aria
 }: {
-  icon: LucideIcon
-  className: string
-  children: ReactNode
+  control: Control<BrandFormValues>
+  name: TermField
+  disabled: boolean
+  id?: string
+  'aria-invalid'?: boolean
+  'aria-describedby'?: string
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <Icon aria-hidden className={`size-3.5 ${className}`} strokeWidth={2.2} />
-      {children}
-    </span>
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <TagInput value={field.value} onChange={field.onChange} disabled={disabled} {...aria} />
+      )}
+    />
   )
 }
 
+/** The essentials up front; every other rule is optional, folded away. */
 export function BrandProfileForm({
   brand,
   guidelines,
@@ -57,6 +66,7 @@ export function BrandProfileForm({
   const saveGuidelines = useSaveGuidelines(brand.id)
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting, isDirty },
     reset,
@@ -65,9 +75,11 @@ export function BrandProfileForm({
     defaultValues: toFormValues(brand, guidelines),
   })
 
-  const voices = VOICE_OPTIONS.includes(guidelines.voice.tone)
-    ? VOICE_OPTIONS
-    : [guidelines.voice.tone, ...VOICE_OPTIONS]
+  const voices = (
+    VOICE_OPTIONS.includes(guidelines.voice.tone)
+      ? VOICE_OPTIONS
+      : [guidelines.voice.tone, ...VOICE_OPTIONS]
+  ).filter(Boolean)
 
   const onSubmit = handleSubmit(async (v) => {
     try {
@@ -78,10 +90,10 @@ export function BrandProfileForm({
       })
       const body: GuidelinesInput = {
         voice: { ...guidelines.voice, tone: v.voice },
-        audience: { ...guidelines.audience, segments: splitList(v.audience) },
-        words_to_use: splitList(v.words_to_use),
-        words_to_avoid: splitList(v.words_to_avoid),
-        claims_to_avoid: splitList(v.claims_to_avoid),
+        audience: { ...guidelines.audience, segments: v.audience },
+        words_to_use: v.words_to_use,
+        words_to_avoid: v.words_to_avoid,
+        claims_to_avoid: v.claims_to_avoid,
         platforms: guidelines.platforms,
         cta_style: v.cta_style.trim(),
         emoji_policy: v.emoji_policy,
@@ -90,33 +102,74 @@ export function BrandProfileForm({
       }
       const g = await saveGuidelines.mutateAsync(body)
       reset(toFormValues(b, g))
-      toast.success(`Saved · guidelines v${g.version}`)
+      toast.success('Brand saved')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not save the brand profile')
     }
   })
 
+  const tags = (name: TermField) => (
+    <ControlledTags control={control} name={name} disabled={readOnly} />
+  )
+
   return (
     <form onSubmit={onSubmit} noValidate aria-label="Brand profile">
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
-        <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
-          <Card>
-            <CardTitle
-              title="Brand identity"
-              subtitle="Who you are, who you talk to and how you sound"
-              icon={<Store />}
-            />
-            <Field label="Brand / business name" error={errors.name?.message}>
-              <Input {...register('name')} />
-            </Field>
-            <Field label="What does your brand do?" error={errors.description?.message}>
-              <Textarea {...register('description')} />
-            </Field>
+        <Card>
+          <CardTitle title="Profile" />
+          <Field label="Brand / business name" error={errors.name?.message}>
+            <Input {...register('name')} />
+          </Field>
+          <Field label="What do you sell?" error={errors.description?.message}>
+            <Textarea rows={3} {...register('description')} />
+          </Field>
+          <Field label="Who is it for?">{tags('audience')}</Field>
+          <Controller
+            control={control}
+            name="voice"
+            render={({ field }) => (
+              <ChoiceChips
+                label="Brand voice"
+                options={voices.map((v) => ({ value: v, label: v }))}
+                value={field.value}
+                onChange={field.onChange}
+                disabled={readOnly}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="emoji_policy"
+            render={({ field }) => (
+              <ChoiceChips
+                label="Emoji"
+                options={EMOJI}
+                value={field.value}
+                onChange={field.onChange}
+                disabled={readOnly}
+              />
+            )}
+          />
+
+          <details className="group mt-2 border-t border-line pt-3">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-ink-soft select-none">
+              <ChevronDown
+                aria-hidden
+                className="size-4 transition-transform group-open:rotate-180"
+              />
+              More rules (optional)
+            </summary>
             <FormGrid>
-              <Field label="Primary audience" hint="Comma-separated segments">
-                <Input {...register('audience')} />
+              <Field label="Words to use">{tags('words_to_use')}</Field>
+              <Field label="Words to avoid">{tags('words_to_avoid')}</Field>
+              <Field label="Claims to avoid">{tags('claims_to_avoid')}</Field>
+              <Field label="Hashtags">
+                <Input placeholder="e.g. 3-5, such as #handmade" {...register('hashtag_policy')} />
               </Field>
-              <Field label="Primary platform">
+              <Field label="Call to action">
+                <Input placeholder="e.g. DM to order" {...register('cta_style')} />
+              </Field>
+              <Field label="Main platform">
                 <Select {...register('primary_platform')}>
                   {PLATFORMS.map((p) => (
                     <option key={p} value={p}>
@@ -126,92 +179,19 @@ export function BrandProfileForm({
                 </Select>
               </Field>
             </FormGrid>
-            <Field label="Brand voice" error={errors.voice?.message}>
-              <Select {...register('voice')}>
-                {voices.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </Select>
+            <Field label="Anything else the AI should know" error={errors.notes?.message}>
+              <Textarea rows={3} {...register('notes')} />
             </Field>
-            <FormGrid>
-              <Field label="Call-to-action style">
-                <Input {...register('cta_style')} />
-              </Field>
-              <Field label="Emoji policy">
-                <Select {...register('emoji_policy')}>
-                  <option value="none">None</option>
-                  <option value="light">Light</option>
-                  <option value="expressive">Expressive</option>
-                </Select>
-              </Field>
-            </FormGrid>
-          </Card>
-
-          <Card>
-            <CardTitle
-              title="Brand knowledge & guardrails"
-              subtitle="What the AI must say, and must never say"
-              icon={<ShieldCheck />}
-              tone="sage"
-            />
-            <Field
-              label={
-                <IconLabel icon={Check} className="text-sage-ink">
-                  Words and phrases to use
-                </IconLabel>
-              }
-              hint="Comma-separated"
-            >
-              <Input {...register('words_to_use')} />
-            </Field>
-            <Field
-              label={
-                <IconLabel icon={Ban} className="text-red-ink">
-                  Words to avoid
-                </IconLabel>
-              }
-              hint="Comma-separated; drafts containing these are blocked"
-            >
-              <Input {...register('words_to_avoid')} />
-            </Field>
-            <Field
-              label={
-                <IconLabel icon={ShieldAlert} className="text-amber-ink">
-                  Claims to avoid
-                </IconLabel>
-              }
-              hint="Comma-separated"
-            >
-              <Input {...register('claims_to_avoid')} />
-            </Field>
-            <Field
-              label={
-                <IconLabel icon={Hash} className="text-teal-ink">
-                  Hashtag policy
-                </IconLabel>
-              }
-            >
-              <Input {...register('hashtag_policy')} />
-            </Field>
-            <Field label="Brand guidelines / knowledge notes" error={errors.notes?.message}>
-              <Textarea {...register('notes')} />
-            </Field>
-            <AIHighlight title="Brand memory:">
-              Before every generation the Brand Intelligence Agent retrieves these guidelines plus
-              the documents in the Knowledge tab, filtered to this brand only.
-            </AIHighlight>
-          </Card>
-        </div>
+          </details>
+        </Card>
       </fieldset>
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
         <span className="text-[12.5px] text-muted">
-          Guidelines v{guidelines.version} · saved {formatDate(guidelines.created_at)}
+          Version {guidelines.version} · {formatDate(guidelines.created_at)}
         </span>
         {readOnly ? (
-          <span className="text-[12.5px] text-muted">
-            Only the workspace owner can change the brand profile.
-          </span>
+          <span className="text-[12.5px] text-muted">Only the owner can change the brand.</span>
         ) : (
           <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
             Save brand profile

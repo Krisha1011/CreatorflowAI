@@ -33,7 +33,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const BackLink = () => (
   <Link to="/approvals" className="text-[13px] font-bold text-primary-ink no-underline">
-    <ArrowBack /> Approvals
+    <ArrowBack /> To review
   </Link>
 )
 

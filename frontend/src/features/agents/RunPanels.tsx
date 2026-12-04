@@ -109,7 +109,7 @@ function LegacyApprovalPanel({ run }: { run: WorkflowRunDetail }) {
         </div>
       ) : (
         <p className="m-0 text-[12.5px] text-muted">
-          Only reviewers and owners can approve. A reviewer will see this in Approvals.
+          Only reviewers and owners can approve. A reviewer will see this in To review.
         </p>
       )}
       <ConfirmDialog
@@ -247,13 +247,13 @@ function SentBackPanel({ run }: { run: WorkflowRunDetail }) {
         <p className="text-[12.5px] text-sage-ink">
           <CircleCheck aria-hidden className="mr-1 inline size-4 align-[-0.2em]" />
           {revised} draft{revised === 1 ? '' : 's'} revised by AI: check them in{' '}
-          {canSee(ws?.role, 'changes') ? (
-            <Link to="/changes" className="font-bold text-primary-ink">
+          {can(ws?.role, 'content.submit') ? (
+            <Link to="/content?tab=changes" className="font-bold text-primary-ink">
               Changes requested
             </Link>
           ) : (
             <Link to="/content?tab=draft" className="font-bold text-primary-ink">
-              Content Library → Drafts
+              Content → Drafts
             </Link>
           )}{' '}
           {run.campaign_id
@@ -299,7 +299,7 @@ export function ScheduleCard({ run }: { run: WorkflowRunDetail }) {
   async function accept() {
     try {
       await schedule.mutateAsync(run.id)
-      toast.success('Scheduled: the posts are on the Content Calendar')
+      toast.success('Scheduled: the posts are on the Calendar')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not schedule these posts')
     }

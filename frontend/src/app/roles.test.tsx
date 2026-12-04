@@ -11,57 +11,63 @@ async function navLinks() {
 }
 
 describe('Role-based workspace', () => {
-  it('owner sees every tab except the editor’s Changes requested inbox', async () => {
+  it('owner sees the whole loop in seven places', async () => {
     signInAsDemo()
     renderRoute('/')
     expect(await navLinks()).toEqual([
-      'Overview',
-      'Brand Studio',
-      'AI Content Studio',
-      'Content Library',
-      'Content Calendar',
-      'Campaign Manager',
-      'Approvals',
-      'AI Analytics',
-      'Activity logs',
+      'Home',
+      'Brand',
+      'Create',
+      'Content',
+      'Calendar',
+      'Insights',
       'Settings',
     ])
   })
 
-  it('editor creates and revises, but has no Approvals or Brand Studio', async () => {
+  it('editor creates and revises, and sees Insights: no review or brand', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/')
-    const links = await navLinks()
-    expect(links).toContain('AI Content Studio')
-    expect(links).toContain('Changes requested')
-    expect(links).not.toContain('Approvals')
-    expect(links).not.toContain('Brand Studio')
+    expect(await navLinks()).toEqual([
+      'Home',
+      'Create',
+      'Content',
+      'Calendar',
+      'Insights',
+      'Settings',
+    ])
   })
 
-  it('reviewer does not see the studio or agents, and lands on review work', async () => {
+  it('reviewer gets a To review place and lands on review work', async () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/')
-    const links = await navLinks()
-    expect(links).toContain('Approvals')
-    expect(links).not.toContain('AI Content Studio')
-    expect(links).not.toContain('Activity logs')
-    expect(links).not.toContain('Changes requested')
-    expect(links).not.toContain('Brand Studio')
-    expect(links).not.toContain('Campaign Manager')
-    expect(links).toContain('Content Library')
-    expect(links).toContain('Content Calendar')
+    expect(await navLinks()).toEqual(['Home', 'To review', 'Content', 'Calendar', 'Settings'])
     expect(screen.getByRole('link', { name: 'Review drafts' })).toHaveAttribute(
       'href',
       '/approvals',
     )
-    expect(await screen.findByRole('region', { name: 'Needs your attention' })).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'To do' })).toBeInTheDocument()
   })
 
-  it('an owner following a Changes requested link lands on their drafts', async () => {
-    signInAsDemo()
+  it('old Changes requested links open Content on that tab', async () => {
+    signInAsDemo('ws_violet', 'u_raj')
     const { router } = renderRoute('/changes')
     await waitFor(() => expect(router.state.location.pathname).toBe('/content'))
-    expect(router.state.location.search).toBe('?tab=draft')
+    expect(router.state.location.search).toBe('?tab=changes')
+    expect(await screen.findByRole('tab', { name: /Changes requested/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+  })
+
+  it('an owner following an Approvals link reviews from Content', async () => {
+    signInAsDemo()
+    const { router } = renderRoute('/approvals')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/content'))
+    expect(await screen.findByRole('tab', { name: /To review/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
   })
 
   it('a hidden page explains itself instead of breaking', async () => {
@@ -80,7 +86,7 @@ describe('Role-based workspace', () => {
   it('reviewer sees the schedule but cannot plan it', async () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/calendar')
-    expect(await screen.findByRole('heading', { name: 'Content Calendar' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add content/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument()
   })
@@ -92,22 +98,21 @@ describe('Role-based workspace', () => {
     expect(screen.queryByRole('button', { name: 'Copy post' })).not.toBeInTheDocument()
   })
 
-  it('Needs your attention offers Copy & post to editors, not reviewers', async () => {
+  it('To do offers Schedule to editors and Review now to reviewers', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     const editor = renderRoute('/')
-    const region = await screen.findByRole('region', { name: 'Needs your attention' })
-    expect(await within(region).findByRole('link', { name: 'Copy & post' })).toBeInTheDocument()
+    const region = await screen.findByRole('region', { name: 'To do' })
+    expect(await within(region).findByRole('link', { name: 'Schedule' })).toBeInTheDocument()
     editor.unmount()
 
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/')
-    const reviewerRegion = await screen.findByRole('region', { name: 'Needs your attention' })
-    expect(
-      await within(reviewerRegion).findByRole('link', { name: 'Review now' }),
-    ).toBeInTheDocument()
-    expect(
-      within(reviewerRegion).queryByRole('link', { name: 'Copy & post' }),
-    ).not.toBeInTheDocument()
+    const reviewerRegion = await screen.findByRole('region', { name: 'To do' })
+    expect(await within(reviewerRegion).findByRole('link', { name: 'Review now' })).toHaveAttribute(
+      'href',
+      '/approvals',
+    )
+    expect(within(reviewerRegion).queryByRole('link', { name: 'Schedule' })).not.toBeInTheDocument()
   })
 
   it('editor typing the Brand Studio address gets an explanation', async () => {
@@ -127,9 +132,10 @@ describe('Role-based workspace', () => {
     expect(can(undefined, 'content.edit')).toBe(false)
     expect(canSee('editor', 'approvals')).toBe(false)
     expect(canSee('editor', 'brand')).toBe(false)
-    expect(canSee('editor', 'changes')).toBe(true)
-    expect(canSee('owner', 'changes')).toBe(false)
-    expect(canSee('reviewer', 'changes')).toBe(false)
+    expect(canSee('editor', 'analytics')).toBe(true) // results, without the costs
+    expect(can('editor', 'costs.view')).toBe(false)
+    expect(canSee('reviewer', 'analytics')).toBe(false)
+    expect(canSee('owner', 'agents')).toBe(true)
     expect(canSee('reviewer', 'library')).toBe(true)
   })
 })

@@ -7,14 +7,19 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.deps import Ctx, SessionDep, WorkspaceCtx, require_role
 from app.core.pagination import Page
-from app.modules.brands import service
+from app.modules.brands import autofill, service
 from app.modules.brands.schemas import (
+    AutofillIn,
     BrandCreate,
     BrandRead,
+    BrandSuggestion,
     BrandUpdate,
     GuidelinesIn,
     GuidelinesRead,
+    LogoFromUrl,
 )
+from app.modules.media import service as media
+from app.modules.media.schemas import BrandAssetRead
 from app.modules.workspaces.models import OWNER_ONLY
 
 router = APIRouter(prefix="/brands", tags=["brands"])
@@ -74,3 +79,37 @@ async def save_guidelines(
     brand_id: uuid.UUID, data: GuidelinesIn, session: SessionDep, ctx: BrandAdmin
 ) -> GuidelinesRead:
     return await service.save_guidelines(session, ctx.workspace_id, ctx.user.id, brand_id, data)
+
+
+@router.post("/{brand_id}/autofill", response_model=BrandSuggestion)
+async def autofill_brand(
+    brand_id: uuid.UUID, data: AutofillIn, session: SessionDep, ctx: BrandAdmin
+) -> BrandSuggestion:
+    """Read the website / connected Instagram / a short description and suggest a
+    profile. Saves nothing: the owner confirms it first."""
+    await service.get_brand(session, ctx.workspace_id, brand_id)
+    found = await autofill.suggest(
+        ctx.workspace_id,
+        website=data.website,
+        use_instagram=data.use_instagram,
+        about=data.about,
+    )
+    return BrandSuggestion(**found)
+
+
+@router.post("/{brand_id}/autofill/logo", response_model=BrandAssetRead, status_code=201)
+async def logo_from_url(
+    brand_id: uuid.UUID, data: LogoFromUrl, session: SessionDep, ctx: BrandAdmin
+) -> BrandAssetRead:
+    """Save the logo the auto-fill found (same checks as an upload)."""
+    body, _, _ = await autofill.safe_get(data.url, max_bytes=autofill.IMAGE_MAX)
+    asset = await media.upload_asset(
+        session,
+        workspace_id=ctx.workspace_id,
+        user_id=ctx.user.id,
+        brand_id=brand_id,
+        kind="logo",
+        name="",
+        data=body,
+    )
+    return BrandAssetRead.model_validate(asset)

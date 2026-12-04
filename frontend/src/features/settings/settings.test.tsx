@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { db } from '@/mocks/db'
+import { CONNECTED, db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('SettingsPage', () => {
@@ -14,12 +14,31 @@ describe('SettingsPage', () => {
     expect(within(list).getByLabelText('Role for Ana Reviewer')).toHaveValue('reviewer')
   })
 
-  it('shows that no social account is connected yet', async () => {
+  it('without Meta app keys, posts are shared from the phone (no Connect button)', async () => {
     signInAsDemo()
     renderRoute('/settings')
-    expect(await screen.findByText('LinkedIn')).toBeInTheDocument()
-    expect(screen.getAllByText('Not connected')).toHaveLength(3)
+    expect(await screen.findByText('Not connected')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Connect|Disconnect/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Posts are shared from your phone/)).toBeInTheDocument()
+  })
+
+  it('an owner can connect Instagram once the server has Meta app keys', async () => {
+    db.integrations.instagram.available = true
+    signInAsDemo()
+    renderRoute('/settings')
+    expect(await screen.findByRole('button', { name: 'Connect Instagram' })).toBeInTheDocument()
+  })
+
+  it('shows the connected account and disconnects it', async () => {
+    db.integrations.instagram = { available: true, account: CONNECTED }
+    signInAsDemo()
+    renderRoute('/settings?instagram=connected')
+    expect(await screen.findByText('@violet.studio')).toBeInTheDocument()
+    expect(await screen.findByText('Instagram connected')).toBeInTheDocument() // the toast
+    expect(screen.getByText(/go out by themselves/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+    await waitFor(() => expect(db.integrations.instagram.account).toBeNull())
   })
 
   it('shows non-owners only their profile and role', async () => {

@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { db, mockImages } from '@/mocks/db'
+import { CONNECTED, db, mockImages } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 function stubPhone({ canShare }: { canShare: boolean }) {
@@ -109,8 +109,12 @@ describe('Post to Instagram from the phone (hand-off)', () => {
     const drawer = within(await screen.findByRole('dialog'))
     await userEvent.click(await drawer.findByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(c.status).toBe('approved'))
+    // One next step at a time: scheduling, or (one tap away) posting it now.
     expect(await drawer.findAllByRole('region', { name: 'Schedule' })).toHaveLength(1)
+    expect(drawer.queryByRole('region', { name: 'Post to Instagram' })).not.toBeInTheDocument()
+    await userEvent.click(drawer.getByRole('button', { name: 'Post it now instead' }))
     expect(drawer.getAllByRole('region', { name: 'Post to Instagram' })).toHaveLength(1)
+    expect(drawer.queryByRole('region', { name: 'Schedule' })).not.toBeInTheDocument()
     expect(errors.mock.calls.some((args) => String(args[0]).includes('same key'))).toBe(false)
   })
 
@@ -121,5 +125,18 @@ describe('Post to Instagram from the phone (hand-off)', () => {
     const panel = await openPost(c.id)
     expect(panel.getByText(/no image yet/)).toBeInTheDocument()
     expect(panel.queryByRole('button', { name: 'Post to Instagram' })).not.toBeInTheDocument()
+  })
+
+  it('with Instagram connected, posts straight to the account instead', async () => {
+    db.integrations.instagram = { available: true, account: CONNECTED }
+    const c = db.content.find((x) => x.id === 'c12')! // failed Instagram post
+    signInAsDemo()
+    renderRoute(`/content?open=${c.id}`)
+    const drawer = within(await screen.findByRole('dialog'))
+    const panel = within(await drawer.findByRole('region', { name: 'Post to Instagram' }))
+    expect(panel.getByText('@violet.studio')).toBeInTheDocument()
+    await userEvent.click(panel.getByRole('button', { name: 'Try again' }))
+    await waitFor(() => expect(c.status).toBe('published'))
+    expect(await screen.findByText('Posted to @violet.studio')).toBeInTheDocument()
   })
 })

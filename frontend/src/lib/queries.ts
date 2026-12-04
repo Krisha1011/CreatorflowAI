@@ -13,7 +13,9 @@ import type {
   BrandAsset,
   Campaign,
   CampaignCreate,
-  ConnectedAccount,
+  Integrations,
+  BrandSuggestion,
+  AutofillInput,
   ContentDetail,
   ContentItem,
   ContentStatus,
@@ -156,6 +158,24 @@ export function useUploadKnowledge(brandId: string) {
 }
 
 // ---------------- brand images (logo, product photos) ----------------
+/** Owner: read the website / Instagram / a sentence and suggest a profile (not saved). */
+export function useBrandAutofill(brandId: string) {
+  return useMutation({
+    mutationFn: (body: AutofillInput) =>
+      api.post<BrandSuggestion>(`/brands/${brandId}/autofill`, body),
+  })
+}
+
+/** Owner: save the logo the auto-fill found. */
+export function useLogoFromUrl(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (url: string) => api.post<BrandAsset>(`/brands/${brandId}/autofill/logo`, { url }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.brandAssets(ws, brandId) }),
+  })
+}
+
 export function useBrandAssets(brandId: string | undefined) {
   const ws = useWs()
   return useQuery({
@@ -703,8 +723,42 @@ export function useIntegrations() {
   const ws = useWs()
   return useQuery({
     queryKey: keys.integrations(ws),
-    queryFn: () => api.get<ConnectedAccount[]>('/integrations'),
+    queryFn: () => api.get<Integrations>('/integrations'),
     enabled: !!ws,
+  })
+}
+
+/** The connected Instagram account that posts by itself, if any (null = phone hand-off). */
+export function useInstagramAccount() {
+  const ig = useIntegrations().data?.instagram
+  return ig?.available ? (ig.account ?? null) : null
+}
+
+/** Owner: start Meta's login; resolves with the link to send the browser to. */
+export function useConnectInstagram() {
+  return useMutation({
+    mutationFn: () =>
+      api.post<{ url: string }>('/integrations/instagram/connect', {
+        back_to: window.location.origin,
+      }),
+  })
+}
+
+export function useDisconnectInstagram() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.delete<void>('/integrations/instagram'),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.integrations(ws) }),
+  })
+}
+
+/** Owner: post it to the connected Instagram account now. */
+export function usePostToInstagram() {
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: (id: string) => api.post<ContentDetail>(`/integrations/instagram/posts/${id}`),
+    onSuccess: invalidate,
   })
 }
 

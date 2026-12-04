@@ -10,13 +10,19 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, exists, false, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import audit
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.core.errors import AppError
+from app.modules.auth.models import User
 from app.modules.content.models import ContentAsset
-from app.modules.content.service import media_problem, set_status
+from app.modules.content.service import POSTABLE, get_content, media_problem, set_status
+from app.modules.integrations import instagram
+from app.modules.integrations import service as integrations
+from app.modules.integrations.models import SocialAccount
 from app.modules.notifications.models import Notification
 from app.modules.notifications.service import member_ids, notify
 from app.modules.publishing.publisher import PublishError, get_publisher
@@ -42,33 +48,56 @@ def checklist(item: ContentAsset) -> str | None:
     return media_problem(item)
 
 
+def _auto_clause() -> ColumnElement[bool]:
+    """SQL: this due post goes out by itself through a connected account."""
+    if not instagram.configured():
+        return false()
+    return and_(
+        ContentAsset.platform == "instagram",
+        exists().where(
+            SocialAccount.workspace_id == ContentAsset.workspace_id,
+            SocialAccount.platform == "instagram",
+        ),
+    )
+
+
 async def publish_due(now: datetime | None = None) -> dict[str, int]:
-    """Publish every scheduled item whose time has come. Returns counts for logging."""
+    """Publish every scheduled item whose time has come. Returns counts for logging.
+
+    Posts for a connected Instagram account are posted through Meta's API. In hand-off
+    mode everything else gets a "time to post" reminder instead.
+    """
     now = now or datetime.now(UTC)
     publisher = get_publisher()
-    if getattr(publisher, "handoff", False):
-        return await remind_due(now)
+    handoff = getattr(publisher, "handoff", False)
     done = failed = 0
     async with get_sessionmaker()() as s:
+        query = select(ContentAsset).where(
+            ContentAsset.status == "scheduled",
+            ContentAsset.scheduled_at <= now,
+            ContentAsset.deleted_at.is_(None),
+        )
+        if handoff:
+            query = query.where(_auto_clause())
         due = (
             await s.scalars(
-                select(ContentAsset)
-                .where(
-                    ContentAsset.status == "scheduled",
-                    ContentAsset.scheduled_at <= now,
-                    ContentAsset.deleted_at.is_(None),
-                )
-                .order_by(ContentAsset.scheduled_at)
+                query.order_by(ContentAsset.scheduled_at)
                 .limit(BATCH)
                 .with_for_update(skip_locked=True)
             )
         ).all()
         for item in due:
             item.publish_attempts = (item.publish_attempts or 0) + 1
+            account = await integrations.auto_publisher(s, item)
+            name = "instagram" if account else publisher.name
             error = checklist(item)
             if error is None and not item.external_id:
                 try:
-                    res = await publisher.publish(item, idempotency_key=str(item.id))
+                    res = (
+                        await integrations.publish_with(account, item)
+                        if account
+                        else await publisher.publish(item, idempotency_key=str(item.id))
+                    )
                     item.external_id, item.published_url = res.external_id, res.url
                 except PublishError as exc:
                     error = str(exc) or "The platform refused the post"
@@ -80,13 +109,16 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
                 item.published_at = now
                 item.publish_error = None
                 set_status(s, item, "published", actor_id=None, source="publisher")
+                where = f" on Instagram as @{account.username}" if account else ""
                 notify(
                     s,
                     workspace_id=item.workspace_id,
-                    user_ids=[item.created_by],
+                    user_ids=[item.created_by, *(owners if account else [])],
                     kind="published",
-                    message=f"Published “{item.title}” ({publisher.name})",
-                    link="/content?tab=approved",
+                    message=f"Published “{item.title}”{where}"
+                    if account
+                    else f"Published “{item.title}” ({name})",
+                    link="/content?tab=published",
                 )
                 done += 1
             else:
@@ -98,7 +130,7 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
                     user_ids=[item.created_by, *owners],
                     kind="publish_failed",
                     message=f"Publishing “{item.title}” failed: {error}",
-                    link="/calendar",
+                    link=f"/content?tab=scheduled&open={item.id}" if account else "/calendar",
                 )
                 failed += 1
             audit(
@@ -108,12 +140,56 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
                 action="publish" if error is None else "publish_failed",
                 entity="content",
                 entity_id=item.id,
-                diff={"external_id": item.external_id, "error": error, "publisher": publisher.name},
+                diff={"external_id": item.external_id, "error": error, "publisher": name},
             )
         await s.commit()
     if done or failed:
         log.info("publisher tick", extra={"published": done, "failed": failed})
+    if handoff:
+        reminded = await remind_due(now)
+        return {**reminded, "published": done, "failed": failed}
     return {"published": done, "failed": failed}
+
+
+async def publish_now(
+    session: AsyncSession, workspace_id: uuid.UUID, user: User, content_id: uuid.UUID
+) -> ContentAsset:
+    """Post an approved/scheduled post to the connected Instagram account right away."""
+    item = await get_content(session, workspace_id, content_id)
+    if item.status not in POSTABLE:
+        raise AppError(409, "invalid_transition", f"Can't post content that is {item.status}")
+    account = await integrations.auto_publisher(session, item)
+    if not account:
+        raise AppError(409, "not_connected", "Connect Instagram in Settings first")
+    problem = checklist(item)
+    if problem:
+        raise AppError(422, "not_ready", problem)
+    if not item.external_id:
+        try:
+            res = await integrations.publish_with(account, item)
+        except PublishError as exc:
+            raise AppError(502, "publish_failed", str(exc) or "Instagram refused the post") from exc
+        item.external_id, item.published_url = res.external_id, res.url
+    before = item.status
+    item.published_at = datetime.now(UTC)
+    item.publish_error = None
+    set_status(session, item, "published", actor_id=user.id, source="instagram")
+    audit(
+        session,
+        actor_id=user.id,
+        workspace_id=workspace_id,
+        action="publish",
+        entity="content",
+        entity_id=item.id,
+        diff={
+            "status": {"from": before, "to": "published"},
+            "publisher": "instagram",
+            "external_id": item.external_id,
+        },
+    )
+    await session.commit()
+    await session.refresh(item)
+    return item
 
 
 async def remind_due(now: datetime) -> dict[str, int]:
@@ -129,6 +205,7 @@ async def remind_due(now: datetime) -> dict[str, int]:
                     ContentAsset.scheduled_at <= now,
                     ContentAsset.deleted_at.is_(None),
                     ContentAsset.publish_attempts == 0,
+                    ~_auto_clause(),
                 )
                 .order_by(ContentAsset.scheduled_at)
                 .limit(BATCH)
@@ -146,7 +223,7 @@ async def remind_due(now: datetime) -> dict[str, int]:
                 kind="post_due",
                 message=f"Time to post “{item.title}” on {where}: open it on your phone "
                 f"and tap Post to {where}",
-                link=f"/content?tab=approved&open={item.id}",
+                link=f"/content?tab=scheduled&open={item.id}",
             )
             audit(
                 s,

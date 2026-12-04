@@ -4,11 +4,15 @@ import calendar
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
 
+from app.core.config import get_settings
 from app.modules.insights.service import change_pct
 from app.modules.publishing.service import publish_due
+from app.modules.workspaces.models import Role
 from tests.conftest import Account
+from tests.test_brands import add_member, as_member
 from tests.test_content import GOOD, SeqLLM, generate
 from tests.test_publishing import approved_post, make_due, slot
 
@@ -80,7 +84,12 @@ async def test_counts_follow_a_post_from_draft_to_published(
     pipeline = {p["status"]: p["count"] for p in a["pipeline"]}
     assert (pipeline["draft"], pipeline["published"], pipeline["in_review"]) == (1, 1, 0)
     assert [c["id"] for c in a["recent_published"]] == [item["id"]]
-    assert a["ai"]["llm_calls"] == 2 and a["ai"]["tokens"] > 0
+    ai = a["ai"]
+    assert ai["llm_calls"] == 2 and ai["tokens"] > 0
+    assert ai["text_cost_usd"] > 0
+    assert ai["image_cost_usd"] == pytest.approx(ai["images"] * get_settings().image_price_usd)
+    assert ai["cost_usd"] == pytest.approx(ai["text_cost_usd"] + ai["image_cost_usd"])
+    assert ai["text_model"] and ai["image_model"]
 
 
 async def test_usage_is_this_months_real_llm_calls(client: AsyncClient, alice: Account) -> None:
@@ -90,15 +99,6 @@ async def test_usage_is_this_months_real_llm_calls(client: AsyncClient, alice: A
     assert u["tokens"] > 0 and u["budget_usd"] == 5.0
     month, year = u["period"].split()
     assert month in calendar.month_name and int(year) >= 2026
-
-
-async def test_no_social_account_is_connected_yet(client: AsyncClient, alice: Account) -> None:
-    rows = await get(client, alice, "/integrations")
-    assert [(r["platform"], r["connected"], r["simulated"]) for r in rows] == [
-        ("instagram", False, True),
-        ("linkedin", False, True),
-        ("facebook", False, True),
-    ]
 
 
 async def test_numbers_stay_inside_their_workspace(
@@ -129,3 +129,19 @@ async def test_due_posts_stay_in_upcoming_until_marked_posted(
     d = (await client.get(f"{API}/dashboard/summary", headers=alice.headers)).json()
     assert [u["id"] for u in d["upcoming"]] == [later]
     assert d["published"] == 1
+
+
+async def test_editors_see_insights_but_not_the_cost(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    await generate(client, alice, SeqLLM(GOOD))
+    await add_member(alice, bob, Role.editor)
+    editor = as_member(bob, alice)
+    res = await client.get(f"{API}/analytics?days=7", headers=editor)
+    assert res.status_code == 200
+    ai = res.json()["ai"]
+    assert ai["llm_calls"] == 1 and ai["tokens"] > 0
+    assert ai["cost_usd"] is ai["text_cost_usd"] is ai["image_cost_usd"] is None
+    assert (await client.get(f"{API}/usage", headers=editor)).status_code == 403
+    owner = (await get(client, alice, "/analytics?days=7"))["ai"]
+    assert owner["text_cost_usd"] > 0

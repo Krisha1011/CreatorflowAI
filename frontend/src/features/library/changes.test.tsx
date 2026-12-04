@@ -12,7 +12,7 @@ function sendBack(id: string, comment: string) {
   return c
 }
 
-describe('Changes requested (editor)', () => {
+describe('Content: Changes requested (editor)', () => {
   it('lists sent-back drafts with the comment and revises one with AI', async () => {
     const c = sendBack('c4', 'Add the wick-trimming tip')
     signInAsDemo('ws_violet', 'u_raj') // editor
@@ -51,10 +51,11 @@ describe('Changes requested (editor)', () => {
     await waitFor(() => expect(c.ai_revision?.feedback).toContain('Keep the emoji'))
   })
 
-  it('is not open to reviewers (they ask for changes, editors make them)', async () => {
+  it('is not a reviewer tab (they ask for changes, editors make them)', async () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/changes')
-    expect(await screen.findByText("Your role doesn't include this")).toBeInTheDocument()
+    expect(await screen.findByRole('list', { name: 'Posts' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /Changes requested/ })).not.toBeInTheDocument()
   })
 
   it('shows an empty state when nothing was sent back', async () => {

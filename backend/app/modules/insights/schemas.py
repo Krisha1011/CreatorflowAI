@@ -87,7 +87,12 @@ class AiUsage(BaseModel):
     llm_calls: int  # text calls (drafting, checks, revisions)
     tokens: int
     images: int  # images generated
-    cost_usd: float  # text and images
+    # Costs are None for anyone but the owner.
+    cost_usd: float | None  # text and images
+    text_cost_usd: float | None  # the text model (writing, checks, revisions)
+    image_cost_usd: float | None  # the image model
+    text_model: str
+    image_model: str
     agent_runs: int
 
 
@@ -119,12 +124,3 @@ class UsageRead(BaseModel):
 
 class ImageLimitIn(BaseModel):
     limit: int = Field(ge=0, le=1000)
-
-
-class IntegrationRead(BaseModel):
-    model_config = _REQUIRED
-
-    platform: Platform
-    handle: str | None
-    connected: bool
-    simulated: bool

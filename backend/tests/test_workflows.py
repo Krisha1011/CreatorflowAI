@@ -107,6 +107,9 @@ async def test_campaign_runs_every_agent_and_pauses_for_approval(
         2,
     )
     assert run["total_tokens"] == 3 * 1200 and run["llm_calls"] == 3
+    # The cost is split between the text model and the image model.
+    assert run["text_cost_usd"] > 0
+    assert run["text_cost_usd"] + run["image_cost_usd"] == pytest.approx(run["cost_usd"], abs=1e-5)
     creation = next(s for s in run["steps"] if s["node"] == "content_creation")
     assert creation["tokens_in"] == 2000 and creation["output_summary"] == "Wrote 2 drafts"
     # The strategy's angle reached the writer.
@@ -297,3 +300,17 @@ async def test_strategy_angles_reach_the_writers(client: AsyncClient, alice: Acc
     drafting = [c["user"] for c in llm.calls[1:]]
     assert any("Angle: Story" in u for u in drafting)
     assert any("Angle: Founder insight" in u for u in drafting)
+
+
+async def test_only_the_owner_sees_what_runs_cost(
+    client: AsyncClient, alice: Account, bob: Account
+) -> None:
+    run = await paused_campaign(client, alice)
+    assert run["cost_usd"] is not None
+    await add_member(alice, bob, Role.editor)
+    editor = as_member(bob, alice)
+    [listed] = (await client.get(f"{API}/workflows/runs", headers=editor)).json()["items"]
+    detail = (await client.get(f"{API}/workflows/runs/{run['id']}", headers=editor)).json()
+    for r in (listed, detail):
+        assert r["total_tokens"] > 0  # the work is visible, the money isn't
+        assert r["cost_usd"] is r["text_cost_usd"] is r["image_cost_usd"] is None

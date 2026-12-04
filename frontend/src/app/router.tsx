@@ -8,7 +8,6 @@ import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
 import { CampaignReviewPage } from '@/features/approvals/CampaignReviewPage'
 import { InvitePage } from '@/features/auth/InvitePage'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { ChangesRequestedRoute } from '@/features/changes/ChangesRequestedPage'
 import { ContentLibraryPage } from '@/features/library/ContentLibraryPage'
 import { SignupPage } from '@/features/auth/SignupPage'
 import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
@@ -18,6 +17,7 @@ import { CampaignsPage } from '@/features/campaigns/CampaignsPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { StudioPage } from '@/features/studio/StudioPage'
+import { useActiveWorkspace } from '@/app/auth'
 import { useActiveBrand } from '@/lib/queries'
 import { AppLayout, PublicOnly } from './layout/AppLayout'
 import { RoleGate } from './layout/RoleGate'
@@ -31,7 +31,7 @@ function BrandsIndex() {
   if (!brand) {
     return (
       <>
-        <PageHeader title="Brand Studio" />
+        <PageHeader title="Brand" />
         <EmptyState
           title="No brand in this workspace yet"
           description="Brands appear here once created."
@@ -42,6 +42,19 @@ function BrandsIndex() {
   return <Navigate to={`/brands/${brand.id}`} replace />
 }
 
+/** Reviewers have a page for reviewing; owners review from Content → To review. */
+function ApprovalsRoute() {
+  const ws = useActiveWorkspace()
+  // Wait for the role: owners review inside Content, so don't flash this page first.
+  if (!ws) return null
+  if (ws.role === 'owner') return <Navigate to="/content?tab=review" replace />
+  return (
+    <RoleGate area="approvals">
+      <ApprovalsPage />
+    </RoleGate>
+  )
+}
+
 function NotFound() {
   return (
     <EmptyState
@@ -50,7 +63,7 @@ function NotFound() {
       description="That page doesn't exist or you don't have access to it."
       action={
         <Link to="/" className="text-[13px] font-bold text-primary-ink">
-          Back to Overview <Arrow />
+          Back to Home <Arrow />
         </Link>
       }
     />
@@ -82,7 +95,7 @@ export const routes = [
     path: '/',
     element: <AppLayout />,
     children: [
-      { index: true, element: <OverviewPage />, handle: h('Overview') },
+      { index: true, element: <OverviewPage />, handle: h('Home') },
       {
         path: 'brands',
         element: (
@@ -90,7 +103,7 @@ export const routes = [
             <BrandsIndex />
           </RoleGate>
         ),
-        handle: h('Brand Studio'),
+        handle: h('Brand'),
       },
       {
         path: 'brands/:id',
@@ -99,7 +112,7 @@ export const routes = [
             <BrandStudioPage />
           </RoleGate>
         ),
-        handle: h('Brand Studio'),
+        handle: h('Brand'),
       },
       {
         path: 'studio',
@@ -108,15 +121,16 @@ export const routes = [
             <StudioPage />
           </RoleGate>
         ),
-        handle: h('AI Content Studio'),
+        handle: h('Create'),
       },
-      { path: 'content', element: <ContentLibraryPage />, handle: h('Content Library') },
+      { path: 'content', element: <ContentLibraryPage />, handle: h('Content') },
+      // Sent-back drafts live in Content now; old links (notifications) still work.
       {
         path: 'changes',
-        element: <ChangesRequestedRoute />,
-        handle: h('Changes requested'),
+        element: <Navigate to="/content?tab=changes" replace />,
+        handle: h('Content'),
       },
-      { path: 'calendar', element: <CalendarPage />, handle: h('Content Calendar') },
+      { path: 'calendar', element: <CalendarPage />, handle: h('Calendar') },
       {
         path: 'campaigns',
         element: (
@@ -124,7 +138,7 @@ export const routes = [
             <CampaignsPage />
           </RoleGate>
         ),
-        handle: h('Campaign Manager'),
+        handle: h('Create'),
       },
       {
         path: 'campaigns/:id',
@@ -137,12 +151,8 @@ export const routes = [
       },
       {
         path: 'approvals',
-        element: (
-          <RoleGate area="approvals">
-            <ApprovalsPage />
-          </RoleGate>
-        ),
-        handle: h('Approvals'),
+        element: <ApprovalsRoute />,
+        handle: h('To review'),
       },
       {
         path: 'approvals/campaigns/:id',
@@ -153,7 +163,15 @@ export const routes = [
         ),
         handle: h('Campaign review'),
       },
-      { path: 'analytics', element: <AnalyticsPage />, handle: h('AI Analytics') },
+      {
+        path: 'analytics',
+        element: (
+          <RoleGate area="analytics">
+            <AnalyticsPage />
+          </RoleGate>
+        ),
+        handle: h('Insights'),
+      },
       {
         path: 'agents',
         element: (
@@ -161,10 +179,10 @@ export const routes = [
             <AgentsPage />
           </RoleGate>
         ),
-        handle: h('Activity logs'),
+        handle: h('Insights'),
       },
       {
-        // Reviewers open runs from Approvals to approve them, so no role gate here.
+        // Reviewers and editors open runs from a post or campaign, so no role gate here.
         path: 'agents/runs/:id',
         element: <RunDetailPage />,
         handle: h('Agent run'),

@@ -33,6 +33,11 @@ function channelsOf(items: ContentItem[]): ChannelActivity[] {
 }
 
 /** Same shapes as the API: real counts over the mock rows (no engagement numbers). */
+/** Like the API: only the owner sees what a run cost. */
+function withCost<T extends { cost_usd: number | null }>(r: T, role: string): T {
+  return role === 'owner' ? r : { ...r, cost_usd: null, text_cost_usd: null, image_cost_usd: null }
+}
+
 export const insightHandlers = [
   http.get(
     `${API}/dashboard/summary`,
@@ -131,7 +136,12 @@ export const insightHandlers = [
           llm_calls: 12,
           tokens: 31_400,
           images: 4,
-          cost_usd: 0.17,
+          // Like the API: only the owner gets the money.
+          ...(ctx.role === 'owner'
+            ? { cost_usd: 0.17, text_cost_usd: 0.035, image_cost_usd: 0.135 }
+            : { cost_usd: null, text_cost_usd: null, image_cost_usd: null }),
+          text_model: 'gemini-3.8-flash',
+          image_model: 'gemini-nano-banana-2.1',
           agent_runs: db.runs.length,
         },
         recent_published: published.slice(0, 5),
@@ -158,7 +168,7 @@ export const insightHandlers = [
               review_comment: _c,
               llm_calls: _l,
               ...r
-            }) => r,
+            }) => withCost(r, ctx.role),
           ),
         next_cursor: null,
       }),
@@ -273,7 +283,7 @@ export const insightHandlers = [
     `${API}/workflows/runs/:id`,
     guarded<{ id: string }>(({ params, ctx }) => {
       const r = db.runs.find((x) => x.id === params.id && ctx.brandIds.has(x.brand_id))
-      return r ? HttpResponse.json(withLiveDrafts(r)) : notFound('Run')
+      return r ? HttpResponse.json(withCost(withLiveDrafts(r), ctx.role)) : notFound('Run')
     }),
   ),
 ]

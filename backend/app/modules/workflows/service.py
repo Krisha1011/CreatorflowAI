@@ -3,14 +3,14 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import audit
 from app.core.errors import AppError
 from app.core.logging import request_id_ctx
 from app.modules.brands.service import get_brand
-from app.modules.content.models import ContentAsset
+from app.modules.content.models import ContentAsset, LLMCall
 from app.modules.content.schemas import MVP_FORMATS, ContentRead
 from app.modules.jobs import service as jobs
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
@@ -174,10 +174,32 @@ async def get_run(session: AsyncSession, workspace_id: uuid.UUID, run_id: uuid.U
     return run
 
 
-def to_read(run: WorkflowRun) -> RunRead:
+async def cost_split(
+    session: AsyncSession, run_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[float, float]]:
+    """Each run's (text model, image model) cost, from its recorded model calls."""
+    if not run_ids:
+        return {}
+    is_image = LLMCall.purpose == "image_generate"
+    rows = await session.execute(
+        select(
+            LLMCall.run_id,
+            func.coalesce(func.sum(LLMCall.cost_usd).filter(~is_image), 0),
+            func.coalesce(func.sum(LLMCall.cost_usd).filter(is_image), 0),
+        )
+        .where(LLMCall.run_id.in_(run_ids))
+        .group_by(LLMCall.run_id)
+    )
+    return {rid: (float(t), float(i)) for rid, t, i in rows.all() if rid}
+
+
+def to_read(run: WorkflowRun, split: tuple[float, float] | None = None) -> RunRead:
     end = run.finished_at
     start = run.started_at
     duration = int((end - start).total_seconds() * 1000) if end and start else None
+    total = float(run.cost_usd or 0)
+    # Runs from before calls were recorded per run count as text.
+    text, image = split or (total, 0.0)
     return RunRead(
         id=run.id,
         intent=run.intent,
@@ -189,6 +211,8 @@ def to_read(run: WorkflowRun) -> RunRead:
         duration_ms=duration,
         total_tokens=run.total_tokens,
         cost_usd=float(run.cost_usd or 0),
+        text_cost_usd=round(text, 6),
+        image_cost_usd=round(image, 6),
         trace_id=run.trace_id,
     )
 
@@ -199,8 +223,9 @@ async def list_runs(
     stmt = select(WorkflowRun).where(WorkflowRun.workspace_id == workspace_id)
     if statuses:
         stmt = stmt.where(WorkflowRun.status.in_(statuses))
-    rows = await session.scalars(stmt.order_by(WorkflowRun.created_at.desc()).limit(limit))
-    return [to_read(r) for r in rows]
+    runs = (await session.scalars(stmt.order_by(WorkflowRun.created_at.desc()).limit(limit))).all()
+    split = await cost_split(session, [r.id for r in runs])
+    return [to_read(r, split.get(r.id)) for r in runs]
 
 
 async def detail(session: AsyncSession, run: WorkflowRun) -> RunDetail:
@@ -227,7 +252,7 @@ async def detail(session: AsyncSession, run: WorkflowRun) -> RunDetail:
         order = {cid: i for i, cid in enumerate(ids)}
         drafts = sorted(rows, key=lambda a: order[a.id])
     return RunDetail(
-        **to_read(run).model_dump(),
+        **to_read(run, (await cost_split(session, [run.id])).get(run.id)).model_dump(),
         request=run.request,
         campaign_id=campaign_id_of(run),
         error=run.error,

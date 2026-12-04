@@ -8,15 +8,17 @@ export const VOICE_OPTIONS = [
   'Minimal and informative',
 ]
 
+const terms = z.array(z.string().max(80)).max(30, 'Keep it to 30 at most')
+
 export const brandSchema = z.object({
   name: z.string().trim().min(1, 'Brand name is required').max(120),
   description: z.string().max(1000, 'Keep it under 1,000 characters'),
-  audience: z.string().max(300),
+  audience: terms,
   primary_platform: z.enum(PLATFORMS),
   voice: z.string().min(1, 'Pick a voice'),
-  words_to_use: z.string().max(1000),
-  words_to_avoid: z.string().max(1000),
-  claims_to_avoid: z.string().max(1000),
+  words_to_use: terms,
+  words_to_avoid: terms,
+  claims_to_avoid: terms,
   notes: z.string().max(5000, 'Keep notes under 5,000 characters'),
   emoji_policy: z.enum(['none', 'light', 'expressive']),
   hashtag_policy: z.string().max(300),
@@ -36,12 +38,12 @@ export function toFormValues(brand: Brand, g: BrandGuidelines): BrandFormValues 
   return {
     name: brand.name,
     description: brand.description,
-    audience: g.audience.segments.join(', '),
+    audience: g.audience.segments,
     primary_platform: brand.primary_platform,
     voice: g.voice.tone,
-    words_to_use: g.words_to_use.join(', '),
-    words_to_avoid: g.words_to_avoid.join(', '),
-    claims_to_avoid: g.claims_to_avoid.join(', '),
+    words_to_use: g.words_to_use,
+    words_to_avoid: g.words_to_avoid,
+    claims_to_avoid: g.claims_to_avoid,
     notes: g.notes,
     emoji_policy: g.emoji_policy,
     hashtag_policy: g.hashtag_policy,

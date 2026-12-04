@@ -1290,6 +1290,156 @@
         }
       }
     },
+    "/api/v1/brands/{brand_id}/autofill": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Autofill Brand",
+        "description": "Read the website / connected Instagram / a short description and suggest a\nprofile. Saves nothing: the owner confirms it first.",
+        "operationId": "autofill_brand_api_v1_brands__brand_id__autofill_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutofillIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandSuggestion"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/autofill/logo": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Logo From Url",
+        "description": "Save the logo the auto-fill found (same checks as an upload).",
+        "operationId": "logo_from_url_api_v1_brands__brand_id__autofill_logo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogoFromUrl"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandAssetRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brands/{brand_id}/knowledge": {
       "get": {
         "tags": [
@@ -4293,7 +4443,7 @@
           "insights"
         ],
         "summary": "Analytics",
-        "description": "Real activity: posts created, approved and published, review time, AI usage.",
+        "description": "Real activity: posts created, approved and published, review time, AI usage.\nOnly the owner gets the AI cost.",
         "operationId": "analytics_api_v1_analytics_get",
         "security": [
           {
@@ -4360,7 +4510,7 @@
           "insights"
         ],
         "summary": "Usage",
-        "description": "This month's real LLM calls, tokens and estimated cost.",
+        "description": "Owner: this month's real LLM calls, tokens and estimated cost.",
         "operationId": "usage_api_v1_usage_get",
         "security": [
           {
@@ -4457,65 +4607,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UsageRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integrations": {
-      "get": {
-        "tags": [
-          "insights"
-        ],
-        "summary": "Integrations",
-        "description": "Social accounts. None can be connected yet: publishing is simulated.",
-        "operationId": "integrations_api_v1_integrations_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "x-workspace-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Workspace-Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/IntegrationRead"
-                  },
-                  "title": "Response Integrations Api V1 Integrations Get"
                 }
               }
             }
@@ -4799,6 +4890,244 @@
           }
         }
       }
+    },
+    "/api/v1/integrations": {
+      "get": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v1_integrations_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integrations"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/instagram/connect": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Connect",
+        "description": "The Meta login link. The person comes back through /instagram/callback.",
+        "operationId": "connect_api_v1_integrations_instagram_connect_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/instagram": {
+      "delete": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Disconnect",
+        "operationId": "disconnect_api_v1_integrations_instagram_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/instagram/posts/{content_id}": {
+      "post": {
+        "tags": [
+          "integrations"
+        ],
+        "summary": "Post Now",
+        "description": "Post it to the connected Instagram account now.",
+        "operationId": "post_now_api_v1_integrations_instagram_posts__content_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "content_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Content Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4834,6 +5163,67 @@
         "title": "AIRevision",
         "description": "The AI rewrote this draft from a reviewer's request; the editor still checks it."
       },
+      "AccountRead": {
+        "properties": {
+          "platform": {
+            "type": "string",
+            "title": "Platform"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Connected At"
+          },
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "platform",
+          "username",
+          "name",
+          "picture_url",
+          "connected_at",
+          "token_expires_at"
+        ],
+        "title": "AccountRead"
+      },
       "AiUsage": {
         "properties": {
           "llm_calls": {
@@ -4849,8 +5239,45 @@
             "title": "Images"
           },
           "cost_usd": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Usd"
+          },
+          "text_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Cost Usd"
+          },
+          "image_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Cost Usd"
+          },
+          "text_model": {
+            "type": "string",
+            "title": "Text Model"
+          },
+          "image_model": {
+            "type": "string",
+            "title": "Image Model"
           },
           "agent_runs": {
             "type": "integer",
@@ -4863,6 +5290,10 @@
           "tokens",
           "images",
           "cost_usd",
+          "text_cost_usd",
+          "image_cost_usd",
+          "text_model",
+          "image_model",
           "agent_runs"
         ],
         "title": "AiUsage"
@@ -5124,6 +5555,42 @@
           "pain_points"
         ],
         "title": "Audience"
+      },
+      "AutofillIn": {
+        "properties": {
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "use_instagram": {
+            "type": "boolean",
+            "title": "Use Instagram",
+            "default": false
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About"
+          }
+        },
+        "type": "object",
+        "title": "AutofillIn",
+        "description": "Where to look. Any mix; at least one."
       },
       "Body_upload_asset_api_v1_brands__brand_id__assets_post": {
         "properties": {
@@ -5420,6 +5887,138 @@
           "updated_at"
         ],
         "title": "BrandRead"
+      },
+      "BrandSuggestion": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "audience": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audience"
+          },
+          "voice": {
+            "type": "string",
+            "title": "Voice"
+          },
+          "emoji_policy": {
+            "type": "string",
+            "enum": [
+              "none",
+              "light",
+              "expressive"
+            ],
+            "title": "Emoji Policy"
+          },
+          "words_to_use": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Words To Use"
+          },
+          "words_to_avoid": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Words To Avoid"
+          },
+          "hashtag_policy": {
+            "type": "string",
+            "title": "Hashtag Policy"
+          },
+          "cta_style": {
+            "type": "string",
+            "title": "Cta Style"
+          },
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Colors"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "logo_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Preview"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "industry",
+          "website",
+          "audience",
+          "voice",
+          "emoji_policy",
+          "words_to_use",
+          "words_to_avoid",
+          "hashtag_policy",
+          "cta_style",
+          "colors",
+          "logo_url",
+          "logo_preview",
+          "sources"
+        ],
+        "title": "BrandSuggestion",
+        "description": "What the AI found. Nothing is saved until the owner confirms it."
       },
       "BrandUpdate": {
         "properties": {
@@ -6211,6 +6810,31 @@
           "published"
         ],
         "title": "ChannelActivity"
+      },
+      "ConnectIn": {
+        "properties": {
+          "back_to": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Back To",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "ConnectIn"
+      },
+      "ConnectOut": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "ConnectOut"
       },
       "ContentDetail": {
         "properties": {
@@ -7346,46 +7970,41 @@
         ],
         "title": "ImageLimitIn"
       },
-      "IntegrationRead": {
+      "InstagramStatus": {
         "properties": {
-          "platform": {
-            "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
-            "title": "Platform"
+          "available": {
+            "type": "boolean",
+            "title": "Available"
           },
-          "handle": {
+          "account": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/AccountRead"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Handle"
-          },
-          "connected": {
-            "type": "boolean",
-            "title": "Connected"
-          },
-          "simulated": {
-            "type": "boolean",
-            "title": "Simulated"
+            ]
           }
         },
         "type": "object",
         "required": [
-          "platform",
-          "handle",
-          "connected",
-          "simulated"
+          "available",
+          "account"
         ],
-        "title": "IntegrationRead"
+        "title": "InstagramStatus"
+      },
+      "Integrations": {
+        "properties": {
+          "instagram": {
+            "$ref": "#/components/schemas/InstagramStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "instagram"
+        ],
+        "title": "Integrations"
       },
       "InvitationCreate": {
         "properties": {
@@ -7887,6 +8506,20 @@
           "user"
         ],
         "title": "LoginOut"
+      },
+      "LogoFromUrl": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "LogoFromUrl"
       },
       "LogoutIn": {
         "properties": {
@@ -8745,8 +9378,37 @@
             "title": "Total Tokens"
           },
           "cost_usd": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Usd"
+          },
+          "text_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Cost Usd"
+          },
+          "image_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Cost Usd"
           },
           "trace_id": {
             "type": "string",
@@ -8839,6 +9501,8 @@
           "duration_ms",
           "total_tokens",
           "cost_usd",
+          "text_cost_usd",
+          "image_cost_usd",
           "trace_id",
           "request",
           "campaign_id",
@@ -8946,8 +9610,37 @@
             "title": "Total Tokens"
           },
           "cost_usd": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cost Usd"
+          },
+          "text_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Cost Usd"
+          },
+          "image_cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Cost Usd"
           },
           "trace_id": {
             "type": "string",
@@ -8966,6 +9659,8 @@
           "duration_ms",
           "total_tokens",
           "cost_usd",
+          "text_cost_usd",
+          "image_cost_usd",
           "trace_id"
         ],
         "title": "RunRead"

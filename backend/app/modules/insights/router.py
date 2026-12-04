@@ -8,10 +8,9 @@ from app.modules.insights.schemas import (
     AnalyticsRead,
     DashboardRead,
     ImageLimitIn,
-    IntegrationRead,
     UsageRead,
 )
-from app.modules.workspaces.models import OWNER_ONLY
+from app.modules.workspaces.models import OWNER_ONLY, SEES_COST
 
 Owner = Annotated[
     WorkspaceCtx, Depends(require_role(OWNER_ONLY, "Only the workspace owner can change limits"))
@@ -32,13 +31,19 @@ async def analytics(
     ctx: Ctx,
     days: Annotated[int, Query(ge=7, le=90)] = 30,
 ) -> AnalyticsRead:
-    """Real activity: posts created, approved and published, review time, AI usage."""
-    return await service.analytics(session, ctx.workspace_id, days)
+    """Real activity: posts created, approved and published, review time, AI usage.
+    Only the owner gets the AI cost."""
+    out = await service.analytics(session, ctx.workspace_id, days)
+    if ctx.role not in SEES_COST:
+        out.ai = out.ai.model_copy(
+            update={"cost_usd": None, "text_cost_usd": None, "image_cost_usd": None}
+        )
+    return out
 
 
 @router.get("/usage", response_model=UsageRead)
-async def usage(session: SessionDep, ctx: Ctx) -> UsageRead:
-    """This month's real LLM calls, tokens and estimated cost."""
+async def usage(session: SessionDep, ctx: Owner) -> UsageRead:
+    """Owner: this month's real LLM calls, tokens and estimated cost."""
     return await service.usage(session, ctx.workspace_id)
 
 
@@ -46,9 +51,3 @@ async def usage(session: SessionDep, ctx: Ctx) -> UsageRead:
 async def set_image_limit(data: ImageLimitIn, session: SessionDep, ctx: Owner) -> UsageRead:
     """Owner: the workspace's monthly image limit (0 turns image generation off)."""
     return await service.set_image_limit(session, ctx.workspace_id, ctx.user.id, data.limit)
-
-
-@router.get("/integrations", response_model=list[IntegrationRead])
-async def integrations(ctx: Ctx) -> list[IntegrationRead]:
-    """Social accounts. None can be connected yet: publishing is simulated."""
-    return service.integrations()
