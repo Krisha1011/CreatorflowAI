@@ -290,7 +290,7 @@ async def test_discovery_finds_checks_and_labels_the_closest_competitors(
     named = found["knotty.tales"]
     assert named["status"] == "tracked" and named["source"] == "owner"  # followed straight away
     assert named["label"] == "direct_rival" and "You named them" in named["reasons"]
-    assert "About your size (3k followers)" in named["reasons"]
+    assert "About your size (3,000 followers)" in named["reasons"]
     assert named["engagement_rate"] == pytest.approx(130 / 3000, abs=1e-4)
 
     leader = found["amigurumi.world.india"]
@@ -569,7 +569,11 @@ def test_labels_and_scores() -> None:
     close = scoring.score(closeness=1.0, market=True, s=near, ours=2000)
     far = scoring.score(closeness=0.2, market=False, s=near, ours=2000)
     assert 0 <= far < close <= 100
-    assert scoring.compact(1_250_000) == "1.2M" and scoring.compact(3000) == "3k"
+    # Follower counts read like Instagram's: cut down, never rounded up.
+    assert [
+        scoring.compact(n)
+        for n in (3000, 9_999, 17_266, 42_091, 629_483, 1_560_359, 29_763_910, 150_000_000)
+    ] == ["3,000", "9,999", "17.2K", "42K", "629K", "1.5M", "29.7M", "150M"]
     assert scoring.market_for_timezone("Asia/Kolkata") == "India"
     assert scoring.market_for_timezone("America/Chicago") == "United States"
     assert scoring.in_market({"website": "https://shop.example.in"}, "India")
