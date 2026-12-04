@@ -1,0 +1,362 @@
+import { AtSign, Globe, Plus, Radar, RefreshCw, Search } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import { useActiveWorkspace } from '@/app/auth'
+import {
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageHeader,
+  SkeletonCard,
+  Tag,
+  buttonClass,
+  toast,
+} from '@/components/ui'
+import { ApiError } from '@/lib/api'
+import { formatCompact, initials } from '@/lib/format'
+import { can } from '@/lib/permissions'
+import {
+  useActiveBrand,
+  useAddCompetitor,
+  useCompetitors,
+  useDiscoverCompetitors,
+  useUpdateCompetitor,
+} from '@/lib/queries'
+import type { Competitor } from '@/lib/types'
+import { LABEL, parseEntry } from './entries'
+
+function errorText(e: unknown, fallback: string) {
+  return e instanceof ApiError ? e.message : fallback
+}
+
+export function CompetitorsPage() {
+  const { brand } = useActiveBrand()
+  const ws = useActiveWorkspace()
+  const owner = can(ws?.role, 'competitors.manage')
+  const { data, error, isPending, refetch } = useCompetitors(brand?.id)
+
+  if (!brand) return null
+  const running = data?.run?.status === 'queued' || data?.run?.status === 'running'
+  const tracked = data?.items.filter((c) => c.status === 'tracked') ?? []
+  const suggested = data?.items.filter((c) => c.status === 'suggested') ?? []
+
+  return (
+    <>
+      <PageHeader
+        icon={<Radar />}
+        title="Competitors"
+        subtitle="Brands and creators like yours on Instagram. Follow up to 5 to learn from."
+      />
+      <div className="grid max-w-[860px] gap-4">
+        {error ? (
+          <ErrorState error={error} onRetry={() => void refetch()} />
+        ) : isPending || !data ? (
+          <SkeletonCard lines={4} />
+        ) : (
+          <>
+            {!data.instagram_connected && (
+              <Card className="border-amber-ink/30 bg-amber-soft">
+                <CardTitle
+                  icon={<AtSign />}
+                  tone="amber"
+                  title="Connect Instagram first"
+                  subtitle="We check every competitor through Instagram, so the numbers are real."
+                  className={owner ? 'mb-3' : ''}
+                />
+                {owner && (
+                  <Link to="/settings" className={buttonClass('primary', 'sm')}>
+                    Go to Settings
+                  </Link>
+                )}
+              </Card>
+            )}
+            {owner && data.instagram_connected && (
+              <SearchCard
+                brandId={brand.id}
+                market={data.market}
+                running={running}
+                error={data.run?.status === 'failed' ? data.run.error : null}
+              />
+            )}
+            {running && (
+              <p role="status" className="m-0 text-[13px] text-muted">
+                Searching for brands like yours and checking each one with Instagram. This takes
+                about a minute.
+              </p>
+            )}
+
+            <Section
+              title={`Following (${tracked.length} of ${data.max_tracked})`}
+              empty={
+                suggested.length
+                  ? 'Follow the ones you want to compare with from the suggestions below.'
+                  : null
+              }
+              items={tracked}
+              brandId={brand.id}
+              owner={owner}
+            />
+            <Section
+              title="Suggestions"
+              items={suggested}
+              brandId={brand.id}
+              owner={owner}
+              full={tracked.length >= data.max_tracked}
+            />
+            {!data.items.length && !running && (
+              <EmptyState
+                icon={<Radar />}
+                title="No competitors yet"
+                description={
+                  owner
+                    ? 'Find brands like yours, or add the ones you already know.'
+                    : 'The owner picks the competitors to follow.'
+                }
+              />
+            )}
+            {owner && data.instagram_connected && <AddCard brandId={brand.id} />}
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function SearchCard({
+  brandId,
+  market,
+  running,
+  error,
+}: {
+  brandId: string
+  market: string
+  running: boolean
+  error: string | null
+}) {
+  const [where, setWhere] = useState(market)
+  const discover = useDiscoverCompetitors(brandId)
+
+  function find(e: FormEvent) {
+    e.preventDefault()
+    discover.mutate(where.trim(), {
+      onError: (err) => toast.error(errorText(err, 'Could not start the search')),
+    })
+  }
+
+  return (
+    <Card>
+      <form onSubmit={find} className="flex flex-wrap items-end gap-3">
+        <label className="grid min-w-[200px] flex-1 gap-1 text-[12.5px] font-medium text-muted">
+          Looking in
+          <Input
+            value={where}
+            maxLength={80}
+            placeholder="Anywhere"
+            onChange={(e) => setWhere(e.target.value)}
+            disabled={running}
+          />
+        </label>
+        <Button type="submit" disabled={running || discover.isPending}>
+          <RefreshCw aria-hidden className={running ? 'animate-spin' : ''} />
+          {running ? 'Searching…' : 'Find again'}
+        </Button>
+      </form>
+      {error && !running && (
+        <p role="alert" className="m-0 mt-3 text-[13px] text-red-ink">
+          The last search stopped: {error}
+        </p>
+      )}
+    </Card>
+  )
+}
+
+function Section({
+  title,
+  items,
+  brandId,
+  owner,
+  empty = null,
+  full = false,
+}: {
+  title: string
+  items: Competitor[]
+  brandId: string
+  owner: boolean
+  empty?: string | null
+  full?: boolean
+}) {
+  if (!items.length && !empty) return null
+  return (
+    <section aria-label={title}>
+      <h2 className="m-0 mb-2 text-[14px] font-semibold">{title}</h2>
+      {items.length ? (
+        <ul className="m-0 grid list-none gap-2.5 p-0">
+          {items.map((c) => (
+            <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={full} />
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 text-[13px] text-muted">{empty}</p>
+      )}
+    </section>
+  )
+}
+
+function Avatar({ c }: { c: Competitor }) {
+  const [broken, setBroken] = useState(false)
+  if (c.picture_url && !broken) {
+    return (
+      <img
+        src={c.picture_url}
+        alt=""
+        className="size-11 shrink-0 rounded-full object-cover"
+        onError={() => setBroken(true)}
+      />
+    )
+  }
+  return (
+    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-ink">
+      {c.username ? initials(c.name || c.username) : <Globe aria-hidden className="size-4" />}
+    </span>
+  )
+}
+
+function CompetitorCard({
+  c,
+  brandId,
+  owner,
+  full,
+}: {
+  c: Competitor
+  brandId: string
+  owner: boolean
+  full: boolean
+}) {
+  const update = useUpdateCompetitor(brandId)
+  const busy = update.isPending
+
+  function set(status: Competitor['status'], done: string) {
+    update.mutate(
+      { id: c.id, status },
+      {
+        onSuccess: () => toast.success(done),
+        onError: (e) => toast.error(errorText(e, 'Could not save that')),
+      },
+    )
+  }
+
+  const label = LABEL[c.label]
+  const handle = c.username ? `@${c.username}` : c.website
+  return (
+    <li className="flex flex-col gap-3 rounded-[14px] border border-line bg-paper p-3.5 sm:flex-row">
+      <Avatar c={c} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <b className="text-[14px]">{c.name || handle}</b>
+          {c.username ? (
+            <a
+              href={`https://www.instagram.com/${c.username}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[13px] text-muted"
+            >
+              {handle}
+            </a>
+          ) : (
+            <span className="text-[13px] text-muted">{handle}</span>
+          )}
+          {c.username && <Tag tone={label.tone}>{label.text}</Tag>}
+          {c.followers !== null && (
+            <span className="text-[12.5px] text-muted">{formatCompact(c.followers)} followers</span>
+          )}
+        </div>
+        {c.biography && <p className="m-0 mt-1 line-clamp-1 text-[13px]">{c.biography}</p>}
+        {!!c.reasons.length && (
+          <p className="m-0 mt-1 text-[12.5px] text-muted">
+            <span className="font-medium">Why suggested:</span> {c.reasons.join(' · ')}
+          </p>
+        )}
+      </div>
+      {owner && (
+        <div className="flex shrink-0 gap-2 sm:flex-col sm:items-stretch">
+          {c.status === 'tracked' ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => set('suggested', 'Stopped following')}
+            >
+              Stop following
+            </Button>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                disabled={busy || full}
+                title={full ? 'You follow 5 already' : undefined}
+                onClick={() => set('tracked', `Following ${handle}`)}
+              >
+                <Plus aria-hidden />
+                Follow
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => set('dismissed', 'Dismissed. We won’t suggest it again.')}
+              >
+                Dismiss
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function AddCard({ brandId }: { brandId: string }) {
+  const [text, setText] = useState('')
+  const add = useAddCompetitor(brandId)
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!text.trim()) return
+    add.mutate(parseEntry(text), {
+      onSuccess: (c) => {
+        setText('')
+        toast.success(
+          c.status === 'tracked' ? `Following ${c.name}` : `${c.name} added to suggestions`,
+        )
+      },
+      onError: (err) => toast.error(errorText(err, 'Could not add that competitor')),
+    })
+  }
+
+  return (
+    <Card>
+      <CardTitle
+        icon={<Search />}
+        title="Missing one?"
+        subtitle="Add an Instagram username or a website. We check it straight away."
+      />
+      <form onSubmit={submit} className="flex flex-wrap gap-2">
+        <Input
+          aria-label="Instagram username or website"
+          className="min-w-[220px] flex-1"
+          placeholder="@puma or puma.com"
+          maxLength={300}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={add.isPending}
+        />
+        <Button type="submit" disabled={add.isPending || !text.trim()}>
+          {add.isPending ? 'Checking…' : 'Add'}
+        </Button>
+      </form>
+    </Card>
+  )
+}

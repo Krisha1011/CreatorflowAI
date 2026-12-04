@@ -1419,6 +1419,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/competitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Competitors
+         * @description Followed and suggested competitors, the market searched and the latest run.
+         */
+        get: operations["list_competitors_api_v1_brands__brand_id__competitors_get"];
+        put?: never;
+        /**
+         * Add Competitor
+         * @description Add one by Instagram username or website: it's checked now.
+         */
+        post: operations["add_competitor_api_v1_brands__brand_id__competitors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover
+         * @description Find competitors again. Follow the run on /workflows/runs/{run_id}/events.
+         */
+        post: operations["discover_api_v1_brands__brand_id__competitors_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Competitor */
+        delete: operations["delete_competitor_api_v1_brands__brand_id__competitors__competitor_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Competitor
+         * @description Follow ("tracked"), dismiss, or move back to suggestions.
+         */
+        patch: operations["update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2058,6 +2123,83 @@ export interface components {
             /** Published */
             published: number;
         };
+        /**
+         * CompetitorIn
+         * @description Add one by hand: an Instagram username (or link), or a website.
+         */
+        CompetitorIn: {
+            /** Username */
+            username?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** CompetitorList */
+        CompetitorList: {
+            /** Market */
+            market: string;
+            /** Max Tracked */
+            max_tracked: number;
+            /** Instagram Connected */
+            instagram_connected: boolean;
+            run: components["schemas"]["DiscoveryRun"] | null;
+            /** Items */
+            items: components["schemas"]["CompetitorRead"][];
+        };
+        /** CompetitorRead */
+        CompetitorRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Username */
+            username: string | null;
+            /** Name */
+            name: string;
+            /** Biography */
+            biography: string;
+            /** Website */
+            website: string | null;
+            /** Picture Url */
+            picture_url: string | null;
+            /** Followers */
+            followers: number | null;
+            /** Engagement Rate */
+            engagement_rate: number | null;
+            /** Last Post At */
+            last_post_at: string | null;
+            /** Market */
+            market: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "direct_rival" | "leader";
+            /** Score */
+            score: number;
+            /** Reasons */
+            reasons: string[];
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "tracked" | "dismissed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CompetitorUpdate */
+        CompetitorUpdate: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "tracked" | "dismissed";
+        };
         /** ConfirmIn */
         ConfirmIn: {
             draft: components["schemas"]["DraftProfile-Input"];
@@ -2292,6 +2434,28 @@ export interface components {
             created: number;
             /** Published */
             published: number;
+        };
+        /** DiscoverIn */
+        DiscoverIn: {
+            /** Market */
+            market?: string | null;
+        };
+        /** DiscoveryRun */
+        DiscoveryRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /**
          * DraftPayload
@@ -3015,6 +3179,11 @@ export interface components {
              * @default
              */
             website: string;
+            /**
+             * Rivals
+             * @default
+             */
+            rivals: string;
         };
         /**
          * OnboardingRead
@@ -3372,7 +3541,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery";
             /**
              * Status
              * @enum {string}
@@ -3445,7 +3614,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery";
             /**
              * Status
              * @enum {string}
@@ -6744,6 +6913,183 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_competitors_api_v1_brands__brand_id__competitors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_competitor_api_v1_brands__brand_id__competitors_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompetitorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_api_v1_brands__brand_id__competitors_discover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_competitor_api_v1_brands__brand_id__competitors__competitor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompetitorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorRead"];
                 };
             };
             /** @description Validation Error */

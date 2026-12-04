@@ -1,0 +1,74 @@
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Response
+
+from app.api.deps import SessionDep, WorkspaceCtx, require_role
+from app.modules.competitors import service
+from app.modules.competitors.schemas import (
+    CompetitorIn,
+    CompetitorList,
+    CompetitorRead,
+    CompetitorUpdate,
+    DiscoverIn,
+)
+from app.modules.workspaces.models import CAN_EDIT, OWNER_ONLY
+
+# Editors see the competitors (useful when writing); only the owner changes the list.
+Viewer = Annotated[WorkspaceCtx, Depends(require_role(CAN_EDIT, "Your role can't see competitors"))]
+Owner = Annotated[
+    WorkspaceCtx, Depends(require_role(OWNER_ONLY, "Only the owner manages competitors"))
+]
+
+router = APIRouter(prefix="/brands/{brand_id}/competitors", tags=["competitors"])
+
+
+@router.get("", response_model=CompetitorList)
+async def list_competitors(brand_id: uuid.UUID, session: SessionDep, ctx: Viewer) -> CompetitorList:
+    """Followed and suggested competitors, the market searched and the latest run."""
+    return await service.listing(session, ctx.workspace_id, brand_id)
+
+
+@router.post("/discover", response_model=CompetitorList, status_code=202)
+async def discover(
+    brand_id: uuid.UUID, data: DiscoverIn, session: SessionDep, ctx: Owner
+) -> CompetitorList:
+    """Find competitors again. Follow the run on /workflows/runs/{run_id}/events."""
+    await service.start_discovery(
+        session,
+        workspace_id=ctx.workspace_id,
+        brand_id=brand_id,
+        user_id=ctx.user.id,
+        market=data.market,
+    )
+    return await service.listing(session, ctx.workspace_id, brand_id)
+
+
+@router.post("", response_model=CompetitorRead, status_code=201)
+async def add_competitor(
+    brand_id: uuid.UUID, data: CompetitorIn, session: SessionDep, ctx: Owner
+) -> CompetitorRead:
+    """Add one by Instagram username or website: it's checked now."""
+    c = await service.add(session, ctx.workspace_id, brand_id, ctx.user.id, data)
+    return service.read(c)
+
+
+@router.patch("/{competitor_id}", response_model=CompetitorRead)
+async def update_competitor(
+    brand_id: uuid.UUID,
+    competitor_id: uuid.UUID,
+    data: CompetitorUpdate,
+    session: SessionDep,
+    ctx: Owner,
+) -> CompetitorRead:
+    """Follow ("tracked"), dismiss, or move back to suggestions."""
+    c = await service.set_status(session, ctx.workspace_id, brand_id, competitor_id, data.status)
+    return service.read(c)
+
+
+@router.delete("/{competitor_id}", status_code=204)
+async def delete_competitor(
+    brand_id: uuid.UUID, competitor_id: uuid.UUID, session: SessionDep, ctx: Owner
+) -> Response:
+    await service.remove(session, ctx.workspace_id, brand_id, competitor_id)
+    return Response(status_code=204)

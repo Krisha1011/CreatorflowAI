@@ -204,6 +204,22 @@ class Found:
     text: str = ""
     logo_url: str | None = None
     colors: list[str] = field(default_factory=list)
+    instagram: list[str] = field(default_factory=list)  # usernames the site links to
+
+
+_IG_LINK = re.compile(r"instagram\.com/([A-Za-z0-9._]{1,30})", re.I)
+_IG_NOT_ACCOUNTS = frozenset({"p", "reel", "reels", "explore", "stories", "accounts", "tv"})
+
+
+def instagram_links(texts: list[str]) -> list[str]:
+    """Instagram accounts a page links to (its footer icon, JSON-LD sameAs), in order."""
+    out: list[str] = []
+    for t in texts:
+        for m in _IG_LINK.finditer(t):
+            name = m.group(1).lower().rstrip(".")
+            if name and name not in _IG_NOT_ACCOUNTS and name not in out:
+                out.append(name)
+    return out
 
 
 async def read_website(url: str, found: Found) -> None:
@@ -243,6 +259,9 @@ async def read_website(url: str, found: Found) -> None:
         except AppError:
             pass
     found.text += "\n".join(parts)[:TEXT_MAX] + "\n"
+    for name in instagram_links([*page.links, *page.jsonld]):
+        if name not in found.instagram:
+            found.instagram.append(name)
     if m.get("theme-color", "").startswith("#") and len(m["theme-color"]) == 7:
         found.colors.append(m["theme-color"].lower())
     icon = (

@@ -50,6 +50,12 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "adjust_profile": frozenset({"get_brand_profile", "save_guidelines_version"}),
     # After onboarding: proposals only, never a direct change.
     "brand_update": frozenset({"get_brand_profile", "brand_material", "store_proposals"}),
+    # Competitor discovery: reads public accounts through Meta; only the last step writes.
+    "load_profile": frozenset({"get_brand_profile", "competitor_context"}),
+    "find_candidates": frozenset({"business_discovery"}),
+    "read_websites": frozenset({"read_website"}),
+    "verify_accounts": frozenset({"business_discovery"}),
+    "score_and_save": frozenset({"store_competitors"}),
 }
 
 

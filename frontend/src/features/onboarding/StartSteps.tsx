@@ -97,13 +97,16 @@ export function QuestionsStep({
   const [about, setAbout] = useState(initial.about)
   const [goal, setGoal] = useState<Goal | ''>(initial.goal ?? '')
   const [website, setWebsite] = useState(initial.website)
+  const [rivals, setRivals] = useState(initial.rivals ?? '')
 
   const answers: OnboardingAnswers = {
     kind: kind || null,
     about: about.trim(),
     goal: goal || null,
     website: website.trim(),
+    rivals: rivals.trim(),
   }
+  // Rivals are for finding competitors later, not for drafting the profile.
   const empty = !answers.kind && !answers.about && !answers.goal && !answers.website
 
   return (
@@ -154,6 +157,18 @@ export function QuestionsStep({
             value={website}
             disabled={busy}
             onChange={(e) => setWebsite(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Who do your customers compare you with?"
+          hint="Optional. Instagram names or websites, e.g. @puma, nike.com. We'll find more for you."
+        >
+          <Input
+            maxLength={300}
+            placeholder="@brand, brand.com"
+            value={rivals}
+            disabled={busy}
+            onChange={(e) => setRivals(e.target.value)}
           />
         </Field>
         <div className="mt-5 flex flex-wrap gap-2">
