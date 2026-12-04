@@ -64,8 +64,24 @@ export function formatRelative(iso: string, now = new Date()): string {
   return rtf.format(Math.round(diff / 86400), 'day')
 }
 
+/** Like Instagram: the exact number under 10,000, then cut down (never rounded up), so
+ * 1,560,359 is "1.5M" and 629,483 is "629K". */
 export function formatCompact(n: number): string {
-  return new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+  if (Math.abs(n) < 10_000) return formatNumber(n)
+  for (const [size, unit] of [
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K'],
+  ] as const) {
+    if (Math.abs(n) >= size) {
+      const tenths = Math.trunc((n * 10) / size)
+      const whole = Math.trunc(tenths / 10)
+      return Math.abs(whole) >= 100 || tenths % 10 === 0
+        ? `${whole}${unit}`
+        : `${whole}.${Math.abs(tenths % 10)}${unit}`
+    }
+  }
+  return formatNumber(n)
 }
 
 export function formatNumber(n: number): string {

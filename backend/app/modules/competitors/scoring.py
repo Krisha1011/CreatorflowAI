@@ -145,11 +145,15 @@ def score(*, closeness: float, market: bool, s: Stats, ours: int | None) -> int:
 
 
 def compact(n: int) -> str:
-    if n >= 1_000_000:
-        return f"{n / 1_000_000:.1f}M".replace(".0M", "M")
-    if n >= 1_000:
-        return f"{n / 1_000:.1f}k".replace(".0k", "k")
-    return str(n)
+    """Like Instagram: the exact number under 10,000, then cut down (never rounded up), so
+    1,560,359 is "1.5M" and 629,483 is "629K"."""
+    if n < 10_000:
+        return f"{n:,}"
+    for size, unit in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
+        if n >= size:
+            whole, tenths = divmod(n * 10 // size, 10)
+            return f"{whole}{unit}" if whole >= 100 or tenths == 0 else f"{whole}.{tenths}{unit}"
+    return str(n)  # unreachable
 
 
 def reasons(
@@ -167,7 +171,7 @@ def reasons(
     if r is not None and 0.3 <= r <= LEADER_RATIO:
         out.append(f"About your size ({compact(s.followers)} followers)")
     elif r is not None and r > LEADER_RATIO:
-        out.append(f"{round(r)}× your followers")  # noqa: RUF001
+        out.append(f"{int(r)}× your followers")  # noqa: RUF001  (cut down, like the counts)
     else:
         out.append(f"{compact(s.followers)} followers")
     if s.engagement_rate is not None and s.engagement_rate >= 0.03:
