@@ -2144,6 +2144,8 @@ export interface components {
             run: components["schemas"]["DiscoveryRun"] | null;
             /** Items */
             items: components["schemas"]["CompetitorRead"][];
+            /** Dismissed */
+            dismissed: components["schemas"]["CompetitorRead"][];
         };
         /** CompetitorRead */
         CompetitorRead: {

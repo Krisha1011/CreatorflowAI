@@ -113,14 +113,13 @@ async def listing(
     rows = (
         await session.scalars(
             select(Competitor)
-            .where(
-                Competitor.workspace_id == workspace_id,
-                Competitor.brand_id == brand_id,
-                Competitor.status != "dismissed",
-            )
+            .where(Competitor.workspace_id == workspace_id, Competitor.brand_id == brand_id)
             .order_by(Competitor.status.desc(), Competitor.score.desc())  # tracked first
         )
     ).all()
+    dismissed = sorted(
+        (c for c in rows if c.status == "dismissed"), key=lambda c: c.updated_at, reverse=True
+    )
     run = await latest_run(session, workspace_id, brand_id)
     return CompetitorList(
         market=await market_for(session, workspace_id, brand_id),
@@ -129,7 +128,8 @@ async def listing(
         run=DiscoveryRun(id=run.id, status=run.status, error=run.error, created_at=run.created_at)
         if run
         else None,
-        items=[read(c) for c in rows],
+        items=[read(c) for c in rows if c.status != "dismissed"],
+        dismissed=[read(c) for c in dismissed],
     )
 
 
