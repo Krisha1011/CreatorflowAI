@@ -124,10 +124,11 @@ FOUND = {
 class Graph:
     """A fake Meta Graph API that answers Business Discovery for known accounts."""
 
-    def __init__(self, expired: bool = False) -> None:
+    def __init__(self, expired: bool = False, no_permission: bool = False) -> None:
         self.asked: list[str] = []
         self.auth: set[str] = set()
         self.expired = expired
+        self.no_permission = no_permission
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.auth.add(req.headers.get("authorization", ""))
@@ -136,6 +137,9 @@ class Graph:
             return httpx.Response(404)
         if self.expired:
             return httpx.Response(400, json={"error": {"code": 190, "message": "expired"}})
+        if self.no_permission:
+            msg = "(#10) Application does not have permission for this action"
+            return httpx.Response(400, json={"error": {"code": 10, "message": msg}})
         name = m.group(1)
         self.asked.append(name)
         if name not in ACCOUNTS:
@@ -372,6 +376,24 @@ async def test_an_expired_instagram_login_fails_the_run_with_a_clear_message(
     assert await discover(client, alice, fakes) == "failed"
     run = (await listing(client, alice))["run"]
     assert "Reconnect Instagram" in run["error"]
+
+
+async def test_a_missing_meta_permission_fails_the_run_instead_of_finding_nobody(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    await setup(client, alice, Graph(no_permission=True))
+    provider.set_llm(FindLLM())
+    assert await discover(client, alice, fakes) == "failed"
+    run = (await listing(client, alice))["run"]
+    assert "pages_read_engagement" in run["error"]
+
+    res = await client.post(
+        f"{API}/brands/{alice.brand_id}/competitors",
+        json={"username": "knotty.tales"},
+        headers=alice.headers,
+    )
+    assert res.status_code == 502
+    assert "pages_read_engagement" in res.json()["error"]["message"]
 
 
 async def test_discovery_needs_instagram(
