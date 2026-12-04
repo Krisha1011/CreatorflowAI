@@ -35,7 +35,10 @@ usernames and needs extra Meta approval.
      username, website domain).
    - Score 0–100: 60% closeness (embedding similarity of bio and captions to our profile, compared
      with the closest account found, plus market), 40% importance (size compared with ours,
-     engagement rate, recent posts). Accounts less than half as close as the closest are dropped.
+     engagement rate, recent posts). Accounts less than half as close as the closest are dropped,
+     except the owner's names and the 3–5 best-known brands of the category, which the model
+     marks (`leader`): a big brand posts about more than one niche, so it can look less close
+     than it is. Those are also kept when the list is cut to 10.
    - Label: "Direct rival" (up to 3× our followers) or "Leader to learn from" (more).
    - "Why suggested" lines: the model's reason plus the computed facts.
 5. **The owner decides.** Suggestions (top 10) can be followed (at most 5) or dismissed.

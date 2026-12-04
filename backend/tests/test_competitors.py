@@ -356,6 +356,27 @@ async def test_a_new_run_refreshes_suggestions_and_keeps_followed_ones(
     assert after["amigurumi.world.india"]["status"] == "tracked"
 
 
+async def test_a_category_leader_is_kept_even_when_its_posts_look_less_close(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    # A big brand posts about more than this niche, so its captions can look unrelated
+    # (here: cars). When the model names it as one of the category's best-known brands,
+    # it stays on the list; the same account without the flag is dropped (test above).
+    found = {
+        "competitors": [
+            {**c, "leader": c["name"] in ("Amigurumi World", "Sleepy Cars")}
+            for c in FOUND["competitors"]
+        ]
+    }
+    await setup(client, alice, Graph())
+    provider.set_llm(FindLLM(found))
+    assert await discover(client, alice, fakes) == "completed"
+    items = by_name((await listing(client, alice))["items"])
+    assert {"sleepy.cars", "amigurumi.world.india"} <= set(items)
+    assert items["sleepy.cars"]["source"] == "search"
+    assert "old.yarn" not in items  # leaders still have to be active
+
+
 async def test_without_web_search_it_falls_back_to_the_model(
     client: AsyncClient, alice: Account, fakes: FakePool, web: Any
 ) -> None:
