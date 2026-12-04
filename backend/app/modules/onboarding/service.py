@@ -257,6 +257,19 @@ async def finished(run_id: uuid.UUID) -> None:
         if row and row.status != "skipped":
             row.status, row.pending, row.finished_at = "done", {}, datetime.now(UTC)
             await s.commit()
+            await _find_competitors(s, row)
+
+
+async def _find_competitors(s: AsyncSession, row: OnboardingSession) -> None:
+    """With the profile saved, look for competitors in the background (Instagram is
+    needed to check accounts). The Home card shows them when they're ready."""
+    from app.modules.competitors import service as competitors
+
+    if await get_account(s, row.workspace_id, "instagram") is None:
+        return
+    await competitors.start_discovery(
+        s, workspace_id=row.workspace_id, brand_id=row.brand_id, user_id=row.user_id
+    )
 
 
 async def failed(run_id: uuid.UUID, message: str) -> None:

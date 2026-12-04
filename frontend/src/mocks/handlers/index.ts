@@ -2,6 +2,7 @@ import { http, HttpResponse, passthrough } from 'msw'
 import { API, MOCK_MODE } from '../utils'
 import { authHandlers } from './auth'
 import { brandHandlers } from './brands'
+import { competitorHandlers } from './competitors'
 import { contentHandlers } from './content'
 import { insightHandlers } from './insights'
 import { onboardingHandlers } from './onboarding'
@@ -55,6 +56,9 @@ const REAL_ROUTES = [
   `${API}/onboarding/*`,
   `${API}/brands/:id/proposals`,
   `${API}/brands/:id/proposals/:pid/:action`,
+  // Competitor discovery
+  `${API}/brands/:id/competitors`,
+  `${API}/brands/:id/competitors/*`,
 ]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -97,6 +101,7 @@ export const handlers = [
   ...brandHandlers,
   // before content: the onboarding run's events are answered here
   ...onboardingHandlers,
+  ...competitorHandlers,
   // planning before content so /calendar isn't shadowed; content's /content/:id/:action is last-resort
   ...planningHandlers,
   ...contentHandlers,

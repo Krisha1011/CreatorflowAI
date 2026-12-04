@@ -1,8 +1,9 @@
 """Generation LLM behind one interface (ADR 0004).
 
 `GeminiLLM` calls the Gemini REST API (`generateContent`) with a separate system
-instruction and JSON-schema structured output. `FakeLLM` returns canned output for
-tests. Agent/feature code depends only on `LLM`, so Claude can be added as another
+instruction and JSON-schema structured output. With `web_search=True` the model may
+also search Google first (grounding), and the pages it used come back in `web_sources`.
+`FakeLLM` returns canned output for tests. Agent/feature code depends only on `LLM`, so Claude can be added as another
 adapter without touching callers.
 """
 
@@ -11,7 +12,7 @@ import base64
 import json
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any, Protocol
 
@@ -35,6 +36,7 @@ class LLMResult:
     tokens_in: int
     tokens_out: int
     latency_ms: int
+    web_sources: list[dict[str, str]] = field(default_factory=list)  # {url, title}
 
 
 class LLM(Protocol):
@@ -51,6 +53,7 @@ class LLM(Protocol):
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        web_search: bool = False,
     ) -> LLMResult: ...
 
 
@@ -71,8 +74,9 @@ class GeminiLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        web_search: bool = False,
     ) -> LLMResult:
-        body = {
+        body: dict[str, Any] = {
             # The system instruction is separate from user content: retrieved text
             # never lands in it.
             "systemInstruction": {"parts": [{"text": system}]},
@@ -86,15 +90,33 @@ class GeminiLLM:
                 "thinkingConfig": {"thinkingBudget": 0},
             },
         }
+        if web_search:
+            body["tools"] = [{"google_search": {}}]
         url = f"{self.BASE}/models/{self.model_name}:generateContent"
         t0 = time.perf_counter()
         async with httpx.AsyncClient(timeout=self._timeout) as client:
-            data = await self._post(client, url, body)
+            try:
+                data = await self._post(client, url, body)
+            except LLMError as exc:
+                if not (web_search and " 400:" in str(exc)):
+                    raise
+                # A model that can't combine search with a JSON schema: ask for JSON in words.
+                cfg = body["generationConfig"]
+                cfg.pop("responseSchema"), cfg.pop("responseMimeType")
+                body["systemInstruction"] = {
+                    "parts": [
+                        {
+                            "text": f"{system}\n\nAnswer with JSON only, no other text, "
+                            f"matching this schema: {json.dumps(schema)}"
+                        }
+                    ]
+                }
+                data = await self._post(client, url, body)
         latency = int((time.perf_counter() - t0) * 1000)
         try:
             cand = data["candidates"][0]
             text = "".join(p.get("text", "") for p in cand["content"]["parts"])
-            parsed = json.loads(text)
+            parsed = parse_json(text)
         except (KeyError, IndexError, json.JSONDecodeError) as exc:
             reason = (data.get("candidates") or [{}])[0].get("finishReason", "unknown")
             raise LLMError(
@@ -107,6 +129,11 @@ class GeminiLLM:
             tokens_in=int(usage.get("promptTokenCount", 0)),
             tokens_out=int(usage.get("candidatesTokenCount", 0)),
             latency_ms=latency,
+            web_sources=[
+                {"url": str(c["web"].get("uri") or ""), "title": str(c["web"].get("title") or "")}
+                for c in (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
+                if isinstance(c, dict) and isinstance(c.get("web"), dict)
+            ],
         )
         log.info(
             "llm call model=%s tokens_in=%s tokens_out=%s latency_ms=%s",
@@ -145,6 +172,21 @@ async def post_with_retry(
     raise LLMError("LLM request failed")
 
 
+def parse_json(text: str) -> dict[str, Any]:
+    """The model's JSON answer, also when it comes wrapped in ```json fences or prose."""
+    t = text.strip()
+    try:
+        out = json.loads(t)
+    except json.JSONDecodeError:
+        start, end = t.find("{"), t.rfind("}")
+        if start < 0 or end <= start:
+            raise
+        out = json.loads(t[start : end + 1])
+    if not isinstance(out, dict):
+        raise json.JSONDecodeError("not an object", t, 0)
+    return out
+
+
 def _image_parts(images: list[tuple[bytes, str]] | None) -> list[dict[str, Any]]:
     """Images as inline_data parts (the same way the image model gets a reference)."""
     return [
@@ -171,9 +213,16 @@ class FakeLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        web_search: bool = False,
     ) -> LLMResult:
         self.calls.append(
-            {"system": system, "user": user, "schema": schema, "images": len(images or [])}
+            {
+                "system": system,
+                "user": user,
+                "schema": schema,
+                "images": len(images or []),
+                "web_search": web_search,
+            }
         )
         if self.error:
             raise LLMError(self.error)

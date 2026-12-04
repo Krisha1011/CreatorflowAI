@@ -8,7 +8,7 @@ const ANSWERING = {
   status: 'answering' as const,
   run_id: null,
   brand_id: 'b_violet',
-  answers: { kind: null, about: '', goal: null, website: '' },
+  answers: { kind: null, about: '', goal: null, website: '', rivals: '' },
   instagram: { available: false, username: null },
   questions: [],
   draft: null,
@@ -30,8 +30,16 @@ describe('Onboarding wizard', () => {
     // No Meta app keys on this server: straight to the questions.
     await userEvent.type(await screen.findByLabelText('What do you post about?'), 'Crochet toys')
     await userEvent.click(screen.getByRole('radio', { name: 'Buy something' }))
+    await userEvent.type(
+      screen.getByLabelText('Who do your customers compare you with?'),
+      '@knotty.tales, loopy.com',
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Find my brand' }))
-    expect(db.onboarding.ws_violet!.answers).toMatchObject({ about: 'Crochet toys', goal: 'buy' })
+    expect(db.onboarding.ws_violet!.answers).toMatchObject({
+      about: 'Crochet toys',
+      goal: 'buy',
+      rivals: '@knotty.tales, loopy.com',
+    })
 
     // Little to go on: the agent asks (at most two questions).
     expect(await screen.findByRole('heading', { name: 'Two quick questions' })).toBeInTheDocument()

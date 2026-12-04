@@ -10,7 +10,9 @@ RunStatus = Literal[
     "queued", "running", "awaiting_approval", "awaiting_input", "completed", "failed"
 ]
 StepStatus = Literal["running", "completed", "failed", "skipped"]
-Intent = Literal["single_post", "campaign", "revise", "onboarding", "brand_update"]
+Intent = Literal[
+    "single_post", "campaign", "revise", "onboarding", "brand_update", "competitor_discovery"
+]
 Channel = Literal["instagram", "linkedin", "facebook"]
 
 _REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)

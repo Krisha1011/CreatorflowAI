@@ -31,6 +31,9 @@ class OnboardingAnswers(BaseModel):
     about: str = Field(default="", max_length=300)  # what they post about, in one line
     goal: Goal | None = None  # what followers should do
     website: str = Field(default="", max_length=300)
+    # Who customers compare them with: Instagram names or websites ("@puma, nike.com").
+    # Used by competitor discovery after onboarding, not by the profile draft.
+    rivals: str = Field(default="", max_length=300)
 
 
 class DraftProfile(BaseModel):

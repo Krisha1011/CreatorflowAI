@@ -11,6 +11,7 @@ import type {
   Brand,
   BrandGuidelines,
   Campaign,
+  CompetitorList,
   Integrations,
   AutofillInput,
   SocialAccount,
@@ -29,6 +30,7 @@ import type {
   WorkflowRunDetail,
   WorkspaceSummary,
 } from '@/lib/types'
+import type { MockCompetitor } from './handlers/competitors'
 import type { MockOnboarding, MockProposal } from './handlers/onboarding'
 
 export const DEMO_EMAIL = 'demo@creatorflow.ai'
@@ -658,6 +660,11 @@ function seed() {
       products: ProductPick[]
     } | null,
     lastOnboardingConfirm: null as { draft: DraftProfile; products: ProductPick[] } | null,
+    /** Competitors per brand (none until "Find again" or an add). */
+    competitors: [] as MockCompetitor[],
+    competitorRuns: {} as Record<string, NonNullable<CompetitorList['run']>>,
+    competitorMarket: {} as Record<string, string>,
+    lastCompetitorAdd: null as { username?: string; website?: string } | null,
   }
 }
 

@@ -6,7 +6,9 @@ from workspace_id / brand_id.
 
 from typing import Any, Literal, TypedDict
 
-Intent = Literal["single_post", "campaign", "revise", "onboarding", "brand_update"]
+Intent = Literal[
+    "single_post", "campaign", "revise", "onboarding", "brand_update", "competitor_discovery"
+]
 ApprovalStatus = Literal["none", "pending", "approved", "changes_requested"]
 
 
@@ -114,3 +116,26 @@ class BrandUpdateState(TypedDict, total=False):
     brand_id: str
     intent: Intent
     request: dict[str, Any]  # source, source_ref, document_id / asset_id / changes
+
+
+class CompetitorState(TypedDict, total=False):
+    """A competitor_discovery run. Accounts hold their last posts while the run is going;
+    the checkpoint is deleted when it ends, so only the stored numbers remain."""
+
+    run_id: str
+    trace_id: str
+    workspace_id: str
+    user_id: str
+    brand_id: str
+    intent: Intent
+    request: dict[str, Any]  # market
+    market: str
+    profile: str  # our brand in a few lines (what posts are compared with)
+    own: dict[str, Any]  # username, followers, mentions
+    owner_names: list[dict[str, str]]  # [{username} or {website}] the owner gave
+    tracked: list[str]  # usernames already followed (for the snowball)
+    skip: list[str]  # keys never to suggest again (dismissed) and our own account
+    groups: list[dict[str, Any]]  # one per brand: name, website, usernames, why, source
+    search: str  # "google", "model" or "" (how candidates were found)
+    accounts: dict[str, Any]  # username -> account read from Meta (or None)
+    picked: list[dict[str, Any]]  # one account per brand: {username, why, source}

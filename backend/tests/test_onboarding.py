@@ -99,6 +99,7 @@ class AgentLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        web_search: bool = False,
     ) -> LLMResult:
         self.calls.append({"system": system, "user": user, "images": len(images or [])})
         return LLMResult(

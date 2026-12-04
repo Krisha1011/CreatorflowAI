@@ -7,6 +7,7 @@ supervisor -> brand_intelligence -> [content_strategy] -> content_creation
 """
 
 import asyncio
+import itertools
 import logging
 import time
 import uuid
@@ -21,9 +22,14 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import select
 
-from app.ai.agents import brand_update, nodes, onboarding
+from app.ai.agents import brand_update, competitors, nodes, onboarding
 from app.ai.agents.context import RunFailed, current
-from app.ai.agents.state import BrandUpdateState, OnboardingState, WorkflowState
+from app.ai.agents.state import (
+    BrandUpdateState,
+    CompetitorState,
+    OnboardingState,
+    WorkflowState,
+)
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
@@ -57,6 +63,13 @@ STARTED = {
     "sample_feedback": "Waiting for your thoughts on the samples",
     "adjust_profile": "Adjusting the voice",
     "brand_update": "Comparing the new material with your brand",
+    # competitor discovery
+    "load_profile": "Reading your brand and Instagram",
+    "find_candidates": "Searching for brands like yours",
+    "read_websites": "Reading their websites",
+    "verify_accounts": "Checking each account with Instagram",
+    "pick_official": "Picking each brand's official account",
+    "score_and_save": "Scoring and saving the closest competitors",
 }
 
 # What a paused step is waiting for (shown in the Activity log and the live steps).
@@ -246,15 +259,39 @@ def build_brand_update_graph(
     return g.compile(checkpointer=checkpointer)
 
 
+def build_competitor_graph(
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """Competitor discovery (see ai/agents/competitors.py)."""
+    c = competitors
+    g: StateGraph[Any, Any, Any, Any] = StateGraph(CompetitorState)
+    steps = (
+        ("load_profile", c.load_profile),
+        ("find_candidates", c.find_candidates),
+        ("read_websites", c.read_websites),
+        ("verify_accounts", c.verify_accounts),
+        ("pick_official", c.pick_official),
+        ("score_and_save", c.score_and_save),
+    )
+    for name, fn in steps:
+        g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
+    g.add_edge(START, steps[0][0])
+    for (a, _), (b, _) in itertools.pairwise(steps):
+        g.add_edge(a, b)
+    g.add_edge(steps[-1][0], END)
+    return g.compile(checkpointer=checkpointer)
+
+
 BUILDERS = {
     "content": build_graph,
     "onboarding": build_onboarding_graph,
     "brand_update": build_brand_update_graph,
+    "competitor_discovery": build_competitor_graph,
 }
 
 
 def graph_kind(intent: str) -> str:
-    return intent if intent in ("onboarding", "brand_update") else "content"
+    return intent if intent in BUILDERS else "content"
 
 
 # ---------- checkpointer ----------

@@ -7,6 +7,7 @@ container from a public image URL, wait until it's ready, then publish it.
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
@@ -39,6 +40,10 @@ def set_transport(t: httpx.AsyncBaseTransport | None) -> None:
 
 class GraphError(RuntimeError):
     """Meta refused a call; `str()` is a message we can show the person."""
+
+    def __init__(self, message: str, code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code  # Meta's error code (190 = the login expired)
 
 
 def configured() -> bool:
@@ -90,7 +95,7 @@ def _error(res: httpx.Response) -> GraphError:
     )
     if err.get("code") == 190:
         msg = "Instagram access expired or was removed. Reconnect Instagram in Settings."
-    return GraphError(msg)
+    return GraphError(msg, err.get("code"))
 
 
 async def _call(c: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
@@ -218,6 +223,70 @@ async def profile_for_brand(ig_id: str, token: str) -> dict[str, Any]:
         for m in posts
     ]
     return prof
+
+
+# ---------------- other accounts (competitors) ----------------
+DISCOVERY_POSTS = 12
+_DISCOVERY_FIELDS = (
+    "username,name,biography,website,followers_count,media_count,profile_picture_url,"
+    f"media.limit({DISCOVERY_POSTS}){{caption,timestamp,like_count,comments_count,media_type}}"
+)
+_USERNAME = re.compile(r"^[a-z0-9._]{1,30}$")
+
+
+def clean_username(text: str) -> str | None:
+    """'@Puma', 'instagram.com/puma/' or 'puma' -> 'puma'; None if it can't be one."""
+    t = text.strip().lower()
+    t = re.sub(r"^(https?://)?(www\.)?instagram\.com/", "", t).split("/")[0].split("?")[0]
+    t = t.removeprefix("@")
+    return t if _USERNAME.match(t) and not t.startswith(".") else None
+
+
+async def business_discovery(ig_id: str, token: str, username: str) -> dict[str, Any] | None:
+    """Another Business or Creator account's public profile and last 12 posts, read with
+    Meta's Business Discovery (the connected account's own token, read-only).
+
+    None when the account doesn't exist, is personal, or can't be read. Raises GraphError
+    only when the connected account itself can't call Meta (e.g. its login expired)."""
+    name = clean_username(username)
+    if not name:
+        return None
+    async with _client(token) as c:
+        try:
+            data = await _call(
+                c,
+                "GET",
+                f"/{ig_id}",
+                fields=f"business_discovery.username({name}){{{_DISCOVERY_FIELDS}}}",
+            )
+        except GraphError as exc:
+            if exc.code in (190, 4, 17, 32, 613):  # login expired, or rate limited
+                raise
+            return None  # not found, personal account, or not allowed
+    bd = data.get("business_discovery") or {}
+    if not bd.get("username"):
+        return None
+    posts = (bd.get("media") or {}).get("data") or []
+    return {
+        "username": str(bd["username"]).lower(),
+        "name": bd.get("name") or "",
+        "biography": bd.get("biography") or "",
+        "website": bd.get("website") or "",
+        "followers": int(bd.get("followers_count") or 0),
+        "media_count": int(bd.get("media_count") or 0),
+        "picture_url": bd.get("profile_picture_url"),
+        "posts": [
+            {
+                "caption": m.get("caption") or "",
+                "timestamp": m.get("timestamp"),
+                # Hidden like counts are left out by Meta: None, not 0.
+                "likes": m.get("like_count"),
+                "comments": int(m.get("comments_count") or 0),
+                "media_type": m.get("media_type") or "IMAGE",
+            }
+            for m in posts[:DISCOVERY_POSTS]
+        ],
+    }
 
 
 # ---------------- posting ----------------

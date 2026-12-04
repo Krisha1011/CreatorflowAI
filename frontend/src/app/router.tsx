@@ -14,6 +14,7 @@ import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { CampaignDetailPage } from '@/features/campaigns/CampaignDetailPage'
 import { CampaignsPage } from '@/features/campaigns/CampaignsPage'
+import { CompetitorsPage } from '@/features/competitors/CompetitorsPage'
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -172,6 +173,15 @@ export const routes = [
           </RoleGate>
         ),
         handle: h('Campaign review'),
+      },
+      {
+        path: 'competitors',
+        element: (
+          <RoleGate area="competitors">
+            <CompetitorsPage />
+          </RoleGate>
+        ),
+        handle: h('Competitors'),
       },
       {
         path: 'analytics',

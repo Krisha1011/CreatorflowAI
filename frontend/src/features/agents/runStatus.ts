@@ -6,9 +6,10 @@ export const INTENT_LABEL: Record<WorkflowRun['intent'], string> = {
   revise: 'Revision',
   onboarding: 'Onboarding',
   brand_update: 'Brand check',
+  competitor_discovery: 'Finding competitors',
 }
 
-/** The onboarding and brand-check agents' steps, in plain words. */
+/** The onboarding, brand-check and competitor agents' steps, in plain words. */
 export const ONBOARDING_NODES: Record<string, string> = {
   collect_answers: 'Your answers',
   read_instagram: 'Reading Instagram',
@@ -22,6 +23,13 @@ export const ONBOARDING_NODES: Record<string, string> = {
   sample_feedback: 'Your thoughts',
   adjust_profile: 'Adjusting the voice',
   brand_update: 'Brand check',
+  // competitor discovery
+  load_profile: 'Your brand',
+  find_candidates: 'Searching for brands like yours',
+  read_websites: 'Reading their websites',
+  verify_accounts: 'Checking with Instagram',
+  pick_official: 'Official accounts',
+  score_and_save: 'Scoring and saving',
 }
 
 export const NODE_LABEL: Record<string, string> = {

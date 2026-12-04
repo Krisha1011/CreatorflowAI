@@ -58,7 +58,7 @@ function blank(brandId: string, status: Onboarding['status'] = 'not_started'): M
     status,
     run_id: null,
     brand_id: brandId,
-    answers: { kind: null, about: '', goal: null, website: '' },
+    answers: { kind: null, about: '', goal: null, website: '', rivals: '' },
     instagram: { available: db.integrations.instagram.available, username: null },
     questions: [],
     draft: null,

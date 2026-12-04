@@ -5,6 +5,7 @@ import {
   House,
   Library,
   Palette,
+  Radar,
   Settings,
   Sparkles,
   type LucideIcon,
@@ -125,6 +126,7 @@ export function Sidebar() {
       badge: contentBadge,
     },
     { area: 'calendar' as Area, to: '/calendar', label: 'Calendar', icon: CalendarDays },
+    { area: 'competitors' as Area, to: '/competitors', label: 'Competitors', icon: Radar },
     {
       area: 'analytics' as Area,
       to: '/analytics',

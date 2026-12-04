@@ -15,6 +15,8 @@ import type {
   CampaignCreate,
   Integrations,
   BrandProposal,
+  Competitor,
+  CompetitorList,
   BrandSuggestion,
   DraftProfile,
   Onboarding,
@@ -844,5 +846,68 @@ export function useDecideProposal(brandId: string) {
     mutationFn: ({ id, action }: { id: string; action: 'accept' | 'dismiss' }) =>
       api.post<BrandProposal>(`/brands/${brandId}/proposals/${id}/${action}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['ws', ws, 'brands'] }),
+  })
+}
+
+// ---------- competitors ----------
+const competitorsKey = (ws: string | null, brandId: string) =>
+  ['ws', ws, 'brands', brandId, 'competitors'] as const
+
+/** Followed and suggested competitors. While a discovery run works, ask every 3 seconds. */
+export function useCompetitors(brandId: string | undefined, enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: competitorsKey(ws, brandId ?? ''),
+    queryFn: () => api.get<CompetitorList>(`/brands/${brandId}/competitors`),
+    enabled: !!ws && !!brandId && enabled,
+    refetchInterval: (q) => {
+      const status = q.state.data?.run?.status
+      return status === 'queued' || status === 'running' ? 3000 : false
+    },
+  })
+}
+
+function useCompetitorsRefresh(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return () => void qc.invalidateQueries({ queryKey: competitorsKey(ws, brandId) })
+}
+
+/** Find competitors again (optionally in another market). */
+export function useDiscoverCompetitors(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (market: string) =>
+      api.post<CompetitorList>(`/brands/${brandId}/competitors/discover`, { market }),
+    onSuccess: (data) => qc.setQueryData(competitorsKey(ws, brandId), data),
+  })
+}
+
+/** Add one by Instagram username or website; it's checked straight away. */
+export function useAddCompetitor(brandId: string) {
+  const refresh = useCompetitorsRefresh(brandId)
+  return useMutation({
+    mutationFn: (body: { username?: string; website?: string }) =>
+      api.post<Competitor>(`/brands/${brandId}/competitors`, body),
+    onSuccess: refresh,
+  })
+}
+
+/** Follow, dismiss or move back to suggestions. */
+export function useUpdateCompetitor(brandId: string) {
+  const refresh = useCompetitorsRefresh(brandId)
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: Competitor['status'] }) =>
+      api.patch<Competitor>(`/brands/${brandId}/competitors/${id}`, { status }),
+    onSuccess: refresh,
+  })
+}
+
+export function useRemoveCompetitor(brandId: string) {
+  const refresh = useCompetitorsRefresh(brandId)
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/brands/${brandId}/competitors/${id}`),
+    onSuccess: refresh,
   })
 }
