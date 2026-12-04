@@ -146,13 +146,14 @@ async def start_discovery(
     run = await latest_run(session, workspace_id, brand_id)
     if run and run.status in ACTIVE_RUN:
         return run
-    market = (market or "").strip()[:80] or await market_for(session, workspace_id, brand_id)
+    market = scoring.chosen_market(market) or await market_for(session, workspace_id, brand_id)
+    where = " worldwide" if market == scoring.WORLDWIDE else f" in {market}" if market else ""
     run = WorkflowRun(
         workspace_id=workspace_id,
         brand_id=brand.id,
         created_by=user_id,
         intent=INTENT,
-        title="Finding competitors" + (f" in {market}" if market else ""),
+        title="Finding competitors" + where,
         request={"market": market},
         trace_id=uuid.uuid4().hex,
     )

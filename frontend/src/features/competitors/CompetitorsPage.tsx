@@ -158,6 +158,7 @@ function SearchCard({
             value={where}
             maxLength={80}
             placeholder="Anywhere"
+            aria-describedby="looking-in-hint"
             onChange={(e) => setWhere(e.target.value)}
             disabled={running}
           />
@@ -167,6 +168,9 @@ function SearchCard({
           {running ? 'Searching…' : 'Find again'}
         </Button>
       </form>
+      <p id="looking-in-hint" className="m-0 mt-1.5 text-[12.5px] text-muted">
+        A country, or Anywhere for the whole world
+      </p>
       {error && !running && (
         <p role="alert" className="m-0 mt-3 text-[13px] text-red-ink">
           The last search stopped: {error}

@@ -53,6 +53,22 @@ _TLD = {
 }
 
 
+WORLDWIDE = "Anywhere"
+_WORLDWIDE_WORDS = frozenset(
+    {"", "anywhere", "worldwide", "world", "whole world", "global", "everywhere", "all"}
+    | {"international", "any"}
+)
+
+
+def chosen_market(raw: str | None) -> str | None:
+    """What the owner typed in "Looking in": None when they gave nothing (use the default),
+    WORLDWIDE for an empty box or "anywhere"/"worldwide"/"global", else the place."""
+    if raw is None:
+        return None
+    m = " ".join(raw.split())[:80]
+    return WORLDWIDE if m.lower().strip(".!") in _WORLDWIDE_WORDS else m
+
+
 def market_for_timezone(tz: str | None) -> str:
     if not tz:
         return ""
