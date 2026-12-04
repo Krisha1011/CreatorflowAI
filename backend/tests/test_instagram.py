@@ -40,6 +40,10 @@ class FakeGraph:
             params = {k: v[0] for k, v in parse_qs(req.content.decode()).items()}
         self.calls.append((req.method, path, params))
         auth = req.headers.get("authorization", "")
+        if path == "/oauth/access_token" and params.get("grant_type") == "fb_exchange_token":
+            # The short login token is swapped for a long-lived one (about 60 days).
+            assert params["fb_exchange_token"] == "SUAT-123"
+            return httpx.Response(200, json={"access_token": "SUAT-123", "expires_in": 5_184_000})
         if path == "/oauth/access_token":
             assert params["code"] == "good-code" and params["client_secret"] == "app-secret"
             return httpx.Response(200, json={"access_token": "SUAT-123", "token_type": "bearer"})
@@ -131,6 +135,7 @@ async def test_connects_and_keeps_the_token_secret(
     async with get_sessionmaker()() as s:
         row = await s.scalar(select(SocialAccount))
         assert row is not None and "SUAT" not in row.token_enc  # encrypted at rest
+        assert row.token_expires_at is not None  # the long-lived token's ~60 days
 
     assert (
         await client.delete(f"{API}/integrations/instagram", headers=alice.headers)

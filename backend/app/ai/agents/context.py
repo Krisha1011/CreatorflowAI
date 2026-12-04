@@ -70,8 +70,10 @@ async def call_llm(
     schema: dict[str, Any],
     temperature: float = 0.7,
     max_tokens: int = 2048,
+    images: list[tuple[bytes, str]] | None = None,
 ) -> LLMResult:
-    """The only way nodes reach the model: budget check, call, llm_calls row, counters."""
+    """The only way nodes reach the model: budget check, call, llm_calls row, counters.
+    `images` are shown to the text model as data (e.g. a brand's recent post photos)."""
     ctx = current()
     if ctx.llm_calls >= MAX_LLM_CALLS:
         raise RunFailed(f"This run hit its limit of {MAX_LLM_CALLS} model calls.")
@@ -81,8 +83,15 @@ async def call_llm(
     llm = get_llm()
     s = get_settings()
     try:
+        # Only pass images when there are some, so text-only adapters keep working.
+        extra: dict[str, Any] = {"images": images} if images else {}
         res = await llm.generate_json(
-            system=system, user=user, schema=schema, temperature=temperature, max_tokens=max_tokens
+            system=system,
+            user=user,
+            schema=schema,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            **extra,
         )
     except LLMError as exc:
         async with get_sessionmaker()() as session:

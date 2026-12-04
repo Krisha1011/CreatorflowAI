@@ -14,6 +14,7 @@ from app.modules.integrations.models import SocialAccount
 from app.modules.jobs.models import Job
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeDocument
 from app.modules.notifications.models import Notification, PushSubscription
+from app.modules.onboarding.models import BrandProposal, OnboardingSession
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
 from app.modules.workspaces.models import Role, Workspace, WorkspaceInvitation, WorkspaceMember
 
@@ -21,6 +22,7 @@ __all__ = [
     "AuditLog",
     "Brand",
     "BrandGuidelines",
+    "BrandProposal",
     "Campaign",
     "ContentAsset",
     "ContentStatusHistory",
@@ -30,6 +32,7 @@ __all__ = [
     "KnowledgeDocument",
     "LLMCall",
     "Notification",
+    "OnboardingSession",
     "PushSubscription",
     "RefreshToken",
     "Role",

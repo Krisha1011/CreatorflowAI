@@ -12,6 +12,7 @@ export interface JobStream {
 
 interface Tracked {
   jobId: string
+  generation: number
   events: JobEvent[]
   done: JobEvent | null
   error: Error | null
@@ -22,9 +23,10 @@ const IDLE: JobStream = { events: [], done: null, error: null, running: false }
 
 /**
  * Subscribe to /workflows/runs/{id}/events (Server-Sent Events) for live agent progress.
- * Pass null to stay idle. The stream is aborted on unmount or when jobId changes.
+ * Pass null to stay idle. The stream is aborted on unmount or when jobId changes; bump
+ * `generation` to reconnect to the same run (e.g. after a paused run resumes).
  */
-export function useJobEvents(jobId: string | null): JobStream {
+export function useJobEvents(jobId: string | null, generation = 0): JobStream {
   const [tracked, setTracked] = useState<Tracked | null>(null)
 
   useEffect(() => {
@@ -33,9 +35,9 @@ export function useJobEvents(jobId: string | null): JobStream {
     const update = (fn: (t: Tracked) => Tracked) =>
       setTracked((prev) =>
         fn(
-          prev?.jobId === jobId
+          prev?.jobId === jobId && prev.generation === generation
             ? prev
-            : { jobId, events: [], done: null, error: null, finished: false },
+            : { jobId, generation, events: [], done: null, error: null, finished: false },
         ),
       )
     streamEvents(
@@ -58,7 +60,7 @@ export function useJobEvents(jobId: string | null): JobStream {
         }))
       })
     return () => ctrl.abort()
-  }, [jobId])
+  }, [jobId, generation])
 
   if (!jobId) return IDLE
   if (tracked?.jobId !== jobId) return { ...IDLE, running: true }

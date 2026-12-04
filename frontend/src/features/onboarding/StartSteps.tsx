@@ -1,0 +1,175 @@
+import { AtSign, Camera, Globe } from 'lucide-react'
+import { useState } from 'react'
+import { Button, Card, CardTitle, Field, Input, Note, Textarea, toast } from '@/components/ui'
+import { ChoiceChips } from '@/features/brand/Pickers'
+import { ApiError } from '@/lib/api'
+import { useConnectInstagram } from '@/lib/queries'
+import type { Onboarding, OnboardingAnswers } from '@/lib/types'
+
+type Kind = NonNullable<OnboardingAnswers['kind']>
+type Goal = NonNullable<OnboardingAnswers['goal']>
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'creator', label: 'A creator' },
+  { value: 'brand', label: 'A brand or shop' },
+  { value: 'agency', label: 'An agency' },
+]
+
+const GOALS: { value: Goal; label: string }[] = [
+  { value: 'comment', label: 'Comment and chat' },
+  { value: 'follow', label: 'Follow me' },
+  { value: 'buy', label: 'Buy something' },
+  { value: 'book', label: 'Book a call or slot' },
+  { value: 'visit', label: 'Visit my website' },
+]
+
+/** Step 1: connect Instagram so the agent can read the profile, or go on without it. */
+export function ConnectStep({ data, onNext }: { data: Onboarding; onNext: () => void }) {
+  const connect = useConnectInstagram('onboarding')
+  const username = data.instagram.username
+
+  async function start() {
+    try {
+      const { url } = await connect.mutateAsync()
+      window.location.assign(url)
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not start connecting')
+    }
+  }
+
+  return (
+    <Card>
+      <CardTitle
+        icon={<Camera />}
+        title="Start with your Instagram"
+        subtitle="We read your bio, recent captions and photos to learn how you sound."
+      />
+      {username ? (
+        <>
+          <p className="m-0 text-[14px]">
+            Connected as <b>@{username}</b>. We'll read your last 15 posts.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button onClick={onNext}>Continue</Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ul className="m-0 grid gap-1.5 pl-5 text-[13.5px] text-ink-soft">
+            <li>Only a Business or Creator account can be connected.</li>
+            <li>We only read. Nothing is posted without you.</li>
+            <li>We keep only the profile you confirm and the photos you pick.</li>
+          </ul>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button onClick={() => void start()} disabled={connect.isPending}>
+              <AtSign aria-hidden />
+              {connect.isPending ? 'Opening Instagram…' : 'Connect Instagram'}
+            </Button>
+            <Button variant="ghost" onClick={onNext}>
+              Skip, I'll answer a few questions
+            </Button>
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
+/** Step 2: two or three quick questions. Every one can be left empty. */
+export function QuestionsStep({
+  initial,
+  hasInstagram,
+  busy,
+  onBack,
+  onStart,
+}: {
+  initial: OnboardingAnswers
+  hasInstagram: boolean
+  busy: boolean
+  onBack?: () => void
+  onStart: (a: OnboardingAnswers) => void
+}) {
+  const [kind, setKind] = useState<Kind | ''>(initial.kind ?? '')
+  const [about, setAbout] = useState(initial.about)
+  const [goal, setGoal] = useState<Goal | ''>(initial.goal ?? '')
+  const [website, setWebsite] = useState(initial.website)
+
+  const answers: OnboardingAnswers = {
+    kind: kind || null,
+    about: about.trim(),
+    goal: goal || null,
+    website: website.trim(),
+  }
+  const empty = !answers.kind && !answers.about && !answers.goal && !answers.website
+
+  return (
+    <Card>
+      <CardTitle
+        title="A few quick questions"
+        subtitle={
+          hasInstagram
+            ? 'Optional. Anything you add helps us read your posts right.'
+            : 'Optional, but the more you tell us, the better the first draft.'
+        }
+      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          onStart(answers)
+        }}
+      >
+        <ChoiceChips<Kind | ''>
+          label="Are you…"
+          options={KINDS}
+          value={kind}
+          onChange={setKind}
+          disabled={busy}
+        />
+        <Field label="What do you post about?" hint="e.g. Handmade crochet toys for kids">
+          <Textarea
+            rows={2}
+            maxLength={1500}
+            value={about}
+            disabled={busy}
+            onChange={(e) => setAbout(e.target.value)}
+          />
+        </Field>
+        <ChoiceChips<Goal | ''>
+          label="What should followers do after a post?"
+          options={GOALS}
+          value={goal}
+          onChange={setGoal}
+          disabled={busy}
+        />
+        <Field label="Website" hint="Optional. We read the home page and about page.">
+          <Input
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            maxLength={300}
+            value={website}
+            disabled={busy}
+            onChange={(e) => setWebsite(e.target.value)}
+          />
+        </Field>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>
+            <Globe aria-hidden />
+            {busy ? 'Starting…' : empty ? 'Skip and find my brand' : 'Find my brand'}
+          </Button>
+          {onBack && (
+            <Button type="button" variant="ghost" onClick={onBack} disabled={busy}>
+              Back
+            </Button>
+          )}
+        </div>
+        {!hasInstagram && empty && (
+          <Note>
+            With no Instagram and no answers there's little to go on: the draft will be mostly blank
+            for you to fill in.
+          </Note>
+        )}
+      </form>
+    </Card>
+  )
+}

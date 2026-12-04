@@ -25,12 +25,13 @@ describe('SignupPage', () => {
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('creates the account and lands on Overview', async () => {
+  it('creates the account and starts setting up the brand', async () => {
     const { router } = renderRoute('/signup')
     await fill('mira@example.com', 'longenough1')
-    await waitFor(() => expect(router.state.location.pathname).toBe('/'))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding'))
+    expect(await screen.findByRole('heading', { name: 'Set up your brand' })).toBeInTheDocument()
     expect(
-      await screen.findByRole('heading', { name: /^Good (morning|afternoon|evening)/ }),
+      await screen.findByRole('button', { name: 'Skip and find my brand' }),
     ).toBeInTheDocument()
   })
 })

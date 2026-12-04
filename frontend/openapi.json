@@ -5128,6 +5128,589 @@
           }
         }
       }
+    },
+    "/api/v1/onboarding": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Get Onboarding",
+        "description": "Where onboarding is and what it waits on: questions, the draft or sample posts.",
+        "operationId": "get_onboarding_api_v1_onboarding_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/start": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Start",
+        "description": "Start the onboarding agent. Follow it on /workflows/runs/{run_id}/events.",
+        "operationId": "start_api_v1_onboarding_start_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingAnswers"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/answers": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Answers",
+        "description": "Reply to the follow-up questions (and mark which photos are products).",
+        "operationId": "answers_api_v1_onboarding_answers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswersIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/confirm": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Confirm",
+        "description": "Save the (edited) draft to the brand. Nothing is saved before this.",
+        "operationId": "confirm_api_v1_onboarding_confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/samples/feedback": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Sample Feedback",
+        "description": "\"Sounds like me\", or \"Not quite\" with what's off (the posts are rewritten once).",
+        "operationId": "sample_feedback_api_v1_onboarding_samples_feedback_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/onboarding/skip": {
+      "post": {
+        "tags": [
+          "onboarding"
+        ],
+        "summary": "Skip",
+        "description": "Set the brand up by hand instead.",
+        "operationId": "skip_api_v1_onboarding_skip_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/proposals": {
+      "get": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "List Proposals",
+        "description": "Changes the agent suggests from new documents, photos or edits (pending only).",
+        "operationId": "list_proposals_api_v1_brands__brand_id__proposals_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/proposals/{proposal_id}/accept": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Accept",
+        "operationId": "accept_api_v1_brands__brand_id__proposals__proposal_id__accept_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/proposals/{proposal_id}/dismiss": {
+      "post": {
+        "tags": [
+          "brands"
+        ],
+        "summary": "Dismiss",
+        "operationId": "dismiss_api_v1_brands__brand_id__proposals__proposal_id__dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Proposal Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5362,6 +5945,30 @@
           "recent_published"
         ],
         "title": "AnalyticsRead"
+      },
+      "AnswersIn": {
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 1500
+            },
+            "type": "object",
+            "maxProperties": 3,
+            "title": "Answers"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductPick"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Products"
+          }
+        },
+        "type": "object",
+        "title": "AnswersIn",
+        "description": "Replies to the follow-up questions (question id -> text)."
       },
       "AskIn": {
         "properties": {
@@ -6811,6 +7418,26 @@
         ],
         "title": "ChannelActivity"
       },
+      "ConfirmIn": {
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/DraftProfile-Input"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ProductPick"
+            },
+            "type": "array",
+            "maxItems": 8,
+            "title": "Products"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft"
+        ],
+        "title": "ConfirmIn"
+      },
       "ConnectIn": {
         "properties": {
           "back_to": {
@@ -6818,6 +7445,15 @@
             "maxLength": 200,
             "title": "Back To",
             "default": ""
+          },
+          "return_to": {
+            "type": "string",
+            "enum": [
+              "settings",
+              "onboarding"
+            ],
+            "title": "Return To",
+            "default": "settings"
           }
         },
         "type": "object",
@@ -7619,6 +8255,417 @@
         "title": "DraftPayload",
         "description": "One shape for every MVP format; carousels add `slides`."
       },
+      "DraftProfile-Input": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Description",
+            "default": ""
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "primary_platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "linkedin",
+              "youtube",
+              "facebook"
+            ],
+            "title": "Primary Platform",
+            "default": "instagram"
+          },
+          "colors": {
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Colors"
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Handle",
+            "default": ""
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "voice_tone": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Voice Tone",
+            "default": ""
+          },
+          "voice_traits": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Voice Traits"
+          },
+          "audience": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Audience"
+          },
+          "pain_points": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Pain Points"
+          },
+          "words_to_use": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Words To Use"
+          },
+          "words_to_avoid": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Words To Avoid"
+          },
+          "claims_to_avoid": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Claims To Avoid"
+          },
+          "cta_style": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Cta Style",
+            "default": ""
+          },
+          "emoji_policy": {
+            "type": "string",
+            "enum": [
+              "none",
+              "light",
+              "expressive"
+            ],
+            "title": "Emoji Policy",
+            "default": "light"
+          },
+          "hashtag_policy": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Hashtag Policy",
+            "default": ""
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DraftProfile",
+        "description": "The drafted profile, as the owner sees and edits it before Confirm."
+      },
+      "DraftProfile-Output": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Description",
+            "default": ""
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "primary_platform": {
+            "type": "string",
+            "enum": [
+              "instagram",
+              "linkedin",
+              "youtube",
+              "facebook"
+            ],
+            "title": "Primary Platform",
+            "default": "instagram"
+          },
+          "colors": {
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Colors"
+          },
+          "handle": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Handle",
+            "default": ""
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "voice_tone": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Voice Tone",
+            "default": ""
+          },
+          "voice_traits": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Voice Traits"
+          },
+          "audience": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Audience"
+          },
+          "pain_points": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Pain Points"
+          },
+          "words_to_use": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Words To Use"
+          },
+          "words_to_avoid": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Words To Avoid"
+          },
+          "claims_to_avoid": {
+            "items": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Claims To Avoid"
+          },
+          "cta_style": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Cta Style",
+            "default": ""
+          },
+          "emoji_policy": {
+            "type": "string",
+            "enum": [
+              "none",
+              "light",
+              "expressive"
+            ],
+            "title": "Emoji Policy",
+            "default": "light"
+          },
+          "hashtag_policy": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Hashtag Policy",
+            "default": ""
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Notes",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "industry",
+          "website",
+          "primary_platform",
+          "colors",
+          "handle",
+          "logo_url",
+          "voice_tone",
+          "voice_traits",
+          "audience",
+          "pain_points",
+          "words_to_use",
+          "words_to_avoid",
+          "claims_to_avoid",
+          "cta_style",
+          "emoji_policy",
+          "hashtag_policy",
+          "notes"
+        ],
+        "title": "DraftProfile",
+        "description": "The drafted profile, as the owner sees and edits it before Confirm."
+      },
+      "Dropped": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "Dropped"
+      },
+      "FeedbackIn": {
+        "properties": {
+          "fits": {
+            "type": "boolean",
+            "title": "Fits"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Comment",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "fits"
+        ],
+        "title": "FeedbackIn"
+      },
       "FormatActivity": {
         "properties": {
           "format": {
@@ -7969,6 +9016,31 @@
           "limit"
         ],
         "title": "ImageLimitIn"
+      },
+      "InstagramInfo": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "username"
+        ],
+        "title": "InstagramInfo"
       },
       "InstagramStatus": {
         "properties": {
@@ -8733,6 +9805,179 @@
         ],
         "title": "NotificationRead"
       },
+      "OnboardingAnswers": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "creator",
+                  "brand",
+                  "agency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "about": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "About",
+            "default": ""
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "comment",
+                  "follow",
+                  "buy",
+                  "book",
+                  "visit"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "website": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Website",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "OnboardingAnswers",
+        "description": "Step 2 of the wizard. Every question can be skipped."
+      },
+      "OnboardingRead": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "answering",
+              "running",
+              "needs_input",
+              "draft_ready",
+              "samples",
+              "done",
+              "skipped",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "brand_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Brand Id"
+          },
+          "answers": {
+            "$ref": "#/components/schemas/OnboardingAnswers"
+          },
+          "instagram": {
+            "$ref": "#/components/schemas/InstagramInfo"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftProfile-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/Dropped"
+            },
+            "type": "array",
+            "title": "Dropped"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "type": "array",
+            "title": "Products"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/SamplePost"
+            },
+            "type": "array",
+            "title": "Samples"
+          },
+          "sample_round": {
+            "type": "integer",
+            "title": "Sample Round"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "run_id",
+          "brand_id",
+          "answers",
+          "instagram",
+          "questions",
+          "draft",
+          "evidence",
+          "dropped",
+          "products",
+          "samples",
+          "sample_round",
+          "error"
+        ],
+        "title": "OnboardingRead",
+        "description": "Where onboarding is, and what it is waiting on (if anything)."
+      },
       "Page_BrandRead_": {
         "properties": {
           "items": {
@@ -8760,6 +10005,29 @@
           "next_cursor"
         ],
         "title": "Page[BrandRead]"
+      },
+      "Photo": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "image_url": {
+            "type": "string",
+            "title": "Image Url"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "image_url",
+          "label"
+        ],
+        "title": "Photo"
       },
       "PlannedItemIn": {
         "properties": {
@@ -8993,6 +10261,28 @@
         "title": "PreviousImage",
         "description": "An earlier version of a post image, kept so it can be brought back."
       },
+      "ProductPick": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "N"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "name"
+        ],
+        "title": "ProductPick"
+      },
       "ProfileUpdate": {
         "properties": {
           "name": {
@@ -9007,6 +10297,97 @@
           "name"
         ],
         "title": "ProfileUpdate"
+      },
+      "ProposalList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ProposalList"
+      },
+      "ProposalRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "document",
+              "product_photo",
+              "manual_edit"
+            ],
+            "title": "Source"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "field_label": {
+            "type": "string",
+            "title": "Field Label"
+          },
+          "current_value": {
+            "title": "Current Value"
+          },
+          "proposed_value": {
+            "title": "Proposed Value"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "source_ref",
+          "field",
+          "field_label",
+          "current_value",
+          "proposed_value",
+          "evidence",
+          "status",
+          "created_at"
+        ],
+        "title": "ProposalRead"
       },
       "PushEndpointIn": {
         "properties": {
@@ -9097,6 +10478,47 @@
           "sent"
         ],
         "title": "PushTestResult"
+      },
+      "Question": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "voice",
+              "products",
+              "audience"
+            ],
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "type": "array",
+            "title": "Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "hint",
+          "photos"
+        ],
+        "title": "Question"
       },
       "Readiness": {
         "properties": {
@@ -9323,7 +10745,9 @@
             "enum": [
               "single_post",
               "campaign",
-              "revise"
+              "revise",
+              "onboarding",
+              "brand_update"
             ],
             "title": "Intent"
           },
@@ -9333,6 +10757,7 @@
               "queued",
               "running",
               "awaiting_approval",
+              "awaiting_input",
               "completed",
               "failed"
             ],
@@ -9555,7 +10980,9 @@
             "enum": [
               "single_post",
               "campaign",
-              "revise"
+              "revise",
+              "onboarding",
+              "brand_update"
             ],
             "title": "Intent"
           },
@@ -9565,6 +10992,7 @@
               "queued",
               "running",
               "awaiting_approval",
+              "awaiting_input",
               "completed",
               "failed"
             ],
@@ -9682,6 +11110,37 @@
         },
         "type": "object",
         "title": "RunReviewIn"
+      },
+      "SamplePost": {
+        "properties": {
+          "hook": {
+            "type": "string",
+            "title": "Hook"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "cta": {
+            "type": "string",
+            "title": "Cta"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hook",
+          "body",
+          "cta",
+          "hashtags"
+        ],
+        "title": "SamplePost"
       },
       "SearchIn": {
         "properties": {

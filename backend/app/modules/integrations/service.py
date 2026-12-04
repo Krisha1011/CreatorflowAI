@@ -25,12 +25,19 @@ def _sig(payload: bytes) -> str:
     return hmac.new(key, b"ig-state|" + payload, hashlib.sha256).hexdigest()[:32]
 
 
-def make_state(workspace_id: uuid.UUID, user_id: uuid.UUID, back_to: str) -> str:
+# The app pages the callback may return to (a fixed list, never a free path).
+RETURN_PAGES = ("settings", "onboarding")
+
+
+def make_state(
+    workspace_id: uuid.UUID, user_id: uuid.UUID, back_to: str, page: str = "settings"
+) -> str:
     payload = json.dumps(
         {
             "w": str(workspace_id),
             "u": str(user_id),
             "b": back_to,
+            "p": page if page in RETURN_PAGES else "settings",
             "e": int(time.time()) + STATE_TTL_S,
         },
         separators=(",", ":"),
@@ -38,7 +45,8 @@ def make_state(workspace_id: uuid.UUID, user_id: uuid.UUID, back_to: str) -> str
     return base64.urlsafe_b64encode(payload).decode().rstrip("=") + "." + _sig(payload)
 
 
-def read_state(state: str) -> tuple[uuid.UUID, uuid.UUID, str] | None:
+def read_state(state: str) -> tuple[uuid.UUID, uuid.UUID, str, str] | None:
+    """(workspace, user, origin, page) from a signed state, or None if forged or old."""
     try:
         body, sig = state.rsplit(".", 1)
         payload = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
@@ -47,7 +55,8 @@ def read_state(state: str) -> tuple[uuid.UUID, uuid.UUID, str] | None:
         d = json.loads(payload)
         if d["e"] < time.time():
             return None
-        return uuid.UUID(d["w"]), uuid.UUID(d["u"]), str(d["b"])
+        page = d.get("p") if d.get("p") in RETURN_PAGES else "settings"
+        return uuid.UUID(d["w"]), uuid.UUID(d["u"]), str(d["b"]), page
     except (ValueError, KeyError, TypeError):
         return None
 

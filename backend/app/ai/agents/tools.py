@@ -40,6 +40,16 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "creative_asset": frozenset({"generate_post_images"}),
     "human_approval": frozenset({"set_review_status"}),
     "calendar": frozenset({"propose_slots"}),
+    # Onboarding: each step reads only what it needs; only human_confirm writes the brand.
+    "collect_answers": frozenset({"instagram_connected"}),
+    "read_instagram": frozenset({"instagram_feed", "fetch_image"}),
+    "read_website": frozenset({"read_website", "fetch_image"}),
+    "look_at_photos": frozenset({"fetch_image"}),
+    "human_confirm": frozenset({"save_brand_profile"}),
+    "sample_posts": frozenset({"get_brand_profile"}),
+    "adjust_profile": frozenset({"get_brand_profile", "save_guidelines_version"}),
+    # After onboarding: proposals only, never a direct change.
+    "brand_update": frozenset({"get_brand_profile", "brand_material", "store_proposals"}),
 }
 
 

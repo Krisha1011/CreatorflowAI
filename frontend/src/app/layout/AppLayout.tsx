@@ -52,12 +52,19 @@ export function AppLayout() {
 }
 
 /** Wrapper for /login and /signup: signed-in users go to the app. */
-export function PublicOnly({ children }: { children: React.ReactNode }) {
+export function PublicOnly({
+  children,
+  home = '/',
+}: {
+  children: React.ReactNode
+  /** Where a signed-in person goes (new sign-ups go to onboarding). */
+  home?: string
+}) {
   const { status } = useAuth()
   const location = useLocation()
   if (status === 'loading') return <FullPageSpinner />
   if (status === 'authenticated') {
-    const from = (location.state as { from?: string } | null)?.from ?? '/'
+    const from = (location.state as { from?: string } | null)?.from ?? home
     return <Navigate to={from} replace />
   }
   return <>{children}</>

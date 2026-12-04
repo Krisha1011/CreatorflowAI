@@ -61,9 +61,12 @@ async def signup(session: AsyncSession, data: SignupIn) -> LoginOut:
     else:
         name = (data.workspace_name or "").strip()
         ws = await ws_service.create_workspace(session, owner=user, name=name)
-        await brand_service.create_brand_with_defaults(
+        brand = await brand_service.create_brand_with_defaults(
             session, workspace_id=ws.id, actor_id=user.id, name=name
         )
+        from app.modules.onboarding.service import begin
+
+        await begin(session, ws.id, user.id, brand.id)
     audit(
         session,
         actor_id=user.id,

@@ -14,6 +14,7 @@ import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { CampaignDetailPage } from '@/features/campaigns/CampaignDetailPage'
 import { CampaignsPage } from '@/features/campaigns/CampaignsPage'
+import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { StudioPage } from '@/features/studio/StudioPage'
@@ -84,7 +85,7 @@ export const routes = [
   {
     path: '/signup',
     element: (
-      <PublicOnly>
+      <PublicOnly home="/onboarding">
         <SignupPage />
       </PublicOnly>
     ),
@@ -96,6 +97,15 @@ export const routes = [
     element: <AppLayout />,
     children: [
       { index: true, element: <OverviewPage />, handle: h('Home') },
+      {
+        path: 'onboarding',
+        element: (
+          <RoleGate area="brand">
+            <OnboardingPage />
+          </RoleGate>
+        ),
+        handle: h('Set up'),
+      },
       {
         path: 'brands',
         element: (
