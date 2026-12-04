@@ -51,6 +51,10 @@ export function ConnectStep({ data, onNext }: { data: Onboarding; onNext: () => 
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button onClick={onNext}>Continue</Button>
+            {/* A different account, or a login that has run out. */}
+            <Button variant="ghost" onClick={() => void start()} disabled={connect.isPending}>
+              {connect.isPending ? 'Opening Instagram…' : 'Connect again'}
+            </Button>
           </div>
         </>
       ) : (
