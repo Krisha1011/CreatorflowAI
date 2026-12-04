@@ -1,17 +1,7 @@
 import { BadgeCheck, Check, Megaphone } from 'lucide-react'
 import { useState } from 'react'
-import { Navigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
-import { RoleGate } from '@/app/layout/RoleGate'
-import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  SkeletonCard,
-  Tag,
-} from '@/components/ui'
+import { Button, EmptyState, ErrorState, SkeletonCard, Tag } from '@/components/ui'
 import { SendCampaignButton } from '@/features/campaigns/CampaignReview'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ReviseWithAI } from '@/features/content/ReviseWithAI'
@@ -157,54 +147,29 @@ function CampaignGroup({
 }
 
 /**
- * Editor's inbox of drafts the owner or a reviewer sent back. Each one shows the
- * comment; "Revise with AI" rewrites it from that comment as a new version, and the
- * editor checks it in the drawer before clicking "Send for review".
+ * Drafts the owner or a reviewer sent back, with their comment. "Revise with AI"
+ * rewrites each from that comment; the author checks it, then sends it again.
+ * Shown as Content → Changes requested.
  */
-/** The route: editors get their inbox; an owner following a "/changes" link (e.g. from a
- * notification) lands on their drafts instead of a locked page. */
-export function ChangesRequestedRoute() {
-  const ws = useActiveWorkspace()
-  if (ws?.role === 'owner') return <Navigate to="/content?tab=draft" replace />
-  return (
-    <RoleGate area="changes">
-      <ChangesRequestedPage />
-    </RoleGate>
-  )
-}
-
-export function ChangesRequestedPage() {
+export function ChangesList() {
   const ws = useActiveWorkspace()
   const { data, isPending, error, refetch } = useContentList({ status: ['draft'] })
   const [openId, setOpenId] = useState<string | null>(null)
   const items = (data ?? []).filter(isChangeRequest)
-  const waiting = items.filter((i) => !i.ai_revision).length
   const campaigns = useCampaigns().data ?? []
   const single = items.filter((i) => !i.campaign_id)
   const groups = [...new Set(items.flatMap((i) => (i.campaign_id ? [i.campaign_id] : [])))]
 
   return (
     <>
-      <PageHeader
-        eyebrow="Sent back by a reviewer"
-        title="Changes requested"
-        subtitle="Revise each draft with AI from the reviewer's comment, check it, then send it for review again."
-        action={
-          data && items.length > 0 ? (
-            <Tag tone="amber">
-              {waiting} to revise · {items.length - waiting} ready to send
-            </Tag>
-          ) : undefined
-        }
-      />
-      <Card>
+      <div>
         {isPending && <SkeletonCard lines={4} />}
         {error && <ErrorState error={error} onRetry={() => void refetch()} />}
         {data && !items.length && (
           <EmptyState
             icon={<BadgeCheck />}
             title="No change requests"
-            description="When the owner or a reviewer sends a draft back, it appears here with their comment."
+            description="Drafts sent back with a comment show up here."
           />
         )}
         {items.length > 0 && (
@@ -229,7 +194,7 @@ export function ChangesRequestedPage() {
             ))}
           </ul>
         )}
-      </Card>
+      </div>
       <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />
     </>
   )

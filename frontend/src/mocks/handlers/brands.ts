@@ -1,7 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import type {
+  AutofillInput,
   Brand,
   BrandAsset,
+  BrandSuggestion,
   BrandGuidelines,
   KnowledgeDocument,
   RetrievedChunk,
@@ -265,6 +267,73 @@ export const brandHandlers = [
     guarded<{ id: string }>(({ params, ctx }) => {
       if (!ctx.brandIds.has(params.id)) return notFound('Brand')
       return HttpResponse.json({ items: db.brandAssets.filter((a) => a.brand_id === params.id) })
+    }),
+  ),
+
+  /** Brand auto-fill: a fixed suggestion (like the AI reading a crochet shop's website). */
+  http.post(
+    `${API}/brands/:id/autofill`,
+    guarded<{ id: string }>(async ({ request, params, ctx }) => {
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only the workspace owner can change the brand')
+      }
+      const body = (await request.json()) as AutofillInput
+      db.lastAutofill = body
+      if (!body.website && !body.use_instagram && !body.about) {
+        return apiError(
+          422,
+          'bad_source',
+          'Add a website, connect Instagram or describe the brand first',
+        )
+      }
+      const found: BrandSuggestion = {
+        name: 'Loopy Knots',
+        description: 'Handmade crochet scarves and plushies, hooked by hand in Pune.',
+        industry: 'Handmade crochet',
+        website: body.website ? 'https://loopyknots.example' : null,
+        audience: ['Gift shoppers', 'Cosy home lovers'],
+        voice: 'Playful and energetic',
+        emoji_policy: 'light',
+        words_to_use: ['handmade', 'cosy'],
+        words_to_avoid: ['cheap'],
+        hashtag_policy: '3-5 hashtags, such as #crochet #handmade',
+        cta_style: 'Warm invitation to DM to order',
+        colors: ['#7a2fb5', '#f5a623'],
+        logo_url: body.website ? 'https://loopyknots.example/logo.png' : null,
+        logo_preview: body.website ? SAMPLE_IMAGE : null,
+        sources: [
+          body.website && 'website',
+          body.use_instagram && 'instagram',
+          body.about && 'description',
+        ].filter(Boolean) as string[],
+      }
+      return HttpResponse.json(found)
+    }),
+  ),
+
+  http.post(
+    `${API}/brands/:id/autofill/logo`,
+    guarded<{ id: string }>(({ params, ctx }) => {
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      db.brandAssets = db.brandAssets.filter(
+        (a) => !(a.brand_id === params.id && a.kind === 'logo'),
+      )
+      const asset: BrandAsset = {
+        id: newId('ba'),
+        brand_id: params.id,
+        kind: 'logo',
+        name: 'Logo',
+        mime_type: 'image/png',
+        width: 600,
+        height: 600,
+        size_bytes: 12_000,
+        created_at: new Date().toISOString(),
+        url: SAMPLE_IMAGE,
+        thumb_url: SAMPLE_IMAGE,
+      }
+      db.brandAssets.push(asset)
+      return HttpResponse.json(asset, { status: 201 })
     }),
   ),
 

@@ -1,9 +1,13 @@
 import {
   AlertTriangle,
+  BellRing,
   CircleCheck,
   CircleX,
+  Copy,
+  Download,
   ExternalLink,
   FileText,
+  Send,
   ShieldCheck,
 } from 'lucide-react'
 import { Arrow } from '@/components/ui/Arrow'
@@ -17,18 +21,22 @@ import {
   ErrorState,
   Field,
   Input,
+  MoreMenu,
+  ProgressStrip,
   SkeletonCard,
-  StatusBadge,
   Tag,
   Textarea,
   toast,
+  type MoreAction,
 } from '@/components/ui'
 import { useActiveWorkspace } from '@/app/auth'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
+import { STAGE_LABEL, isDue, stageOf, stagesFor, useApproveNow, useSolo } from '@/lib/flow'
 import { can, canSee } from '@/lib/permissions'
 import { PostImages, downloadImages } from './PostImages'
 import { PostOnPhone } from './PostOnPhone'
+import { PostToInstagram } from './PostToInstagram'
 import { PostPreview } from './PostPreview'
 import { ReviseWithAI } from './ReviseWithAI'
 import { SchedulePanel } from './SchedulePanel'
@@ -39,6 +47,7 @@ import {
   useContent,
   useContentAction,
   useEditContent,
+  useInstagramAccount,
   type ContentAction,
 } from '@/lib/queries'
 import type { ContentDetail, DraftPayload } from '@/lib/types'
@@ -196,24 +205,42 @@ const ACTION_LABEL: Record<ContentAction, string> = {
   approve: 'Approve',
   'request-changes': 'Request changes',
   schedule: 'Schedule',
-  unschedule: 'Unschedule',
+  unschedule: 'Change time',
   retry: 'Retry publish',
 }
 
-function actionsFor(item: ContentDetail, canReview: boolean, canSubmit: boolean): ContentAction[] {
+const ACTION_DONE: Record<ContentAction, string> = {
+  submit: 'Sent for review',
+  approve: 'Approved: next, pick a time',
+  'request-changes': 'Sent back to the author',
+  schedule: 'Scheduled',
+  unschedule: 'Pick a new time',
+  retry: 'Publishing again',
+}
+
+/** "approve-now" = the owner approves their own draft (submit + approve) in one tap. */
+type Primary = ContentAction | 'approve-now'
+
+/** The one main step for this post, for this person; the rest lives in the ⋯ menu. */
+function actionsFor(
+  item: ContentDetail,
+  opts: { canReview: boolean; canSubmit: boolean },
+): Primary[] {
+  const { canReview, canSubmit } = opts
   // A campaign's posts go for review, and are approved, with the whole campaign; a
   // reviewer can still send one of them back on its own.
   if (item.campaign_id && item.status === 'draft') return []
   if (item.campaign_id && item.status === 'in_review') return canReview ? ['request-changes'] : []
   switch (item.status) {
     case 'draft':
-      return canSubmit ? ['submit'] : []
+      // Owners approve their own drafts; editors send theirs to a reviewer.
+      return canSubmit ? [canReview ? 'approve-now' : 'submit'] : []
     case 'in_review':
       return canReview ? ['request-changes', 'approve'] : []
     case 'approved':
-      return [] // scheduled from the Schedule panel (pick a slot + schedule)
+      return [] // the next step is the Schedule panel in the body
     case 'scheduled':
-      return ['unschedule']
+      return canSubmit ? ['unschedule'] : []
     case 'failed':
       return ['retry']
     default:
@@ -233,7 +260,7 @@ export interface ContentDrawerProps {
 /**
  * Draft editor drawer: editable fields, validation, sources, version list and
  * the status actions allowed by the status machine. Used by Studio, Calendar,
- * Approvals and Campaign detail.
+ * Content, Campaign detail and Home.
  */
 export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: ContentDrawerProps) {
   const ws = useActiveWorkspace()
@@ -257,9 +284,15 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
   const setTab = (t: DrawerTab) => setTabState({ id: contentId, from: initialTab, tab: t })
   const [changesOpen, setChangesOpen] = useState(false)
   const [comment, setComment] = useState('')
+  // "Post it now instead": the phone hand-off before (or instead of) the scheduled time.
+  const [postNow, setPostNow] = useState<string | null>(null)
+  const solo = useSolo()
+  const approveNow = useApproveNow()
 
   const canReview = can(ws?.role, 'content.review')
   const canSubmit = can(ws?.role, 'content.submit')
+  const canPost = can(ws?.role, 'content.post')
+  const instagram = useInstagramAccount()
   // Reviewers polish wording only while a draft is in review; elsewhere they read.
   const readOnly =
     !item ||
@@ -269,15 +302,72 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
   const canCopy = can(ws?.role, 'content.copy')
   const dirty = !!item && !!draft && JSON.stringify(draft) !== JSON.stringify(item.current)
 
-  async function run(action: ContentAction, c?: string) {
+  async function run(action: Primary, c?: string) {
     if (!item) return
     try {
-      await act.mutateAsync({ id: item.id, action, comment: c })
-      toast.success(`${ACTION_LABEL[action]} — done`)
+      if (action === 'approve-now') {
+        await approveNow.run(item.id)
+        toast.success(ACTION_DONE.approve)
+      } else {
+        await act.mutateAsync({ id: item.id, action, comment: c })
+        toast.success(ACTION_DONE[action])
+      }
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Action failed')
     }
   }
+
+  const imageCount = item?.images?.length ?? 0
+  const more: MoreAction[] = !item
+    ? []
+    : [
+        ...(canCopy
+          ? [
+              {
+                label: 'Copy post',
+                icon: <Copy aria-hidden />,
+                onSelect: () =>
+                  void copyText(postText(draft ?? item.current, item.format)).then((ok) =>
+                    ok ? toast.success('Post copied') : toast.error('Your browser blocked copying'),
+                  ),
+              },
+            ]
+          : []),
+        ...(canCopy && imageCount > 0
+          ? [
+              {
+                label: imageCount > 1 ? 'Download images' : 'Download image',
+                icon: <Download aria-hidden />,
+                onSelect: () =>
+                  void downloadImages(item).catch(() =>
+                    toast.error('Could not download the image; reload and try again'),
+                  ),
+              },
+            ]
+          : []),
+        // In a team, an owner can still ask a reviewer to look first.
+        ...(item.status === 'draft' && !item.campaign_id && canReview && canSubmit && !solo
+          ? [
+              {
+                label: 'Send for review instead',
+                icon: <Send aria-hidden />,
+                disabled: dirty || item.validation.errors.length > 0,
+                onSelect: () => void run('submit'),
+              },
+            ]
+          : []),
+      ]
+
+  const primaryLabel = (a: Primary) =>
+    a === 'approve-now' ? 'Approve & schedule' : ACTION_LABEL[a]
+  // Its time has come (or publishing failed): the owner posts it from their phone.
+  const due = !!item && (isDue(item) || item.status === 'failed')
+  // A connected Instagram account posts Instagram posts itself (no phone hand-off).
+  const autoPost = item?.platform === 'instagram' ? instagram : null
+  const showPhone =
+    !!item &&
+    canPost &&
+    (due || ((item.status === 'approved' || item.status === 'scheduled') && postNow === item.id))
 
   async function save() {
     if (!draft) return
@@ -304,41 +394,15 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
       footer={
         item && (
           <>
-            {canCopy && (
-              <Button
-                variant="ghost"
-                className="mr-auto"
-                title="Copy the caption (and slides) to paste into your social app"
-                onClick={async () => {
-                  const ok = await copyText(postText(draft ?? item.current, item.format))
-                  if (ok) toast.success('Post copied')
-                  else toast.error('Your browser blocked copying')
-                }}
-              >
-                Copy post
-              </Button>
-            )}
-            {canCopy && (item.images?.length ?? 0) > 0 && (
-              <Button
-                variant="ghost"
-                title="Save the image (or every carousel slide) to post it yourself"
-                onClick={async () => {
-                  try {
-                    await downloadImages(item)
-                  } catch {
-                    toast.error('Could not download the image; reload and try again')
-                  }
-                }}
-              >
-                Download image{(item.images?.length ?? 0) > 1 ? 's' : ''}
-              </Button>
-            )}
+            <span className="mr-auto">
+              <MoreMenu actions={more} />
+            </span>
             {dirty && (
               <Button variant="light" onClick={save} loading={edit.isPending}>
                 Save edits
               </Button>
             )}
-            {actionsFor(item, canReview, canSubmit).map((a) =>
+            {actionsFor(item, { canReview, canSubmit }).map((a) =>
               a === 'request-changes' ? (
                 <Button key={a} variant="ghost" onClick={() => setChangesOpen(true)}>
                   {ACTION_LABEL[a]}
@@ -346,12 +410,20 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
               ) : (
                 <Button
                   key={a}
+                  variant={a === 'unschedule' ? 'ghost' : undefined}
                   onClick={() => run(a)}
-                  loading={act.isPending && act.variables?.action === a}
-                  disabled={dirty || (a === 'submit' && item.validation.errors.length > 0)}
+                  loading={
+                    a === 'approve-now'
+                      ? approveNow.isPending
+                      : act.isPending && act.variables?.action === a
+                  }
+                  disabled={
+                    dirty ||
+                    ((a === 'submit' || a === 'approve-now') && item.validation.errors.length > 0)
+                  }
                   title={dirty ? 'Save your edits first' : undefined}
                 >
-                  {ACTION_LABEL[a]}
+                  {primaryLabel(a)}
                 </Button>
               ),
             )}
@@ -363,8 +435,14 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {item && draft && (
         <>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <StatusBadge status={item.status} />
+          <ProgressStrip
+            label="Where this post is"
+            steps={stagesFor(solo)}
+            current={stageOf(item.status)}
+            labels={STAGE_LABEL}
+            problem={item.status === 'failed'}
+          />
+          <div className="mb-3 flex flex-wrap items-center gap-2 empty:hidden">
             {item.published_url ? (
               <a
                 href={item.published_url}
@@ -399,7 +477,13 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
             <CampaignNote campaignId={item.campaign_id} />
           )}
 
-          {item.status === 'approved' && canSubmit && (
+          {item.status === 'in_review' && !canReview && (
+            <p className="mt-0 mb-3 rounded-sm bg-subtle px-2.5 py-1.5 text-[12.5px] text-muted">
+              Waiting for a reviewer. You&apos;ll be told when it&apos;s approved or sent back.
+            </p>
+          )}
+
+          {item.status === 'approved' && canSubmit && !showPhone && (
             <SchedulePanel
               key={`schedule-${item.updated_at}`}
               item={item}
@@ -407,12 +491,40 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
             />
           )}
 
-          {(item.status === 'approved' ||
-            item.status === 'scheduled' ||
-            item.status === 'failed') &&
-            can(ws?.role, 'content.post') && (
+          {item.status === 'scheduled' && !due && item.scheduled_at && !showPhone && (
+            <p className="mt-0 mb-3 flex items-start gap-2 rounded-sm bg-sage-soft px-2.5 py-2 text-[12.5px] text-sage-ink">
+              <BellRing aria-hidden className="mt-px size-4 shrink-0" />
+              <span>
+                Scheduled for <b>{formatDateTime(item.scheduled_at, ws?.timezone)}</b>.{' '}
+                {autoPost
+                  ? `It posts to @${autoPost.username} by itself at that time.`
+                  : canPost
+                    ? "You'll get a reminder on your phone when it's time to post."
+                    : 'The owner gets a reminder to post it.'}
+              </span>
+            </p>
+          )}
+
+          {showPhone &&
+            (autoPost ? (
+              <PostToInstagram item={item} account={autoPost} dirty={dirty} />
+            ) : (
               <PostOnPhone key={`phone-${item.updated_at}`} item={item} dirty={dirty} />
-            )}
+            ))}
+
+          {canPost && !due && (item.status === 'approved' || item.status === 'scheduled') && (
+            <button
+              type="button"
+              onClick={() => setPostNow(showPhone ? null : item.id)}
+              className="mb-3 bg-transparent p-0 text-[12.5px] font-semibold text-primary-ink"
+            >
+              {showPhone
+                ? item.status === 'approved'
+                  ? 'Schedule it instead'
+                  : 'Keep it scheduled'
+                : 'Post it now instead'}
+            </button>
+          )}
 
           {item.review_comment && item.status === 'draft' && (
             <AIHighlight title="Reviewer asked for changes:">
@@ -424,7 +536,9 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
                   it below, edit if needed, then{' '}
                   {item.campaign_id
                     ? 'send the campaign for review again'
-                    : 'click Send for review'}
+                    : canReview
+                      ? 'click Approve & schedule'
+                      : 'click Send for review'}
                   .
                 </span>
               ) : (

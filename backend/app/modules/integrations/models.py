@@ -1,0 +1,32 @@
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base
+from app.core.models import Timestamps, UUIDPk, WorkspaceScoped
+
+
+class SocialAccount(UUIDPk, Timestamps, WorkspaceScoped, Base):
+    """A social account a workspace posts to (one per platform).
+
+    The access token is encrypted at rest (integrations.crypto) and never leaves the
+    server: not in API responses, logs or LLM prompts.
+    """
+
+    __tablename__ = "social_accounts"
+    __table_args__ = (UniqueConstraint("workspace_id", "platform"),)
+
+    platform: Mapped[str] = mapped_column(String(32))  # instagram
+    external_id: Mapped[str] = mapped_column(String(64))  # the Instagram account id
+    username: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    picture_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    token_enc: Mapped[str] = mapped_column(Text)
+    token_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    connected_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )

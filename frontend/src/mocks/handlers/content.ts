@@ -304,6 +304,28 @@ export const contentHandlers = [
   ),
 
   http.post(
+    `${API}/integrations/instagram/posts/:id`,
+    guarded<{ id: string }>(({ params, ctx }) => {
+      const c = findContent(params.id, ctx.brandIds)
+      if (!c) return notFound('Content')
+      if (ctx.role !== 'owner') {
+        return apiError(403, 'forbidden', 'Only owners connect and post to social accounts')
+      }
+      if (!db.integrations.instagram.account) {
+        return apiError(409, 'not_connected', 'Connect Instagram in Settings first')
+      }
+      if (!['approved', 'scheduled', 'failed'].includes(c.status)) {
+        return apiError(409, 'invalid_transition', `Can't post content that is ${c.status}`)
+      }
+      c.status = 'published'
+      c.published_url = 'https://www.instagram.com/p/MOCK/'
+      c.published_at = new Date().toISOString()
+      c.updated_at = c.published_at
+      return HttpResponse.json(detail(c))
+    }),
+  ),
+
+  http.post(
     `${API}/content/:id/:action`,
     guarded<{ id: string; action: string }>(async ({ request, params, ctx }) => {
       const t = TRANSITIONS[params.action]
@@ -490,7 +512,8 @@ export const contentHandlers = [
         r.status = 'completed'
         r.duration_ms = Date.now() - t0
         r.total_tokens = r.steps.reduce((s, x) => s + x.tokens_in + x.tokens_out, 0)
-        r.cost_usd = Math.round(r.total_tokens * 0.000009 * 1000) / 1000
+        r.text_cost_usd = Math.round(r.total_tokens * 0.000009 * 1000) / 1000
+        r.cost_usd = Math.round((r.text_cost_usd + (r.image_cost_usd ?? 0)) * 1000) / 1000
         yield {
           run_id: runId,
           node: 'end',

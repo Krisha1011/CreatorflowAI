@@ -1,0 +1,240 @@
+"""Instagram through Meta's "Instagram API with Unified login" (graph.facebook.com).
+
+Login: facebook.com/dialog/oauth with the app's login configuration (config_id); the
+person picks their business portfolio and Instagram account. Posting: create a media
+container from a public image URL, wait until it's ready, then publish it.
+"""
+
+import asyncio
+import logging
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlencode
+
+import httpx
+
+from app.core.config import get_settings
+from app.core.signing import signed_url
+from app.modules.content.models import ContentAsset
+from app.modules.publishing.publisher import PublishError, PublishResult
+
+log = logging.getLogger(__name__)
+# httpx logs every request URL at INFO; keep Graph URLs (codes, ids) out of the logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+CALLBACK_PATH = "/api/v1/integrations/instagram/callback"
+MAX_CAROUSEL = 10
+CAPTION_MAX = 2200
+POLL_S = 2.0
+POLL_TRIES = 30  # ~1 minute for a container to be ready
+
+_transport: httpx.AsyncBaseTransport | None = None
+
+
+def set_transport(t: httpx.AsyncBaseTransport | None) -> None:
+    """Test seam: route Graph calls to a fake."""
+    global _transport
+    _transport = t
+
+
+class GraphError(RuntimeError):
+    """Meta refused a call; `str()` is a message we can show the person."""
+
+
+def configured() -> bool:
+    s = get_settings()
+    return bool(s.meta_app_id and s.meta_app_secret and s.meta_login_config_id and public_base())
+
+
+def public_base() -> str:
+    s = get_settings()
+    base = s.public_base_url.rstrip("/")
+    return base if base.startswith("https://") and base != "https://" else ""
+
+
+def redirect_uri() -> str:
+    return public_base() + CALLBACK_PATH
+
+
+def login_url(state: str) -> str:
+    s = get_settings()
+    q = {
+        "client_id": s.meta_app_id,
+        "config_id": s.meta_login_config_id,
+        "redirect_uri": redirect_uri(),
+        "response_type": "code",
+        "state": state,
+    }
+    return "https://www.facebook.com/dialog/oauth?" + urlencode(q)
+
+
+def _client(token: str | None = None) -> httpx.AsyncClient:
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return httpx.AsyncClient(
+        base_url=get_settings().meta_graph_url.rstrip("/"),
+        headers=headers,
+        timeout=30,
+        transport=_transport,
+    )
+
+
+def _error(res: httpx.Response) -> GraphError:
+    try:
+        err = res.json().get("error") or {}
+    except ValueError:
+        err = {}
+    msg = err.get("error_user_msg") or err.get("message") or f"Meta answered {res.status_code}"
+    log.warning(
+        "graph error",
+        extra={"status": res.status_code, "code": err.get("code"), "sub": err.get("error_subcode")},
+    )
+    if err.get("code") == 190:
+        msg = "Instagram access expired or was removed. Reconnect Instagram in Settings."
+    return GraphError(msg)
+
+
+async def _call(c: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
+    try:
+        if method == "GET":
+            res = await c.get(path, params=params)
+        else:
+            res = await c.post(path, data=params)
+    except httpx.HTTPError as exc:
+        raise GraphError("Couldn't reach Instagram. Try again in a minute.") from exc
+    if res.status_code >= 400:
+        raise _error(res)
+    data: dict[str, Any] = res.json()
+    return data
+
+
+# ---------------- login ----------------
+@dataclass(frozen=True)
+class Account:
+    id: str
+    username: str
+    name: str | None
+    picture_url: str | None
+
+
+async def exchange_code(code: str) -> tuple[str, int | None]:
+    """The login code → (access token, seconds until it expires or None)."""
+    s = get_settings()
+    async with _client() as c:
+        data = await _call(
+            c,
+            "GET",
+            "/oauth/access_token",
+            client_id=s.meta_app_id,
+            client_secret=s.meta_app_secret,
+            redirect_uri=redirect_uri(),
+            code=code,
+        )
+    token = data.get("access_token")
+    if not token:
+        raise GraphError("Meta didn't return an access token. Try connecting again.")
+    exp = data.get("expires_in")
+    return str(token), int(exp) if exp else None
+
+
+async def first_account(token: str) -> Account:
+    """The Instagram account the person shared during login."""
+    async with _client(token) as c:
+        data = await _call(c, "GET", "/me/assigned_instagram_accounts", fields="id,username")
+        accounts = data.get("data") or []
+        if not accounts:
+            raise GraphError(
+                "No Instagram account was shared. Connect again and tick your Instagram account."
+            )
+        ig = accounts[0]
+        try:
+            prof = await _call(c, "GET", f"/{ig['id']}", fields="username,name,profile_picture_url")
+        except GraphError:
+            prof = {}
+    return Account(
+        id=str(ig["id"]),
+        username=str(prof.get("username") or ig.get("username") or ""),
+        name=prof.get("name"),
+        picture_url=prof.get("profile_picture_url"),
+    )
+
+
+async def profile_for_brand(ig_id: str, token: str) -> dict[str, Any]:
+    """Bio, profile picture and recent captions: what the brand auto-fill reads."""
+    async with _client(token) as c:
+        prof = await _call(
+            c, "GET", f"/{ig_id}", fields="username,name,biography,website,profile_picture_url"
+        )
+        try:
+            media = await _call(c, "GET", f"/{ig_id}/media", fields="caption", limit=15)
+        except GraphError:
+            media = {}
+    prof["captions"] = [m.get("caption") for m in media.get("data") or []]
+    return prof
+
+
+# ---------------- posting ----------------
+def caption_for(item: ContentAsset) -> str:
+    p = item.current or {}
+    parts = [p.get("hook"), p.get("body"), p.get("cta"), " ".join(p.get("hashtags") or [])]
+    text = "\n\n".join(s.strip() for s in parts if s and s.strip())
+    return text[:CAPTION_MAX]
+
+
+def image_urls(item: ContentAsset) -> list[str]:
+    """Public, signed links Meta downloads the post's images from (JPEG)."""
+    images = sorted(item.images or [], key=lambda i: i.get("slot") or 0)[:MAX_CAROUSEL]
+    base = public_base()
+    return [base + signed_url(f"/api/v1/media/posts/{item.id}/{i['id']}") for i in images]
+
+
+async def _wait_ready(c: httpx.AsyncClient, container: str) -> None:
+    for _ in range(POLL_TRIES):
+        status = (await _call(c, "GET", f"/{container}", fields="status_code")).get("status_code")
+        if status in (None, "FINISHED", "PUBLISHED"):
+            return
+        if status in ("ERROR", "EXPIRED"):
+            raise GraphError(
+                "Instagram couldn't use the image. Check it is a normal photo and try again."
+            )
+        await asyncio.sleep(POLL_S)
+    raise GraphError("Instagram took too long to take the image. Try again in a minute.")
+
+
+async def publish(ig_id: str, token: str, item: ContentAsset) -> PublishResult:
+    urls = image_urls(item)
+    if not urls:
+        raise PublishError("Instagram posts need an image. Make one first.")
+    caption = caption_for(item)
+    try:
+        async with _client(token) as c:
+            if len(urls) == 1:
+                made = await _call(c, "POST", f"/{ig_id}/media", image_url=urls[0], caption=caption)
+            else:
+                kids = []
+                for u in urls:
+                    kid = await _call(
+                        c, "POST", f"/{ig_id}/media", image_url=u, is_carousel_item="true"
+                    )
+                    kids.append(str(kid["id"]))
+                for kid_id in kids:
+                    await _wait_ready(c, kid_id)
+                made = await _call(
+                    c,
+                    "POST",
+                    f"/{ig_id}/media",
+                    media_type="CAROUSEL",
+                    children=",".join(kids),
+                    caption=caption,
+                )
+            container = str(made["id"])
+            await _wait_ready(c, container)
+            media_id = str(
+                (await _call(c, "POST", f"/{ig_id}/media_publish", creation_id=container))["id"]
+            )
+            try:
+                link = (await _call(c, "GET", f"/{media_id}", fields="permalink")).get("permalink")
+            except GraphError:
+                link = None
+    except GraphError as exc:
+        raise PublishError(str(exc)) from exc
+    return PublishResult(external_id=media_id, url=link or "https://www.instagram.com/")

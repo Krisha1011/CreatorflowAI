@@ -18,6 +18,7 @@ import {
 } from '@/components/ui'
 import { useActiveBrand, useCampaigns } from '@/lib/queries'
 import { CAMPAIGN_OBJECTIVES, type Campaign } from '@/lib/types'
+import { CreateTabs } from '@/features/studio/CreateTabs'
 import { CampaignWizard, type CampaignWizardValues } from './CampaignWizard'
 import { CampaignStatusTag, campaignProgress, channelsLabel } from './shared'
 import { Arrow } from '@/components/ui/Arrow'
@@ -115,9 +116,7 @@ export function CampaignsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Coordinate creative work"
-        title="Campaign Manager"
-        subtitle="Plan a campaign once; the AI agents draft every post and image, and you check them before review."
+        title="Create"
         action={
           <Button onClick={() => setWizard({ open: true })}>
             <Plus aria-hidden />
@@ -125,6 +124,7 @@ export function CampaignsPage() {
           </Button>
         }
       />
+      <CreateTabs />
 
       {campaigns.isPending ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1100px]:grid-cols-3">

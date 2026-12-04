@@ -5,16 +5,37 @@ import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('AgentsPage', () => {
-  it('is the activity log; campaigns are created in Campaign Manager', async () => {
+  it('is the Activity log tab of Insights', async () => {
     signInAsDemo()
     renderRoute('/agents')
-    expect(await screen.findByRole('heading', { name: 'Activity logs' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Run history' })).toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Start a campaign run' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'New campaign' })).toHaveAttribute(
-      'href',
-      '/campaigns?new=1',
+    expect(await screen.findByRole('heading', { name: 'Insights' })).toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Insights' })
+    expect(within(tabs).getByRole('link', { name: 'Activity log' })).toHaveAttribute(
+      'aria-current',
+      'page',
     )
+    expect(within(tabs).getByRole('link', { name: 'Results' })).toHaveAttribute(
+      'href',
+      '/analytics',
+    )
+    expect(screen.getByRole('heading', { name: 'Run history' })).toBeInTheDocument()
+  })
+
+  it('splits the AI cost between the text model and the image model', async () => {
+    signInAsDemo()
+    renderRoute('/agents')
+    const text = await screen.findByRole('region', { name: 'Text model' })
+    expect(within(text).getByText('Gemini 3.8 Flash')).toBeInTheDocument()
+    expect(within(text).getByText('$0.035')).toBeInTheDocument()
+    const image = screen.getByRole('region', { name: 'Image model' })
+    expect(within(image).getByText('Nano Banana 2.1')).toBeInTheDocument()
+    expect(within(image).getByText('$0.135')).toBeInTheDocument()
+    expect(within(image).getByText('4 images made')).toBeInTheDocument()
+    expect(screen.getByText(/\$0\.170 in total/)).toBeInTheDocument()
+    // Each run shows both costs too.
+    const table = await screen.findByRole('table', { name: 'Agent runs' })
+    expect(within(table).getByRole('columnheader', { name: 'Text cost' })).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: 'Image cost' })).toBeInTheDocument()
   })
 
   it('lists the seeded runs with their status', async () => {
@@ -24,6 +45,24 @@ describe('AgentsPage', () => {
     expect(await screen.findByText('Campaign: New Product Launch')).toBeInTheDocument()
     expect(table.querySelectorAll('a[href^="/agents/runs/"]')).toHaveLength(4)
     expect(screen.getByText('Awaiting approval')).toBeInTheDocument()
+  })
+
+  it('editors see the Activity log without any costs', async () => {
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/agents')
+    const table = await screen.findByRole('table', { name: 'Agent runs' })
+    expect(await screen.findByText('Campaign: New Product Launch')).toBeInTheDocument()
+    expect(within(table).getByRole('columnheader', { name: 'Tokens' })).toBeInTheDocument()
+    expect(within(table).queryByRole('columnheader', { name: 'Text cost' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'AI cost' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/\$\d/)).not.toBeInTheDocument()
+  })
+
+  it('editors open a run without its cost', async () => {
+    signInAsDemo('ws_violet', 'u_raj')
+    renderRoute('/agents/runs/run_4')
+    expect(await screen.findByText('tr_run_4')).toBeInTheDocument()
+    expect(screen.queryByText('Estimated cost')).not.toBeInTheDocument()
   })
 
   it('reviewers do not see the agents page', async () => {
@@ -51,7 +90,7 @@ describe('RunDetailPage', () => {
     signInAsDemo()
     renderRoute('/agents/runs/nope')
     expect(await screen.findByText('Run not found')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Activity logs' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Activity log' })).toHaveAttribute(
       'href',
       '/agents',
     )

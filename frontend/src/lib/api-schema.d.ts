@@ -335,6 +335,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/autofill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Autofill Brand
+         * @description Read the website / connected Instagram / a short description and suggest a
+         *     profile. Saves nothing: the owner confirms it first.
+         */
+        post: operations["autofill_brand_api_v1_brands__brand_id__autofill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/autofill/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logo From Url
+         * @description Save the logo the auto-fill found (same checks as an upload).
+         */
+        post: operations["logo_from_url_api_v1_brands__brand_id__autofill_logo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands/{brand_id}/knowledge": {
         parameters: {
             query?: never;
@@ -1037,6 +1078,7 @@ export interface paths {
         /**
          * Analytics
          * @description Real activity: posts created, approved and published, review time, AI usage.
+         *     Only the owner gets the AI cost.
          */
         get: operations["analytics_api_v1_analytics_get"];
         put?: never;
@@ -1056,7 +1098,7 @@ export interface paths {
         };
         /**
          * Usage
-         * @description This month's real LLM calls, tokens and estimated cost.
+         * @description Owner: this month's real LLM calls, tokens and estimated cost.
          */
         get: operations["usage_api_v1_usage_get"];
         put?: never;
@@ -1080,26 +1122,6 @@ export interface paths {
          * @description Owner: the workspace's monthly image limit (0 turns image generation off).
          */
         put: operations["set_image_limit_api_v1_usage_image_limit_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/integrations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Integrations
-         * @description Social accounts. None can be connected yet: publishing is simulated.
-         */
-        get: operations["integrations_api_v1_integrations_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1149,6 +1171,80 @@ export interface paths {
         patch: operations["rename_asset_api_v1_brand_assets__asset_id__patch"];
         trace?: never;
     };
+    "/api/v1/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_integrations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/instagram/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect
+         * @description The Meta login link. The person comes back through /instagram/callback.
+         */
+        post: operations["connect_api_v1_integrations_instagram_connect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/instagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_v1_integrations_instagram_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/instagram/posts/{content_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Now
+         * @description Post it to the connected Instagram account now.
+         */
+        post: operations["post_now_api_v1_integrations_instagram_posts__content_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1173,6 +1269,24 @@ export interface components {
              */
             at: string;
         };
+        /** AccountRead */
+        AccountRead: {
+            /** Platform */
+            platform: string;
+            /** Username */
+            username: string;
+            /** Name */
+            name: string | null;
+            /** Picture Url */
+            picture_url: string | null;
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /** Token Expires At */
+            token_expires_at: string | null;
+        };
         /** AiUsage */
         AiUsage: {
             /** Llm Calls */
@@ -1182,7 +1296,15 @@ export interface components {
             /** Images */
             images: number;
             /** Cost Usd */
-            cost_usd: number;
+            cost_usd: number | null;
+            /** Text Cost Usd */
+            text_cost_usd: number | null;
+            /** Image Cost Usd */
+            image_cost_usd: number | null;
+            /** Text Model */
+            text_model: string;
+            /** Image Model */
+            image_model: string;
             /** Agent Runs */
             agent_runs: number;
         };
@@ -1272,6 +1394,21 @@ export interface components {
             segments: string[];
             /** Pain Points */
             pain_points: string[];
+        };
+        /**
+         * AutofillIn
+         * @description Where to look. Any mix; at least one.
+         */
+        AutofillIn: {
+            /** Website */
+            website?: string | null;
+            /**
+             * Use Instagram
+             * @default false
+             */
+            use_instagram: boolean;
+            /** About */
+            about?: string | null;
         };
         /** Body_upload_asset_api_v1_brands__brand_id__assets_post */
         Body_upload_asset_api_v1_brands__brand_id__assets_post: {
@@ -1402,6 +1539,45 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * BrandSuggestion
+         * @description What the AI found. Nothing is saved until the owner confirms it.
+         */
+        BrandSuggestion: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Industry */
+            industry: string | null;
+            /** Website */
+            website: string | null;
+            /** Audience */
+            audience: string[];
+            /** Voice */
+            voice: string;
+            /**
+             * Emoji Policy
+             * @enum {string}
+             */
+            emoji_policy: "none" | "light" | "expressive";
+            /** Words To Use */
+            words_to_use: string[];
+            /** Words To Avoid */
+            words_to_avoid: string[];
+            /** Hashtag Policy */
+            hashtag_policy: string;
+            /** Cta Style */
+            cta_style: string;
+            /** Colors */
+            colors: string[];
+            /** Logo Url */
+            logo_url: string | null;
+            /** Logo Preview */
+            logo_preview: string | null;
+            /** Sources */
+            sources: string[];
         };
         /**
          * BrandUpdate
@@ -1695,6 +1871,19 @@ export interface components {
             scheduled: number;
             /** Published */
             published: number;
+        };
+        /** ConnectIn */
+        ConnectIn: {
+            /**
+             * Back To
+             * @default
+             */
+            back_to: string;
+        };
+        /** ConnectOut */
+        ConnectOut: {
+            /** Url */
+            url: string;
         };
         /** ContentDetail */
         ContentDetail: {
@@ -2128,19 +2317,15 @@ export interface components {
             /** Limit */
             limit: number;
         };
-        /** IntegrationRead */
-        IntegrationRead: {
-            /**
-             * Platform
-             * @enum {string}
-             */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
-            /** Handle */
-            handle: string | null;
-            /** Connected */
-            connected: boolean;
-            /** Simulated */
-            simulated: boolean;
+        /** InstagramStatus */
+        InstagramStatus: {
+            /** Available */
+            available: boolean;
+            account: components["schemas"]["AccountRead"] | null;
+        };
+        /** Integrations */
+        Integrations: {
+            instagram: components["schemas"]["InstagramStatus"];
         };
         /** InvitationCreate */
         InvitationCreate: {
@@ -2360,6 +2545,11 @@ export interface components {
              */
             token_type: "bearer";
             user: components["schemas"]["UserRead"];
+        };
+        /** LogoFromUrl */
+        LogoFromUrl: {
+            /** Url */
+            url: string;
         };
         /** LogoutIn */
         LogoutIn: {
@@ -2719,7 +2909,11 @@ export interface components {
             /** Total Tokens */
             total_tokens: number;
             /** Cost Usd */
-            cost_usd: number;
+            cost_usd: number | null;
+            /** Text Cost Usd */
+            text_cost_usd: number | null;
+            /** Image Cost Usd */
+            image_cost_usd: number | null;
             /** Trace Id */
             trace_id: string;
             /** Request */
@@ -2788,7 +2982,11 @@ export interface components {
             /** Total Tokens */
             total_tokens: number;
             /** Cost Usd */
-            cost_usd: number;
+            cost_usd: number | null;
+            /** Text Cost Usd */
+            text_cost_usd: number | null;
+            /** Image Cost Usd */
+            image_cost_usd: number | null;
             /** Trace Id */
             trace_id: string;
         };
@@ -3854,6 +4052,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GuidelinesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    autofill_brand_api_v1_brands__brand_id__autofill_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutofillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandSuggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logo_from_url_api_v1_brands__brand_id__autofill_logo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogoFromUrl"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandAssetRead"];
                 };
             };
             /** @description Validation Error */
@@ -5414,37 +5686,6 @@ export interface operations {
             };
         };
     };
-    integrations_api_v1_integrations_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntegrationRead"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_assets_api_v1_brands__brand_id__assets_get: {
         parameters: {
             query?: never;
@@ -5570,6 +5811,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandAssetRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_integrations_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integrations"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_api_v1_integrations_instagram_connect_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConnectIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_api_v1_integrations_instagram_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_now_api_v1_integrations_instagram_posts__content_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                content_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentDetail"];
                 };
             };
             /** @description Validation Error */

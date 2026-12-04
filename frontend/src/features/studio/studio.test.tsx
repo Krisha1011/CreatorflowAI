@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
-describe('AI Content Studio', () => {
+describe('Create: one post', () => {
   it('generates a draft through the agent run and sends it for review', async () => {
-    signInAsDemo()
+    signInAsDemo('ws_violet', 'u_raj') // an editor sends drafts to a reviewer
     renderRoute('/studio')
 
     const generate = await screen.findByRole('button', { name: /Generate content/ })
@@ -31,12 +31,25 @@ describe('AI Content Studio', () => {
     expect(screen.getAllByText(/Small details, big difference/).length).toBeGreaterThan(0)
 
     await userEvent.click(within(result).getByRole('button', { name: 'Send for review' }))
-    await waitFor(() =>
-      expect(screen.getByRole('region', { name: 'Generated draft' })).toHaveTextContent(
-        'In review',
-      ),
-    )
+    // The draft leaves the Studio: it says where it went, with no more buttons to press.
+    const done = await screen.findByRole('status', { name: 'Generated draft' })
+    expect(done).toHaveTextContent('Sent for review')
+    expect(within(done).getByRole('link', { name: 'See it in Content' })).toBeInTheDocument()
     expect(db.content[0]!.status).toBe('in_review')
+  })
+
+  it('an owner approves the new draft and goes straight to scheduling', async () => {
+    signInAsDemo()
+    renderRoute('/studio')
+    await userEvent.click(await screen.findByRole('button', { name: /Generate content/ }))
+    const result = await screen.findByRole('region', { name: 'Generated draft' })
+    expect(
+      within(result).queryByRole('button', { name: 'Send for review' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(within(result).getByRole('button', { name: 'Approve & schedule' }))
+    await waitFor(() => expect(db.content[0]!.status).toBe('approved'))
+    const drawer = within(await screen.findByRole('dialog'))
+    expect(await drawer.findByRole('region', { name: 'Schedule' })).toBeInTheDocument()
   })
 
   it('saves a manual edit as a new version', async () => {
@@ -44,12 +57,12 @@ describe('AI Content Studio', () => {
     renderRoute('/studio')
     await userEvent.click(await screen.findByRole('button', { name: /Generate content/ }))
     const result = await screen.findByRole('region', { name: 'Generated draft' })
-    const save = within(result).getByRole('button', { name: 'Save draft' })
-    expect(save).toBeDisabled()
+    // Save only shows up once there is something to save.
+    expect(within(result).queryByRole('button', { name: 'Save edits' })).not.toBeInTheDocument()
     const cta = within(result).getByLabelText('Call to action')
     await userEvent.clear(cta)
     await userEvent.type(cta, 'Book a studio call this week.')
-    await userEvent.click(save)
+    await userEvent.click(within(result).getByRole('button', { name: 'Save edits' }))
     expect(await screen.findByText('Saved as a new version')).toBeInTheDocument()
     const versions = db.versions[db.content[0]!.id]!
     expect(versions).toHaveLength(2)

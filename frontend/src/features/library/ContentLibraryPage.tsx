@@ -7,171 +7,201 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  Field,
   PageHeader,
   Select,
   SkeletonCard,
   StatusBadge,
   Tag,
-  toast,
 } from '@/components/ui'
+import { ReviewQueue } from '@/features/approvals/ApprovalsPage'
+import { ChangesList } from '@/features/changes/ChangesRequestedPage'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { PostThumb } from '@/features/content/PostImages'
 import { cn } from '@/lib/cn'
+import { isDue, useSolo } from '@/lib/flow'
 import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
-import { copyText, postText } from '@/lib/postText'
 import { can } from '@/lib/permissions'
-import { useContentList } from '@/lib/queries'
-import { PLATFORMS, type ContentItem, type ContentStatus, type Platform } from '@/lib/types'
-import { Arrow, Spark } from '@/components/ui/Arrow'
+import { useCampaigns, useContentList } from '@/lib/queries'
+import { PLATFORMS, type ContentItem, type Platform } from '@/lib/types'
+import { Spark } from '@/components/ui/Arrow'
 
-type TabKey = 'all' | 'approved' | 'in_review' | 'draft'
+type TabKey =
+  'all' | 'draft' | 'review' | 'in_review' | 'changes' | 'approved' | 'scheduled' | 'published'
 
-const TABS: {
+interface TabDef {
   key: TabKey
   label: string
   match: (i: ContentItem) => boolean
-}[] = [
-  { key: 'all', label: 'All', match: () => true },
-  {
-    key: 'approved',
-    label: 'Ready to post',
-    match: (i) => (['approved', 'scheduled'] as ContentStatus[]).includes(i.status),
-  },
-  { key: 'in_review', label: 'In review', match: (i) => i.status === 'in_review' },
-  { key: 'draft', label: 'Drafts', match: (i) => i.status === 'draft' },
-]
-
-const EMPTY: Record<TabKey, { title: string; description: string }> = {
-  all: {
-    title: 'No content yet',
-    description: 'Drafts you generate in the AI Content Studio appear here.',
-  },
-  approved: {
-    title: 'Nothing approved yet',
-    description: 'Approved posts appear here, ready to copy and post.',
-  },
-  in_review: { title: 'Nothing in review', description: 'Drafts sent for review appear here.' },
-  draft: { title: 'No drafts', description: 'Generate a draft in the AI Content Studio.' },
+  empty: string
 }
 
-async function copyPost(item: ContentItem) {
-  const ok = await copyText(postText(item.current, item.format))
-  if (ok) toast.success('Post copied — paste it into your social app')
-  else toast.error('Your browser blocked copying. Open the post and copy the text.')
+const sentBack = (i: ContentItem) => i.status === 'draft' && !!i.review_comment
+
+/** The tabs this person needs: review work for reviewers, sent-back drafts for authors. */
+function tabsFor(opts: {
+  canCreate: boolean
+  canReview: boolean
+  reviewer: boolean
+  solo: boolean
+}): TabDef[] {
+  const { canCreate, canReview, reviewer, solo } = opts
+  const tabs: (TabDef | false)[] = [
+    { key: 'all', label: 'All', match: () => true, empty: 'No posts yet.' },
+    canCreate && {
+      key: 'draft',
+      label: 'Drafts',
+      match: (i) => i.status === 'draft' && (solo || !i.review_comment),
+      empty: 'No drafts.',
+    },
+    canReview &&
+      !reviewer &&
+      !solo && {
+        key: 'review',
+        label: 'To review',
+        match: (i) => i.status === 'in_review' && !i.campaign_id,
+        empty: '',
+      },
+    !canReview && {
+      key: 'in_review',
+      label: 'In review',
+      match: (i) => i.status === 'in_review',
+      empty: 'Nothing waiting for review.',
+    },
+    canCreate &&
+      !solo && {
+        key: 'changes',
+        label: 'Changes requested',
+        match: sentBack,
+        empty: '',
+      },
+    {
+      key: 'approved',
+      label: canCreate ? 'To schedule' : 'Approved',
+      match: (i) => i.status === 'approved',
+      empty: 'Nothing waiting to be scheduled.',
+    },
+    {
+      key: 'scheduled',
+      label: 'Scheduled',
+      match: (i) => i.status === 'scheduled' || i.status === 'failed',
+      empty: 'Nothing scheduled.',
+    },
+    {
+      key: 'published',
+      label: 'Posted',
+      match: (i) => i.status === 'published',
+      empty: 'Nothing posted yet.',
+    },
+  ]
+  return tabs.filter((t): t is TabDef => !!t)
 }
 
-function Row({
-  item,
-  tz,
-  onOpen,
-  canCopy,
-}: {
-  item: ContentItem
-  tz?: string
-  onOpen: () => void
-  canCopy: boolean
-}) {
+function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () => void }) {
   const errors = item.validation.errors.length
+  const due = isDue(item)
   return (
-    <li className="flex flex-col gap-3 border-b border-line py-3 last:border-0 sm:flex-row sm:items-center">
+    <li className="border-b border-line last:border-0">
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-w-0 flex-1 items-start gap-3 bg-transparent p-0 text-left"
+        className="flex w-full items-center gap-3 bg-transparent px-0 py-3 text-left"
       >
-        <PostThumb item={item} size={34} />
-        <span className="min-w-0">
-          <b className="block truncate text-[13px] text-ink">{item.title}</b>
-          <span className="mt-0.5 block text-[11.5px] text-muted">
-            {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]} · updated{' '}
-            {formatDateTime(item.updated_at, tz)}
-          </span>
-          <span className="mt-1 line-clamp-2 text-[12.5px] text-muted">
-            {item.current.body || item.current.hook}
+        <PostThumb item={item} size={40} />
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-[13.5px] text-ink">{item.title}</b>
+          <span className="mt-0.5 block truncate text-[12px] text-muted">
+            {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
+            {item.scheduled_at && item.status !== 'published'
+              ? ` · ${formatDateTime(item.scheduled_at, tz)}`
+              : ''}
           </span>
         </span>
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {errors > 0 && (
+            <Tag tone="red">
+              {errors} error{errors > 1 ? 's' : ''}
+            </Tag>
+          )}
+          {due ? <Tag tone="amber">Due</Tag> : <StatusBadge status={item.status} />}
+        </span>
       </button>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-[46px] sm:pl-0">
-        <StatusBadge status={item.status} />
-        {errors > 0 && (
-          <Tag tone="red">
-            {errors} error{errors > 1 ? 's' : ''}
-          </Tag>
-        )}
-        {canCopy && (
-          <Button size="sm" variant="light" onClick={() => void copyPost(item)}>
-            Copy post
-          </Button>
-        )}
-        <Button size="sm" variant="ghost" onClick={onOpen}>
-          Open
-        </Button>
-      </div>
     </li>
   )
 }
 
-/** Every real post in the workspace, by status; approved ones are ready to copy and post. */
+/** Every post in the workspace, by where it is in the loop. */
 export function ContentLibraryPage() {
   const ws = useActiveWorkspace()
+  const solo = useSolo()
   const { data, isPending, error, refetch } = useContentList()
+  const campaigns = useCampaigns().data ?? []
   const [params] = useSearchParams()
-  const canCreate = can(ws?.role, 'content.create')
-  const tabs = TABS
-  const initialTab = tabs.find((t) => t.key === params.get('tab'))?.key ?? 'all'
-  const [tab, setTab] = useState<TabKey>(initialTab)
+  const role = ws?.role
+  const canCreate = can(role, 'content.create')
+  const canReview = can(role, 'content.review')
+  const tabs = tabsFor({ canCreate, canReview, reviewer: role === 'reviewer', solo })
+  // Old links say ?tab=in_review; for someone who reviews, that's their To review tab.
+  const asked = params.get('tab') === 'in_review' && canReview ? 'review' : params.get('tab')
+  const [picked, setPicked] = useState<TabKey | null>(null)
+  const tab = (tabs.find((t) => t.key === (picked ?? asked)) ?? tabs[0]!).key
   const [platform, setPlatform] = useState<Platform | ''>('')
   // ?open=<id> (from a "time to post" notification) opens that post straight away.
   const [openId, setOpenId] = useState<string | null>(params.get('open'))
 
   const all = data ?? []
-  const count = (key: TabKey) => all.filter(TABS.find((t) => t.key === key)!.match).length
-  const items = all
-    .filter(TABS.find((t) => t.key === tab)!.match)
-    .filter((i) => !platform || i.platform === platform)
+  const def = tabs.find((t) => t.key === tab)!
+  const count = (t: TabDef) =>
+    all.filter(t.match).length +
+    (t.key === 'review' ? campaigns.filter((c) => c.review_state === 'in_review').length : 0)
+  const items = all.filter(def.match).filter((i) => !platform || i.platform === platform)
 
   return (
     <>
       <PageHeader
-        eyebrow="Everything you've created"
-        title="Content Library"
-        subtitle="Find any post, copy approved ones to publish, or reopen drafts."
+        title="Content"
         action={
           canCreate ? (
             <Link to="/studio">
               <Button>
                 <Spark />
-                Create content
+                Create
               </Button>
             </Link>
           ) : undefined
         }
       />
       <Card>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div role="tablist" aria-label="Status" className="flex flex-wrap gap-1">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.key}
-                onClick={() => setTab(t.key)}
-                className={cn(
-                  'rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-[background-color,color,box-shadow,transform] duration-200 active:scale-95',
-                  tab === t.key
-                    ? 'bg-primary text-on-primary shadow-btn'
-                    : 'bg-subtle text-ink-soft hover:bg-primary-soft hover:text-primary-ink',
-                )}
-              >
-                {t.label}
-                {data && <span className="ml-1 opacity-80">{count(t.key)}</span>}
-              </button>
-            ))}
+            {tabs.map((t) => {
+              const n = data ? count(t) : 0
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.key}
+                  onClick={() => setPicked(t.key)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-[background-color,color,box-shadow,transform] duration-200 active:scale-95',
+                    tab === t.key
+                      ? 'bg-primary text-on-primary shadow-btn'
+                      : 'bg-subtle text-ink-soft hover:bg-primary-soft hover:text-primary-ink',
+                  )}
+                >
+                  {t.label}
+                  {data && <span className="ml-1 opacity-80">{n}</span>}
+                </button>
+              )
+            })}
           </div>
-          <Field label="Platform" className="my-0 w-full sm:w-44">
-            <Select value={platform} onChange={(e) => setPlatform(e.target.value as Platform | '')}>
+          {tab !== 'review' && tab !== 'changes' && (
+            <Select
+              aria-label="Platform"
+              value={platform}
+              onChange={(e) => setPlatform(e.target.value as Platform | '')}
+              className="w-full sm:w-40"
+            >
               <option value="">All platforms</option>
               {PLATFORMS.map((p) => (
                 <option key={p} value={p}>
@@ -179,38 +209,32 @@ export function ContentLibraryPage() {
                 </option>
               ))}
             </Select>
-          </Field>
+          )}
         </div>
 
         <div className="mt-3">
-          {isPending && <SkeletonCard lines={4} />}
-          {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-          {data && items.length === 0 && (
-            <EmptyState
-              icon={<FolderOpen />}
-              title={EMPTY[tab].title}
-              description={EMPTY[tab].description}
-              action={
-                canCreate ? (
-                  <Link to="/studio" className="text-[13px] font-bold text-primary-ink">
-                    Open AI Content Studio <Arrow />
-                  </Link>
-                ) : undefined
-              }
-            />
-          )}
-          {items.length > 0 && (
-            <ul aria-label="Posts" className="m-0 list-none p-0">
-              {items.map((item) => (
-                <Row
-                  key={item.id}
-                  item={item}
-                  tz={ws?.timezone}
-                  onOpen={() => setOpenId(item.id)}
-                  canCopy={can(ws?.role, 'content.copy')}
-                />
-              ))}
-            </ul>
+          {tab === 'review' ? (
+            <ReviewQueue bare />
+          ) : tab === 'changes' ? (
+            <ChangesList />
+          ) : (
+            <>
+              {isPending && <SkeletonCard lines={4} />}
+              {error && <ErrorState error={error} onRetry={() => void refetch()} />}
+              {data && items.length === 0 && <EmptyState icon={<FolderOpen />} title={def.empty} />}
+              {items.length > 0 && (
+                <ul aria-label="Posts" className="m-0 list-none p-0">
+                  {items.map((item) => (
+                    <Row
+                      key={item.id}
+                      item={item}
+                      tz={ws?.timezone}
+                      onOpen={() => setOpenId(item.id)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </div>
       </Card>

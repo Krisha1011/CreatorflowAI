@@ -172,13 +172,14 @@ describe('Post images and preview', () => {
     const drawer = await openDrawer('3 tips for better product photos')
     expect(drawer.getByRole('list', { name: 'Post images' })).toBeInTheDocument()
     expect(drawer.queryByRole('button', { name: /Regenerate/ })).not.toBeInTheDocument()
-    expect(drawer.queryByRole('button', { name: /Download image/ })).not.toBeInTheDocument()
+    expect(drawer.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument()
   })
 
   it('editors can download the image to post it', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     const drawer = await openDrawer('3 tips for better product photos')
-    expect(drawer.getByRole('button', { name: 'Download image' })).toBeInTheDocument()
+    await userEvent.click(drawer.getByRole('button', { name: 'More actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Download image' })).toBeInTheDocument()
   })
 })
 

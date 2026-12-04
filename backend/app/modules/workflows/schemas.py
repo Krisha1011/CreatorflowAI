@@ -49,7 +49,10 @@ class RunRead(BaseModel):
     started_at: datetime
     duration_ms: int | None
     total_tokens: int
-    cost_usd: float
+    # Costs are None for anyone but the owner.
+    cost_usd: float | None
+    text_cost_usd: float | None  # the text model's share of cost_usd
+    image_cost_usd: float | None  # the image model's share
     trace_id: str
 
 
@@ -102,3 +105,6 @@ class RunList(BaseModel):
 
 class RunReviewIn(BaseModel):
     comment: str | None = Field(default=None, max_length=2000)
+
+
+NO_COST: dict[str, None] = {"cost_usd": None, "text_cost_usd": None, "image_cost_usd": None}

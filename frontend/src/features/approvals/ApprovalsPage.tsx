@@ -1,5 +1,5 @@
 import { BadgeCheck, Megaphone } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -26,12 +26,18 @@ import { channelsLabel } from '@/features/campaigns/shared'
 import { ValidationSummary } from './ValidationSummary'
 import { Arrow } from '@/components/ui/Arrow'
 
+/** Inside Content the list sits in Content's own card; on its own page it gets one. */
+function PostsBox({ bare, children }: { bare: boolean; children: ReactNode }) {
+  return bare ? <div>{children}</div> : <Card className="p-0">{children}</Card>
+}
+
 /** Campaigns an editor sent for review: each one is reviewed and decided as a whole. */
-function CampaignsInReview({ campaigns }: { campaigns: Campaign[] }) {
+function CampaignsInReview({ campaigns, bare }: { campaigns: Campaign[]; bare: boolean }) {
   const ws = useActiveWorkspace()
   if (!campaigns.length) return null
+  const Box = bare ? 'section' : Card
   return (
-    <Card className="mb-4" role="region" aria-label="Campaigns waiting for review">
+    <Box className="mb-4" role="region" aria-label="Campaigns waiting for review">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="m-0 text-[14px] font-bold">Campaigns waiting for review</h2>
         <Tag tone="amber">{campaigns.length}</Tag>
@@ -65,11 +71,12 @@ function CampaignsInReview({ campaigns }: { campaigns: Campaign[] }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </Box>
   )
 }
 
-export function ApprovalsPage() {
+/** Posts and campaigns waiting for a decision: the reviewer's page, and Content → To review. */
+export function ReviewQueue({ bare = false }: { bare?: boolean }) {
   const ws = useActiveWorkspace()
   const navigate = useNavigate()
   const list = useContentList({ status: ['in_review'] })
@@ -88,15 +95,19 @@ export function ApprovalsPage() {
     try {
       await act.mutateAsync({ id: item.id, action: 'approve' })
       toast.success(`Approved "${item.title}"`, {
-        description: 'It is now in Content Library → Ready to post.',
-        action: { label: 'View', onClick: () => void navigate('/content') },
+        description: 'Next: pick a time to post it.',
+        action: {
+          label: 'Schedule',
+          onClick: () => void navigate(`/content?tab=approved&open=${item.id}`),
+        },
       })
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Approve failed')
     }
   }
 
-  function Actions({ item }: { item: ContentItem }) {
+  // A render function, not a nested component: a nested one remounts its buttons on every render.
+  function actions(item: ContentItem) {
     const blocked = item.validation.errors.length > 0
     return (
       <div className="flex flex-wrap gap-1.5">
@@ -144,29 +155,7 @@ export function ApprovalsPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="Human approval before anything is published"
-        title="Approvals"
-        subtitle="Campaigns and posts waiting for a reviewer. Nothing is scheduled until a person approves it."
-        action={
-          data ? (
-            <Tag tone="amber">
-              {campaigns.length
-                ? `${campaigns.length} campaign${campaigns.length === 1 ? '' : 's'} · `
-                : ''}
-              {data.length} post{data.length === 1 ? '' : 's'} in review
-            </Tag>
-          ) : undefined
-        }
-      />
-
-      <CampaignsInReview campaigns={campaigns} />
-
-      {!canReview && (
-        <p className="mb-3 rounded-sm bg-amber-soft px-3 py-2 text-[12.5px] text-amber-ink">
-          Only reviewers and owners can approve. You can still open drafts to read them.
-        </p>
-      )}
+      <CampaignsInReview campaigns={campaigns} bare={bare} />
 
       {isPending ? (
         <SkeletonCard lines={5} />
@@ -177,11 +166,11 @@ export function ApprovalsPage() {
           <EmptyState
             icon={<BadgeCheck />}
             title="Nothing waiting for review"
-            description="Posts sent from the Studio and campaigns sent by an editor appear here."
+            description="You're all caught up."
           />
         )
       ) : (
-        <Card className="p-0">
+        <PostsBox bare={bare}>
           {/* Table on wider screens */}
           <table className="hidden w-full border-collapse text-left text-[12.5px] md:table">
             <thead>
@@ -220,9 +209,7 @@ export function ApprovalsPage() {
                   <td className="px-4 py-3">
                     <ValidationSummary item={item} />
                   </td>
-                  <td className="px-4 py-3">
-                    <Actions item={item} />
-                  </td>
+                  <td className="px-4 py-3">{actions(item)}</td>
                 </tr>
               ))}
             </tbody>
@@ -243,13 +230,11 @@ export function ApprovalsPage() {
                     : 'Not scheduled'}
                 </p>
                 <ValidationSummary item={item} />
-                <div className="mt-2.5">
-                  <Actions item={item} />
-                </div>
+                <div className="mt-2.5">{actions(item)}</div>
               </li>
             ))}
           </ul>
-        </Card>
+        </PostsBox>
       )}
 
       <ContentDrawer
@@ -292,6 +277,15 @@ export function ApprovalsPage() {
           <Textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={3} />
         </Field>
       </ConfirmDialog>
+    </>
+  )
+}
+
+export function ApprovalsPage() {
+  return (
+    <>
+      <PageHeader title="To review" />
+      <ReviewQueue />
     </>
   )
 }

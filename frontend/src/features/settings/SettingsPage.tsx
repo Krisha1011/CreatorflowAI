@@ -20,15 +20,10 @@ import {
   toast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { PLATFORM_LABEL, formatNumber } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_TONE, can } from '@/lib/permissions'
-import {
-  useIntegrations,
-  useRemoveMember,
-  useSetImageLimit,
-  useUpdateProfile,
-  useUsage,
-} from '@/lib/queries'
+import { useRemoveMember, useSetImageLimit, useUpdateProfile, useUsage } from '@/lib/queries'
+import { ConnectedAccountsCard } from './ConnectedAccountsCard'
 import { PhoneNotificationsCard } from './PhoneNotificationsCard'
 import { TeamCard } from './TeamCard'
 
@@ -72,41 +67,6 @@ function ProfileCard() {
           Save profile
         </Button>
       </form>
-    </Card>
-  )
-}
-
-/** Real account connections don't exist yet: publishing is simulated (ADR 0003). */
-function IntegrationsCard() {
-  const { data, isPending, error, refetch } = useIntegrations()
-  return (
-    <Card>
-      <CardTitle title="Connected accounts" action={<Tag tone="gray">Post from your phone</Tag>} />
-      {isPending && <SkeletonCard lines={4} className="border-0 p-0 shadow-none" />}
-      {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-      {data?.map((a) => (
-        <div
-          key={a.platform}
-          className="flex flex-wrap items-center gap-3 border-b border-line py-3 last:border-0"
-        >
-          <div className="min-w-0 flex-1">
-            <b className="block text-[13px]">{PLATFORM_LABEL[a.platform]}</b>
-            <span className="text-[12.5px] text-muted">
-              {a.connected ? (a.handle ?? 'Connected') : 'Not connected'}
-            </span>
-          </div>
-          {a.connected ? (
-            <Tag tone="sage">Connected</Tag>
-          ) : (
-            <Tag tone="gray">Connecting comes later</Tag>
-          )}
-        </div>
-      ))}
-      <Note>
-        No account is connected yet, so CreatorFlow never posts by itself. When a post&apos;s time
-        comes you get a reminder: open the post on your phone, tap Post to Instagram (or another
-        app), share it there, then tap I posted it. No account passwords or tokens are stored.
-      </Note>
     </Card>
   )
 }
@@ -264,7 +224,7 @@ export function SettingsPage() {
           <>
             <UsageCard />
             <TeamCard />
-            <IntegrationsCard />
+            <ConnectedAccountsCard />
           </>
         ) : (
           <YourRoleCard />

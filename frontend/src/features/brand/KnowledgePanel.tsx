@@ -77,12 +77,7 @@ function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean 
 
   return (
     <Card>
-      <CardTitle
-        title="Upload knowledge"
-        subtitle="Teach the AI about your brand"
-        icon={<CloudUpload />}
-        tone="sage"
-      />
+      <CardTitle title="Upload knowledge" icon={<CloudUpload />} tone="sage" />
       <p className="mt-0 text-[12.5px] text-muted">
         Guidelines, product facts, FAQs and past posts are chunked, embedded and searchable only for
         this brand.
@@ -132,7 +127,6 @@ function DocumentList({ brandId, readOnly }: { brandId: string; readOnly: boolea
     <Card>
       <CardTitle
         title="Knowledge files"
-        subtitle="What the AI reads before it writes"
         icon={<BookOpen />}
         action={data && <span className="text-[11.5px] text-muted">{data.length} files</span>}
       />

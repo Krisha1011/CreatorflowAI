@@ -12,13 +12,14 @@ from app.core.sse import event_stream
 from app.modules.workflows import service
 from app.modules.workflows.models import WorkflowRun
 from app.modules.workflows.schemas import (
+    NO_COST,
     RunCreate,
     RunDetail,
     RunList,
     RunReviewIn,
     RunStatus,
 )
-from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW
+from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW, SEES_COST
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -30,13 +31,18 @@ Reviewer = Annotated[
 ]
 
 
+def _for(ctx: WorkspaceCtx, d: RunDetail) -> RunDetail:
+    """Only the owner sees what a run cost."""
+    return d if ctx.role in SEES_COST else d.model_copy(update=NO_COST)
+
+
 @router.post("/runs", response_model=RunDetail, status_code=202)
 async def start_run(
     data: Annotated[RunCreate, Body()], session: SessionDep, ctx: Editor
 ) -> RunDetail:
     """Start the agent graph (single post or campaign). Follow it on /runs/{id}/events."""
     run = await service.create_run(session, ctx.workspace_id, ctx.user.id, data)
-    return await service.detail(session, run)
+    return _for(ctx, await service.detail(session, run))
 
 
 @router.get("/runs", response_model=RunList)
@@ -50,12 +56,16 @@ async def list_runs(
     unknown = set(statuses or []) - set(get_args(RunStatus))
     if unknown:
         raise AppError(422, "validation_error", f"Unknown status: {', '.join(sorted(unknown))}")
-    return RunList(items=await service.list_runs(session, ctx.workspace_id, statuses, limit))
+    items = await service.list_runs(session, ctx.workspace_id, statuses, limit)
+    if ctx.role not in SEES_COST:
+        items = [r.model_copy(update=NO_COST) for r in items]
+    return RunList(items=items)
 
 
 @router.get("/runs/{run_id}", response_model=RunDetail)
 async def get_run(run_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> RunDetail:
-    return await service.detail(session, await service.get_run(session, ctx.workspace_id, run_id))
+    run = await service.get_run(session, ctx.workspace_id, run_id)
+    return _for(ctx, await service.detail(session, run))
 
 
 @router.get("/runs/{run_id}/events")
@@ -86,7 +96,7 @@ async def run_events(run_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> Stream
 async def schedule(run_id: uuid.UUID, session: SessionDep, ctx: Editor) -> RunDetail:
     """Accept the proposed slots: the approved posts become scheduled on the calendar."""
     run = await service.accept_schedule(session, ctx.workspace_id, ctx.user.id, run_id)
-    return await service.detail(session, run)
+    return _for(ctx, await service.detail(session, run))
 
 
 @router.post("/runs/{run_id}/approve", response_model=RunDetail, status_code=202)
@@ -100,7 +110,7 @@ async def approve(
     run = await service.decide(
         session, ctx.workspace_id, ctx.user.id, run_id, "approve", data.comment if data else None
     )
-    return await service.detail(session, run)
+    return _for(ctx, await service.detail(session, run))
 
 
 @router.post("/runs/{run_id}/request-changes", response_model=RunDetail, status_code=202)
@@ -119,4 +129,4 @@ async def request_changes(
         "request-changes",
         data.comment if data else None,
     )
-    return await service.detail(session, run)
+    return _for(ctx, await service.detail(session, run))

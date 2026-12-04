@@ -22,6 +22,11 @@ x-backend-env: &backend-env
   # handoff: at a post's time the team is reminded to post it from a phone (no auto-posting)
   PUBLISH_MODE: ${PUBLISH_MODE:-handoff}
   MORNING_REMINDER_HOUR: ${MORNING_REMINDER_HOUR:-8}
+  # Instagram posting (Meta app, Unified login). Empty = no Connect Instagram button.
+  META_APP_ID: ${META_APP_ID:-}
+  META_APP_SECRET: ${META_APP_SECRET:-}
+  META_LOGIN_CONFIG_ID: ${META_LOGIN_CONFIG_ID:-}
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://${NGROK_DOMAIN:-}}
   # Phone notifications (Web Push): keys from `python -m app.scripts.vapid_keys`
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
@@ -105,6 +110,8 @@ services:
   worker:
     build: ../backend
     command: arq app.workers.worker.WorkerSettings
+    # A Redis hiccup (low memory) used to kill it for good, and scheduled posts stopped.
+    restart: unless-stopped
     environment: *backend-env
     volumes: ['../backend/app:/app/app']
     depends_on:

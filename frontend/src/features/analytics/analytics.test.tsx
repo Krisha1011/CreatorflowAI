@@ -16,7 +16,7 @@ describe('AnalyticsPage', () => {
   it('shows real workspace counts, not invented engagement', async () => {
     signInAsDemo()
     renderRoute('/analytics')
-    expect(await screen.findByText('Live workspace data')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Insights' })).toBeInTheDocument()
     const created = (await screen.findByText('Posts created')).parentElement!
     expect(within(created).getByText('14')).toBeInTheDocument()
     const published = screen.getByText('Posts published').parentElement!

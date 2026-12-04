@@ -4,7 +4,7 @@ import { Button, Card, CardTitle, Tag, type TagTone, toast } from '@/components/
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { formatDateTime } from '@/lib/format'
-import { can, canSee } from '@/lib/permissions'
+import { can } from '@/lib/permissions'
 import { useSubmitCampaign } from '@/lib/queries'
 import type { Campaign, CampaignReviewState } from '@/lib/types'
 import { Arrow } from '@/components/ui/Arrow'
@@ -115,11 +115,11 @@ export function CampaignReviewCard({
             {c.sent_back_count > 0 && (
               <p className="m-0 font-bold text-amber-ink">
                 The reviewer sent {plural(c.sent_back_count, 'post')} back for changes
-                {canSee(ws?.role, 'changes') && (
+                {can(ws?.role, 'content.submit') && (
                   <>
                     {' '}
                     (see{' '}
-                    <Link to="/changes" className="text-primary-ink">
+                    <Link to="/content?tab=changes" className="text-primary-ink">
                       Changes requested
                     </Link>
                     )
@@ -151,11 +151,11 @@ export function CampaignReviewCard({
             )}
             <p className="m-0">
               The campaign came back with {plural(c.draft_count, 'draft')}. Revise them
-              {canSee(ws?.role, 'changes') && (
+              {can(ws?.role, 'content.submit') && (
                 <>
                   {' '}
                   (
-                  <Link to="/changes" className="font-bold text-primary-ink">
+                  <Link to="/content?tab=changes" className="font-bold text-primary-ink">
                     Changes requested
                   </Link>{' '}
                   has Revise with AI)
@@ -171,7 +171,7 @@ export function CampaignReviewCard({
             Approved{c.reviewed_at ? ` ${formatDateTime(c.reviewed_at, tz)}` : ''}:{' '}
             {plural(c.approved_count, 'post')} ready to schedule on the{' '}
             <Link to="/calendar" className="font-bold text-primary-ink">
-              Content Calendar
+              Calendar
             </Link>
             .
           </p>

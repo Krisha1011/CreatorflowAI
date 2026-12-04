@@ -77,6 +77,17 @@ class Settings(BaseSettings):
     # simulated = the post is marked published at its time (tests and demos).
     publish_mode: Literal["handoff", "simulated"] = "simulated"
 
+    # --- Instagram (Meta "Instagram API with Unified login") ---
+    # From the Meta app: App settings > Basic (App ID / secret) and the login
+    # configuration's ID. All three empty = the Connect Instagram button is hidden.
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_login_config_id: str = ""
+    meta_graph_url: str = "https://graph.facebook.com/v27.0"
+    # Public https address of this app (the ngrok domain). Meta sends people back to it
+    # after login and downloads post images from it, so it must be reachable online.
+    public_base_url: str = ""
+
     # Morning "posting today" reminder, in each workspace's own time zone (hour, 0-23).
     morning_reminder_hour: int = 8
 

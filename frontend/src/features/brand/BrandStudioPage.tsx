@@ -1,15 +1,15 @@
-import { BookOpen, Lock, Palette, ShieldCheck } from 'lucide-react'
+import { BookOpen, Lock, Palette, ShieldCheck, Sparkles } from 'lucide-react'
 import * as Tabs from '@radix-ui/react-tabs'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { useWorkspaceStore } from '@/app/workspace'
-import { EmptyState, ErrorState, PageHeader, SkeletonCard, Tag } from '@/components/ui'
+import { Button, EmptyState, ErrorState, PageHeader, SkeletonCard, Tag } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { can } from '@/lib/permissions'
 import { useBrand, useGuidelines } from '@/lib/queries'
+import { AutofillCard } from './AutofillCard'
 import { BrandProfileForm } from './BrandProfileForm'
-import { BrandSetup } from './BrandSetup'
 import { KnowledgePanel } from './KnowledgePanel'
 import { VisualIdentityPanel } from './VisualIdentityPanel'
 import { Arrow } from '@/components/ui/Arrow'
@@ -25,6 +25,10 @@ export function BrandStudioPage() {
   const guidelines = useGuidelines(brand.data ? id : undefined)
   // Reviewers read the brand rules to judge drafts, but don't change them.
   const readOnly = !can(ws?.role, 'brand.edit')
+  const [autofill, setAutofill] = useState(false)
+  // A brand with nothing written yet starts with "fill in automatically".
+  const empty = !!brand.data && !brand.data.description.trim()
+  const showAutofill = !readOnly && (autofill || empty)
 
   useEffect(() => {
     if (brand.data) setBrand(brand.data.id)
@@ -32,15 +36,18 @@ export function BrandStudioPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Consistent identity across every post"
-      title="Brand Studio"
-      subtitle={
-        brand.data
-          ? `Set the context the AI follows when creating content for ${brand.data.name}.`
-          : 'Set the context the AI should follow when creating content.'
-      }
+      title="Brand"
       icon={<Palette />}
-      action={readOnly ? <Tag tone="gray">Read-only</Tag> : undefined}
+      action={
+        readOnly ? (
+          <Tag tone="gray">Read-only</Tag>
+        ) : !showAutofill && brand.data ? (
+          <Button variant="light" onClick={() => setAutofill(true)}>
+            <Sparkles aria-hidden />
+            Fill in automatically
+          </Button>
+        ) : undefined
+      }
     />
   )
 
@@ -70,7 +77,6 @@ export function BrandStudioPage() {
   return (
     <>
       {header}
-      {brand.data && <BrandSetup brand={brand.data} guidelines={guidelines.data} />}
       <Tabs.Root defaultValue="profile">
         <Tabs.List
           aria-label="Brand sections"
@@ -78,7 +84,7 @@ export function BrandStudioPage() {
         >
           <Tabs.Trigger value="profile" className={tabClass}>
             <ShieldCheck aria-hidden className="size-4" />
-            Profile &amp; guardrails
+            Profile
           </Tabs.Trigger>
           <Tabs.Trigger value="knowledge" className={tabClass}>
             <BookOpen aria-hidden className="size-4" />
@@ -90,6 +96,13 @@ export function BrandStudioPage() {
           </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="profile" className="outline-none">
+          {showAutofill && brand.data && guidelines.data && (
+            <AutofillCard
+              brand={brand.data}
+              guidelines={guidelines.data}
+              onDone={empty ? undefined : () => setAutofill(false)}
+            />
+          )}
           {guidelines.error ? (
             <ErrorState error={guidelines.error} onRetry={() => void guidelines.refetch()} />
           ) : brand.data && guidelines.data ? (

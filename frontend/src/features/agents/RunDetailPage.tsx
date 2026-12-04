@@ -43,7 +43,7 @@ const STEP_ICON: Record<
 function BackLink() {
   return (
     <Link to="/agents" className="text-[13px] font-bold text-primary-ink no-underline">
-      <ArrowBack /> All activity
+      <ArrowBack /> Activity log
     </Link>
   )
 }
@@ -73,7 +73,7 @@ export function RunDetailPage() {
           description="This run doesn't exist or belongs to another workspace."
           action={
             <Link to="/agents" className="text-[13px] font-bold text-primary-ink">
-              Back to Activity logs <Arrow />
+              Back to Activity log <Arrow />
             </Link>
           }
         />
@@ -101,7 +101,15 @@ export function RunDetailPage() {
               <Meta label="Started">{formatDateTime(run.started_at, ws?.timezone)}</Meta>
               <Meta label="Duration">{formatDuration(run.duration_ms)}</Meta>
               <Meta label="Total tokens">{formatNumber(run.total_tokens)}</Meta>
-              <Meta label="Estimated cost">{formatCost(run.cost_usd)}</Meta>
+              {run.cost_usd !== null && (
+                <Meta label="Estimated cost">
+                  {formatCost(run.cost_usd)}
+                  <span className="block text-[11.5px] font-normal text-muted">
+                    Text {formatCost(run.text_cost_usd ?? 0)} · Images{' '}
+                    {formatCost(run.image_cost_usd ?? 0)}
+                  </span>
+                </Meta>
+              )}
             </dl>
           </Card>
           {run.error && (

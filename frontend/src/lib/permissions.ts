@@ -21,6 +21,7 @@ export type Permission =
   | 'calendar.plan'
   | 'content.copy'
   | 'content.post'
+  | 'costs.view'
 
 const RULES: Record<Permission, readonly Role[]> = {
   'brand.edit': ['owner'],
@@ -35,19 +36,20 @@ const RULES: Record<Permission, readonly Role[]> = {
   'content.copy': ['owner', 'editor'],
   // Sharing to the brand's social accounts from the phone, and the reminders for it.
   'content.post': ['owner'],
+  // What the AI cost is money, so it's the owner's (the API leaves it blank for others).
+  'costs.view': ['owner'],
 }
 
 export function can(role: Role | undefined | null, permission: Permission): boolean {
   return !!role && RULES[permission].includes(role)
 }
 
-/** Sidebar sections (and their routes) each role sees. */
+/** Pages (and their routes) each role can open. */
 export type Area =
   | 'overview'
   | 'brand'
   | 'studio'
   | 'library'
-  | 'changes'
   | 'calendar'
   | 'campaigns'
   | 'approvals'
@@ -56,15 +58,13 @@ export type Area =
   | 'settings'
 
 const HIDDEN: Record<Role, readonly Area[]> = {
-  // "Changes requested" is the editor's inbox; owners reopen their own sent-back
-  // drafts from Content Library → Drafts.
-  owner: ['changes'],
-  // Editors don't approve, and the brand (rules + documents) is the owner's: the AI
-  // already uses those documents for every draft the editor creates.
+  owner: [],
+  // Editors create; they don't approve, and the brand (rules + documents) is the
+  // owner's. They see Insights and the Activity log, without the costs.
   editor: ['approvals', 'brand'],
-  // Reviewers review: no creating (Studio, agents, campaigns), no revising, no brand.
-  // They still see posts (Approvals, Content Library) and the schedule (Calendar).
-  reviewer: ['brand', 'studio', 'campaigns', 'agents', 'changes'],
+  // Reviewers review: no creating (Studio, agents, campaigns) and no brand.
+  // They still see posts (To review, Content) and the schedule (Calendar).
+  reviewer: ['brand', 'studio', 'campaigns', 'agents', 'analytics'],
 }
 
 export function canSee(role: Role | undefined | null, area: Area): boolean {
