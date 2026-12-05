@@ -226,11 +226,27 @@ async def profile_for_brand(ig_id: str, token: str) -> dict[str, Any]:
 
 
 # ---------------- other accounts (competitors) ----------------
-DISCOVERY_POSTS = 12
-_DISCOVERY_FIELDS = (
-    "username,name,biography,website,followers_count,media_count,profile_picture_url,"
-    f"media.limit({DISCOVERY_POSTS}){{caption,timestamp,like_count,comments_count,media_type}}"
+DISCOVERY_POSTS = 12  # enough to judge an account when finding competitors
+ANALYSIS_POSTS = 25  # what the insights agent reads per account
+_PROFILE_FIELDS = "username,name,biography,website,followers_count,media_count,profile_picture_url"
+# media_product_type says which videos are Reels; media_url is missing for Reels.
+_POST_FIELDS = (
+    "id,caption,timestamp,like_count,comments_count,media_type,media_product_type,"
+    "permalink,media_url"
 )
+
+
+def _discovery_fields(posts: int) -> str:
+    return f"{_PROFILE_FIELDS},media.limit({posts}){{{_POST_FIELDS}}}"
+
+
+def post_format(media_type: str | None, product_type: str | None) -> str:
+    """'reel', 'carousel', 'video' or 'photo', from Meta's two type fields."""
+    if product_type == "REELS":
+        return "reel"
+    return {"CAROUSEL_ALBUM": "carousel", "VIDEO": "video"}.get(media_type or "", "photo")
+
+
 _USERNAME = re.compile(r"^[a-z0-9._]{1,30}$")
 
 
@@ -253,9 +269,11 @@ NO_DISCOVERY_PERMISSION = (
 )
 
 
-async def business_discovery(ig_id: str, token: str, username: str) -> dict[str, Any] | None:
-    """Another Business or Creator account's public profile and last 12 posts, read with
-    Meta's Business Discovery (the connected account's own token, read-only).
+async def business_discovery(
+    ig_id: str, token: str, username: str, *, posts: int = DISCOVERY_POSTS
+) -> dict[str, Any] | None:
+    """Another Business or Creator account's public profile and its last `posts` posts, read
+    with Meta's Business Discovery (the connected account's own token, read-only).
 
     None when the account doesn't exist, is personal, or can't be read. Raises GraphError
     only when the connected account itself can't call Meta (e.g. its login expired)."""
@@ -268,7 +286,7 @@ async def business_discovery(ig_id: str, token: str, username: str) -> dict[str,
                 c,
                 "GET",
                 f"/{ig_id}",
-                fields=f"business_discovery.username({name}){{{_DISCOVERY_FIELDS}}}",
+                fields=f"business_discovery.username({name}){{{_discovery_fields(posts)}}}",
             )
         except GraphError as exc:
             if exc.code in _NO_PERMISSION:
@@ -279,7 +297,7 @@ async def business_discovery(ig_id: str, token: str, username: str) -> dict[str,
     bd = data.get("business_discovery") or {}
     if not bd.get("username"):
         return None
-    posts = (bd.get("media") or {}).get("data") or []
+    media = (bd.get("media") or {}).get("data") or []
     return {
         "username": str(bd["username"]).lower(),
         "name": bd.get("name") or "",
@@ -296,8 +314,13 @@ async def business_discovery(ig_id: str, token: str, username: str) -> dict[str,
                 "likes": m.get("like_count"),
                 "comments": int(m.get("comments_count") or 0),
                 "media_type": m.get("media_type") or "IMAGE",
+                "format": post_format(m.get("media_type"), m.get("media_product_type")),
+                "id": str(m.get("id") or ""),
+                "permalink": m.get("permalink") or "",
+                # A photo or a carousel's first photo, on Instagram's CDN: looked at, not kept.
+                "image_url": m.get("media_url"),
             }
-            for m in posts[:DISCOVERY_POSTS]
+            for m in media[:posts]
         ],
     }
 

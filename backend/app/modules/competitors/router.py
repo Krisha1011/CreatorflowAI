@@ -4,13 +4,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import SessionDep, WorkspaceCtx, require_role
-from app.modules.competitors import service
+from app.modules.competitors import insight_service, service
 from app.modules.competitors.schemas import (
     CompetitorIn,
     CompetitorList,
     CompetitorRead,
     CompetitorUpdate,
     DiscoverIn,
+    IdeaRead,
+    IdeaUpdate,
+    InsightsRead,
 )
 from app.modules.workspaces.models import CAN_EDIT, OWNER_ONLY
 
@@ -42,6 +45,32 @@ async def discover(
         market=data.market,
     )
     return await service.listing(session, ctx.workspace_id, brand_id)
+
+
+@router.get("/insights", response_model=InsightsRead)
+async def get_insights(brand_id: uuid.UUID, session: SessionDep, ctx: Viewer) -> InsightsRead:
+    """What the followed competitors post, the gaps with our account, and post ideas."""
+    return await insight_service.insights(session, ctx.workspace_id, brand_id)
+
+
+@router.post("/analyse", response_model=InsightsRead, status_code=202)
+async def analyse(brand_id: uuid.UUID, session: SessionDep, ctx: Owner) -> InsightsRead:
+    """Analyse the followed competitors' posts. Follow the run on /workflows/runs/{id}/events."""
+    await insight_service.start_analysis(
+        session, workspace_id=ctx.workspace_id, brand_id=brand_id, user_id=ctx.user.id
+    )
+    return await insight_service.insights(session, ctx.workspace_id, brand_id)
+
+
+@router.patch("/ideas/{idea_id}", response_model=IdeaRead)
+async def update_idea(
+    brand_id: uuid.UUID, idea_id: uuid.UUID, data: IdeaUpdate, session: SessionDep, ctx: Viewer
+) -> IdeaRead:
+    """Mark an idea used (a post was started from it), dismiss it, or bring it back."""
+    i = await insight_service.set_idea_status(
+        session, ctx.workspace_id, brand_id, idea_id, data.status
+    )
+    return insight_service.read_idea(i)
 
 
 @router.post("", response_model=CompetitorRead, status_code=201)

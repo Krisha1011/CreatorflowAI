@@ -27,6 +27,7 @@ import {
 } from '@/lib/queries'
 import type { Competitor } from '@/lib/types'
 import { LABEL, parseEntry } from './entries'
+import { InsightsSection } from './Insights'
 
 function errorText(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
@@ -99,6 +100,9 @@ export function CompetitorsPage() {
               brandId={brand.id}
               owner={owner}
             />
+            {data.instagram_connected && !!tracked.length && (
+              <InsightsSection brandId={brand.id} owner={owner} />
+            )}
             <Section
               title="Suggestions"
               items={suggested}

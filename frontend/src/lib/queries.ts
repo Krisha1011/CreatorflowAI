@@ -17,6 +17,8 @@ import type {
   BrandProposal,
   Competitor,
   CompetitorList,
+  CompetitorInsights,
+  ContentIdea,
   BrandSuggestion,
   DraftProfile,
   Onboarding,
@@ -909,5 +911,46 @@ export function useRemoveCompetitor(brandId: string) {
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/brands/${brandId}/competitors/${id}`),
     onSuccess: refresh,
+  })
+}
+
+// ---------- competitor insights and post ideas ----------
+// Under the competitors key, so following or dropping one refreshes the insights too.
+const insightsKey = (ws: string | null, brandId: string) =>
+  [...competitorsKey(ws, brandId), 'insights'] as const
+
+/** What the followed competitors post, the gaps with our account, and post ideas. While an
+ * analysis runs, ask every 3 seconds. */
+export function useCompetitorInsights(brandId: string | undefined, enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: insightsKey(ws, brandId ?? ''),
+    queryFn: () => api.get<CompetitorInsights>(`/brands/${brandId}/competitors/insights`),
+    enabled: !!ws && !!brandId && enabled,
+    refetchInterval: (q) => {
+      const status = q.state.data?.run?.status
+      return status === 'queued' || status === 'running' ? 3000 : false
+    },
+  })
+}
+
+/** Read the followed competitors' latest posts and suggest ideas (owner). */
+export function useAnalyseCompetitors(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<CompetitorInsights>(`/brands/${brandId}/competitors/analyse`),
+    onSuccess: (data) => qc.setQueryData(insightsKey(ws, brandId), data),
+  })
+}
+
+/** Mark a post idea used (a post was started from it), hide it, or bring it back. */
+export function useUpdateIdea(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: ContentIdea['status'] }) =>
+      api.patch<ContentIdea>(`/brands/${brandId}/competitors/ideas/${id}`, { status }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: insightsKey(ws, brandId) }),
   })
 }

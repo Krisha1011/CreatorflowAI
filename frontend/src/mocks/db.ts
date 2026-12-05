@@ -30,7 +30,7 @@ import type {
   WorkflowRunDetail,
   WorkspaceSummary,
 } from '@/lib/types'
-import type { MockCompetitor } from './handlers/competitors'
+import type { MockAnalysis, MockCompetitor, MockIdea } from './handlers/competitors'
 import type { MockOnboarding, MockProposal } from './handlers/onboarding'
 
 export const DEMO_EMAIL = 'demo@creatorflow.ai'
@@ -665,6 +665,10 @@ function seed() {
     competitorRuns: {} as Record<string, NonNullable<CompetitorList['run']>>,
     competitorMarket: {} as Record<string, string>,
     lastCompetitorAdd: null as { username?: string; website?: string } | null,
+    /** Competitor analyses and post ideas per brand (none until "Analyse"). */
+    competitorAnalyses: {} as Record<string, MockAnalysis>,
+    contentIdeas: [] as MockIdea[],
+    lastIdeaUpdate: null as { id: string; status: string } | null,
   }
 }
 

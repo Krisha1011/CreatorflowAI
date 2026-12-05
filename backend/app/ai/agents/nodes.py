@@ -13,7 +13,7 @@ from typing import Any
 
 from langgraph.types import interrupt
 
-from app.ai.agents import tools
+from app.ai.agents import insight_tools, tools
 from app.ai.agents.context import call_llm, current
 from app.ai.agents.state import Draft, Slot, WorkflowState
 from app.ai.guardrails.content_checks import BrandRules, validate_draft
@@ -434,6 +434,7 @@ async def validation(state: WorkflowState) -> Out:
     ws, brand_id = _ids(state)
     _, g = await tools.get_brand_profile("validation", ws, brand_id)
     rules = BrandRules(g.words_to_avoid, g.claims_to_avoid, g.hashtag_policy)
+    originals = await insight_tools.competitor_texts("validation", ws, brand_id)
     drafts: list[Draft] = []
     errors = warnings = 0
     for d in state["drafts"]:
@@ -442,6 +443,7 @@ async def validation(state: WorkflowState) -> Out:
             fmt=d["format"],
             platform=d["platform"],
             rules=rules,
+            originals=originals,
         )
         errors += len(report.errors)
         warnings += len(report.warnings)

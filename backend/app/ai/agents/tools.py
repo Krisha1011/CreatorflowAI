@@ -34,7 +34,7 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "brand_intelligence": frozenset({"get_brand_profile", "retrieve_knowledge"}),
     "content_strategy": frozenset({"get_brand_profile"}),
     "content_creation": frozenset({"get_brand_profile"}),
-    "validation": frozenset({"get_brand_profile"}),
+    "validation": frozenset({"get_brand_profile", "competitor_texts"}),
     "supervisor": frozenset({"load_content"}),
     "save_drafts": frozenset({"save_draft", "save_revision"}),
     "creative_asset": frozenset({"generate_post_images"}),
@@ -56,6 +56,11 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "read_websites": frozenset({"read_website"}),
     "verify_accounts": frozenset({"business_discovery"}),
     "score_and_save": frozenset({"store_competitors"}),
+    # Competitor insights: reads public posts through Meta; only the last step writes.
+    "load_insights": frozenset({"get_brand_profile", "insight_context"}),
+    "read_posts": frozenset({"account_posts"}),
+    "describe_posts": frozenset({"fetch_image"}),
+    "save_insights": frozenset({"store_insights"}),
 }
 
 

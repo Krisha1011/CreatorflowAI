@@ -61,14 +61,14 @@ async def product_names(session: AsyncSession, brand_id: uuid.UUID) -> list[str]
 
 
 async def latest_run(
-    session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID
+    session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID, intent: str = INTENT
 ) -> WorkflowRun | None:
     run: WorkflowRun | None = await session.scalar(
         select(WorkflowRun)
         .where(
             WorkflowRun.workspace_id == workspace_id,
             WorkflowRun.brand_id == brand_id,
-            WorkflowRun.intent == INTENT,
+            WorkflowRun.intent == intent,
         )
         .order_by(WorkflowRun.created_at.desc())
         .limit(1)

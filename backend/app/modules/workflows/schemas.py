@@ -11,7 +11,13 @@ RunStatus = Literal[
 ]
 StepStatus = Literal["running", "completed", "failed", "skipped"]
 Intent = Literal[
-    "single_post", "campaign", "revise", "onboarding", "brand_update", "competitor_discovery"
+    "single_post",
+    "campaign",
+    "revise",
+    "onboarding",
+    "brand_update",
+    "competitor_discovery",
+    "competitor_insights",
 ]
 Channel = Literal["instagram", "linkedin", "facebook"]
 

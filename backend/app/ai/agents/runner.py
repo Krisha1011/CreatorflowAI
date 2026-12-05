@@ -20,6 +20,7 @@ from app.ai.agents.graph import forget, get_graph, graph_kind
 from app.ai.agents.state import (
     BrandUpdateState,
     CompetitorState,
+    InsightState,
     OnboardingState,
     WorkflowState,
 )
@@ -38,7 +39,7 @@ RECURSION_LIMIT = 40  # graph supersteps; revisions are bounded well below this
 
 def initial_state(
     run: WorkflowRun,
-) -> WorkflowState | OnboardingState | BrandUpdateState | CompetitorState:
+) -> WorkflowState | OnboardingState | BrandUpdateState | CompetitorState | InsightState:
     user = str(run.created_by) if run.created_by else ""
     if run.intent == "onboarding":
         return OnboardingState(
@@ -58,6 +59,16 @@ def initial_state(
             user_id=user,
             brand_id=str(run.brand_id),
             intent="competitor_discovery",
+            request=run.request or {},
+        )
+    if run.intent == "competitor_insights":
+        return InsightState(
+            run_id=str(run.id),
+            trace_id=run.trace_id,
+            workspace_id=str(run.workspace_id),
+            user_id=user,
+            brand_id=str(run.brand_id),
+            intent="competitor_insights",
             request=run.request or {},
         )
     if run.intent == "brand_update":
@@ -254,6 +265,7 @@ DONE = {
     "onboarding": "You're all set",
     "brand_update": "Brand check finished",
     "competitor_discovery": "Competitors found",
+    "competitor_insights": "Insights and post ideas ready",
 }
 ASKS = {
     "questions": "A couple of quick questions",

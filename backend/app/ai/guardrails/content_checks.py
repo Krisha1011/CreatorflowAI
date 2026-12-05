@@ -4,13 +4,15 @@ errors   -> block "Send for review"
 warnings -> shown to the user, don't block
 
 Checks: brand words/claims to avoid (exact + fuzzy), generic risky claims,
-platform limits, hashtag policy, required fields, carousel shape.
+platform limits, hashtag policy, required fields, carousel shape, and originality
+(nothing copied from a competitor's post, no competitor named).
 """
 
 import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
+from app.ai.guardrails.originality import Originals, copied, named
 from app.modules.content.schemas import DraftPayload, ValidationIssue, ValidationReport
 
 # Caption/post character limits per platform.
@@ -98,7 +100,12 @@ def _hashtag_range(policy: str) -> tuple[int, int] | None:
 
 
 def validate_draft(
-    payload: DraftPayload, *, fmt: str, platform: str, rules: BrandRules
+    payload: DraftPayload,
+    *,
+    fmt: str,
+    platform: str,
+    rules: BrandRules,
+    originals: Originals | None = None,
 ) -> ValidationReport:
     errors: list[ValidationIssue] = []
     warnings: list[ValidationIssue] = []
@@ -215,4 +222,32 @@ def validate_draft(
             )
         )
 
+    if originals:
+        _check_originality(text, originals, errors, warnings)
     return ValidationReport(errors=errors, warnings=warnings, voice_score=None)
+
+
+def _check_originality(
+    text: str,
+    originals: Originals,
+    errors: list[ValidationIssue],
+    warnings: list[ValidationIssue],
+) -> None:
+    for caption, username in originals.captions:
+        if what := copied(text, caption):
+            errors.append(
+                ValidationIssue(
+                    code="copies_competitor",
+                    message=f"This copies {what} from a post by @{username}. "
+                    "Rewrite it in your own words.",
+                )
+            )
+            break
+    if who := named(text, originals.names):
+        warnings.append(
+            ValidationIssue(
+                code="names_competitor",
+                message=f"This mentions {who}, a competitor you follow. Leave them out of "
+                "your posts.",
+            )
+        )

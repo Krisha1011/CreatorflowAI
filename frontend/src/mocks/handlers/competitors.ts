@@ -1,14 +1,31 @@
 /** Competitors: a stand-in for the discovery agent. "Find again" finishes at once with
  * three sample accounts; adding checks nothing but rejects "ghost" usernames. */
 import { http, HttpResponse } from 'msw'
-import type { Competitor, CompetitorList } from '@/lib/types'
+import type {
+  AccountStats,
+  Competitor,
+  CompetitorInsight,
+  CompetitorInsights,
+  CompetitorList,
+  ContentIdea,
+} from '@/lib/types'
 import { db } from '../db'
 import { API, apiError, guarded, newId, notFound } from '../utils'
 
 export type MockCompetitor = Competitor & { brand_id: string }
+export type MockIdea = ContentIdea & { brand_id: string }
+/** The last analysis of a brand's followed competitors. */
+export interface MockAnalysis {
+  usernames: string[]
+  run: NonNullable<CompetitorInsights['run']>
+  own: NonNullable<CompetitorInsights['own']>
+  competitors: CompetitorInsight[]
+  gaps: CompetitorInsights['gaps']
+}
 
 type IdParams = { id: string }
 type OneParams = { id: string; cid: string }
+type IdeaParams = { id: string; iid: string }
 
 const MAX_TRACKED = 5
 
@@ -94,7 +111,182 @@ function ownerOnly(role: string) {
 const tracked = (brandId: string) =>
   db.competitors.filter((c) => c.brand_id === brandId && c.status === 'tracked').length
 
+// ---------- insights and post ideas (phase 2) ----------
+function stats(username: string, followers: number, best: 'reel' | 'carousel'): AccountStats {
+  const other = best === 'reel' ? 'carousel' : 'reel'
+  return {
+    posts: 25,
+    followers,
+    posts_per_week: 4.5,
+    top_days: ['Fri', 'Sun'],
+    formats: {
+      [best]: { count: 10, share: 0.4, relative: 1.8 },
+      [other]: { count: 5, share: 0.2, relative: 1.1 },
+      photo: { count: 10, share: 0.4, relative: 0.5 },
+    },
+    best_format: best,
+    engagement_rate: 0.031,
+    hashtags_per_post: 4,
+    top_hashtags: ['#crochet', '#amigurumi', '#handmade'],
+    caption_words: 38,
+    question_share: 0.5,
+    top: [1, 2, 3].map((n) => ({
+      n,
+      permalink: `https://www.instagram.com/p/${username}-${n}/`,
+      format: n === 3 ? 'photo' : best,
+      relative: 2.6 - n * 0.4,
+      likes: 900 - n * 100,
+      comments: 30,
+      timestamp: new Date().toISOString(),
+      caption: `A sample caption from @${username}, post ${n}`,
+    })),
+  }
+}
+
+function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
+  const now = new Date().toISOString()
+  const competitors = followed.map((c, i) => ({
+    competitor_id: c.id,
+    username: c.username ?? '',
+    name: c.name,
+    picture_url: c.picture_url,
+    stats: stats(c.username ?? '', c.followers ?? 0, i % 2 ? 'carousel' : 'reel'),
+    themes: [{ text: 'Behind-the-scenes making videos', posts: [1, 2] }],
+    hooks: [{ text: 'Ends with a question to the reader', posts: [1, 3] }],
+    offers: [],
+    tone: 'Warm and playful',
+    visual_style: 'Soft pastel flat lays',
+  }))
+  const first = competitors[0]
+  const product = db.brandAssets.find((a) => a.brand_id === brandId && a.kind === 'product')
+  const base = [
+    {
+      title: 'Show a toy being made, start to finish',
+      format: 'social_caption' as const,
+      hook: 'Watch one ball of yarn become a bunny',
+      brief: 'A short making-of post showing one plushie from yarn to finished toy, in our voice.',
+      why: `Making-of reels did best for @${first.username}`,
+    },
+    {
+      title: '5 ways to care for a crochet toy',
+      format: 'carousel_outline' as const,
+      hook: 'Keep your plushie soft for years',
+      brief: 'A carousel with five simple care tips, one per slide, ending with a question.',
+      why: 'How-to carousels get saved and shared',
+    },
+  ]
+  const ideas: MockIdea[] = base.map((x, n) => {
+    const top = first.stats.top[n]
+    return {
+      ...x,
+      id: newId('idea'),
+      brand_id: brandId,
+      evidence: [
+        {
+          username: first.username,
+          permalink: top.permalink,
+          text: `@${first.username}: a ${top.format} at ${top.relative.toFixed(1)}\u00d7 their usual engagement`,
+        },
+      ],
+      product_id: n === 0 && product ? product.id : null,
+      product_name: n === 0 && product ? (product.name ?? '') : '',
+      status: 'new' as const,
+      created_at: now,
+    }
+  })
+  db.contentIdeas = [
+    ...db.contentIdeas.filter((i) => i.brand_id !== brandId || i.status !== 'new'),
+    ...ideas,
+  ]
+  return {
+    usernames: followed.map((c) => c.username ?? '').sort(),
+    run: { id: newId('run'), status: 'completed', error: null, created_at: now },
+    own: {
+      username: db.integrations.instagram.account?.username ?? 'you',
+      stats: stats('you', 1200, 'carousel'),
+    },
+    competitors,
+    gaps: [
+      { text: 'Your competitors post about 4 times a week; you post 1.', usernames: [] },
+      {
+        text: `Reels do best for @${first.username}; only 10% of your posts are reels.`,
+        usernames: [first.username],
+      },
+    ],
+  }
+}
+
+const followedOf = (brandId: string) =>
+  db.competitors.filter((c) => c.brand_id === brandId && c.status === 'tracked' && c.username)
+
+function insights(brandId: string): CompetitorInsights {
+  const a = db.competitorAnalyses[brandId]
+  const followed = followedOf(brandId)
+  const ids = new Set(followed.map((c) => c.id))
+  const names = followed.map((c) => c.username ?? '').sort()
+  return {
+    run: a?.run ?? null,
+    analysed_at: a?.run.created_at ?? null,
+    stale: a ? a.usernames.join() !== names.join() : followed.length > 0,
+    next_analysis_at: null,
+    own: a?.own ?? null,
+    competitors: a ? a.competitors.filter((c) => ids.has(c.competitor_id)) : [],
+    gaps: a?.gaps ?? [],
+    ideas: db.contentIdeas
+      .filter((i) => i.brand_id === brandId && i.status !== 'dismissed')
+      .sort((x, y) => (x.status === y.status ? 0 : x.status === 'new' ? -1 : 1))
+      .map(({ brand_id: _b, ...i }) => i),
+  }
+}
+
+const noRole = () => apiError(403, 'forbidden', "Your role can't see competitors")
+
 export const competitorHandlers = [
+  http.get(
+    `${API}/brands/:id/competitors/insights`,
+    guarded<IdParams>(({ params, ctx }) => {
+      if (ctx.role === 'reviewer') return noRole()
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      return HttpResponse.json(insights(params.id))
+    }),
+  ),
+
+  http.post(
+    `${API}/brands/:id/competitors/analyse`,
+    guarded<IdParams>(({ params, ctx }) => {
+      const denied = ownerOnly(ctx.role)
+      if (denied) return denied
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      if (!db.integrations.instagram.account) {
+        return apiError(409, 'instagram_needed', 'Connect Instagram in Settings first.')
+      }
+      const followed = followedOf(params.id)
+      if (!followed.length) {
+        return apiError(
+          409,
+          'nothing_followed',
+          'Follow at least one competitor with an Instagram account.',
+        )
+      }
+      db.competitorAnalyses[params.id] = analyse(params.id, followed)
+      return HttpResponse.json(insights(params.id), { status: 202 })
+    }),
+  ),
+
+  http.patch(
+    `${API}/brands/:id/competitors/ideas/:iid`,
+    guarded<IdeaParams>(async ({ request, params, ctx }) => {
+      if (ctx.role === 'reviewer') return noRole()
+      const idea = db.contentIdeas.find((i) => i.id === params.iid && i.brand_id === params.id)
+      if (!idea || !ctx.brandIds.has(params.id)) return notFound('Idea')
+      const { status } = (await request.json()) as { status: ContentIdea['status'] }
+      idea.status = status
+      db.lastIdeaUpdate = { id: idea.id, status }
+      const { brand_id: _b, ...out } = idea
+      return HttpResponse.json(out)
+    }),
+  ),
+
   http.get(
     `${API}/brands/:id/competitors`,
     guarded<IdParams>(({ params, ctx }) => {
