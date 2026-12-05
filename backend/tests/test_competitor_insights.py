@@ -25,6 +25,7 @@ from app.modules.brands.models import BrandAsset
 from app.modules.competitors import insight_service
 from app.modules.competitors import insights as measure
 from app.modules.competitors.models import Competitor, CompetitorPost, ContentIdea
+from app.modules.content.models import ContentAsset
 from app.modules.content.schemas import DraftPayload
 from app.modules.integrations import crypto, instagram
 from app.modules.integrations.models import SocialAccount
@@ -54,7 +55,11 @@ def post(i: int, fmt: str, likes: int, caption: str, days: float) -> dict[str, A
         "media_type": media_type,
         "media_product_type": "REELS" if fmt == "reel" else "FEED",
         "permalink": f"https://www.instagram.com/p/{i}/",
-        **({"media_url": f"https://cdn.example/{i}.png"} if fmt != "reel" else {}),
+        **(
+            {"media_url": f"https://cdn.example/{i}.png"}
+            if fmt != "reel"
+            else {"thumbnail_url": f"https://cdn.example/{i}-cover.png"}
+        ),
     }
 
 
@@ -193,6 +198,78 @@ IDEAS = {
 }
 
 
+MOVES = {
+    "moves": [
+        {
+            "username": "rival.one",
+            "kind": "ambassador",
+            "headline": "Signed sprinter Asha Rao",
+            "detail": "Rival One signed sprinter Asha Rao as its ambassador in October 2026.",
+            "date": "2026-10",
+            "post": 0,
+            "for_you": "Sign a rising local runner as the face of your trail range.",
+        },
+        {
+            "username": "@rival.two",
+            "kind": "launch",
+            "headline": "Launched a lacing guide series",
+            "detail": "Rival Two started a how-to series on lacing.",
+            "date": "",
+            "post": 2,
+            "for_you": "Start your own care-and-fit tips series.",
+        },
+        {
+            "username": "rival.one",
+            "kind": "event",
+            "headline": "Hosted a moon marathon",
+            "detail": "Nothing anywhere says this happened.",
+            "date": "",
+            "post": 0,
+            "for_you": "-",
+        },
+        {
+            "username": "rival.two",
+            "kind": "campaign",
+            "headline": "An old campaign",
+            "detail": "A campaign from long ago.",
+            "date": "2024-01",
+            "post": 2,
+            "for_you": "-",
+        },
+        {
+            "username": "stranger",
+            "kind": "launch",
+            "headline": "Someone we don't follow",
+            "detail": "Not a competitor we follow.",
+            "date": "",
+            "post": 1,
+            "for_you": "-",
+        },
+    ]
+}
+SOURCES = [{"url": "https://news.example/asha-rao", "title": "news.example"}]
+SUPPORT = [
+    {
+        "text": "Rival One signed sprinter Asha Rao as its ambassador in October 2026.",
+        "sources": [0],
+    }
+]
+DRAFT = {
+    "hook": "Your first trail race, in one photo",
+    "body": "Tell us about your first race in our Trail Runner X1. We'll share the best ones.",
+    "cta": "Share yours below.",
+    "hashtags": ["#TrailRunning"],
+    "visual_brief": "A runner crossing a dusty finish line at sunrise.",
+    "alt_text": "A runner crossing a finish line.",
+    "slides": [
+        {"heading": f"Tip {n}", "text": f"Lacing tip number {n}.", "visual_note": "Close-up"}
+        for n in range(1, 6)
+    ],
+    "sources_used": [],
+    "assumptions": [],
+}
+
+
 class InsightLLM:
     model_name = "insight-llm"
 
@@ -210,7 +287,29 @@ class InsightLLM:
         images: list[tuple[bytes, str]] | None = None,
         web_search: bool = False,
     ) -> LLMResult:
-        self.calls.append({"system": system, "user": user, "images": len(images or [])})
+        self.calls.append(
+            {"system": system, "user": user, "images": len(images or []), "web": web_search}
+        )
+        if system == agent.MOVES_SYSTEM:
+            return LLMResult(
+                data=MOVES,
+                model=self.model_name,
+                tokens_in=300,
+                tokens_out=200,
+                latency_ms=2,
+                web_sources=SOURCES,
+                web_support=SUPPORT,
+            )
+        if system not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM):  # the writer
+            first = "broke these rules" not in user and "Race-day" in user
+            body = f"{COPY_ME}. Show us your race." if first else DRAFT["body"]
+            return LLMResult(
+                data={**DRAFT, "body": body},
+                model=self.model_name,
+                tokens_in=300,
+                tokens_out=200,
+                latency_ms=2,
+            )
         if system == agent.DESCRIBE_SYSTEM:
             data: dict[str, Any] = {
                 "themes": [
@@ -379,9 +478,11 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     assert len(one["stats"]["top"][0]["caption"]) <= insight_service.EXCERPT
     # A point the posts don't back up is dropped.
     assert [t["text"] for t in one["themes"]] == ["Athlete and race-day stories"]
-    # Its top posts are reels (no image from Instagram), so nothing is said about visuals.
-    assert one["visual_style"] == ""
-    assert by_user["rival.two"]["visual_style"] == "Bright outdoor shots"
+    assert one["visual_style"] == "Bright outdoor shots"  # reels show their cover
+    # Our own copy of each top post's picture, behind a signed link.
+    pic = one["stats"]["top"][0]["image_url"]
+    assert pic.startswith("/api/v1/media/competitor-posts/") and "sig=" in pic
+    assert (await client.get(pic)).status_code == 200
     assert data["own"]["username"] == "loopy.knots" and data["own"]["stats"]["posts"] == 6
 
     # Gaps: from the numbers, then from the model (unknown accounts filtered out).
@@ -411,7 +512,38 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     assert set(graph.limits) == {"25"}
     describe = [c for c in llm.calls if c["system"] == agent.DESCRIBE_SYSTEM]
     assert len(describe) == 2
-    assert sorted(c["images"] for c in describe) == [0, 2]  # rival.two: two carousels
+    assert [c["images"] for c in describe] == [3, 3]  # the 3 best posts each, reels too
+
+    # Moves: kept only when a Google result or one of their posts backs them.
+    moves = {m["headline"]: m for m in data["moves"]}
+    assert set(moves) == {"Signed sprinter Asha Rao", "Launched a lacing guide series"}
+    asha = moves["Signed sprinter Asha Rao"]
+    assert asha["kind"] == "ambassador" and asha["date"] == "2026-10"
+    assert asha["sources"] == SOURCES and asha["post"] is None
+    assert asha["for_you"].startswith("Sign a rising local runner")
+    lacing = moves["Launched a lacing guide series"]
+    assert lacing["username"] == "rival.two" and lacing["sources"] == []
+    assert lacing["post"] == {"n": 2, "permalink": "https://www.instagram.com/p/21/"}
+    assert [c["web"] for c in llm.calls if c["system"] == agent.MOVES_SYSTEM] == [True]
+
+    # Ready-made posts for the best ideas: written, checked, rewritten once when they copy.
+    assert [i["title"] for i in data["ideas"]] == [
+        "Race-day stories from customers",
+        "How to lace for long runs, our way",
+    ]
+    ready = race["draft"]
+    assert ready["payload"]["body"] == DRAFT["body"] and ready["validation"]["errors"] == []
+    assert race["content_id"] is None  # nothing in Content until someone picks it
+    assert lace["draft"]["payload"]["slides"]
+    writer = [
+        c
+        for c in llm.calls
+        if c["system"] not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM, agent.MOVES_SYSTEM)
+    ]
+    assert len(writer) == 3  # one rewrite: the first race-day draft copied a caption
+    assert sum("broke these rules" in c["user"] for c in writer) == 1
+    content = await client.get(f"{API}/content", headers=alice.headers)
+    assert content.json()["items"] == []
     assert TOKEN not in str(llm.calls)
 
     async with get_sessionmaker()() as s:
@@ -427,7 +559,9 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         "read_posts",
         "measure_posts",
         "describe_posts",
+        "find_moves",
         "suggest_ideas",
+        "write_drafts",
         "save_insights",
     ]
     del ids
@@ -578,3 +712,59 @@ async def test_old_captions_are_purged(client: AsyncClient, alice: Account) -> N
     assert left == ["new"]
     async with get_sessionmaker()() as s:
         assert await s.scalar(select(func.count()).select_from(ContentIdea)) == 0
+
+
+async def test_picking_a_ready_made_post_puts_it_in_content(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    await setup(alice, Graph())
+    provider.set_llm(InsightLLM())
+    assert await analyse(client, alice, fakes) == "completed"
+    race = next(i for i in (await get_insights(client, alice))["ideas"] if i["rank"] == 0)
+    url = f"{API}/brands/{alice.brand_id}/competitors/ideas/{race['id']}/use"
+
+    res = await client.post(url, headers=alice.headers)
+    assert res.status_code == 201, res.text
+    cid = res.json()["content_id"]
+    assert fakes.calls[-1][0] == "illustrate_job" and fakes.calls[-1][1][0] == cid
+    post = (await client.get(f"{API}/content/{cid}", headers=alice.headers)).json()
+    assert post["status"] == "draft" and post["format"] == "social_caption"
+    assert post["current"]["body"] == race["draft"]["payload"]["body"]
+    async with get_sessionmaker()() as s:
+        asset = await s.get(ContentAsset, uuid.UUID(cid))
+        assert asset is not None and asset.brief["product_id"] == race["product_id"]
+        assert asset.brief["image_pending"] is True
+
+    # Picking it again gives the same post; the idea shows it was used.
+    assert (await client.post(url, headers=alice.headers)).json()["content_id"] == cid
+    again = next(i for i in (await get_insights(client, alice))["ideas"] if i["id"] == race["id"])
+    assert again["status"] == "used" and again["content_id"] == cid
+
+    # An idea without a ready-made post goes through the Studio instead.
+    async with get_sessionmaker()() as s:
+        idea = await s.get(ContentIdea, uuid.UUID(race["id"]))
+        assert idea is not None
+        idea.draft, idea.content_id = None, None
+        await s.commit()
+    res = await client.post(url, headers=alice.headers)
+    assert res.status_code == 409 and res.json()["error"]["code"] == "no_draft"
+
+
+async def test_the_analysis_runs_again_by_itself_every_week(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    await setup(alice, Graph())
+    provider.set_llm(InsightLLM())
+    # Never analysed: the daily check starts one, and the team hears when it's ready.
+    assert await insight_service.start_due_analyses() == 1
+    fn, args, _ = fakes.calls[-1]
+    assert fn == "run_workflow_job"
+    assert await run_workflow(uuid.UUID(args[0])) == "completed"
+    notes = (await client.get(f"{API}/notifications", headers=alice.headers)).json()["items"]
+    assert any("ready-made posts" in n["message"] for n in notes)
+    assert (await get_insights(client, alice))["auto_every_days"] == 7
+
+    # Analysed this week: nothing to do. A week later: again.
+    assert await insight_service.start_due_analyses() == 0
+    later = datetime.now(UTC) + timedelta(days=8)
+    assert await insight_service.start_due_analyses(later) == 1

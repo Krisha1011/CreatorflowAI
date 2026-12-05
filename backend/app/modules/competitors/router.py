@@ -13,6 +13,7 @@ from app.modules.competitors.schemas import (
     DiscoverIn,
     IdeaRead,
     IdeaUpdate,
+    IdeaUsed,
     InsightsRead,
 )
 from app.modules.workspaces.models import CAN_EDIT, OWNER_ONLY
@@ -71,6 +72,16 @@ async def update_idea(
         session, ctx.workspace_id, brand_id, idea_id, data.status
     )
     return insight_service.read_idea(i)
+
+
+@router.post("/ideas/{idea_id}/use", response_model=IdeaUsed, status_code=201)
+async def use_idea(
+    brand_id: uuid.UUID, idea_id: uuid.UUID, session: SessionDep, ctx: Viewer
+) -> IdeaUsed:
+    """Pick a ready-made post: it becomes a draft in Content (its image is being made),
+    ready to send for approval."""
+    cid = await insight_service.use_idea(session, ctx.workspace_id, brand_id, idea_id, ctx.user.id)
+    return IdeaUsed(content_id=cid)
 
 
 @router.post("", response_model=CompetitorRead, status_code=201)

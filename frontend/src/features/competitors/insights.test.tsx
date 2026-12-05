@@ -19,49 +19,98 @@ async function followOne() {
 
 async function analyse() {
   await userEvent.click(await screen.findByRole('button', { name: 'Analyse their posts' }))
-  return screen.findByRole('region', { name: 'Post ideas' })
+  return screen.findByRole('region', { name: 'Ready-made posts' })
 }
 
+const READY = 'Show a toy being made, start to finish'
+
 describe('Competitor insights', () => {
-  it('analyses followed competitors: gaps, backed ideas and what each one posts', async () => {
+  it('shows headline numbers, ready-made posts, their moves and charts', async () => {
     await followOne()
-    expect(screen.getByText(/See what your competitors post/)).toBeInTheDocument()
-    const ideas = await analyse()
+    expect(screen.getByText(/get ready-made posts for your brand/)).toBeInTheDocument()
+    const ready = await analyse()
 
-    expect(screen.getByText(/Last analysed/)).toBeInTheDocument()
-    const gaps = screen.getByRole('list', { name: 'Gaps' })
-    expect(within(gaps).getByText(/post about 4 times a week/)).toBeInTheDocument()
+    expect(screen.getByText(/We check again by itself every 7 days/)).toBeInTheDocument()
+    const tiles = screen.getByRole('list', { name: 'Takeaways' })
+    expect(within(tiles).getByText('Reels')).toBeInTheDocument()
+    expect(within(tiles).getByText(/do best for 1 of 1 · 1\.8× their usual/)).toBeInTheDocument()
+    expect(within(tiles).getByText('4.5 a week')).toBeInTheDocument()
+    expect(within(tiles).getByText('1 move')).toBeInTheDocument()
 
-    // Each idea says why, and links to the competitor post behind it.
-    const making = within(ideas).getByRole('listitem', {
-      name: 'Show a toy being made, start to finish',
+    // A ready-made post: the hook on its picture, the caption, and why.
+    const post = within(ready).getByRole('listitem', { name: READY })
+    expect(within(post).getByText('Watch one ball of yarn become a bunny')).toBeInTheDocument()
+    expect(within(post).getAllByText(/From one ball of yarn to a bunny/).length).toBeGreaterThan(0)
+    expect(within(post).getByText(/Making-of reels did best/)).toBeInTheDocument()
+
+    // What they are doing, with the source and what we could do.
+    const moves = screen.getByRole('region', { name: 'What they are doing' })
+    const move = within(moves).getByRole('listitem', {
+      name: 'Signed a craft creator as ambassador',
     })
-    expect(within(making).getByText(/Making-of reels did best/)).toBeInTheDocument()
-    expect(
-      within(making).getByRole('link', { name: /@knotty\.tales: a reel at 2\.2× their usual/ }),
-    ).toHaveAttribute('href', 'https://www.instagram.com/p/knotty.tales-1/')
-    expect(within(ideas).getByText('2 new')).toBeInTheDocument()
+    expect(within(move).getByText(/@knotty\.tales · Ambassador · Nov 2026/)).toBeInTheDocument()
+    expect(within(move).getByText(/Team up with a small local crochet creator/)).toBeInTheDocument()
+    expect(within(move).getByRole('link', { name: 'news.example' })).toHaveAttribute(
+      'href',
+      'https://news.example/craft',
+    )
 
-    // Per competitor: the numbers and the points, with the posts behind them.
+    // Charts come with a table of the same numbers.
+    expect(screen.getByText('What works for them')).toBeInTheDocument()
+    expect(screen.getByText('How often they post')).toBeInTheDocument()
+    expect(screen.getAllByText('Show as a table').length).toBe(2)
+
+    // Their best posts link to Instagram.
+    const best = screen.getByRole('list', { name: '@knotty.tales best posts' })
+    expect(within(best).getAllByRole('link')[0]).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/p/knotty.tales-1/',
+    )
+
+    // The second idea has no ready-made post: it's in More ideas.
+    const more = screen.getByRole('region', { name: 'More post ideas' })
+    expect(within(more).getByText('5 ways to care for a crochet toy')).toBeInTheDocument()
+
+    // The long details stay folded away.
     const each = screen.getByRole('region', { name: 'What each competitor posts' })
     await userEvent.click(within(each).getByText('@knotty.tales'))
-    expect(within(each).getByText(/best: Reels \(1\.8×\)/)).toBeInTheDocument()
     expect(within(each).getByText('Behind-the-scenes making videos')).toBeInTheDocument()
-    expect(within(each).getByText(/Soft pastel flat lays/)).toBeInTheDocument()
+  })
 
-    // "Not for us" hides an idea.
-    const care = within(ideas).getByRole('listitem', { name: '5 ways to care for a crochet toy' })
-    await userEvent.click(within(care).getByRole('button', { name: 'Not for us' }))
+  it('a ready-made post goes to Content only when picked', async () => {
+    await followOne()
+    const ready = await analyse()
+    const title = 'Watch one ball of yarn become a bunny'
+    expect(db.content.some((c) => c.title === title)).toBe(false)
+
+    const post = within(ready).getByRole('listitem', { name: READY })
+    await userEvent.click(within(post).getByRole('button', { name: 'Use this post' }))
+    expect(
+      await screen.findByText('Added to Content. Its image is being made.'),
+    ).toBeInTheDocument()
+    const made = db.content.find((c) => c.title === title)
+    expect(made?.status).toBe('draft')
+    expect(db.contentIdeas.find((i) => i.content_id === made?.id)?.status).toBe('used')
+    // It opens in the editor, to send for approval from there.
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('Not for us hides a ready-made post', async () => {
+    await followOne()
+    const ready = await analyse()
+    const post = within(ready).getByRole('listitem', { name: READY })
+    await userEvent.click(within(post).getByRole('button', { name: 'Not for us' }))
     await waitFor(() =>
-      expect(screen.queryByText('5 ways to care for a crochet toy')).not.toBeInTheDocument(),
+      expect(screen.queryByRole('region', { name: 'Ready-made posts' })).not.toBeInTheDocument(),
     )
     expect(db.lastIdeaUpdate?.status).toBe('dismissed')
   })
 
-  it('"Create post" opens the Studio with the idea filled in and marks it used', async () => {
+  it('Create post on an idea opens the Studio filled in and marks it used', async () => {
     const page = await followOne()
-    const ideas = await analyse()
-    const care = within(ideas).getByRole('listitem', { name: '5 ways to care for a crochet toy' })
+    await analyse()
+    const more = screen.getByRole('region', { name: 'More post ideas' })
+    const care = within(more).getByRole('listitem', { name: '5 ways to care for a crochet toy' })
     await userEvent.click(within(care).getByRole('button', { name: 'Create post' }))
 
     await waitFor(() => expect(page.router.state.location.pathname).toBe('/studio'))
@@ -81,22 +130,22 @@ describe('Competitor insights', () => {
     )
   })
 
-  it('Home shows new ideas; editors use them but the owner runs the analysis', async () => {
+  it('Home points to the ready-made posts; editors use them but the owner analyses', async () => {
     const page = await followOne()
     await analyse()
     page.unmount()
 
     renderRoute('/')
-    expect(await screen.findByText('2 new post ideas for you')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /See ideas/ })).toHaveAttribute(
+    expect(await screen.findByText('1 ready-made post for you')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Pick a post/ })).toHaveAttribute(
       'href',
-      '/competitors#ideas',
+      '/competitors#ready',
     )
 
     signInAsDemo('ws_violet', 'u_raj') // editor
     renderRoute('/competitors')
-    const ideas = await screen.findByRole('region', { name: 'Post ideas' })
-    expect(within(ideas).getAllByRole('button', { name: 'Create post' })).toHaveLength(2)
+    const ready = await screen.findByRole('region', { name: 'Ready-made posts' })
+    expect(within(ready).getByRole('button', { name: 'Use this post' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Analyse/ })).not.toBeInTheDocument()
   })
 

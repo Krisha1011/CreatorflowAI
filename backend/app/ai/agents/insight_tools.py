@@ -3,7 +3,10 @@ per node in tools.py). Other accounts are only read through Meta's Business Disc
 token is decrypted here and never leaves this module.
 """
 
+import logging
+import re
 import uuid
+from collections import Counter
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -12,6 +15,7 @@ from app.ai.agents.context import RunFailed
 from app.ai.agents.tools import check
 from app.ai.guardrails.originality import Originals
 from app.core.db import get_sessionmaker
+from app.core.storage import get_store
 from app.modules.brands.models import BrandAsset
 from app.modules.competitors.insight_service import originals
 from app.modules.competitors.models import (
@@ -22,13 +26,17 @@ from app.modules.competitors.models import (
 )
 from app.modules.integrations import crypto, instagram
 from app.modules.integrations.service import get_account
-from app.modules.workspaces.models import Workspace
+from app.modules.notifications.service import member_ids, notify
+from app.modules.workspaces.models import CAN_EDIT, Workspace
+
+log = logging.getLogger(__name__)
 
 
 async def insight_context(
     node: str, workspace_id: uuid.UUID, brand_id: uuid.UUID
 ) -> dict[str, Any]:
-    """The competitors we follow (Instagram ones), our account, our products and timezone."""
+    """The competitors we follow (Instagram ones), our account, our products, timezone and
+    the market we compare in."""
     check(node, "insight_context")
     async with get_sessionmaker()() as s:
         acc = await get_account(s, workspace_id, "instagram")
@@ -53,6 +61,7 @@ async def insight_context(
         ws = await s.get(Workspace, workspace_id)
     if not rows:
         raise RunFailed("Follow at least one competitor with an Instagram account first.")
+    markets = Counter(c.market for c in rows if c.market and c.market != "Anywhere")
     return {
         "own": str(acc.username).lower(),
         "competitors": [
@@ -60,6 +69,7 @@ async def insight_context(
         ],
         "products": [{"id": str(i), "name": n} for i, n in products if n][:12],
         "timezone": (ws.timezone if ws else None) or "UTC",
+        "market": markets.most_common(1)[0][0] if markets else "",
     }
 
 
@@ -79,6 +89,31 @@ async def account_posts(node: str, workspace_id: uuid.UUID, username: str) -> di
         raise RunFailed(str(exc)) from exc
 
 
+def thumb_key(brand_id: uuid.UUID | str, media_id: str) -> str:
+    safe = re.sub(r"[^A-Za-z0-9_-]", "", media_id)[:40] or "post"
+    return f"competitors/{brand_id}/{safe}.jpg"
+
+
+async def save_thumbnail(node: str, brand_id: uuid.UUID, media_id: str, data: bytes) -> str | None:
+    """Keep a small copy of a competitor post's picture; its Instagram link expires."""
+    check(node, "save_thumbnail")
+    key = thumb_key(brand_id, media_id)
+    try:
+        await get_store().put(key, data, "image/jpeg")
+    except Exception:  # storage trouble: the page shows the post without its picture
+        return None
+    return key
+
+
+async def drop_thumbnails(keys: list[str]) -> None:
+    store = get_store()
+    for k in keys:
+        try:
+            await store.delete(k)
+        except Exception:  # already gone, or storage down: the daily purge tries again
+            log.info("couldn't delete %s", k)
+
+
 async def store_insights(
     node: str,
     *,
@@ -88,11 +123,20 @@ async def store_insights(
     reports: list[dict[str, Any]],
     posts: list[dict[str, Any]],
     ideas: list[dict[str, Any]],
+    tell_team: bool = False,
 ) -> int:
     """Replace the brand's reports and stored top posts, and its unused ideas, with this
-    run's. Ideas already used or dismissed stay. Returns how many ideas were saved."""
+    run's. Ideas already used or dismissed stay. Returns how many ideas were saved.
+    `tell_team`: a weekly run nobody started, so the owners and editors get a note."""
     check(node, "store_insights")
     async with get_sessionmaker()() as s:
+        old = (
+            await s.scalars(
+                select(CompetitorPost.thumb_key).where(
+                    CompetitorPost.brand_id == brand_id, CompetitorPost.thumb_key.is_not(None)
+                )
+            )
+        ).all()
         await s.execute(delete(CompetitorReport).where(CompetitorReport.brand_id == brand_id))
         await s.execute(delete(CompetitorPost).where(CompetitorPost.brand_id == brand_id))
         await s.execute(
@@ -124,9 +168,10 @@ async def store_insights(
                     comments=p["comments"],
                     posted_at=p["posted_at"],
                     relative=p["relative"],
+                    thumb_key=p.get("thumb_key"),
                 )
             )
-        for i in ideas:
+        for rank, i in enumerate(ideas):
             s.add(
                 ContentIdea(
                     workspace_id=workspace_id,
@@ -141,9 +186,28 @@ async def store_insights(
                     product_id=uuid.UUID(i["product_id"]) if i.get("product_id") else None,
                     product_name=i.get("product_name", "")[:200],
                     status="new",
+                    rank=rank,
+                    draft=i.get("draft"),
                 )
             )
+        drafts = sum(1 for i in ideas if i.get("draft"))
+        if tell_team and ideas:
+            what = (
+                f"{drafts} ready-made post{'' if drafts == 1 else 's'}"
+                if drafts
+                else f"{len(ideas)} post idea{'' if len(ideas) == 1 else 's'}"
+            )
+            notify(
+                s,
+                workspace_id=workspace_id,
+                user_ids=await member_ids(s, workspace_id, CAN_EDIT),
+                kind="competitor_insights",
+                message=f"This week's competitor check is ready: {what} for you to pick from",
+                link="/competitors#ready",
+            )
         await s.commit()
+    kept = {p.get("thumb_key") for p in posts}
+    await drop_thumbnails([k for k in old if k and k not in kept])
     return len(ideas)
 
 

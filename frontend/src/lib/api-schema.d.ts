@@ -1523,6 +1523,27 @@ export interface paths {
         patch: operations["update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch"];
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/competitors/ideas/{idea_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Idea
+         * @description Pick a ready-made post: it becomes a draft in Content (its image is being made),
+         *     ready to send for approval.
+         */
+        post: operations["use_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
         parameters: {
             query?: never;
@@ -3014,6 +3035,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Rank
+             * @default 0
+             */
+            rank: number;
+            draft?: components["schemas"]["ReadyPost"] | null;
+            /** Content Id */
+            content_id?: string | null;
         };
         /** IdeaUpdate */
         IdeaUpdate: {
@@ -3022,6 +3051,14 @@ export interface components {
              * @enum {string}
              */
             status: "new" | "used" | "dismissed";
+        };
+        /** IdeaUsed */
+        IdeaUsed: {
+            /**
+             * Content Id
+             * Format: uuid
+             */
+            content_id: string;
         };
         /** ImageLimitIn */
         ImageLimitIn: {
@@ -3042,8 +3079,12 @@ export interface components {
             competitors: components["schemas"]["CompetitorInsight"][];
             /** Gaps */
             gaps: components["schemas"]["Gap"][];
+            /** Moves */
+            moves: components["schemas"]["Move"][];
             /** Ideas */
             ideas: components["schemas"]["IdeaRead"][];
+            /** Auto Every Days */
+            auto_every_days: number;
         };
         /** InstagramInfo */
         InstagramInfo: {
@@ -3340,6 +3381,46 @@ export interface components {
             email: string;
             /** Avatar Url */
             avatar_url: string | null;
+        };
+        /**
+         * Move
+         * @description Something a competitor did beyond its posts: a signing, a sponsorship, a launch.
+         */
+        Move: {
+            /** Username */
+            username: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ambassador" | "sponsorship" | "collaboration" | "launch" | "campaign" | "event" | "store" | "offer" | "other";
+            /** Headline */
+            headline: string;
+            /** Detail */
+            detail: string;
+            /** Date */
+            date: string;
+            /** For You */
+            for_you: string;
+            /** Sources */
+            sources: components["schemas"]["MoveSource"][];
+            post: components["schemas"]["MovePost"] | null;
+        };
+        /** MovePost */
+        MovePost: {
+            /** N */
+            n: number;
+            /** Permalink */
+            permalink: string;
+        };
+        /** MoveSource */
+        MoveSource: {
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
         };
         /** NotificationList */
         NotificationList: {
@@ -3672,6 +3753,14 @@ export interface components {
             database: boolean;
             /** Redis */
             redis: boolean;
+        };
+        /**
+         * ReadyPost
+         * @description A finished post written for an idea. It isn't in Content until someone picks it.
+         */
+        ReadyPost: {
+            payload: components["schemas"]["DraftPayload-Output"];
+            validation: components["schemas"]["ValidationReport"];
         };
         /** RefreshIn */
         RefreshIn: {
@@ -4094,6 +4183,8 @@ export interface components {
             timestamp: string | null;
             /** Caption */
             caption: string;
+            /** Image Url */
+            image_url?: string | null;
         };
         /** UsageRead */
         UsageRead: {
@@ -7368,6 +7459,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdeaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    use_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__use_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                idea_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaUsed"];
                 };
             };
             /** @description Validation Error */

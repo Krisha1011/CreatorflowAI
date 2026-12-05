@@ -1,28 +1,50 @@
-/** Phase 2 of the Competitors page: what the followed competitors post, what they do that
- * we don't, and post ideas for our brand. Every point links back to the posts behind it. */
-import { BarChart3, Lightbulb, RefreshCw, Sparkles } from 'lucide-react'
+/** The Competitors page's insights: headline numbers, ready-made posts to pick from, what
+ * competitors are doing (signings, launches...), charts and their best posts. The long
+ * details stay folded away. A ready-made post only goes to Content when someone picks it. */
+import {
+  CalendarDays,
+  ExternalLink,
+  Handshake,
+  Images,
+  Lightbulb,
+  Megaphone,
+  RefreshCw,
+  Rocket,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Store,
+  Tag as TagIcon,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { Button, Card, CardTitle, SkeletonCard, Tag, toast } from '@/components/ui'
+import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { formatCompact, formatDateTime, formatRelative } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import { useAnalyseCompetitors, useCompetitorInsights, useUpdateIdea } from '@/lib/queries'
+import {
+  useAnalyseCompetitors,
+  useBrandAssets,
+  useCompetitorInsights,
+  useUpdateIdea,
+  useUseIdea,
+} from '@/lib/queries'
 import type {
   AccountStats,
   CompetitorInsight,
   CompetitorInsights,
+  CompetitorMove,
   ContentIdea,
   InsightPoint,
 } from '@/lib/types'
 import { ideaToStudio } from './ideas'
+import { FormatChart, PostingChart } from './InsightCharts'
+import { FORMAT_NAME, takeaways } from './takeaways'
 
-const FORMAT_NAME: Record<string, string> = {
-  reel: 'Reels',
-  carousel: 'Carousels',
-  photo: 'Photos',
-  video: 'Videos',
-}
 const IDEA_FORMAT: Record<ContentIdea['format'], string> = {
   social_caption: 'Post',
   carousel_outline: 'Carousel',
@@ -34,18 +56,32 @@ function errorText(e: unknown, fallback: string) {
 
 export function InsightsSection({ brandId, owner }: { brandId: string; owner: boolean }) {
   const { data, isPending } = useCompetitorInsights(brandId)
+  // The picked post opens here, so it stays open when it leaves the ready-made list.
+  const [open, setOpen] = useState<string | null>(null)
   if (isPending) return <SkeletonCard lines={3} />
   if (!data) return null
   const running = data.run?.status === 'queued' || data.run?.status === 'running'
-  const ideas = data.ideas
+  const ready = data.ideas.filter((i) => i.draft && i.status === 'new')
+  const more = data.ideas.filter((i) => !ready.includes(i))
   return (
     <>
       <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
+      {data.analysed_at && <Takeaways data={data} />}
+      {!!ready.length && <ReadyPosts ideas={ready} brandId={brandId} onOpen={setOpen} />}
+      <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
+      {!!data.moves.length && <Moves moves={data.moves} />}
+      {!!data.competitors.length && (
+        <div className="grid gap-4 min-[900px]:grid-cols-2">
+          <FormatChart data={data} />
+          <PostingChart data={data} />
+        </div>
+      )}
+      {!!data.competitors.length && <BestPosts data={data} />}
+      {!!more.length && <MoreIdeas ideas={more} brandId={brandId} />}
       {!!data.gaps.length && <Gaps data={data} />}
-      {!!ideas.length && <Ideas ideas={ideas} brandId={brandId} />}
       {!!data.competitors.length && (
         <section aria-label="What each competitor posts">
-          <h2 className="m-0 mb-2 text-[14px] font-semibold">What each competitor posts</h2>
+          <h2 className="m-0 mb-2 text-[14px] font-semibold">All the details</h2>
           <div className="grid gap-2">
             {data.own && (
               <AccountDetails title={`You (@${data.own.username})`} stats={data.own.stats} />
@@ -83,49 +119,420 @@ function AnalyseCard({
 
   let line: string
   if (running)
-    line = 'Reading their latest posts and looking for what works. This takes about a minute.'
+    line =
+      'Reading their latest posts and news, and writing posts for you. This takes a minute or two.'
   else if (!data.analysed_at)
     line = owner
-      ? 'See what your competitors post, what works for them, and get post ideas for your brand.'
-      : 'The owner can analyse the competitors you follow to get post ideas.'
+      ? 'See what works for your competitors and what they are up to, and get ready-made posts for your brand.'
+      : 'The owner can analyse the competitors you follow to get ready-made posts.'
   else if (data.stale)
     line = `You follow different competitors now. Analyse again to update (last time ${formatRelative(data.analysed_at)}).`
-  else line = `Last analysed ${formatRelative(data.analysed_at)}, from their last 25 posts each.`
+  else
+    line = `Last checked ${formatRelative(data.analysed_at)}. We check again by itself every ${data.auto_every_days} days.`
 
   return (
     <Card>
-      <CardTitle
-        icon={<BarChart3 />}
-        tone="sage"
-        title="Learn from their posts"
-        subtitle="We count what works for each competitor, then suggest ideas in your own voice."
-        className="mb-3"
-      />
-      <p role={running ? 'status' : undefined} className="m-0 mb-3 text-[13px]">
-        {line}
-      </p>
-      {owner && (
-        <Button
-          size="sm"
-          disabled={running || analyse.isPending || !!wait}
-          title={wait ? `You can analyse again at ${formatDateTime(wait)}` : undefined}
-          onClick={start}
-        >
-          <RefreshCw aria-hidden className={running ? 'animate-spin' : ''} />
-          {running ? 'Analysing…' : data.analysed_at ? 'Analyse again' : 'Analyse their posts'}
-        </Button>
-      )}
-      {owner && wait && !running && (
-        <p className="m-0 mt-1.5 text-[12.5px] text-muted">
-          Again after {formatDateTime(wait)}, or sooner if you follow someone else.
+      <div className="flex flex-wrap items-center gap-3">
+        <p role={running ? 'status' : undefined} className="m-0 min-w-[220px] flex-1 text-[13px]">
+          {line}
         </p>
-      )}
+        {owner && (
+          <Button
+            size="sm"
+            disabled={running || analyse.isPending || !!wait}
+            title={wait ? `You can analyse again at ${formatDateTime(wait)}` : undefined}
+            onClick={start}
+          >
+            <RefreshCw aria-hidden className={running ? 'animate-spin' : ''} />
+            {running ? 'Analysing…' : data.analysed_at ? 'Analyse again' : 'Analyse their posts'}
+          </Button>
+        )}
+      </div>
       {failed && !running && (
         <p role="alert" className="m-0 mt-3 text-[13px] text-red-ink">
           The last analysis stopped: {failed}
         </p>
       )}
     </Card>
+  )
+}
+
+function Takeaways({ data }: { data: CompetitorInsights }) {
+  const tiles = takeaways(data)
+  if (!tiles.length) return null
+  return (
+    <ul
+      aria-label="Takeaways"
+      className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 min-[760px]:grid-cols-4"
+    >
+      {tiles.map((t) => (
+        <li key={t.id} className="rounded-[14px] border border-line bg-paper p-3.5">
+          <div className="font-display text-[22px] leading-tight font-semibold">{t.value}</div>
+          <div className="mt-1 text-[12.5px] text-muted">{t.label}</div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// ---------------- ready-made posts ----------------
+function ReadyPosts({
+  ideas,
+  brandId,
+  onOpen,
+}: {
+  ideas: ContentIdea[]
+  brandId: string
+  onOpen: (contentId: string) => void
+}) {
+  const photos = Object.fromEntries(
+    (useBrandAssets(brandId).data ?? []).map((a) => [a.id, a.thumb_url]),
+  )
+  return (
+    <section id="ready" aria-label="Ready-made posts">
+      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
+        <Sparkles aria-hidden className="size-4 text-amber-ink" />
+        Ready-made posts for you
+      </h2>
+      <p className="m-0 mb-2.5 text-[12.5px] text-muted">
+        Written in your voice from what works for your competitors. Pick one and it goes to Content,
+        where its image is made and you send it for approval.
+      </p>
+      <ul className="m-0 grid list-none gap-3 p-0 min-[760px]:grid-cols-3">
+        {ideas.map((i) => (
+          <ReadyCard
+            key={i.id}
+            idea={i}
+            brandId={brandId}
+            photo={i.product_id ? photos[i.product_id] : undefined}
+            onOpen={onOpen}
+          />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function ReadyCard({
+  idea,
+  brandId,
+  photo,
+  onOpen,
+}: {
+  idea: ContentIdea
+  brandId: string
+  photo: string | undefined
+  onOpen: (contentId: string) => void
+}) {
+  const ws = useActiveWorkspace()
+  const canCreate = can(ws?.role, 'content.create')
+  const use = useUseIdea(brandId)
+  const update = useUpdateIdea(brandId)
+  const post = idea.draft!.payload
+  const problems = idea.draft!.validation.errors
+  const slides = post.slides?.length ?? 0
+
+  function pick() {
+    use.mutate(idea.id, {
+      onSuccess: ({ content_id }) => {
+        toast.success('Added to Content. Its image is being made.')
+        onOpen(content_id)
+      },
+      onError: (e) => toast.error(errorText(e, 'Could not use this post')),
+    })
+  }
+
+  function hide() {
+    update.mutate(
+      { id: idea.id, status: 'dismissed' },
+      {
+        onSuccess: () => toast.success('Post hidden'),
+        onError: (e) => toast.error(errorText(e, 'Could not hide that post')),
+      },
+    )
+  }
+
+  return (
+    <li
+      aria-label={idea.title}
+      className="flex flex-col overflow-hidden rounded-[14px] border border-line bg-paper"
+    >
+      <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)]">
+        {photo && <img src={photo} alt="" className="size-full object-cover" />}
+        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-3 pt-8">
+          <p className="m-0 line-clamp-2 text-[14px] leading-snug font-semibold text-white">
+            {post.hook}
+          </p>
+        </div>
+        <span className="absolute top-2 left-2 flex gap-1">
+          <Tag tone="ink">
+            {IDEA_FORMAT[idea.format]}
+            {slides ? ` · ${slides} slides` : ''}
+          </Tag>
+          {problems.length > 0 && (
+            <Tag tone="red" title={problems.map((p) => p.message).join(' ')}>
+              Needs a fix
+            </Tag>
+          )}
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col p-3">
+        <p className="m-0 line-clamp-3 text-[13px]">{post.body || post.slides?.[0]?.text}</p>
+        {!!post.hashtags.length && (
+          <p className="m-0 mt-1 line-clamp-1 text-[12px] text-muted">{post.hashtags.join(' ')}</p>
+        )}
+        <details className="mt-1.5">
+          <summary className="cursor-pointer text-[12px] text-muted select-none">
+            Read it all · why this post
+          </summary>
+          <div className="mt-1.5 grid gap-1.5 text-[12.5px]">
+            {post.body && <p className="m-0 whitespace-pre-line">{post.body}</p>}
+            {post.slides?.map((s, n) => (
+              <p key={n} className="m-0">
+                <b>
+                  {n + 1}. {s.heading}
+                </b>{' '}
+                {s.text}
+              </p>
+            ))}
+            {post.cta && <p className="m-0 font-medium">{post.cta}</p>}
+            {idea.why && idea.why !== '-' && (
+              <p className="m-0 text-muted">
+                <span className="font-medium">Why:</span> {idea.why}
+              </p>
+            )}
+            <Evidence idea={idea} />
+          </div>
+        </details>
+        {canCreate && (
+          <div className="mt-auto flex flex-wrap gap-2 pt-3">
+            <Button size="sm" loading={use.isPending} onClick={pick}>
+              Use this post
+            </Button>
+            <Button size="sm" variant="ghost" disabled={update.isPending} onClick={hide}>
+              Not for us
+            </Button>
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function Evidence({ idea }: { idea: ContentIdea }) {
+  if (!idea.evidence.length) return null
+  return (
+    <p className="m-0 text-muted">
+      <span className="font-medium">Based on:</span>{' '}
+      {idea.evidence.map((e, n) => (
+        <span key={e.permalink}>
+          {n > 0 && ' · '}
+          <a href={e.permalink} target="_blank" rel="noopener noreferrer" className="underline">
+            {e.text}
+          </a>
+        </span>
+      ))}
+    </p>
+  )
+}
+
+// ---------------- moves ----------------
+const MOVE: Record<CompetitorMove['kind'], { icon: LucideIcon; label: string }> = {
+  ambassador: { icon: Star, label: 'Ambassador' },
+  sponsorship: { icon: Trophy, label: 'Sponsorship' },
+  collaboration: { icon: Handshake, label: 'Collaboration' },
+  launch: { icon: Rocket, label: 'Launch' },
+  campaign: { icon: Megaphone, label: 'Campaign' },
+  event: { icon: CalendarDays, label: 'Event' },
+  store: { icon: Store, label: 'Store' },
+  offer: { icon: TagIcon, label: 'Offer' },
+  other: { icon: ShoppingBag, label: 'Move' },
+}
+
+function moveDate(d: string) {
+  if (!d) return ''
+  const [y, m, day] = d.split('-').map(Number)
+  const date = new Date(y!, (m ?? 1) - 1, day ?? 1)
+  return date.toLocaleDateString('en-IN', {
+    month: 'short',
+    year: 'numeric',
+    ...(day ? { day: 'numeric' } : {}),
+  })
+}
+
+function Moves({ moves }: { moves: CompetitorMove[] }) {
+  return (
+    <section aria-label="What they are doing">
+      <h2 className="m-0 mb-1 text-[14px] font-semibold">What they are doing</h2>
+      <p className="m-0 mb-2.5 text-[12.5px] text-muted">
+        Signings, sponsorships, launches and campaigns from the news and their posts, with what you
+        could do.
+      </p>
+      <ul className="m-0 grid list-none gap-2.5 p-0 min-[760px]:grid-cols-2">
+        {moves.map((m) => {
+          const { icon: Icon, label } = MOVE[m.kind]
+          return (
+            <li
+              key={`${m.username}-${m.headline}`}
+              aria-label={m.headline}
+              className="flex gap-3 rounded-[14px] border border-line bg-paper p-3.5"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
+                <Icon aria-hidden className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] text-muted">
+                  @{m.username} · {label}
+                  {m.date && ` · ${moveDate(m.date)}`}
+                </div>
+                <b className="text-[14px]">{m.headline}</b>
+                {m.detail && <p className="m-0 mt-0.5 text-[12.5px] text-muted">{m.detail}</p>}
+                {m.for_you && m.for_you !== '-' && (
+                  <p className="m-0 mt-2 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
+                    <span className="font-semibold">Your move:</span> {m.for_you}
+                  </p>
+                )}
+                <p className="m-0 mt-1.5 flex flex-wrap gap-x-3 text-[12px]">
+                  {m.sources.map((s) => (
+                    <a
+                      key={s.url}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-muted underline"
+                    >
+                      <ExternalLink aria-hidden className="size-3" />
+                      {s.title || 'Source'}
+                    </a>
+                  ))}
+                  {m.post && (
+                    <a
+                      href={m.post.permalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-muted underline"
+                    >
+                      <ExternalLink aria-hidden className="size-3" />
+                      Their post
+                    </a>
+                  )}
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+// ---------------- their best posts ----------------
+function BestPosts({ data }: { data: CompetitorInsights }) {
+  const rows = data.competitors.filter((c) => c.stats.top.length)
+  if (!rows.length) return null
+  return (
+    <Card>
+      <CardTitle
+        icon={<Images />}
+        title="Their best recent posts"
+        subtitle="The number is engagement compared with the account's usual"
+      />
+      <div className="mt-2 grid gap-3">
+        {rows.map((c) => (
+          <div key={c.competitor_id}>
+            <div className="mb-1.5 text-[12.5px] font-semibold">@{c.username}</div>
+            <ul
+              aria-label={`@${c.username} best posts`}
+              className="m-0 flex list-none gap-2 overflow-x-auto p-0 pb-1"
+            >
+              {c.stats.top.map((p) => (
+                <li key={p.permalink} className="shrink-0">
+                  <a
+                    href={p.permalink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${FORMAT_NAME[p.format]?.replace(/s$/, '')} at ${p.relative.toFixed(1)}× usual`}
+                    className="relative block size-28 overflow-hidden rounded-[10px] bg-subtle"
+                  >
+                    {p.image_url ? (
+                      <img src={p.image_url} alt="" className="size-full object-cover" />
+                    ) : (
+                      <span className="grid size-full place-items-center p-2 text-center text-[11px] text-muted">
+                        {p.caption || FORMAT_NAME[p.format]}
+                      </span>
+                    )}
+                    <span className="absolute top-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                      {p.relative.toFixed(1)}×
+                    </span>
+                    <span className="absolute right-1 bottom-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[10.5px] text-white">
+                      {FORMAT_NAME[p.format]?.replace(/s$/, '')}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </Card>
+  )
+}
+
+// ---------------- more ideas (no ready-made post) ----------------
+function MoreIdeas({ ideas, brandId }: { ideas: ContentIdea[]; brandId: string }) {
+  const ws = useActiveWorkspace()
+  const navigate = useNavigate()
+  const update = useUpdateIdea(brandId)
+  const canCreate = can(ws?.role, 'content.create')
+  return (
+    <section id="ideas" aria-label="More post ideas">
+      <h2 className="m-0 mb-2 flex items-center gap-2 text-[14px] font-semibold">
+        <Lightbulb aria-hidden className="size-4 text-amber-ink" />
+        More ideas
+      </h2>
+      <ul className="m-0 grid list-none gap-2 p-0">
+        {ideas.map((i) => {
+          const used = i.status === 'used'
+          return (
+            <li
+              key={i.id}
+              aria-label={i.title}
+              className="flex flex-wrap items-center gap-2 rounded-[12px] border border-line bg-paper px-3 py-2"
+            >
+              <div className="min-w-0 flex-1">
+                <b className="text-[13.5px]">{i.title}</b>{' '}
+                <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag> {used && <Tag tone="gray">Used</Tag>}
+                {i.hook && <p className="m-0 mt-0.5 text-[12.5px] text-muted">“{i.hook}”</p>}
+              </div>
+              {canCreate && !used && (
+                <Button
+                  size="sm"
+                  variant="light"
+                  onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
+                >
+                  Create post
+                </Button>
+              )}
+              {canCreate && !used && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={update.isPending}
+                  onClick={() =>
+                    update.mutate(
+                      { id: i.id, status: 'dismissed' },
+                      { onSuccess: () => toast.success('Idea hidden') },
+                    )
+                  }
+                >
+                  Not for us
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 
@@ -153,89 +560,7 @@ function Gaps({ data }: { data: CompetitorInsights }) {
   )
 }
 
-function Ideas({ ideas, brandId }: { ideas: ContentIdea[]; brandId: string }) {
-  const fresh = ideas.filter((i) => i.status === 'new').length
-  return (
-    <section id="ideas" aria-label="Post ideas">
-      <h2 className="m-0 mb-2 flex items-center gap-2 text-[14px] font-semibold">
-        <Lightbulb aria-hidden className="size-4 text-amber-ink" />
-        Post ideas for you {fresh > 0 && <Tag tone="amber">{fresh} new</Tag>}
-      </h2>
-      <ul className="m-0 grid list-none gap-2.5 p-0">
-        {ideas.map((i) => (
-          <IdeaCard key={i.id} idea={i} brandId={brandId} />
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function IdeaCard({ idea, brandId }: { idea: ContentIdea; brandId: string }) {
-  const ws = useActiveWorkspace()
-  const navigate = useNavigate()
-  const update = useUpdateIdea(brandId)
-  const canCreate = can(ws?.role, 'content.create')
-  const used = idea.status === 'used'
-
-  function hide() {
-    update.mutate(
-      { id: idea.id, status: 'dismissed' },
-      {
-        onSuccess: () => toast.success('Idea hidden'),
-        onError: (e) => toast.error(errorText(e, 'Could not hide that idea')),
-      },
-    )
-  }
-
-  return (
-    <li
-      aria-label={idea.title}
-      className={`rounded-[14px] border border-line bg-paper p-3.5 ${used ? 'opacity-75' : ''}`}
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <b className="text-[14px]">{idea.title}</b>
-        <Tag tone="teal">{IDEA_FORMAT[idea.format]}</Tag>
-        {idea.product_name && <Tag tone="primary">{idea.product_name}</Tag>}
-        {used && <Tag tone="gray">Used</Tag>}
-      </div>
-      {idea.hook && <p className="m-0 mt-1.5 text-[13px] font-medium">“{idea.hook}”</p>}
-      <p className="m-0 mt-1 text-[13px]">{idea.brief}</p>
-      {idea.why && idea.why !== '-' && (
-        <p className="m-0 mt-1.5 text-[12.5px] text-muted">
-          <span className="font-medium">Why:</span> {idea.why}
-        </p>
-      )}
-      {!!idea.evidence.length && (
-        <p className="m-0 mt-1 text-[12.5px] text-muted">
-          <span className="font-medium">Based on:</span>{' '}
-          {idea.evidence.map((e, n) => (
-            <span key={e.permalink}>
-              {n > 0 && ' · '}
-              <a href={e.permalink} target="_blank" rel="noopener noreferrer" className="underline">
-                {e.text}
-              </a>
-            </span>
-          ))}
-        </p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {canCreate && (
-          <Button
-            size="sm"
-            variant={used ? 'light' : 'primary'}
-            onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(idea) } })}
-          >
-            {used ? 'Create another' : 'Create post'}
-          </Button>
-        )}
-        <Button size="sm" variant="ghost" disabled={update.isPending} onClick={hide}>
-          Not for us
-        </Button>
-      </div>
-    </li>
-  )
-}
-
+// ---------------- folded details ----------------
 function pct(n: number | null | undefined) {
   return n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`
 }
@@ -341,27 +666,6 @@ function CompetitorDetails({ c }: { c: CompetitorInsight }) {
               </>
             )}
           </p>
-        )}
-        {!!s.top.length && (
-          <div>
-            <div className="text-[12px] font-semibold text-ink-soft">Their best recent posts</div>
-            <ol className="m-0 mt-0.5 grid list-none gap-1 p-0 text-[12.5px]">
-              {s.top.map((p) => (
-                <li key={p.permalink} className="flex gap-2">
-                  <span className="w-12 shrink-0 text-muted">post {p.n}</span>
-                  <a
-                    href={p.permalink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-w-0 flex-1 truncate underline"
-                  >
-                    {FORMAT_NAME[p.format]?.replace(/s$/, '')} · {p.relative.toFixed(1)}× usual
-                    {p.caption && ` · ${p.caption}`}
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </div>
         )}
       </div>
     </details>

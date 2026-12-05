@@ -7,9 +7,11 @@ import type {
   CompetitorInsight,
   CompetitorInsights,
   CompetitorList,
+  CompetitorMove,
   ContentIdea,
+  ContentItem,
 } from '@/lib/types'
-import { db } from '../db'
+import { db, NO_IMAGES } from '../db'
 import { API, apiError, guarded, newId, notFound } from '../utils'
 
 export type MockCompetitor = Competitor & { brand_id: string }
@@ -21,6 +23,7 @@ export interface MockAnalysis {
   own: NonNullable<CompetitorInsights['own']>
   competitors: CompetitorInsight[]
   gaps: CompetitorInsights['gaps']
+  moves: CompetitorMove[]
 }
 
 type IdParams = { id: string }
@@ -139,6 +142,7 @@ function stats(username: string, followers: number, best: 'reel' | 'carousel'): 
       comments: 30,
       timestamp: new Date().toISOString(),
       caption: `A sample caption from @${username}, post ${n}`,
+      image_url: null,
     })),
   }
 }
@@ -192,6 +196,24 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
       product_name: n === 0 && product ? (product.name ?? '') : '',
       status: 'new' as const,
       created_at: now,
+      rank: n,
+      content_id: null,
+      // The first idea comes with a ready-made post; the second is only an idea.
+      draft:
+        n === 0
+          ? {
+              payload: {
+                hook: x.hook,
+                body: 'From one ball of yarn to a bunny you can hug: here is how we make each one.',
+                cta: 'Which animal should we make next?',
+                hashtags: ['#crochet', '#handmade'],
+                visual_brief: 'Hands crocheting a small bunny on a wooden table.',
+                alt_text: 'Hands crocheting a bunny.',
+                slides: null,
+              },
+              validation: { errors: [], warnings: [], voice_score: null },
+            }
+          : null,
     }
   })
   db.contentIdeas = [
@@ -213,6 +235,19 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
         usernames: [first.username],
       },
     ],
+    moves: [
+      {
+        username: first.username,
+        name: first.name,
+        kind: 'ambassador',
+        headline: 'Signed a craft creator as ambassador',
+        detail: `${first.name} signed a well-known craft creator for its new range in November.`,
+        date: '2026-11',
+        for_you: 'Team up with a small local crochet creator for a monthly pattern.',
+        sources: [{ url: 'https://news.example/craft', title: 'news.example' }],
+        post: null,
+      },
+    ],
   }
 }
 
@@ -232,6 +267,8 @@ function insights(brandId: string): CompetitorInsights {
     own: a?.own ?? null,
     competitors: a ? a.competitors.filter((c) => ids.has(c.competitor_id)) : [],
     gaps: a?.gaps ?? [],
+    moves: a ? a.moves.filter((m) => names.includes(m.username)) : [],
+    auto_every_days: 7,
     ideas: db.contentIdeas
       .filter((i) => i.brand_id === brandId && i.status !== 'dismissed')
       .sort((x, y) => (x.status === y.status ? 0 : x.status === 'new' ? -1 : 1))
@@ -284,6 +321,47 @@ export const competitorHandlers = [
       db.lastIdeaUpdate = { id: idea.id, status }
       const { brand_id: _b, ...out } = idea
       return HttpResponse.json(out)
+    }),
+  ),
+
+  http.post(
+    `${API}/brands/:id/competitors/ideas/:iid/use`,
+    guarded<IdeaParams>(({ params, ctx }) => {
+      if (ctx.role === 'reviewer') return noRole()
+      const idea = db.contentIdeas.find((i) => i.id === params.iid && i.brand_id === params.id)
+      if (!idea || !ctx.brandIds.has(params.id)) return notFound('Idea')
+      if (idea.content_id)
+        return HttpResponse.json({ content_id: idea.content_id }, { status: 201 })
+      if (!idea.draft) {
+        return apiError(409, 'no_draft', 'This idea has no ready-made post.')
+      }
+      const now = new Date().toISOString()
+      const item: ContentItem = {
+        id: newId('c'),
+        brand_id: params.id,
+        campaign_id: null,
+        title: idea.draft.payload.hook,
+        format: idea.format,
+        platform: 'instagram',
+        status: 'draft',
+        scheduled_at: null,
+        published_url: null,
+        published_at: null,
+        publish_error: null,
+        current: idea.draft.payload,
+        validation: idea.draft.validation,
+        sources: [],
+        review_comment: null,
+        ...NO_IMAGES,
+        image_pending: true,
+        created_at: now,
+        updated_at: now,
+      }
+      db.content.unshift(item)
+      db.versions[item.id] = []
+      idea.status = 'used'
+      idea.content_id = item.id
+      return HttpResponse.json({ content_id: item.id }, { status: 201 })
     }),
   ),
 

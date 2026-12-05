@@ -165,9 +165,12 @@ class InsightState(TypedDict, total=False):
     competitors: list[dict[str, Any]]  # followed: {id, username, name}
     products: list[dict[str, Any]]  # ours: {id, name}
     timezone: str
+    market: str  # where we compare ("India"; "" = the whole world)
     accounts: dict[str, Any]  # username -> profile and last 25 posts (ours included)
     stats: dict[str, Any]  # username -> measured numbers
     gaps: list[dict[str, Any]]  # from the numbers: {text, usernames}
     insights: dict[str, Any]  # username -> themes, hooks, tone, offers, visual style
-    ideas: list[dict[str, Any]]
+    thumbs: dict[str, str]  # media id -> our stored copy of the post's picture
+    moves: list[dict[str, Any]]  # signings, sponsorships, launches... with sources
+    ideas: list[dict[str, Any]]  # the best ones carry a ready-made post ("draft")
     theme_gaps: list[dict[str, Any]]  # from the model: {text, usernames}
