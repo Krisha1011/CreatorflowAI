@@ -67,7 +67,7 @@ async def call_llm(
     prompt_version: str,
     system: str,
     user: str,
-    schema: dict[str, Any],
+    schema: dict[str, Any] | None,
     temperature: float = 0.7,
     max_tokens: int = 2048,
     images: list[tuple[bytes, str]] | None = None,

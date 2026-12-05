@@ -206,6 +206,7 @@ MOVES = {
             "headline": "Signed sprinter Asha Rao",
             "detail": "Rival One signed sprinter Asha Rao as its ambassador in October 2026.",
             "date": "2026-10",
+            "facts": [1],
             "post": 0,
             "for_you": "Sign a rising local runner as the face of your trail range.",
         },
@@ -215,6 +216,7 @@ MOVES = {
             "headline": "Launched a lacing guide series",
             "detail": "Rival Two started a how-to series on lacing.",
             "date": "",
+            "facts": [],
             "post": 2,
             "for_you": "Start your own care-and-fit tips series.",
         },
@@ -224,6 +226,7 @@ MOVES = {
             "headline": "Hosted a moon marathon",
             "detail": "Nothing anywhere says this happened.",
             "date": "",
+            "facts": [7],
             "post": 0,
             "for_you": "-",
         },
@@ -233,6 +236,7 @@ MOVES = {
             "headline": "An old campaign",
             "detail": "A campaign from long ago.",
             "date": "2024-01",
+            "facts": [],
             "post": 2,
             "for_you": "-",
         },
@@ -242,6 +246,7 @@ MOVES = {
             "headline": "Someone we don't follow",
             "detail": "Not a competitor we follow.",
             "date": "",
+            "facts": [],
             "post": 1,
             "for_you": "-",
         },
@@ -250,10 +255,22 @@ MOVES = {
 SOURCES = [{"url": "https://news.example/asha-rao", "title": "news.example"}]
 SUPPORT = [
     {
-        "text": "Rival One signed sprinter Asha Rao as its ambassador in October 2026.",
+        "text": "In October 2026 Rival One signed the sprinter Asha Rao as its new ambassador.",
         "sources": [0],
-    }
+    },
+    {"text": "This sentence has no source.", "sources": []},
 ]
+MADE_UP = {
+    "username": "rival.one",
+    "kind": "store",
+    "headline": "Opened a flagship store in Paris",
+    "detail": "Rival One opened a huge flagship store on the Champs-Elysees.",
+    "date": "",
+    "facts": [1],
+    "post": 0,
+    "for_you": "-",
+}
+MOVES["moves"].append(MADE_UP)
 DRAFT = {
     "hook": "Your first trail race, in one photo",
     "body": "Tell us about your first race in our Trail Runner X1. We'll share the best ones.",
@@ -290,15 +307,19 @@ class InsightLLM:
         self.calls.append(
             {"system": system, "user": user, "images": len(images or []), "web": web_search}
         )
-        if system == agent.MOVES_SYSTEM:
+        if system == agent.NEWS_SYSTEM:  # plain text, with Google's sources
             return LLMResult(
-                data=MOVES,
+                data={"text": f"### Rival One\n{SUPPORT[0]['text']} This sentence has no source."},
                 model=self.model_name,
                 tokens_in=300,
                 tokens_out=200,
                 latency_ms=2,
                 web_sources=SOURCES,
                 web_support=SUPPORT,
+            )
+        if system == agent.MOVES_SYSTEM:
+            return LLMResult(
+                data=MOVES, model=self.model_name, tokens_in=300, tokens_out=200, latency_ms=2
             )
         if system not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM):  # the writer
             first = "broke these rules" not in user and "Race-day" in user
@@ -524,7 +545,14 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     lacing = moves["Launched a lacing guide series"]
     assert lacing["username"] == "rival.two" and lacing["sources"] == []
     assert lacing["post"] == {"n": 2, "permalink": "https://www.instagram.com/p/21/"}
-    assert [c["web"] for c in llm.calls if c["system"] == agent.MOVES_SYSTEM] == [True]
+    # Google is asked a plain question; only the facts it backs reach the second call.
+    news = [c for c in llm.calls if c["system"] == agent.NEWS_SYSTEM]
+    assert [c["web"] for c in news] == [True]
+    assert "Rival One (Instagram @rival.one)" in news[0]["user"]
+    structure = [c for c in llm.calls if c["system"] == agent.MOVES_SYSTEM]
+    assert [c["web"] for c in structure] == [False]
+    assert "F1. (Rival One) In October 2026 Rival One signed" in structure[0]["user"]
+    assert "no source" not in structure[0]["user"]
 
     # Ready-made posts for the best ideas: written, checked, rewritten once when they copy.
     assert [i["title"] for i in data["ideas"]] == [
@@ -538,7 +566,8 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     writer = [
         c
         for c in llm.calls
-        if c["system"] not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM, agent.MOVES_SYSTEM)
+        if c["system"]
+        not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM, agent.NEWS_SYSTEM, agent.MOVES_SYSTEM)
     ]
     assert len(writer) == 3  # one rewrite: the first race-day draft copied a caption
     assert sum("broke these rules" in c["user"] for c in writer) == 1

@@ -42,7 +42,9 @@ class LLMResult:
 
 
 class LLM(Protocol):
-    """`images` (bytes, mime type) go to the model next to the text, as data to look at."""
+    """`images` (bytes, mime type) go to the model next to the text, as data to look at.
+    `schema=None` asks for plain text, returned as `data={"text": ...}`: Gemini only
+    returns Google Search grounding for answers that aren't forced into JSON."""
 
     model_name: str
 
@@ -51,7 +53,7 @@ class LLM(Protocol):
         *,
         system: str,
         user: str,
-        schema: dict[str, Any],
+        schema: dict[str, Any] | None,
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
@@ -72,25 +74,26 @@ class GeminiLLM:
         *,
         system: str,
         user: str,
-        schema: dict[str, Any],
+        schema: dict[str, Any] | None,
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
         web_search: bool = False,
     ) -> LLMResult:
+        cfg: dict[str, Any] = {
+            "temperature": temperature,
+            "maxOutputTokens": max_tokens,
+            # Short factual answers don't need "thinking" tokens: faster, cheaper.
+            "thinkingConfig": {"thinkingBudget": 0},
+        }
+        if schema is not None:
+            cfg |= {"responseMimeType": "application/json", "responseSchema": schema}
         body: dict[str, Any] = {
             # The system instruction is separate from user content: retrieved text
             # never lands in it.
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [*_image_parts(images), {"text": user}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "maxOutputTokens": max_tokens,
-                "responseMimeType": "application/json",
-                "responseSchema": schema,
-                # Short factual answers don't need "thinking" tokens: faster, cheaper.
-                "thinkingConfig": {"thinkingBudget": 0},
-            },
+            "generationConfig": cfg,
         }
         if web_search:
             body["tools"] = [{"google_search": {}}]
@@ -100,7 +103,7 @@ class GeminiLLM:
             try:
                 data = await self._post(client, url, body)
             except LLMError as exc:
-                if not (web_search and " 400:" in str(exc)):
+                if not (web_search and schema is not None and " 400:" in str(exc)):
                     raise
                 # A model that can't combine search with a JSON schema: ask for JSON in words.
                 cfg = body["generationConfig"]
@@ -118,7 +121,12 @@ class GeminiLLM:
         try:
             cand = data["candidates"][0]
             text = "".join(p.get("text", "") for p in cand["content"]["parts"])
-            parsed = parse_json(text)
+            if schema is None:
+                if not text.strip():
+                    raise KeyError("text")
+                parsed: dict[str, Any] = {"text": text}
+            else:
+                parsed = parse_json(text)
         except (KeyError, IndexError, json.JSONDecodeError) as exc:
             reason = (data.get("candidates") or [{}])[0].get("finishReason", "unknown")
             raise LLMError(
@@ -219,7 +227,7 @@ class FakeLLM:
         *,
         system: str,
         user: str,
-        schema: dict[str, Any],
+        schema: dict[str, Any] | None,
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
