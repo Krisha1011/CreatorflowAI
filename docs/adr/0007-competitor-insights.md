@@ -14,7 +14,8 @@ counts, format (reel, carousel, photo) and a link. Reels come without an image.
 ## Decision
 1. **A `competitor_insights` LangGraph graph** (`app/ai/agents/insights.py`), run by the same
    runner and worker as the other agents:
-   `load_insights → read_posts → measure_posts → describe_posts → suggest_ideas → save_insights`.
+   `load_insights → read_posts → measure_posts → describe_posts → find_moves → suggest_ideas
+   → write_drafts → save_insights` (moves and ready-made posts were added later, see below).
 2. **Code does the numbers** (`app/modules/competitors/insights.py`): the last 25 posts of
    our account and of each followed competitor give posts a week, busiest days, the share of
    each format and its engagement compared with the account's average, engagement rate,
@@ -53,3 +54,34 @@ counts, format (reel, carousel, photo) and a link. Reels come without an image.
   6 free Business Discovery calls.
 - Reel-heavy accounts get no "look" description, because Instagram gives no image for reels.
 - Weekly tracking (phase 3) can reuse the reports table and the measurement code.
+
+## Update (2026-12-05): moves, ready-made posts, weekly check, a visual page
+Owners found the first page too long to read and wanted to see what competitors *do*, not
+only what they post.
+
+8. **Moves** (`find_moves` step): one Gemini call with Google Search grounding, plus the
+   competitors' captions, lists signings, sponsorships, collaborations, launches, campaigns,
+   events, store openings and offers from the last 6 months, each with "your move" (what our
+   brand could do). Code keeps a move only when a search result supports its words (Gemini's
+   grounding supports) or one of the competitor's posts shows it. Moves older than 270 days
+   are dropped. The search results are linked. If the search fails, the rest still counts.
+9. **Ready-made posts** (`write_drafts` step): the writer (same prompts, guardrails and one
+   rewrite) writes the best 3 ideas as finished posts, checked for originality against all
+   the captions read. They are stored on the idea, **not** as content: Content, the calendar
+   and approvals never see them. "Use this post" creates the draft (checked again), starts
+   its image and opens it in the editor, where it is sent for approval as usual. Images are
+   only made for picked posts.
+10. **Weekly check:** a daily worker job (04:00) starts an analysis for every brand whose
+   last one is 7 days old (or never ran), and tells owners and editors when it's ready.
+   A run that failed is not retried the same day.
+11. **Pictures:** Business Discovery gives Reels a cover (`thumbnail_url`). Small copies of
+   each competitor's top 5 posts are kept in our storage (served by signed links, deleted
+   with the captions after 30 days), so the page shows a grid of their best posts. The
+   model now also sees Reel covers.
+12. **The page** leads with headline numbers, then the ready-made posts, moves, two charts
+   (engagement by format; posts a week, you included; each with a table view) and the
+   best-posts grid. Gaps and the per-competitor details come last, folded.
+
+Cost per analysis: up to 13 model calls (5 describe, 1 search, 1 ideas, 3 posts and up to 3
+rewrites), well inside the 25-call budget. The search uses the free monthly grounding
+allowance.

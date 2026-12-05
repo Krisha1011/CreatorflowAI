@@ -460,3 +460,15 @@ button {
 :is(a, button):hover > .cf-arrow-back {
   transform: translateX(-3px);
 }
+
+/* Chart series colours (validated for colour-blind separation on both surfaces). */
+:root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+}
+:root[data-theme='dark'] {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+}

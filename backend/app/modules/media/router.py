@@ -136,3 +136,21 @@ async def post_image_file(
     if not image:
         raise NOT_FOUND
     return _file(await get_store().get(image["key"]), "image/jpeg")
+
+
+@router.get("/media/competitor-posts/{brand_id}/{name}", include_in_schema=False)
+async def competitor_post_file(
+    brand_id: uuid.UUID,
+    name: str,
+    exp: Annotated[int, Query()],
+    sig: Annotated[str, Query(max_length=64)],
+) -> Response:
+    """Our small copy of a competitor post's picture (signed link, like the others)."""
+    _checked(f"{API}/media/competitor-posts/{brand_id}/{name}", exp, sig)
+    if not name.replace("-", "").replace("_", "").isalnum() or len(name) > 40:
+        raise NOT_FOUND
+    try:
+        data = await get_store().get(f"competitors/{brand_id}/{name}.jpg")
+    except Exception as exc:  # deleted after 30 days
+        raise NOT_FOUND from exc
+    return _file(data, "image/jpeg")

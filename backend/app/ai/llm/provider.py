@@ -37,6 +37,8 @@ class LLMResult:
     tokens_out: int
     latency_ms: int
     web_sources: list[dict[str, str]] = field(default_factory=list)  # {url, title}
+    # Which part of the answer each search result supports: {text, sources: [index]}.
+    web_support: list[dict[str, Any]] = field(default_factory=list)
 
 
 class LLM(Protocol):
@@ -133,6 +135,14 @@ class GeminiLLM:
                 {"url": str(c["web"].get("uri") or ""), "title": str(c["web"].get("title") or "")}
                 for c in (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
                 if isinstance(c, dict) and isinstance(c.get("web"), dict)
+            ],
+            web_support=[
+                {
+                    "text": str((g.get("segment") or {}).get("text") or ""),
+                    "sources": [int(i) for i in g.get("groundingChunkIndices") or []],
+                }
+                for g in (cand.get("groundingMetadata") or {}).get("groundingSupports") or []
+                if isinstance(g, dict)
             ],
         )
         log.info(

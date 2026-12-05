@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.modules.content.schemas import DraftPayload, ValidationReport
+
 CompetitorStatus = Literal["suggested", "tracked", "dismissed"]
 CompetitorLabel = Literal["direct_rival", "leader"]
 
@@ -85,6 +87,7 @@ class TopPost(BaseModel):
     comments: int
     timestamp: str | None
     caption: str  # a short excerpt, for context; never copied into our posts
+    image_url: str | None = None  # our stored copy of its picture (a signed link)
 
 
 class AccountStats(BaseModel):
@@ -133,6 +136,50 @@ class Evidence(BaseModel):
     text: str
 
 
+MoveKind = Literal[
+    "ambassador",
+    "sponsorship",
+    "collaboration",
+    "launch",
+    "campaign",
+    "event",
+    "store",
+    "offer",
+    "other",
+]
+
+
+class MoveSource(BaseModel):
+    url: str
+    title: str
+
+
+class MovePost(BaseModel):
+    n: int
+    permalink: str
+
+
+class Move(BaseModel):
+    """Something a competitor did beyond its posts: a signing, a sponsorship, a launch."""
+
+    username: str
+    name: str
+    kind: MoveKind
+    headline: str
+    detail: str
+    date: str  # YYYY-MM-DD, YYYY-MM or ""
+    for_you: str  # what we could do in response
+    sources: list[MoveSource]  # the search results behind it
+    post: MovePost | None  # or their post that shows it
+
+
+class ReadyPost(BaseModel):
+    """A finished post written for an idea. It isn't in Content until someone picks it."""
+
+    payload: DraftPayload
+    validation: ValidationReport
+
+
 class IdeaRead(BaseModel):
     id: uuid.UUID
     title: str
@@ -145,6 +192,9 @@ class IdeaRead(BaseModel):
     product_name: str
     status: IdeaStatus
     created_at: datetime
+    rank: int = 0
+    draft: ReadyPost | None = None
+    content_id: uuid.UUID | None = None  # the post made from it
 
 
 class OwnInsight(BaseModel):
@@ -160,7 +210,13 @@ class InsightsRead(BaseModel):
     own: OwnInsight | None
     competitors: list[CompetitorInsight]
     gaps: list[Gap]
+    moves: list[Move]
     ideas: list[IdeaRead]  # new and used ones; dismissed ones are left out
+    auto_every_days: int  # the analysis runs again by itself this often
+
+
+class IdeaUsed(BaseModel):
+    content_id: uuid.UUID
 
 
 class IdeaUpdate(BaseModel):

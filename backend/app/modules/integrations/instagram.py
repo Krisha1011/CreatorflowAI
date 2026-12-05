@@ -229,10 +229,11 @@ async def profile_for_brand(ig_id: str, token: str) -> dict[str, Any]:
 DISCOVERY_POSTS = 12  # enough to judge an account when finding competitors
 ANALYSIS_POSTS = 25  # what the insights agent reads per account
 _PROFILE_FIELDS = "username,name,biography,website,followers_count,media_count,profile_picture_url"
-# media_product_type says which videos are Reels; media_url is missing for Reels.
+# media_product_type says which videos are Reels; a Reel has no media_url, only its cover
+# (thumbnail_url).
 _POST_FIELDS = (
     "id,caption,timestamp,like_count,comments_count,media_type,media_product_type,"
-    "permalink,media_url"
+    "permalink,media_url,thumbnail_url"
 )
 
 
@@ -318,7 +319,7 @@ async def business_discovery(
                 "id": str(m.get("id") or ""),
                 "permalink": m.get("permalink") or "",
                 # A photo or a carousel's first photo, on Instagram's CDN: looked at, not kept.
-                "image_url": m.get("media_url"),
+                "image_url": m.get("media_url") or m.get("thumbnail_url"),
             }
             for m in media[:posts]
         ],

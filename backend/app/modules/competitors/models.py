@@ -117,6 +117,8 @@ class CompetitorPost(UUIDPk, Timestamps, WorkspaceScoped, Base):
     comments: Mapped[int] = mapped_column(Integer, default=0)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     relative: Mapped[float] = mapped_column(Float, default=1.0)  # x the account's average
+    # A small copy of the post's picture in our storage (Instagram's links expire).
+    thumb_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
 
 class ContentIdea(UUIDPk, Timestamps, WorkspaceScoped, Base):
@@ -143,3 +145,10 @@ class ContentIdea(UUIDPk, Timestamps, WorkspaceScoped, Base):
     )
     product_name: Mapped[str] = mapped_column(String(200), default="")
     status: Mapped[str] = mapped_column(String(12), default="new")
+    rank: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # best first
+    # A ready-made post for the best ideas: {payload, validation, request, model,
+    # assumptions}. It only becomes a real post (content_id) when someone picks it.
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    content_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("content_assets.id", ondelete="SET NULL"), nullable=True
+    )
