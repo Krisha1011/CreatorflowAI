@@ -7,7 +7,7 @@ async function navLinks() {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' })
   return within(nav)
     .getAllByRole('link')
-    .map((a) => a.getAttribute('title'))
+    .map((a) => a.querySelector('span')?.textContent) // the label, without a badge
 }
 
 describe('Role-based workspace', () => {
