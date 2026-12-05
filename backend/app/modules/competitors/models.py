@@ -68,3 +68,78 @@ class Competitor(UUIDPk, Timestamps, WorkspaceScoped, Base):
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+# ---------------- phase 2: what they post, and ideas for us ----------------
+IDEA_STATUSES = ("new", "used", "dismissed")
+
+
+class CompetitorReport(UUIDPk, Timestamps, WorkspaceScoped, Base):
+    """The last analysis of one followed competitor, or of our own account (competitor_id
+    is null): the numbers (stats) and what the model saw (insights, with post references).
+    Our own report also holds the gaps."""
+
+    __tablename__ = "competitor_reports"
+
+    brand_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("brands.id", ondelete="CASCADE"), index=True
+    )
+    competitor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("competitors.id", ondelete="CASCADE"), nullable=True
+    )
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("workflow_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    username: Mapped[str] = mapped_column(String(30), default="")
+    stats: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    insights: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+
+
+class CompetitorPost(UUIDPk, Timestamps, WorkspaceScoped, Base):
+    """One of a competitor's best recent posts: the evidence behind an insight or an idea,
+    and what the originality check compares our drafts with. Captions are deleted after
+    POST_DAYS."""
+
+    __tablename__ = "competitor_posts"
+    __table_args__ = (UniqueConstraint("competitor_id", "media_id"),)
+
+    brand_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("brands.id", ondelete="CASCADE"), index=True
+    )
+    competitor_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("competitors.id", ondelete="CASCADE"), index=True
+    )
+    media_id: Mapped[str] = mapped_column(String(40))
+    permalink: Mapped[str] = mapped_column(String(300), default="")
+    caption: Mapped[str] = mapped_column(Text, default="")
+    format: Mapped[str] = mapped_column(String(12), default="photo")
+    likes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    comments: Mapped[int] = mapped_column(Integer, default=0)
+    posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    relative: Mapped[float] = mapped_column(Float, default=1.0)  # x the account's average
+
+
+class ContentIdea(UUIDPk, Timestamps, WorkspaceScoped, Base):
+    """A post idea for our brand, from what works for the competitors we follow."""
+
+    __tablename__ = "content_ideas"
+    __table_args__ = (Index("ix_content_ideas_brand_status", "brand_id", "status"),)
+
+    brand_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("brands.id", ondelete="CASCADE"), index=True
+    )
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("workflow_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    format: Mapped[str] = mapped_column(String(24), default="social_caption")
+    hook: Mapped[str] = mapped_column(String(300), default="")
+    brief: Mapped[str] = mapped_column(Text, default="")
+    why: Mapped[str] = mapped_column(Text, default="")
+    # [{text, username, permalink}]: the competitor posts behind the idea.
+    evidence: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    product_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("brand_assets.id", ondelete="SET NULL"), nullable=True
+    )
+    product_name: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(12), default="new")

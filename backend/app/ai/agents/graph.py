@@ -22,11 +22,12 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import select
 
-from app.ai.agents import brand_update, competitors, nodes, onboarding
+from app.ai.agents import brand_update, competitors, insights, nodes, onboarding
 from app.ai.agents.context import RunFailed, current
 from app.ai.agents.state import (
     BrandUpdateState,
     CompetitorState,
+    InsightState,
     OnboardingState,
     WorkflowState,
 )
@@ -70,6 +71,13 @@ STARTED = {
     "verify_accounts": "Checking each account with Instagram",
     "pick_official": "Picking each brand's official account",
     "score_and_save": "Scoring and saving the closest competitors",
+    # competitor insights
+    "load_insights": "Getting the competitors you follow",
+    "read_posts": "Reading their last 25 posts and yours",
+    "measure_posts": "Counting formats, rhythm and engagement",
+    "describe_posts": "Reading captions and looking at their best posts",
+    "suggest_ideas": "Finding gaps and post ideas for your brand",
+    "save_insights": "Saving the insights and ideas",
 }
 
 # What a paused step is waiting for (shown in the Activity log and the live steps).
@@ -282,11 +290,35 @@ def build_competitor_graph(
     return g.compile(checkpointer=checkpointer)
 
 
+def build_insight_graph(
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """Competitor insights (see ai/agents/insights.py)."""
+    i = insights
+    g: StateGraph[Any, Any, Any, Any] = StateGraph(InsightState)
+    steps = (
+        ("load_insights", i.load_insights),
+        ("read_posts", i.read_posts),
+        ("measure_posts", i.measure_posts),
+        ("describe_posts", i.describe_posts),
+        ("suggest_ideas", i.suggest_ideas),
+        ("save_insights", i.save_insights),
+    )
+    for name, fn in steps:
+        g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
+    g.add_edge(START, steps[0][0])
+    for (a, _), (b, _) in itertools.pairwise(steps):
+        g.add_edge(a, b)
+    g.add_edge(steps[-1][0], END)
+    return g.compile(checkpointer=checkpointer)
+
+
 BUILDERS = {
     "content": build_graph,
     "onboarding": build_onboarding_graph,
     "brand_update": build_brand_update_graph,
     "competitor_discovery": build_competitor_graph,
+    "competitor_insights": build_insight_graph,
 }
 
 

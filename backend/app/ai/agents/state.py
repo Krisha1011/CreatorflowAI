@@ -7,7 +7,13 @@ from workspace_id / brand_id.
 from typing import Any, Literal, TypedDict
 
 Intent = Literal[
-    "single_post", "campaign", "revise", "onboarding", "brand_update", "competitor_discovery"
+    "single_post",
+    "campaign",
+    "revise",
+    "onboarding",
+    "brand_update",
+    "competitor_discovery",
+    "competitor_insights",
 ]
 ApprovalStatus = Literal["none", "pending", "approved", "changes_requested"]
 
@@ -139,3 +145,29 @@ class CompetitorState(TypedDict, total=False):
     search: str  # "google", "model" or "" (how candidates were found)
     accounts: dict[str, Any]  # username -> account read from Meta (or None)
     picked: list[dict[str, Any]]  # one account per brand: {username, why, source}
+
+
+class InsightState(TypedDict, total=False):
+    """A competitor_insights run. Accounts hold their last 25 posts while the run is going;
+    the checkpoint is deleted when it ends, so only the stored report, top posts and ideas
+    remain."""
+
+    run_id: str
+    trace_id: str
+    workspace_id: str
+    user_id: str
+    brand_id: str
+    intent: Intent
+    request: dict[str, Any]
+    profile: str  # our brand in a few lines
+    voice: str  # how we sound
+    own: str  # our Instagram username
+    competitors: list[dict[str, Any]]  # followed: {id, username, name}
+    products: list[dict[str, Any]]  # ours: {id, name}
+    timezone: str
+    accounts: dict[str, Any]  # username -> profile and last 25 posts (ours included)
+    stats: dict[str, Any]  # username -> measured numbers
+    gaps: list[dict[str, Any]]  # from the numbers: {text, usernames}
+    insights: dict[str, Any]  # username -> themes, hooks, tone, offers, visual style
+    ideas: list[dict[str, Any]]
+    theme_gaps: list[dict[str, Any]]  # from the model: {text, usernames}

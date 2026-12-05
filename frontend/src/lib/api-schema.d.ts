@@ -1463,6 +1463,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/competitors/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Insights
+         * @description What the followed competitors post, the gaps with our account, and post ideas.
+         */
+        get: operations["get_insights_api_v1_brands__brand_id__competitors_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/analyse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyse
+         * @description Analyse the followed competitors' posts. Follow the run on /workflows/runs/{id}/events.
+         */
+        post: operations["analyse_api_v1_brands__brand_id__competitors_analyse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/ideas/{idea_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Idea
+         * @description Mark an idea used (a post was started from it), dismiss it, or bring it back.
+         */
+        patch: operations["update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch"];
+        trace?: never;
+    };
     "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
         parameters: {
             query?: never;
@@ -1525,6 +1585,41 @@ export interface components {
             connected_at: string;
             /** Token Expires At */
             token_expires_at: string | null;
+        };
+        /** AccountStats */
+        AccountStats: {
+            /**
+             * Posts
+             * @default 0
+             */
+            posts: number;
+            /**
+             * Followers
+             * @default 0
+             */
+            followers: number;
+            /** Posts Per Week */
+            posts_per_week: number | null;
+            /** Top Days */
+            top_days: string[];
+            /** Formats */
+            formats: {
+                [key: string]: components["schemas"]["FormatStat"];
+            };
+            /** Best Format */
+            best_format: ("reel" | "carousel" | "photo" | "video") | null;
+            /** Engagement Rate */
+            engagement_rate: number | null;
+            /** Hashtags Per Post */
+            hashtags_per_post: number | null;
+            /** Top Hashtags */
+            top_hashtags: string[];
+            /** Caption Words */
+            caption_words: number | null;
+            /** Question Share */
+            question_share: number | null;
+            /** Top */
+            top: components["schemas"]["TopPost"][];
         };
         /** AiUsage */
         AiUsage: {
@@ -2133,6 +2228,31 @@ export interface components {
             /** Website */
             website?: string | null;
         };
+        /** CompetitorInsight */
+        CompetitorInsight: {
+            /**
+             * Competitor Id
+             * Format: uuid
+             */
+            competitor_id: string;
+            /** Username */
+            username: string;
+            /** Name */
+            name: string;
+            /** Picture Url */
+            picture_url: string | null;
+            stats: components["schemas"]["AccountStats"];
+            /** Themes */
+            themes: components["schemas"]["Point"][];
+            /** Hooks */
+            hooks: components["schemas"]["Point"][];
+            /** Offers */
+            offers: components["schemas"]["Point"][];
+            /** Tone */
+            tone: string;
+            /** Visual Style */
+            visual_style: string;
+        };
         /** CompetitorList */
         CompetitorList: {
             /** Market */
@@ -2670,6 +2790,15 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Evidence */
+        Evidence: {
+            /** Username */
+            username: string;
+            /** Permalink */
+            permalink: string;
+            /** Text */
+            text: string;
+        };
         /** FeedbackIn */
         FeedbackIn: {
             /** Fits */
@@ -2688,6 +2817,22 @@ export interface components {
             created: number;
             /** Published */
             published: number;
+        };
+        /** FormatStat */
+        FormatStat: {
+            /** Count */
+            count: number;
+            /** Share */
+            share: number;
+            /** Relative */
+            relative: number;
+        };
+        /** Gap */
+        Gap: {
+            /** Text */
+            text: string;
+            /** Usernames */
+            usernames: string[];
         };
         /** GenerateIn */
         GenerateIn: {
@@ -2833,10 +2978,72 @@ export interface components {
             /** Env */
             env: string;
         };
+        /** IdeaRead */
+        IdeaRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "social_caption" | "carousel_outline";
+            /** Hook */
+            hook: string;
+            /** Brief */
+            brief: string;
+            /** Why */
+            why: string;
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
+            /** Product Id */
+            product_id: string | null;
+            /** Product Name */
+            product_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "used" | "dismissed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** IdeaUpdate */
+        IdeaUpdate: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "used" | "dismissed";
+        };
         /** ImageLimitIn */
         ImageLimitIn: {
             /** Limit */
             limit: number;
+        };
+        /** InsightsRead */
+        InsightsRead: {
+            run: components["schemas"]["DiscoveryRun"] | null;
+            /** Analysed At */
+            analysed_at: string | null;
+            /** Stale */
+            stale: boolean;
+            /** Next Analysis At */
+            next_analysis_at: string | null;
+            own: components["schemas"]["OwnInsight"] | null;
+            /** Competitors */
+            competitors: components["schemas"]["CompetitorInsight"][];
+            /** Gaps */
+            gaps: components["schemas"]["Gap"][];
+            /** Ideas */
+            ideas: components["schemas"]["IdeaRead"][];
         };
         /** InstagramInfo */
         InstagramInfo: {
@@ -3224,6 +3431,12 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** OwnInsight */
+        OwnInsight: {
+            /** Username */
+            username: string;
+            stats: components["schemas"]["AccountStats"];
+        };
         /** Page[BrandRead] */
         Page_BrandRead_: {
             /** Items */
@@ -3278,6 +3491,13 @@ export interface components {
             created: number;
             /** Published */
             published: number;
+        };
+        /** Point */
+        Point: {
+            /** Text */
+            text: string;
+            /** Posts */
+            posts: number[];
         };
         /**
          * PostImage
@@ -3543,7 +3763,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery" | "competitor_insights";
             /**
              * Status
              * @enum {string}
@@ -3616,7 +3836,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery" | "competitor_insights";
             /**
              * Status
              * @enum {string}
@@ -3852,6 +4072,28 @@ export interface components {
             posts?: {
                 [key: string]: unknown;
             }[];
+        };
+        /** TopPost */
+        TopPost: {
+            /** N */
+            n: number;
+            /** Permalink */
+            permalink: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "reel" | "carousel" | "photo" | "video";
+            /** Relative */
+            relative: number;
+            /** Likes */
+            likes: number | null;
+            /** Comments */
+            comments: number;
+            /** Timestamp */
+            timestamp: string | null;
+            /** Caption */
+            caption: string;
         };
         /** UsageRead */
         UsageRead: {
@@ -7022,6 +7264,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetitorList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_insights_api_v1_brands__brand_id__competitors_insights_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyse_api_v1_brands__brand_id__competitors_analyse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                idea_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdeaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaRead"];
                 };
             };
             /** @description Validation Error */
