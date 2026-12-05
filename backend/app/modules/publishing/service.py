@@ -154,8 +154,24 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
 async def publish_now(
     session: AsyncSession, workspace_id: uuid.UUID, user: User, content_id: uuid.UUID
 ) -> ContentAsset:
-    """Post an approved/scheduled post to the connected Instagram account right away."""
+    """Post an approved/scheduled post to the connected Instagram account right away.
+
+    The row is locked first, like the publisher tick does, so "Post now" and a scheduled
+    time arriving at the same moment never post it twice."""
     item = await get_content(session, workspace_id, content_id)
+    locked = await session.scalar(
+        select(ContentAsset)
+        .where(ContentAsset.id == item.id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise AppError(
+            409, "publishing", "This post is going out right now. Check Content in a minute."
+        )
+    item = locked
+    if item.status == "published":
+        return item  # already posted (by its scheduled time): never post again
     if item.status not in POSTABLE:
         raise AppError(409, "invalid_transition", f"Can't post content that is {item.status}")
     account = await integrations.auto_publisher(session, item)
