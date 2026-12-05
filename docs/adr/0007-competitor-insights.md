@@ -59,12 +59,19 @@ counts, format (reel, carousel, photo) and a link. Reels come without an image.
 Owners found the first page too long to read and wanted to see what competitors *do*, not
 only what they post.
 
-8. **Moves** (`find_moves` step): one Gemini call with Google Search grounding, plus the
-   competitors' captions, lists signings, sponsorships, collaborations, launches, campaigns,
-   events, store openings and offers from the last 6 months, each with "your move" (what our
-   brand could do). Code keeps a move only when a search result supports its words (Gemini's
-   grounding supports) or one of the competitor's posts shows it. Moves older than 270 days
-   are dropped. The search results are linked. If the search fails, the rest still counts.
+8. **Moves** (`find_moves` step): signings, sponsorships, collaborations, launches,
+   campaigns, events, store openings and offers from the last 6 months, each with "your
+   move" (what our brand could do). Two calls, because Gemini returns no Google sources
+   when the answer is forced into JSON:
+   - a plain question with Google Search ("what did these brands do lately, in this
+     market?"). Code keeps only the sentences Google backs (grounding supports), numbered,
+     each with its links and the brand heading it was written under;
+   - a second call, without search, turns those numbered facts and the competitors' posts
+     into moves. Each move cites fact numbers or a post number.
+
+   Code keeps a move only when it cites a real post, or real facts that say what the move
+   says (at least 30% of its words). Moves older than 270 days are dropped. The facts'
+   links are shown. If the search fails, moves still come from the posts.
 9. **Ready-made posts** (`write_drafts` step): the writer (same prompts, guardrails and one
    rewrite) writes the best 3 ideas as finished posts, checked for originality against all
    the captions read. They are stored on the idea, **not** as content: Content, the calendar
@@ -82,6 +89,6 @@ only what they post.
    (engagement by format; posts a week, you included; each with a table view) and the
    best-posts grid. Gaps and the per-competitor details come last, folded.
 
-Cost per analysis: up to 13 model calls (5 describe, 1 search, 1 ideas, 3 posts and up to 3
+Cost per analysis: up to 14 model calls (5 describe, 2 for moves, 1 ideas, 3 posts and up to 3
 rewrites), well inside the 25-call budget. The search uses the free monthly grounding
 allowance.
