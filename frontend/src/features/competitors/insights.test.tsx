@@ -91,28 +91,6 @@ describe('Competitor insights', () => {
     expect(within(ideas).getByText('5 ways to care for a crochet toy')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this post' })).not.toBeInTheDocument()
 
-    // What they are doing: one card per brand, folded to its latest move; open it for all
-    // its moves, each with the source and what we could do.
-    const moves = screen.getByRole('region', { name: 'What they are doing' })
-    const brand = within(moves).getByRole('article', { name: '@knotty.tales' })
-    expect(within(brand).getByText(/@knotty\.tales · 1 move/)).toBeInTheDocument()
-    expect(within(brand).getByText(/Latest: Signed a craft creator/)).toBeInTheDocument()
-    expect(within(brand).queryByRole('listitem')).not.toBeInTheDocument()
-    const toggle = within(brand).getByRole('button', { name: /Knotty Tales/ })
-    await userEvent.click(toggle)
-    expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const move = within(brand).getByRole('listitem', {
-      name: 'Signed a craft creator as ambassador',
-    })
-    expect(within(move).getByText(/Ambassador · Nov 2026/)).toBeInTheDocument()
-    expect(within(move).getByText(/Team up with a small local crochet creator/)).toBeInTheDocument()
-    expect(within(move).getByRole('link', { name: 'news.example' })).toHaveAttribute(
-      'href',
-      'https://news.example/craft',
-    )
-    // Google's search suggestions are not shown.
-    expect(within(moves).queryByTitle('Google Search suggestions')).not.toBeInTheDocument()
-
     // The charts sit above everything else; "What works for them" says it in words.
     const works = screen.getByText('What works for them')
     expect(screen.getByText('How often they post')).toBeInTheDocument()
@@ -143,19 +121,37 @@ describe('Competitor insights', () => {
     // The gaps list is gone.
     expect(screen.queryByRole('region', { name: /What they do that you/ })).not.toBeInTheDocument()
 
-    // Each competitor's details stay folded away, as short chips.
-    // Each competitor as a profile card, folded to its name and a one-line summary; open it
-    // for the numbers and everything we read.
-    const each = screen.getByRole('region', { name: 'What each competitor posts' })
-    const profile = within(each).getByRole('article', { name: '@knotty.tales profile' })
-    expect(within(profile).getByText(/4\.5 posts a week · Reels work best/)).toBeInTheDocument()
+    // Your competitors: one card each, merging their numbers and moves. Folded to the name
+    // and a summary; open it for the numbers, topics and what they did lately.
+    const cards = screen.getByRole('region', { name: 'Your competitors' })
+    expect(screen.queryByRole('region', { name: 'What they are doing' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'What each competitor posts' }),
+    ).not.toBeInTheDocument()
+    const profile = within(cards).getByRole('article', { name: '@knotty.tales profile' })
+    expect(
+      within(profile).getByText(/4\.5 posts a week · Reels work best · 1 move/),
+    ).toBeInTheDocument()
     expect(within(profile).queryByText('Behind-the-scenes making videos')).not.toBeInTheDocument()
     const open = within(profile).getByRole('button', { name: /Knotty Tales/ })
     await userEvent.click(open)
     expect(open).toHaveAttribute('aria-expanded', 'true')
-    expect(within(profile).getByText('Behind-the-scenes making videos')).toBeInTheDocument()
-    expect(within(profile).getByText('Ends with a question to the reader')).toBeInTheDocument()
     expect(within(profile).getByText('posts a week')).toBeInTheDocument()
+    expect(within(profile).getByText('Behind-the-scenes making videos')).toBeInTheDocument()
+    // Only what's useful: how their captions start is no longer listed.
+    expect(
+      within(profile).queryByText('Ends with a question to the reader'),
+    ).not.toBeInTheDocument()
+    const move = within(profile).getByRole('listitem', {
+      name: 'Signed a craft creator as ambassador',
+    })
+    expect(within(move).getByText(/Ambassador · Nov 2026/)).toBeInTheDocument()
+    expect(within(move).getByText(/Team up with a small local crochet creator/)).toBeInTheDocument()
+    expect(within(move).getByRole('link', { name: 'news.example' })).toHaveAttribute(
+      'href',
+      'https://news.example/craft',
+    )
+    expect(within(cards).queryByTitle('Google Search suggestions')).not.toBeInTheDocument()
   })
 
   it('Analyse again works by itself once the wait is over', async () => {
