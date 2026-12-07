@@ -178,3 +178,9 @@ want posts written for them before they picked an idea.
     username or website, follow one of the other suggestions, or undo a dismiss. Once at
     least one brand is followed, the Suggestions list and the Dismissed list leave the
     bottom of the page; they live in that window.
+34. **One card per competitor:** "What they are doing" and "Each competitor at a glance"
+    are merged into "Your competitors". Each card is folded to its picture, name,
+    followers and a summary ("3.6 posts a week · Reels work best · 2 moves"); opening it
+    shows the four numbers, up to 4 topics, and its moves newest first with "Your move"
+    and the source. How captions start, offers, style, hashtags and the move details are
+    no longer shown. Your own card comes last with your numbers.

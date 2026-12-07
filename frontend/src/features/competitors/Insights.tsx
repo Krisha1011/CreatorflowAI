@@ -50,7 +50,6 @@ import {
 } from '@/lib/queries'
 import type {
   AccountStats,
-  CompetitorInsight,
   CompetitorInsights,
   CompetitorMove,
   ContentIdea,
@@ -106,9 +105,8 @@ export function InsightsSection({ brandId }: { brandId: string }) {
         <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
       )}
       <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
-      {!!data.moves.length && <Moves moves={data.moves} competitors={data.competitors} />}
+      {!!data.competitors.length && <CompetitorCards data={data} />}
       {!!data.competitors.length && <BestPosts data={data} />}
-      {!!data.competitors.length && <AtAGlance data={data} />}
     </>
   )
 }
@@ -587,167 +585,68 @@ function BrandPicture({
   )
 }
 
-/** One brand's moves: folded to its name and latest move; open it for the timeline. */
-function MoveCard({
-  username,
-  who,
-  moves,
-}: {
-  username: string
-  who?: CompetitorInsight
-  moves: CompetitorMove[]
-}) {
-  const [open, setOpen] = useState(false)
-  const kinds = [...new Set(moves.map((m) => m.kind))]
-  const id = `moves-${username.replace(/[^a-z0-9]/gi, '-')}`
+/** A brand's moves, newest first, on a small timeline: what they did, what you could do
+ * about it, and where it comes from. */
+function MoveTimeline({ moves }: { moves: CompetitorMove[] }) {
   return (
-    <article
-      aria-label={`@${username}`}
-      className={cn(
-        'rounded-[16px] border bg-paper transition-colors',
-        open ? 'border-primary/30' : 'border-line hover:border-primary/20',
-      )}
-    >
-      <h3 className="m-0">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-[16px] bg-transparent p-3.5 text-left font-normal text-ink"
-        >
-          <BrandPicture name={who?.name || username} src={who?.picture_url} />
-          <span className="min-w-0 flex-1">
-            <b className="block truncate text-[14px]">{who?.name || `@${username}`}</b>
-            <span className="block text-[12px] text-muted">
-              @{username} · {moves.length} move{moves.length === 1 ? '' : 's'}
-            </span>
-            {!open && (
-              <span className="mt-0.5 block truncate text-[12.5px] text-ink-soft">
-                Latest: {moves[0]!.headline}
-              </span>
+    <ol aria-label="What they did lately" className="m-0 list-none p-0">
+      {moves.map((m, i) => {
+        const { icon: Icon, label } = MOVE[m.kind]
+        return (
+          <li
+            key={`${m.headline}-${i}`}
+            aria-label={m.headline}
+            className="relative flex gap-3 pb-3.5 last:pb-0"
+          >
+            {i < moves.length - 1 && (
+              <span aria-hidden className="absolute top-8 bottom-0 left-[13.5px] w-px bg-line" />
             )}
-          </span>
-          <span className="flex shrink-0 gap-1" aria-hidden>
-            {kinds.slice(0, 3).map((k) => {
-              const { icon: Icon } = MOVE[k]
-              return (
-                <span
-                  key={k}
-                  className="grid size-6 place-items-center rounded-full bg-subtle text-ink-soft"
-                >
-                  <Icon className="size-3.5" />
-                </span>
-              )
-            })}
-          </span>
-          <ChevronDown
-            aria-hidden
-            className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')}
-          />
-        </button>
-      </h3>
-      {open && (
-        <ol id={id} className="m-0 animate-fade list-none px-3.5 pb-3.5">
-          {moves.map((m, i) => {
-            const { icon: Icon, label } = MOVE[m.kind]
-            return (
-              <li
-                key={`${m.headline}-${i}`}
-                aria-label={m.headline}
-                className="relative flex gap-3 pb-3.5 last:pb-0"
-              >
-                {i < moves.length - 1 && (
-                  <span
-                    aria-hidden
-                    className="absolute top-8 bottom-0 left-[13.5px] w-px bg-line"
-                  />
-                )}
-                <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
-                  <Icon aria-hidden className="size-3.5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[11.5px] font-medium text-muted uppercase">
-                    {label}
-                    {m.date && ` · ${moveDate(m.date)}`}
-                  </div>
-                  <b className="text-[13.5px] leading-snug">{m.headline}</b>
-                  {m.detail && <p className="m-0 mt-0.5 text-[12.5px] text-muted">{m.detail}</p>}
-                  {m.for_you && m.for_you !== '-' && (
-                    <p className="m-0 mt-1.5 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
-                      <span className="font-semibold">Your move:</span> {m.for_you}
-                    </p>
+            <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
+              <Icon aria-hidden className="size-3.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11.5px] font-medium text-muted uppercase">
+                {label}
+                {m.date && ` · ${moveDate(m.date)}`}
+              </div>
+              <b className="text-[13.5px] leading-snug">{m.headline}</b>
+              {m.for_you && m.for_you !== '-' && (
+                <p className="m-0 mt-1.5 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
+                  <span className="font-semibold">Your move:</span> {m.for_you}
+                </p>
+              )}
+              {(!!m.sources.length || m.post) && (
+                <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[12px]">
+                  {m.sources.map((s) => (
+                    <a
+                      key={s.url}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-muted underline"
+                    >
+                      <ExternalLink aria-hidden className="size-3" />
+                      {s.title || 'Source'}
+                    </a>
+                  ))}
+                  {m.post && (
+                    <a
+                      href={m.post.permalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-muted underline"
+                    >
+                      <ExternalLink aria-hidden className="size-3" />
+                      Their post
+                    </a>
                   )}
-                  {(!!m.sources.length || m.post) && (
-                    <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[12px]">
-                      {m.sources.map((s) => (
-                        <a
-                          key={s.url}
-                          href={s.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-muted underline"
-                        >
-                          <ExternalLink aria-hidden className="size-3" />
-                          {s.title || 'Source'}
-                        </a>
-                      ))}
-                      {m.post && (
-                        <a
-                          href={m.post.permalink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-muted underline"
-                        >
-                          <ExternalLink aria-hidden className="size-3" />
-                          Their post
-                        </a>
-                      )}
-                    </p>
-                  )}
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </article>
-  )
-}
-
-/** What each competitor did lately: one card per brand (most moves first), folded until
- * clicked. */
-function Moves({
-  moves,
-  competitors,
-}: {
-  moves: CompetitorMove[]
-  competitors: CompetitorInsight[]
-}) {
-  const brands = new Map<string, CompetitorMove[]>()
-  for (const m of moves) brands.set(m.username, [...(brands.get(m.username) ?? []), m])
-  const cards = [...brands.entries()]
-    .map(([username, ms]) => ({
-      username,
-      who: competitors.find((c) => c.username === username),
-      moves: [...ms].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
-    }))
-    .sort((a, b) => b.moves.length - a.moves.length)
-  return (
-    <section id="moves" aria-label="What they are doing">
-      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
-        <Rocket aria-hidden className="size-4 text-primary-ink" />
-        What they are doing
-      </h2>
-      <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Signings, launches and campaigns. Open a brand to see each one and what you could do.
-      </p>
-      <div className="grid items-start gap-3 min-[900px]:grid-cols-2">
-        {cards.map((c) => (
-          <MoveCard key={c.username} username={c.username} who={c.who} moves={c.moves} />
-        ))}
-      </div>
-    </section>
+                </p>
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
   )
 }
 
@@ -926,24 +825,6 @@ function Chips({
   )
 }
 
-/** Whole sentences (how captions start, offers) as a short list. */
-function Lines({ label, items, icon: Icon }: { label: string; items: string[]; icon: LucideIcon }) {
-  if (!items.length) return null
-  return (
-    <div>
-      <div className="mb-1 text-[12px] font-semibold text-ink-soft">{label}</div>
-      <ul className="m-0 grid list-none gap-1 p-0">
-        {items.map((t) => (
-          <li key={t} className="flex gap-1.5 text-[12.5px] leading-snug text-ink-soft">
-            <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary-ink" />
-            <span className="min-w-0">{t}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 const texts = (ps: InsightPoint[]) => ps.map((p) => p.text)
 
 /** A profile card, folded to the picture, name and a one-line summary. Opening it shows
@@ -955,6 +836,7 @@ function ProfileCard({
   followers,
   you = false,
   s,
+  note = '',
   children,
 }: {
   name: string
@@ -963,13 +845,16 @@ function ProfileCard({
   followers: number
   you?: boolean
   s: AccountStats
-  children: ReactNode
+  /** Added to the summary line, like "2 moves". */
+  note?: string
+  children?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const id = `profile-${handle.replace(/[^a-z0-9]/gi, '-')}`
   const summary = [
     s.posts_per_week !== null && `${s.posts_per_week} posts a week`,
     s.best_format && `${FORMAT_NAME[s.best_format] ?? s.best_format} work best`,
+    note,
   ].filter(Boolean)
   return (
     <article
@@ -1036,46 +921,59 @@ function ProfileCard({
   )
 }
 
-function AtAGlance({ data }: { data: CompetitorInsights }) {
+/** Your competitors, one card each: folded to the picture, name and a summary line; open
+ * for the four numbers, what they post about and what they did lately. You come last. */
+function CompetitorCards({ data }: { data: CompetitorInsights }) {
+  const movesOf = (username: string) =>
+    data.moves
+      .filter((m) => m.username === username)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
   return (
-    <section aria-label="What each competitor posts">
+    <section id="moves" aria-label="Your competitors">
       <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
         <Users aria-hidden className="size-4 text-primary-ink" />
-        Each competitor at a glance
+        Your competitors
       </h2>
       <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Open a brand to see its numbers and what it posts about. You’re last, to compare.
+        Open a brand for its numbers, what it posts about and what it did lately.
       </p>
       <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-2">
-        {data.competitors.map((c) => (
-          <ProfileCard
-            key={c.competitor_id}
-            name={c.name || `@${c.username}`}
-            handle={`@${c.username}`}
-            picture={c.picture_url}
-            followers={c.stats.followers}
-            s={c.stats}
-          >
-            <Chips label="What they post about" items={texts(c.themes)} tone="primary" />
-            <Lines label="How they start captions" items={texts(c.hooks)} icon={MessageCircle} />
-            <Lines label="Offers" items={texts(c.offers)} icon={TagIcon} />
-            <Chips
-              label="Style"
-              items={[c.tone, c.visual_style].filter((x): x is string => !!x && x !== '-')}
-            />
-            <Chips label="Hashtags" items={c.stats.top_hashtags.slice(0, 6)} />
-          </ProfileCard>
-        ))}
+        {data.competitors.map((c) => {
+          const moves = movesOf(c.username)
+          return (
+            <ProfileCard
+              key={c.competitor_id}
+              name={c.name || `@${c.username}`}
+              handle={`@${c.username}`}
+              picture={c.picture_url}
+              followers={c.stats.followers}
+              s={c.stats}
+              note={moves.length ? `${moves.length} move${moves.length === 1 ? '' : 's'}` : ''}
+            >
+              <Chips
+                label="What they post about"
+                items={texts(c.themes).slice(0, 4)}
+                tone="primary"
+              />
+              {!!moves.length && (
+                <div>
+                  <div className="mb-1.5 text-[12px] font-semibold text-ink-soft">
+                    What they did lately
+                  </div>
+                  <MoveTimeline moves={moves} />
+                </div>
+              )}
+            </ProfileCard>
+          )
+        })}
         {data.own && (
           <ProfileCard
-            name="You"
+            name={data.own.username}
             handle={`@${data.own.username}`}
             followers={data.own.stats.followers}
             you
             s={data.own.stats}
-          >
-            <Chips label="Your hashtags" items={data.own.stats.top_hashtags.slice(0, 6)} />
-          </ProfileCard>
+          />
         )}
       </div>
     </section>
