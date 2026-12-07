@@ -153,6 +153,10 @@ want posts written for them before they picked an idea.
     said in people ("1 in 1,000 followers like or comment"). Each box says how we compare
     (green when on par, amber when behind) only once we have 3 or more posts; before that,
     one line under the boxes says so.
-28. **Moves** are grouped into one card per brand (most moves first): its picture, name and
-    how many moves, then each move newest first on a small timeline, with "Your move" and
-    its sources.
+28. **Moves** are grouped into one card per brand (most moves first), folded to its picture,
+    name, number of moves and latest move. Opening it shows each move newest first on a small
+    timeline, with "Your move" and its sources.
+29. **Their best posts** show one brand at a time (picked from chips): big picture cards
+    ranked 1–3, each with how many times their average post it got, likes, comments, kind
+    and age. The "What they do that you don't" list is no longer shown (gaps are still
+    worked out, and the posting and engagement boxes cover the main ones).

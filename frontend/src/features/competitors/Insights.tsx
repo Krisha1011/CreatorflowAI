@@ -4,6 +4,9 @@
  * Long text stays short: chips and tiles instead of paragraphs. */
 import {
   ArrowDown,
+  Camera,
+  ChevronDown,
+  GalleryHorizontal,
   CalendarDays,
   CircleCheck,
   CircleDashed,
@@ -18,7 +21,6 @@ import {
   RefreshCw,
   Rocket,
   ShoppingBag,
-  Sparkles,
   Star,
   Store,
   Tag as TagIcon,
@@ -87,7 +89,6 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
         />
       )}
       {!!data.competitors.length && <BestPosts data={data} />}
-      {!!data.gaps.length && <Gaps data={data} />}
       {!!data.competitors.length && <AtAGlance data={data} />}
     </>
   )
@@ -360,14 +361,23 @@ function moveDate(d: string) {
 }
 
 /** A competitor's picture, or its first letter when there's none (or it won't load). */
-function BrandPicture({ name, src }: { name: string; src?: string | null }) {
+function BrandPicture({
+  name,
+  src,
+  small = false,
+}: {
+  name: string
+  src?: string | null
+  small?: boolean
+}) {
   const [broken, setBroken] = useState(false)
+  const size = small ? 'size-6 text-[11px]' : 'size-10 text-[14px]'
   if (src && !broken) {
     return (
       <img
         src={src}
         alt=""
-        className="size-10 shrink-0 rounded-full object-cover"
+        className={cn(size, 'shrink-0 rounded-full object-cover')}
         onError={() => setBroken(true)}
       />
     )
@@ -375,15 +385,146 @@ function BrandPicture({ name, src }: { name: string; src?: string | null }) {
   return (
     <span
       aria-hidden
-      className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-[14px] font-semibold text-primary-ink uppercase"
+      className={cn(
+        size,
+        'grid shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary-ink uppercase',
+      )}
     >
       {name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
     </span>
   )
 }
 
-/** What each competitor did lately: one card per brand, its moves newest first on a
- * timeline, each with what we could do about it. */
+/** One brand's moves: folded to its name and latest move; open it for the timeline. */
+function MoveCard({
+  username,
+  who,
+  moves,
+}: {
+  username: string
+  who?: CompetitorInsight
+  moves: CompetitorMove[]
+}) {
+  const [open, setOpen] = useState(false)
+  const kinds = [...new Set(moves.map((m) => m.kind))]
+  const id = `moves-${username.replace(/[^a-z0-9]/gi, '-')}`
+  return (
+    <article
+      aria-label={`@${username}`}
+      className={cn(
+        'rounded-[16px] border bg-paper transition-colors',
+        open ? 'border-primary/30' : 'border-line hover:border-primary/20',
+      )}
+    >
+      <h3 className="m-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+          className="flex w-full cursor-pointer items-center gap-2.5 rounded-[16px] bg-transparent p-3.5 text-left font-normal text-ink"
+        >
+          <BrandPicture name={who?.name || username} src={who?.picture_url} />
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[14px]">{who?.name || `@${username}`}</b>
+            <span className="block text-[12px] text-muted">
+              @{username} · {moves.length} move{moves.length === 1 ? '' : 's'}
+            </span>
+            {!open && (
+              <span className="mt-0.5 block truncate text-[12.5px] text-ink-soft">
+                Latest: {moves[0]!.headline}
+              </span>
+            )}
+          </span>
+          <span className="flex shrink-0 gap-1" aria-hidden>
+            {kinds.slice(0, 3).map((k) => {
+              const { icon: Icon } = MOVE[k]
+              return (
+                <span
+                  key={k}
+                  className="grid size-6 place-items-center rounded-full bg-subtle text-ink-soft"
+                >
+                  <Icon className="size-3.5" />
+                </span>
+              )
+            })}
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={cn('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')}
+          />
+        </button>
+      </h3>
+      {open && (
+        <ol id={id} className="m-0 animate-fade list-none px-3.5 pb-3.5">
+          {moves.map((m, i) => {
+            const { icon: Icon, label } = MOVE[m.kind]
+            return (
+              <li
+                key={`${m.headline}-${i}`}
+                aria-label={m.headline}
+                className="relative flex gap-3 pb-3.5 last:pb-0"
+              >
+                {i < moves.length - 1 && (
+                  <span
+                    aria-hidden
+                    className="absolute top-8 bottom-0 left-[13.5px] w-px bg-line"
+                  />
+                )}
+                <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
+                  <Icon aria-hidden className="size-3.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11.5px] font-medium text-muted uppercase">
+                    {label}
+                    {m.date && ` · ${moveDate(m.date)}`}
+                  </div>
+                  <b className="text-[13.5px] leading-snug">{m.headline}</b>
+                  {m.detail && <p className="m-0 mt-0.5 text-[12.5px] text-muted">{m.detail}</p>}
+                  {m.for_you && m.for_you !== '-' && (
+                    <p className="m-0 mt-1.5 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
+                      <span className="font-semibold">Your move:</span> {m.for_you}
+                    </p>
+                  )}
+                  {(!!m.sources.length || m.post) && (
+                    <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[12px]">
+                      {m.sources.map((s) => (
+                        <a
+                          key={s.url}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-muted underline"
+                        >
+                          <ExternalLink aria-hidden className="size-3" />
+                          {s.title || 'Source'}
+                        </a>
+                      ))}
+                      {m.post && (
+                        <a
+                          href={m.post.permalink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-muted underline"
+                        >
+                          <ExternalLink aria-hidden className="size-3" />
+                          Their post
+                        </a>
+                      )}
+                    </p>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </article>
+  )
+}
+
+/** What each competitor did lately: one card per brand (most moves first), folded until
+ * clicked. */
 function Moves({
   moves,
   competitors,
@@ -409,109 +550,12 @@ function Moves({
         What they are doing
       </h2>
       <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Each brand’s signings, launches and campaigns, newest first, and what you could do.
+        Signings, launches and campaigns. Open a brand to see each one and what you could do.
       </p>
       <div className="grid items-start gap-3 min-[900px]:grid-cols-2">
-        {cards.map(({ username, who, moves: ms }) => {
-          const kinds = [...new Set(ms.map((m) => m.kind))]
-          return (
-            <article
-              key={username}
-              aria-label={`@${username}`}
-              className="rounded-[16px] border border-line bg-paper p-3.5"
-            >
-              <header className="mb-3 flex items-center gap-2.5">
-                <BrandPicture name={who?.name || username} src={who?.picture_url} />
-                <div className="min-w-0 flex-1">
-                  <b className="block truncate text-[14px]">{who?.name || `@${username}`}</b>
-                  <span className="text-[12px] text-muted">
-                    @{username} · {ms.length} move{ms.length === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <span className="flex flex-wrap justify-end gap-1" aria-hidden>
-                  {kinds.slice(0, 3).map((k) => {
-                    const { icon: Icon } = MOVE[k]
-                    return (
-                      <span
-                        key={k}
-                        className="grid size-6 place-items-center rounded-full bg-subtle text-ink-soft"
-                      >
-                        <Icon className="size-3.5" />
-                      </span>
-                    )
-                  })}
-                </span>
-              </header>
-              <ol className="m-0 list-none p-0">
-                {ms.map((m, i) => {
-                  const { icon: Icon, label } = MOVE[m.kind]
-                  const last = i === ms.length - 1
-                  return (
-                    <li
-                      key={`${m.headline}-${i}`}
-                      aria-label={m.headline}
-                      className="relative flex gap-3 pb-3.5 last:pb-0"
-                    >
-                      {!last && (
-                        <span
-                          aria-hidden
-                          className="absolute top-8 bottom-0 left-[13.5px] w-px bg-line"
-                        />
-                      )}
-                      <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
-                        <Icon aria-hidden className="size-3.5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11.5px] font-medium text-muted uppercase">
-                          {label}
-                          {m.date && ` · ${moveDate(m.date)}`}
-                        </div>
-                        <b className="text-[13.5px] leading-snug">{m.headline}</b>
-                        {m.detail && (
-                          <p className="m-0 mt-0.5 line-clamp-2 text-[12.5px] text-muted">
-                            {m.detail}
-                          </p>
-                        )}
-                        {m.for_you && m.for_you !== '-' && (
-                          <p className="m-0 mt-1.5 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
-                            <span className="font-semibold">Your move:</span> {m.for_you}
-                          </p>
-                        )}
-                        {(!!m.sources.length || m.post) && (
-                          <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[12px]">
-                            {m.sources.map((s) => (
-                              <a
-                                key={s.url}
-                                href={s.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-muted underline"
-                              >
-                                <ExternalLink aria-hidden className="size-3" />
-                                {s.title || 'Source'}
-                              </a>
-                            ))}
-                            {m.post && (
-                              <a
-                                href={m.post.permalink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-muted underline"
-                              >
-                                <ExternalLink aria-hidden className="size-3" />
-                                Their post
-                              </a>
-                            )}
-                          </p>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
-            </article>
-          )
-        })}
+        {cards.map((c) => (
+          <MoveCard key={c.username} username={c.username} who={c.who} moves={c.moves} />
+        ))}
       </div>
       {/* Google asks for its search suggestions next to what its search found. Its own
           HTML, in a frame that can't run scripts or reach this page; links open a new tab. */}
@@ -528,107 +572,129 @@ function Moves({
 }
 
 // ---------------- their best posts ----------------
+const POST_ICON: Record<string, LucideIcon> = {
+  reel: Clapperboard,
+  video: Clapperboard,
+  carousel: GalleryHorizontal,
+  photo: Camera,
+}
+// #1, #2, #3: gold, silver, bronze-ish, from the theme.
+const RANK = [
+  'bg-amber-soft text-amber-ink',
+  'bg-paper text-ink-soft',
+  'bg-primary-soft text-primary-ink',
+]
+
+/** Each competitor's top posts as big picture cards, one brand at a time: its rank, how
+ * much better it did than their average post, likes and comments. */
 function BestPosts({ data }: { data: CompetitorInsights }) {
   const rows = data.competitors.filter((c) => c.stats.top.length)
+  const [pick, setPick] = useState<string | null>(null)
   if (!rows.length) return null
+  const c = rows.find((r) => r.competitor_id === pick) ?? rows[0]!
   return (
     <Card>
       <CardTitle
         icon={<Images />}
         title="Their best recent posts"
-        subtitle="The number: how much better it did than their average post"
+        subtitle="The posts that did best, and how many times their average post they got"
       />
-      <div className="mt-2 grid gap-3">
-        {rows.map((c) => (
-          <div key={c.competitor_id}>
-            <div className="mb-1.5 text-[12.5px] font-semibold">@{c.username}</div>
-            <ul
-              aria-label={`@${c.username} best posts`}
-              className="m-0 flex list-none gap-2 overflow-x-auto p-0 pb-1"
-            >
-              {c.stats.top.map((p) => (
-                <li key={p.permalink} className="shrink-0">
-                  <a
-                    href={p.permalink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${FORMAT_NAME[p.format]?.replace(/s$/, '')} at ${p.relative.toFixed(1)}× usual`}
-                    className="relative block size-28 overflow-hidden rounded-[10px] bg-subtle"
-                  >
-                    {p.image_url ? (
-                      <img src={p.image_url} alt="" className="size-full object-cover" />
-                    ) : (
-                      <span className="grid size-full place-items-center p-2 text-center text-[11px] text-muted">
-                        {p.caption || FORMAT_NAME[p.format]}
-                      </span>
-                    )}
-                    <span className="absolute top-1 left-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                      {p.relative.toFixed(1)}×
-                    </span>
-                    <span className="absolute right-1 bottom-1 rounded-full bg-black/65 px-1.5 py-0.5 text-[10.5px] text-white">
-                      {FORMAT_NAME[p.format]?.replace(/s$/, '')}
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </Card>
-  )
-}
-
-// ---------------- where you can catch up ----------------
-function gapIcon(text: string): LucideIcon {
-  const t = text.toLowerCase()
-  if (t.includes('week')) return CalendarDays
-  if (t.includes('question')) return MessageCircle
-  if (/reel|carousel|photo|video/.test(t)) return Clapperboard
-  return Sparkles
-}
-
-function Gaps({ data }: { data: CompetitorInsights }) {
-  return (
-    <section aria-label="What they do that you don’t">
-      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
-        <Sparkles aria-hidden className="size-4 text-amber-ink" />
-        What they do that you don’t
-      </h2>
-      {data.own && (
-        <p className="m-0 mb-2.5 text-[12.5px] text-muted">Compared with @{data.own.username}</p>
-      )}
-      <ul aria-label="Gaps" className="m-0 grid list-none gap-2.5 p-0 min-[760px]:grid-cols-2">
-        {data.gaps.map((g) => {
-          const Icon = gapIcon(g.text)
-          // "They post 7 times a week; you post 1." → the point, then the detail.
-          const [point, ...rest] = g.text.split(/;\s*/)
-          return (
-            <li
-              key={g.text}
-              className="flex gap-3 rounded-[14px] border border-line bg-paper p-3.5"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-ink">
-                <Icon aria-hidden className="size-4" />
-              </span>
-              <div className="min-w-0 text-[13px]">
-                <b className="font-semibold">{point}</b>
-                {!!rest.length && <span className="text-muted"> · {rest.join('; ')}</span>}
-                {!!g.usernames.length && (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {g.usernames.map((u) => (
-                      <Tag key={u} tone="gray">
-                        @{u}
-                      </Tag>
-                    ))}
-                  </div>
+      {rows.length > 1 && (
+        <div role="group" aria-label="Brand" className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+          {rows.map((r) => {
+            const on = r === c
+            return (
+              <button
+                key={r.competitor_id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setPick(r.competitor_id)}
+                className={cn(
+                  'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-[12.5px] font-medium transition-colors',
+                  on
+                    ? 'border-primary/40 bg-primary-soft text-primary-ink'
+                    : 'border-line bg-paper text-ink-soft hover:bg-subtle',
                 )}
-              </div>
+              >
+                <BrandPicture name={r.name || r.username} src={r.picture_url} small />@{r.username}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <ul
+        key={c.competitor_id}
+        aria-label={`@${c.username} best posts`}
+        className="cf-stagger m-0 mt-2 flex snap-x list-none gap-3 overflow-x-auto overflow-y-hidden p-0 pt-1.5 pb-2"
+      >
+        {c.stats.top.map((p, i) => {
+          const Icon = POST_ICON[p.format] ?? Camera
+          const kind = FORMAT_NAME[p.format]?.replace(/s$/, '') ?? 'Post'
+          return (
+            <li key={p.permalink} className="w-40 shrink-0 snap-start min-[560px]:w-44">
+              <a
+                href={p.permalink}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`#${i + 1}: ${kind}, ${p.relative.toFixed(1)}× their average post`}
+                className="group relative block aspect-[4/5] overflow-hidden rounded-[14px] bg-subtle ring-1 ring-line transition-transform hover:-translate-y-0.5"
+              >
+                {p.image_url ? (
+                  <img
+                    src={p.image_url}
+                    alt=""
+                    loading="lazy"
+                    className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                ) : (
+                  <span className="grid size-full place-items-center bg-linear-to-br from-primary/35 via-amber-soft to-sage/40 p-3 pb-16 text-center text-[12.5px] font-medium text-ink italic">
+                    <span className="line-clamp-5">“{p.caption || kind}”</span>
+                  </span>
+                )}
+                <span
+                  aria-hidden
+                  className="absolute inset-0 bg-linear-to-t from-black/75 via-black/5 to-transparent"
+                />
+                <span
+                  className={cn(
+                    'absolute top-2 left-2 grid size-7 place-items-center rounded-full text-[12px] font-bold shadow-sm',
+                    RANK[i] ?? RANK[2],
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-paper/95 px-2 py-0.5 text-[12px] font-bold text-sage-ink shadow-sm">
+                  <TrendingUp aria-hidden className="size-3" />
+                  {p.relative.toFixed(1)}×
+                </span>
+                <span className="absolute inset-x-0 bottom-0 p-2.5 text-white">
+                  <span className="flex items-center gap-1 text-[11px] opacity-90">
+                    <Icon aria-hidden className="size-3" />
+                    {kind}
+                    {p.timestamp && ` · ${formatRelative(p.timestamp)}`}
+                  </span>
+                  {p.image_url && p.caption && (
+                    <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug">
+                      {p.caption}
+                    </span>
+                  )}
+                  <span className="mt-1 flex items-center gap-2.5 text-[12px] font-semibold">
+                    <span className="inline-flex items-center gap-1">
+                      <Heart aria-hidden className="size-3.5 fill-current" />
+                      {p.likes === null ? 'Hidden' : formatCompact(p.likes)}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <MessageCircle aria-hidden className="size-3.5" />
+                      {formatCompact(p.comments)}
+                    </span>
+                  </span>
+                </span>
+              </a>
             </li>
           )
         })}
       </ul>
-    </section>
+    </Card>
   )
 }
 
