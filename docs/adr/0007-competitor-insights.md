@@ -137,10 +137,12 @@ want posts written for them before they picked an idea.
     (now up to 8). The `content_ideas.draft` column stays, unused.
 25. **The page** (replaces point 12): the followed accounts fold into one row of avatars
     and names (open it to see each card and unfollow), and the two charts come right
-    under it. "What works for them" is a plain list per account: each format with a bar
-    and a label in words against the account's own average post ("1.6× the likes & comments
-    of their average post", "40% fewer ...", "About as many ...", with the number of posts) and a "Reels work best" badge on the winner. It says the
-    numbers come from the last 25 posts, and each row shows how many posts it read. Then come short
+    under it. "What works for them" is a grid of bubbles, one line per account (you
+    last) and one column per kind of post: each bubble shows "1.8×" against the account's
+    own average post, grows with it, and the winner is green with a trophy. A headline says
+    which kind wins most ("Reels win for 3 of 4 competitors"); tapping a bubble says it in
+    words underneath ("Reels: 1.8× the likes & comments of their average post (12 of 25
+    posts)"). The numbers come from the last 25 posts. Then come short
     takeaway tiles, the suggested posts as cards, moves, best posts, gaps as tiles, and
     each competitor's details as stat tiles and chips instead of paragraphs.
 26. The weekly notification says how many post ideas are ready and links to them.

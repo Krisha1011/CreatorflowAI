@@ -64,13 +64,20 @@ describe('Competitor insights', () => {
     const works = screen.getByText('What works for them')
     expect(screen.getByText('How often they post')).toBeInTheDocument()
     expect(works.compareDocumentPosition(ideas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // One line of bubbles per account; the winner is picked and said in words underneath.
+    expect(screen.getByText(/^From last 25 posts/)).toBeInTheDocument()
+    expect(screen.getByText('Reels win for 1 of 1 competitor')).toBeInTheDocument()
     const knotty = screen.getByRole('listitem', { name: '@knotty.tales' })
-    expect(within(knotty).getByText('Reels work best')).toBeInTheDocument()
-    expect(within(knotty).getByText(/· last \d+ posts/)).toBeInTheDocument()
-    expect(screen.getByText(/^From last 25 posts:/)).toBeInTheDocument()
+    const reels = within(knotty).getByRole('button', {
+      name: /^Reels: \d\.\d× the likes & comments of their average post · \d+ posts$/,
+    })
+    expect(reels).toHaveAttribute('aria-pressed', 'true')
     expect(
-      within(knotty).getAllByText(/× the likes & comments of their average post/).length,
-    ).toBeGreaterThan(0)
+      screen.getByText(/Reels: \d\.\d× the likes & comments of their average post/),
+    ).toBeInTheDocument()
+    await userEvent.click(within(knotty).getByRole('button', { name: /^Photos:/ }))
+    expect(screen.getByText(/Photos: .*their average post/)).toBeInTheDocument()
+    expect(reels).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getAllByText('Show as a table').length).toBe(1)
 
     // Their best posts link to Instagram.
