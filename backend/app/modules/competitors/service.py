@@ -4,12 +4,13 @@ Discovery itself is an agent run (ai/agents/competitors.py); this module only qu
 and serves what it stored.
 """
 
+import hashlib
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
@@ -74,6 +75,14 @@ async def latest_run(
         .limit(1)
     )
     return run
+
+
+async def lock_brand(session: AsyncSession, brand_id: uuid.UUID, intent: str) -> None:
+    """Hold a lock on starting this kind of run for this brand until the transaction ends,
+    so two clicks (or a click and the weekly job) can't both start a paid run."""
+    digest = hashlib.blake2b(f"{intent}:{brand_id}".encode(), digest_size=8).digest()
+    key = int.from_bytes(digest, "big", signed=True)
+    await session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": key})
 
 
 async def market_for(session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID) -> str:
@@ -143,6 +152,7 @@ async def start_discovery(
 ) -> WorkflowRun:
     """Queue a discovery run (one at a time per brand). It shows in the Activity log."""
     brand = await get_brand(session, workspace_id, brand_id)
+    await lock_brand(session, brand_id, INTENT)  # released when the new run is committed
     run = await latest_run(session, workspace_id, brand_id)
     if run and run.status in ACTIVE_RUN:
         return run

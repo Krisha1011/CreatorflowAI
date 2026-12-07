@@ -265,8 +265,18 @@ async def read_posts(state: InsightState) -> Out:
             if find_injection(p.get("caption") or ""):
                 p["caption"] = ""  # instructions hidden in a caption: not read
                 dropped += 1
+        # Names and bios are written by the competitor too: same rule as captions.
+        for field in ("name", "biography"):
+            if find_injection(str(acc.get(field) or "")):
+                acc[field] = ""
         accounts[name] = acc
-    rivals = [c for c in state.get("competitors") or [] if c["username"] in accounts]
+    rivals = [
+        {**c, "name": c["username"]}
+        if find_injection(str(c.get("name") or "")) or not str(c.get("name") or "").strip()
+        else c
+        for c in state.get("competitors") or []
+        if c["username"] in accounts
+    ]
     if not rivals:
         raise RunFailed("None of the competitors you follow could be read on Instagram.")
     posts = sum(len(a["posts"]) for a in accounts.values())
@@ -512,6 +522,7 @@ async def find_moves(state: InsightState) -> Out:
     today = date.today().isoformat()
     # 1. A plain question with Google Search, so the answer comes with its sources.
     facts: list[dict[str, Any]] = []
+    search_html = ""
     try:
         news = await call_llm(
             node="find_moves",
@@ -526,6 +537,13 @@ async def find_moves(state: InsightState) -> Out:
             web_search=True,
         )
         facts = news_facts(news.web_support, news.web_sources, str(news.data.get("text") or ""))
+        search_html = news.web_search_html
+        finals = await tools.resolve_links(
+            "find_moves", [s["url"] for f in facts for s in f["sources"]]
+        )
+        for f in facts:
+            for s in f["sources"]:
+                s["url"] = finals.get(s["url"], s["url"])
     except RunFailed:
         raise
     except Exception as exc:  # the posts can still show moves
@@ -562,11 +580,24 @@ async def find_moves(state: InsightState) -> Out:
     except RunFailed:
         raise
     except Exception:  # moves are extra: the rest of the analysis still counts
-        return {"moves": []}, "Couldn't look up their news this time"
+        return {"moves": [], "search_html": ""}, "Couldn't look up their news this time"
     moves = clean_moves(res.data.get("moves"), state, facts)
     news_moves = sum(1 for m in moves if m["sources"])
     how = f" ({news_moves} from Google news)" if news_moves else " from their posts"
-    return {"moves": moves}, f"{_plural(len(moves), 'move')} found{how}"
+    return {
+        "moves": moves,
+        "search_html": search_page(search_html) if news_moves else "",
+    }, f"{_plural(len(moves), 'move')} found{how}"
+
+
+_SCRIPT = re.compile(r"<script\b.*?</script\s*>", re.IGNORECASE | re.DOTALL)
+
+
+def search_page(html: str) -> str:
+    """Google's suggestion chips, ready for a sandboxed frame: no scripts, links open in a
+    new tab. '' when there are none."""
+    html = _SCRIPT.sub("", html or "").strip()[:20_000]
+    return f'<base target="_blank">{html}' if html else ""
 
 
 # ---------------- 6. ideas (model) ----------------
@@ -610,17 +641,25 @@ def _mentions_rival(text: str, rivals: list[dict[str, Any]]) -> bool:
     return False
 
 
+def _phrase(text: str) -> str:
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
 def _product(name: str, products: list[dict[str, Any]]) -> dict[str, Any] | None:
-    n = name.strip().lower()
+    """One of our products, by the name the model gave: the same name, or one name inside
+    the other as whole words ("Trail Runner X1 in blue"); "Bag" is not "Bagel set"."""
+    n = _phrase(name)
     if not n:
         return None
     for p in products:
-        if p["name"].strip().lower() == n:
+        if _phrase(p["name"]) == n:
             return p
-    for p in products:
-        if n in p["name"].lower() or p["name"].lower() in n:
-            return p
-    return None
+    matches = [
+        p
+        for p in products
+        if (ours := _phrase(p["name"])) and (f" {ours} " in f" {n} " or f" {n} " in f" {ours} ")
+    ]
+    return max(matches, key=lambda p: len(p["name"]), default=None)
 
 
 def clean_ideas(raw: Any, state: InsightState) -> list[dict[str, Any]]:
@@ -656,7 +695,10 @@ def clean_ideas(raw: Any, state: InsightState) -> list[dict[str, Any]]:
                 )
         if not evidence:
             continue  # no real post behind it
-        product = _product(str(i.get("product") or ""), state.get("products") or [])
+        named_product = str(i.get("product") or "").strip()
+        product = _product(named_product, state.get("products") or [])
+        if named_product and product is None:
+            continue  # about a product we don't sell
         out.append(
             {
                 "title": title[:200],
@@ -840,6 +882,7 @@ async def save_insights(state: InsightState) -> Out:
             "insights": {
                 "gaps": [*(state.get("gaps") or []), *(state.get("theme_gaps") or [])],
                 "moves": state.get("moves") or [],
+                "search_html": state.get("search_html") or "",
             },
         }
     )

@@ -241,6 +241,13 @@ def _discovery_fields(posts: int) -> str:
     return f"{_PROFILE_FIELDS},media.limit({posts}){{{_POST_FIELDS}}}"
 
 
+def _picture(m: dict[str, Any]) -> str | None:
+    """A post's picture: its cover (thumbnail_url) for videos and reels, else media_url."""
+    if m.get("media_type") == "VIDEO" or m.get("media_product_type") == "REELS":
+        return m.get("thumbnail_url") or None
+    return m.get("media_url") or m.get("thumbnail_url") or None
+
+
 def post_format(media_type: str | None, product_type: str | None) -> str:
     """'reel', 'carousel', 'video' or 'photo', from Meta's two type fields."""
     if product_type == "REELS":
@@ -318,8 +325,9 @@ async def business_discovery(
                 "format": post_format(m.get("media_type"), m.get("media_product_type")),
                 "id": str(m.get("id") or ""),
                 "permalink": m.get("permalink") or "",
-                # A photo or a carousel's first photo, on Instagram's CDN: looked at, not kept.
-                "image_url": m.get("media_url") or m.get("thumbnail_url"),
+                # A picture on Instagram's CDN, looked at, not kept: a photo or a carousel's
+                # first photo, or a video's cover. For videos media_url is the MP4 itself.
+                "image_url": _picture(m),
             }
             for m in media[:posts]
         ],

@@ -54,6 +54,10 @@ describe('Competitor insights', () => {
       'href',
       'https://news.example/craft',
     )
+    // Google's search suggestions, in a frame that can't run scripts.
+    const chips = within(moves).getByTitle('Google Search suggestions')
+    expect(chips).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox')
+    expect(chips.getAttribute('srcdoc')).toContain('knotty tales news')
 
     // Charts come with a table of the same numbers.
     expect(screen.getByText('What works for them')).toBeInTheDocument()
@@ -93,6 +97,33 @@ describe('Competitor insights', () => {
     expect(db.contentIdeas.find((i) => i.content_id === made?.id)?.status).toBe('used')
     // It opens in the editor, to send for approval from there.
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
+
+    // Once used, the idea links to the post it became.
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const more = screen.getByRole('region', { name: 'More post ideas' })
+    const used = within(more).getByRole('listitem', { name: READY })
+    expect(within(used).getByText('Used')).toBeInTheDocument()
+    await userEvent.click(within(used).getByRole('button', { name: 'Open post' }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('Analyse again works by itself once the wait is over', async () => {
+    await followOne()
+    await analyse()
+    const brandId = Object.keys(db.competitorAnalyses)[0]!
+    db.competitorAnalyses[brandId]!.next_analysis_at = new Date(Date.now() + 1500).toISOString()
+    // Following another competitor refetches the insights (and makes them stale).
+    const suggestions = screen.getByRole('region', { name: 'Suggestions' })
+    const yarn = within(suggestions).getByText('Yarn Friends').closest('li')!
+    await userEvent.click(within(yarn).getByRole('button', { name: 'Follow' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Analyse again' })).toBeDisabled(),
+    )
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: 'Analyse again' })).toBeEnabled(),
+      { timeout: 4000 },
+    )
   })
 
   it('Not for us hides a ready-made post', async () => {

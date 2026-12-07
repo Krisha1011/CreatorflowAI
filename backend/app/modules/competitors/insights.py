@@ -28,9 +28,16 @@ def when(ts: Any) -> datetime | None:
         return None
 
 
-def engagement(p: dict[str, Any]) -> int:
-    """Likes + comments (likes are None when the account hides them)."""
-    return int(p.get("likes") or 0) + int(p.get("comments") or 0)
+def engagement(p: dict[str, Any], comments_only: bool = False) -> int:
+    """Likes + comments, or comments alone (likes are None when the account hides them)."""
+    comments = int(p.get("comments") or 0)
+    return comments if comments_only else int(p.get("likes") or 0) + comments
+
+
+def hides_likes(posts: list[dict[str, Any]]) -> bool:
+    """Does the account hide likes on any of these posts? Then its posts are compared on
+    comments alone: a hidden count isn't zero, and mixing would make the rest look better."""
+    return any(p.get("likes") is None for p in posts)
 
 
 def numbered(acc: dict[str, Any]) -> list[dict[str, Any]]:
@@ -41,9 +48,10 @@ def numbered(acc: dict[str, Any]) -> list[dict[str, Any]]:
         key=lambda p: when(p["timestamp"]) or datetime.min.replace(tzinfo=UTC),
         reverse=True,
     )
-    avg = mean(engagement(p) for p in posts) if posts else 0
+    co = hides_likes(posts)
+    avg = mean(engagement(p, co) for p in posts) if posts else 0
     return [
-        {**p, "n": i, "relative": round(engagement(p) / avg, 2) if avg else 1.0}
+        {**p, "n": i, "relative": round(engagement(p, co) / avg, 2) if avg else 1.0}
         for i, p in enumerate(posts, 1)
     ]
 
@@ -76,8 +84,12 @@ def measure(acc: dict[str, Any], tz: str = "UTC") -> dict[str, Any]:
     tried = {f: v for f, v in formats.items() if v["count"] >= 2}
     out["best_format"] = max(tried, key=lambda f: tried[f]["relative"]) if tried else None
 
+    # Engagement rate from the posts that show their likes; comments alone if none do.
+    shown = [p for p in posts if p.get("likes") is not None]
     out["engagement_rate"] = (
-        round(mean(engagement(p) for p in posts) / followers, 4) if followers else None
+        round(mean(engagement(p, not shown) for p in shown or posts) / followers, 4)
+        if followers
+        else None
     )
     tags = [t.lower() for p in posts for t in _HASHTAG.findall(p.get("caption") or "")]
     out["hashtags_per_post"] = round(len(tags) / n, 1)

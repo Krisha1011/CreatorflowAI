@@ -39,6 +39,9 @@ class LLMResult:
     web_sources: list[dict[str, str]] = field(default_factory=list)  # {url, title}
     # Which part of the answer each search result supports: {text, sources: [index]}.
     web_support: list[dict[str, Any]] = field(default_factory=list)
+    # Google's "Search suggestions" chips (HTML). Its terms ask apps to show them next to
+    # anything built from a grounded answer.
+    web_search_html: str = ""
 
 
 class LLM(Protocol):
@@ -152,6 +155,12 @@ class GeminiLLM:
                 for g in (cand.get("groundingMetadata") or {}).get("groundingSupports") or []
                 if isinstance(g, dict)
             ],
+            web_search_html=str(
+                ((cand.get("groundingMetadata") or {}).get("searchEntryPoint") or {}).get(
+                    "renderedContent"
+                )
+                or ""
+            ),
         )
         log.info(
             "llm call model=%s tokens_in=%s tokens_out=%s latency_ms=%s",

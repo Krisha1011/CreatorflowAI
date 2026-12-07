@@ -86,10 +86,14 @@ function NavButton({
       )}
     >
       <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.8} />
-      <span className={cn('truncate', iconsOnly && 'sr-only')}>{item.label}</span>
+      {/* The count is read out with the name, so it's there in icon mode too. */}
+      <span className={cn('truncate', iconsOnly && 'sr-only')}>
+        {item.label}
+        {!!item.badge && <span className="sr-only"> ({item.badge})</span>}
+      </span>
       {!!item.badge && (
         <span
-          aria-hidden={iconsOnly}
+          aria-hidden
           className={cn(
             'grid h-[18px] min-w-[18px] place-items-center rounded-full bg-primary px-1.5 text-[10.5px] font-semibold text-on-primary tabular-nums',
             iconsOnly ? 'absolute top-0.5 right-0.5' : 'ml-auto',
@@ -114,13 +118,17 @@ export function Sidebar() {
   const narrow = useNarrow()
   // Small screens always show icons; bigger ones only when closed.
   const iconsOnly = closed || narrow
-  const [tip, setTip] = useState<Tip | null>(null)
+  // A tooltip belongs to the page and layout it was opened on: moving on drops it.
+  const location = useLocation()
+  const tipPlace = `${location.pathname}|${iconsOnly}`
+  const [shown, setShown] = useState<{ tip: Tip; place: string } | null>(null)
+  const tip = shown?.place === tipPlace ? shown.tip : null
+  const setTip = (t: Tip | null) => setShown(t && { tip: t, place: tipPlace })
   // A campaign counts once; its posts aren't reviewed one by one.
   const toReview =
     (review.data?.filter((i) => !i.campaign_id).length ?? 0) +
     (campaigns.data?.filter((c) => c.review_state === 'in_review').length ?? 0)
   const role = ws?.role
-  const location = useLocation()
   // Reviewers' whole job is reviewing, so it gets its own place; owners review from Content.
   const reviewer = role === 'reviewer'
   const contentBadge =
@@ -183,7 +191,6 @@ export function Sidebar() {
   const settle = () => moveTo(navRef.current?.querySelector<HTMLElement>('a[aria-current="page"]'))
   useLayoutEffect(() => {
     settle()
-    setTip(null)
     window.addEventListener('resize', settle)
     return () => window.removeEventListener('resize', settle)
     // Re-measure when the page, the visible items or the layout change.

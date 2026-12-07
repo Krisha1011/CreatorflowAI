@@ -118,6 +118,29 @@ async def safe_get(url: str, *, max_bytes: int) -> tuple[bytes, str, str]:
     raise BadSource("That link redirects too many times")
 
 
+async def final_url(url: str) -> str:
+    """Where a redirect link ends up (Google's grounding links expire after a while), read
+    from the redirects alone: the page itself isn't downloaded. The link as it was if that
+    can't be found out."""
+    current = url
+    try:
+        for _ in range(MAX_REDIRECTS + 1):
+            u = await _check(current)
+            async with httpx.AsyncClient(
+                timeout=TIMEOUT_S,
+                follow_redirects=False,
+                transport=_transport,
+                headers={"User-Agent": UA},
+            ) as c:
+                res = await c.head(u)
+            if not (res.is_redirect and "location" in res.headers):
+                return str(u)
+            current = urljoin(str(u), res.headers["location"])
+        return current
+    except (BadSource, httpx.HTTPError):
+        return current
+
+
 # ---------------- reading a page ----------------
 class _Page(HTMLParser):
     SKIP: ClassVar[frozenset[str]] = frozenset({"script", "style", "noscript", "svg", "template"})
