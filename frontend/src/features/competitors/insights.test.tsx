@@ -17,9 +17,19 @@ async function followOne() {
   return page
 }
 
+/** Analyse, then open the suggested posts (folded behind a button). */
 async function analyse() {
   await userEvent.click(await screen.findByRole('button', { name: 'Analyse their posts' }))
-  return screen.findByRole('region', { name: 'Suggested posts' })
+  return openIdeas()
+}
+
+async function openIdeas() {
+  const ideas = await screen.findByRole('region', { name: 'Suggested posts' })
+  const button = within(ideas).getByRole('button', { name: /^See \d+ post ideas?/ })
+  expect(button).toHaveAttribute('aria-expanded', 'false')
+  expect(within(ideas).queryByRole('listitem')).not.toBeInTheDocument()
+  await userEvent.click(button)
+  return ideas
 }
 
 const MAKING = 'Show a toy being made, start to finish'
@@ -28,6 +38,12 @@ describe('Competitor insights', () => {
   it('shows the charts first, then takeaways, suggested posts and their moves', async () => {
     await followOne()
     expect(screen.getByText(/get post ideas for your brand/)).toBeInTheDocument()
+    // The Analyse bar sits right under "Looking in", above the followed accounts.
+    const looking = screen.getByLabelText('Looking in')
+    const start = screen.getByRole('button', { name: 'Analyse their posts' })
+    const following = screen.getByRole('region', { name: 'Following (1 of 5)' })
+    expect(looking.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(start.compareDocumentPosition(following) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const ideas = await analyse()
 
     expect(screen.getByText(/We check again by itself every 7 days/)).toBeInTheDocument()
@@ -118,9 +134,18 @@ describe('Competitor insights', () => {
     expect(screen.queryByRole('region', { name: /What they do that you/ })).not.toBeInTheDocument()
 
     // Each competitor's details stay folded away, as short chips.
+    // Each competitor as a profile card, folded to its name and a one-line summary; open it
+    // for the numbers and everything we read.
     const each = screen.getByRole('region', { name: 'What each competitor posts' })
-    await userEvent.click(within(each).getByText('@knotty.tales'))
-    expect(within(each).getByText('Behind-the-scenes making videos')).toBeInTheDocument()
+    const profile = within(each).getByRole('article', { name: '@knotty.tales profile' })
+    expect(within(profile).getByText(/4\.5 posts a week · Reels work best/)).toBeInTheDocument()
+    expect(within(profile).queryByText('Behind-the-scenes making videos')).not.toBeInTheDocument()
+    const open = within(profile).getByRole('button', { name: /Knotty Tales/ })
+    await userEvent.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    expect(within(profile).getByText('Behind-the-scenes making videos')).toBeInTheDocument()
+    expect(within(profile).getByText('Ends with a question to the reader')).toBeInTheDocument()
+    expect(within(profile).getByText('posts a week')).toBeInTheDocument()
   })
 
   it('Analyse again works by itself once the wait is over', async () => {
@@ -188,8 +213,13 @@ describe('Competitor insights', () => {
     )
 
     signInAsDemo('ws_violet', 'u_raj') // editor
-    renderRoute('/competitors')
+    // Home's link (#ideas) opens the suggested posts straight away.
+    renderRoute('/competitors#ideas')
     const ideas = await screen.findByRole('region', { name: 'Suggested posts' })
+    expect(within(ideas).getByRole('button', { name: 'Hide ideas' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
     expect(within(ideas).getAllByRole('button', { name: 'Create post' }).length).toBe(2)
     expect(screen.queryByRole('button', { name: /Analyse/ })).not.toBeInTheDocument()
   })

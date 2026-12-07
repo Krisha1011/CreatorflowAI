@@ -4,6 +4,8 @@
  * Long text stays short: chips and tiles instead of paragraphs. */
 import {
   ArrowDown,
+  Clock,
+  Users,
   Bookmark,
   Send,
   Camera,
@@ -32,7 +34,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { Button, Card, CardTitle, SkeletonCard, Tag, toast } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
@@ -56,7 +58,7 @@ import type {
 } from '@/lib/types'
 import { ideaToStudio } from './ideas'
 import { FormatChart, PostingChart } from './InsightCharts'
-import { FORMAT_NAME, MIN_OWN_POSTS, takeaways, type Takeaway } from './takeaways'
+import { FORMAT_NAME, MIN_OWN_POSTS, reach, takeaways, type Takeaway } from './takeaways'
 
 const IDEA_FORMAT: Record<ContentIdea['format'], string> = {
   social_caption: 'Post',
@@ -67,13 +69,21 @@ function errorText(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
 }
 
-export function InsightsSection({ brandId, owner }: { brandId: string; owner: boolean }) {
+/** "Analyse their posts" / "Analyse again", with when it last ran; the page puts it under
+ * "Looking in". */
+export function AnalyseBar({ brandId, owner }: { brandId: string; owner: boolean }) {
+  const { data } = useCompetitorInsights(brandId)
+  if (!data) return null
+  const running = data.run?.status === 'queued' || data.run?.status === 'running'
+  return <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
+}
+
+export function InsightsSection({ brandId }: { brandId: string }) {
   const { data, isPending } = useCompetitorInsights(brandId)
   // A used idea's post opens here.
   const [open, setOpen] = useState<string | null>(null)
   if (isPending) return <SkeletonCard lines={3} />
   if (!data) return null
-  const running = data.run?.status === 'queued' || data.run?.status === 'running'
   return (
     <>
       {!!data.competitors.length && (
@@ -82,7 +92,6 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
           <PostingChart data={data} />
         </div>
       )}
-      <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
       {data.analysed_at && <Takeaways data={data} />}
       {!!data.ideas.length && (
         <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
@@ -249,6 +258,14 @@ function isLight(hex: string) {
   return 0.299 * r + 0.587 * g + 0.114 * b > 170
 }
 
+/** The brand's first two "#rrggbb" colours (ours as a fallback), and whether text on them
+ * should be dark. */
+function brandColors(colors: string[]) {
+  const hex = colors.filter((c) => /^#?[0-9a-f]{6}$/i.test(c.trim()))
+  const [c1, c2] = [hex[0] ?? '#8a4b55', hex[1] ?? hex[0] ?? '#6f8a6c']
+  return { c1, c2, dark: isLight(c1) && isLight(c2) }
+}
+
 /** How the suggested post could look on Instagram, in the brand's colours: its opening
  * line on the picture, the start of the caption under it. Nothing is generated for it. */
 function IdeaPreview({
@@ -260,9 +277,7 @@ function IdeaPreview({
   handle: string
   colors: string[]
 }) {
-  const hex = colors.filter((c) => /^#?[0-9a-f]{6}$/i.test(c.trim()))
-  const [c1, c2] = [hex[0] ?? '#8a4b55', hex[1] ?? hex[0] ?? '#6f8a6c']
-  const dark = isLight(c1) && isLight(c2)
+  const { c1, c2, dark } = brandColors(colors)
   const carousel = idea.format === 'carousel_outline'
   return (
     <figure
@@ -342,6 +357,9 @@ function SuggestedPosts({
   const navigate = useNavigate()
   const update = useUpdateIdea(brandId)
   const canCreate = can(ws?.role, 'content.create')
+  // Folded until asked for; the Home card's link (#ideas) opens it.
+  const { hash } = useLocation()
+  const [open, setOpen] = useState(hash === '#ideas')
   const ours = brand?.id === brandId ? brand : null
   const handle =
     ours?.visual.handle?.replace(/^@/, '') ||
@@ -351,103 +369,149 @@ function SuggestedPosts({
   const tops = new Map(
     data.competitors.flatMap((c) => c.stats.top.map((p) => [p.permalink, p] as const)),
   )
+  const n = ideas.length
+  const colors = ours?.visual.colors ?? []
+  const { c1, c2 } = brandColors(colors)
   return (
-    <section id="ideas" aria-label="Suggested posts">
-      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
-        <Lightbulb aria-hidden className="size-4 text-amber-ink" />
-        Suggested posts for you
-      </h2>
-      <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Ideas from what works for your competitors, with a preview of how yours could look.
-      </p>
-      <ul className="m-0 grid list-none gap-3 p-0 min-[1000px]:grid-cols-2">
-        {ideas.map((i) => {
-          const used = i.status === 'used'
-          return (
-            <li
-              key={i.id}
-              aria-label={i.title}
-              className="grid gap-3 rounded-[14px] border border-line bg-paper p-3 min-[480px]:grid-cols-[170px_1fr]"
-            >
-              <IdeaPreview idea={i} handle={handle} colors={ours?.visual.colors ?? []} />
-              <div className="flex min-w-0 flex-col">
-                <div className="mb-1.5 flex flex-wrap gap-1">
-                  <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag>
-                  {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
-                  {used && <Tag tone="gray">Used</Tag>}
-                </div>
-                <b className="text-[14px] leading-snug">{i.title}</b>
-                {i.why && <p className="m-0 mt-1 text-[12.5px] text-muted">{i.why}</p>}
-                {!!i.evidence.length && (
-                  <div className="mt-2.5">
-                    <div className="mb-1 text-[11.5px] font-semibold text-ink-soft">
-                      Inspired by
-                    </div>
-                    <ul aria-label="Based on" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                      {i.evidence.map((e) => {
-                        const pic = tops.get(e.permalink)?.image_url
-                        return (
-                          <li key={e.permalink}>
-                            <a
-                              href={e.permalink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft py-0.5 pr-2.5 pl-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
-                            >
-                              {pic ? (
-                                <img
-                                  src={pic}
-                                  alt=""
-                                  className="size-6 rounded-full object-cover"
-                                />
-                              ) : (
-                                <span className="grid size-6 place-items-center rounded-full bg-paper">
-                                  <TrendingUp aria-hidden className="size-3" />
-                                </span>
-                              )}
-                              {e.text}
-                            </a>
-                          </li>
-                        )
-                      })}
-                    </ul>
+    <section
+      id="ideas"
+      aria-label="Suggested posts"
+      className="rounded-[16px] border border-line bg-paper p-3.5"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-ink">
+          <Lightbulb aria-hidden className="size-5" />
+        </span>
+        <div className="min-w-[180px] flex-1">
+          <h2 className="m-0 text-[14px] font-semibold">Suggested posts for you</h2>
+          <p className="m-0 text-[12.5px] text-muted">
+            {n} post idea{n === 1 ? '' : 's'} from what works for your competitors, each with a
+            preview.
+          </p>
+        </div>
+        {!open && (
+          <span aria-hidden className="flex -space-x-3">
+            {ideas.slice(0, 3).map((i, k) => (
+              <span
+                key={i.id}
+                className="h-11 w-9 rounded-[8px] shadow-sm ring-2 ring-paper"
+                style={{
+                  background: `linear-gradient(140deg, ${c1}, ${c2})`,
+                  transform: `rotate(${(k - 1) * 6}deg)`,
+                }}
+              />
+            ))}
+          </span>
+        )}
+        <Button
+          size="sm"
+          variant={open ? 'light' : undefined}
+          aria-expanded={open}
+          aria-controls="ideas-list"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Hide ideas' : `See ${n} post idea${n === 1 ? '' : 's'}`}
+          <ChevronDown aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
+      {open && (
+        <ul
+          id="ideas-list"
+          className="m-0 mt-3 grid animate-fade list-none gap-3 p-0 min-[1000px]:grid-cols-2"
+        >
+          {ideas.map((i) => {
+            const used = i.status === 'used'
+            return (
+              <li
+                key={i.id}
+                aria-label={i.title}
+                className="grid gap-3 rounded-[14px] border border-line bg-paper p-3 min-[480px]:grid-cols-[170px_1fr]"
+              >
+                <IdeaPreview idea={i} handle={handle} colors={ours?.visual.colors ?? []} />
+                <div className="flex min-w-0 flex-col">
+                  <div className="mb-1.5 flex flex-wrap gap-1">
+                    <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag>
+                    {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
+                    {used && <Tag tone="gray">Used</Tag>}
                   </div>
-                )}
-                <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                  {used && i.content_id && (
-                    <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
-                      Open post
-                    </Button>
+                  <b className="text-[14px] leading-snug">{i.title}</b>
+                  {i.why && <p className="m-0 mt-1 text-[12.5px] text-muted">{i.why}</p>}
+                  {!!i.evidence.length && (
+                    <div className="mt-2.5">
+                      <div className="mb-1 text-[11.5px] font-semibold text-ink-soft">
+                        Inspired by
+                      </div>
+                      <ul
+                        aria-label="Based on"
+                        className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+                      >
+                        {i.evidence.map((e) => {
+                          const pic = tops.get(e.permalink)?.image_url
+                          return (
+                            <li key={e.permalink}>
+                              <a
+                                href={e.permalink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft py-0.5 pr-2.5 pl-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
+                              >
+                                {pic ? (
+                                  <img
+                                    src={pic}
+                                    alt=""
+                                    className="size-6 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="grid size-6 place-items-center rounded-full bg-paper">
+                                    <TrendingUp aria-hidden className="size-3" />
+                                  </span>
+                                )}
+                                {e.text}
+                              </a>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
                   )}
-                  {canCreate && !used && (
-                    <Button
-                      size="sm"
-                      onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
-                    >
-                      Create post
-                    </Button>
-                  )}
-                  {canCreate && !used && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={update.isPending}
-                      onClick={() =>
-                        update.mutate(
-                          { id: i.id, status: 'dismissed' },
-                          { onSuccess: () => toast.success('Idea hidden') },
-                        )
-                      }
-                    >
-                      Not for us
-                    </Button>
-                  )}
+                  <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                    {used && i.content_id && (
+                      <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
+                        Open post
+                      </Button>
+                    )}
+                    {canCreate && !used && (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          void navigate('/studio', { state: { idea: ideaToStudio(i) } })
+                        }
+                      >
+                        Create post
+                      </Button>
+                    )}
+                    {canCreate && !used && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={update.isPending}
+                        onClick={() =>
+                          update.mutate(
+                            { id: i.id, status: 'dismissed' },
+                            { onSuccess: () => toast.success('Idea hidden') },
+                          )
+                        }
+                      >
+                        Not for us
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </section>
   )
 }
@@ -803,29 +867,29 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
 }
 
 // ---------------- each competitor at a glance ----------------
-function pct(n: number | null | undefined) {
-  return n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`
-}
-
-function StatTiles({ s }: { s: AccountStats }) {
-  const tiles: [string, string][] = [
-    ['Posts a week', s.posts_per_week === null ? '—' : String(s.posts_per_week)],
-    ['Works best', s.best_format ? (FORMAT_NAME[s.best_format] ?? s.best_format) : '—'],
-    ['Engagement', pct(s.engagement_rate)],
-    ['Busiest day', s.top_days[0] ?? '—'],
+function GlanceStats({ s }: { s: AccountStats }) {
+  const items: [LucideIcon, string, string][] = [
+    [CalendarDays, s.posts_per_week === null ? '—' : String(s.posts_per_week), 'posts a week'],
+    [Trophy, s.best_format ? (FORMAT_NAME[s.best_format] ?? s.best_format) : '—', 'work best'],
+    [Heart, s.engagement_rate == null ? '—' : reach(s.engagement_rate), 'followers react'],
+    [Clock, s.top_days[0] ?? '—', 'busiest day'],
   ]
   return (
-    <dl className="m-0 grid grid-cols-2 gap-2 min-[560px]:grid-cols-4">
-      {tiles.map(([label, value]) => (
-        <div key={label} className="rounded-[10px] bg-subtle px-2.5 py-2">
-          <dt className="text-[11.5px] text-muted">{label}</dt>
-          <dd className="m-0 text-[14px] font-semibold">{value}</dd>
+    <dl className="m-0 grid grid-cols-2 gap-1.5">
+      {items.map(([Icon, value, label]) => (
+        <div key={label} className="flex flex-col-reverse rounded-[10px] bg-subtle px-2.5 py-1.5">
+          <dt className="text-[11px] text-muted">{label}</dt>
+          <dd className="m-0 flex items-center gap-1 text-[13.5px] font-semibold">
+            <Icon aria-hidden className="size-3.5 shrink-0 text-primary-ink" />
+            <span className="min-w-0">{value}</span>
+          </dd>
         </div>
       ))}
     </dl>
   )
 }
 
+/** Short words as chips that wrap onto more lines when long. */
 function Chips({
   label,
   items,
@@ -841,7 +905,7 @@ function Chips({
       <div className="mb-1 text-[12px] font-semibold text-ink-soft">{label}</div>
       <div className="flex flex-wrap gap-1.5">
         {items.map((t) => (
-          <Tag key={t} tone={tone}>
+          <Tag key={t} tone={tone} className="max-w-full py-1 leading-snug whitespace-normal">
             {t}
           </Tag>
         ))}
@@ -850,66 +914,158 @@ function Chips({
   )
 }
 
+/** Whole sentences (how captions start, offers) as a short list. */
+function Lines({ label, items, icon: Icon }: { label: string; items: string[]; icon: LucideIcon }) {
+  if (!items.length) return null
+  return (
+    <div>
+      <div className="mb-1 text-[12px] font-semibold text-ink-soft">{label}</div>
+      <ul className="m-0 grid list-none gap-1 p-0">
+        {items.map((t) => (
+          <li key={t} className="flex gap-1.5 text-[12.5px] leading-snug text-ink-soft">
+            <Icon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary-ink" />
+            <span className="min-w-0">{t}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 const texts = (ps: InsightPoint[]) => ps.map((p) => p.text)
 
-function Glance({
-  title,
-  meta,
+/** A profile card, folded to the picture, name and a one-line summary. Opening it shows
+ * the four numbers and everything we read about them. */
+function ProfileCard({
+  name,
+  handle,
+  picture,
+  followers,
+  you = false,
+  s,
   children,
 }: {
-  title: string
-  meta: ReactNode
+  name: string
+  handle: string
+  picture?: string | null
+  followers: number
+  you?: boolean
+  s: AccountStats
   children: ReactNode
 }) {
+  const [open, setOpen] = useState(false)
+  const id = `profile-${handle.replace(/[^a-z0-9]/gi, '-')}`
+  const summary = [
+    s.posts_per_week !== null && `${s.posts_per_week} posts a week`,
+    s.best_format && `${FORMAT_NAME[s.best_format] ?? s.best_format} work best`,
+  ].filter(Boolean)
   return (
-    <details className="group rounded-[14px] border border-line bg-paper px-3.5 py-2.5">
-      <summary className="flex cursor-pointer items-center gap-2.5 text-[13px] select-none">
-        <span
-          aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-ink uppercase"
+    <article
+      aria-label={`${handle} profile`}
+      className={cn(
+        'min-w-0 overflow-hidden rounded-[16px] border bg-paper transition-colors',
+        you
+          ? 'border-primary/40'
+          : open
+            ? 'border-primary/30'
+            : 'border-line hover:border-primary/20',
+      )}
+    >
+      <div
+        aria-hidden
+        className={cn(
+          'h-9 bg-linear-to-r',
+          you
+            ? 'from-primary/30 via-primary-soft to-amber-soft'
+            : 'from-primary-soft via-amber-soft to-sage-soft',
+        )}
+      />
+      <h3 className="m-0 -mt-5">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+          className="flex w-full cursor-pointer items-end gap-2.5 bg-transparent px-3.5 pb-3 text-left font-normal text-ink"
         >
-          {title.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
-        </span>
-        <b>{title}</b>
-        <span className="text-muted">{meta}</span>
-      </summary>
-      <div className="mt-3 grid gap-3">{children}</div>
-    </details>
+          <span className="shrink-0 rounded-full bg-paper p-[3px]">
+            <BrandPicture name={name} src={picture} />
+          </span>
+          <span className="min-w-0 flex-1 pb-0.5">
+            <span className="flex items-center gap-1.5">
+              <b className="truncate text-[14px]">{name}</b>
+              {you && <Tag tone="primary">You</Tag>}
+            </span>
+            <span className="block truncate text-[12px] text-muted">
+              {handle} · {formatCompact(followers)} followers
+            </span>
+            {!open && !!summary.length && (
+              <span className="block truncate text-[12px] text-ink-soft">
+                {summary.join(' · ')}
+              </span>
+            )}
+          </span>
+          <span className="mb-1 inline-flex shrink-0 items-center gap-1 text-[12px] text-muted">
+            {open ? 'Close' : 'Open'}
+            <ChevronDown
+              aria-hidden
+              className={cn('size-4 transition-transform', open && 'rotate-180')}
+            />
+          </span>
+        </button>
+      </h3>
+      {open && (
+        <div id={id} className="grid animate-fade gap-3 px-3.5 pb-3.5">
+          <GlanceStats s={s} />
+          {children}
+        </div>
+      )}
+    </article>
   )
 }
 
 function AtAGlance({ data }: { data: CompetitorInsights }) {
   return (
     <section aria-label="What each competitor posts">
-      <h2 className="m-0 mb-2 text-[14px] font-semibold">Each competitor at a glance</h2>
-      <div className="grid gap-2">
+      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
+        <Users aria-hidden className="size-4 text-primary-ink" />
+        Each competitor at a glance
+      </h2>
+      <p className="m-0 mb-2.5 text-[12.5px] text-muted">
+        Open a brand to see its numbers and what it posts about. You’re last, to compare.
+      </p>
+      <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-2">
         {data.competitors.map((c) => (
-          <CompetitorGlance key={c.competitor_id} c={c} />
+          <ProfileCard
+            key={c.competitor_id}
+            name={c.name || `@${c.username}`}
+            handle={`@${c.username}`}
+            picture={c.picture_url}
+            followers={c.stats.followers}
+            s={c.stats}
+          >
+            <Chips label="What they post about" items={texts(c.themes)} tone="primary" />
+            <Lines label="How they start captions" items={texts(c.hooks)} icon={MessageCircle} />
+            <Lines label="Offers" items={texts(c.offers)} icon={TagIcon} />
+            <Chips
+              label="Style"
+              items={[c.tone, c.visual_style].filter((x): x is string => !!x && x !== '-')}
+            />
+            <Chips label="Hashtags" items={c.stats.top_hashtags.slice(0, 6)} />
+          </ProfileCard>
         ))}
         {data.own && (
-          <Glance title={`You (@${data.own.username})`} meta={`· ${data.own.stats.posts} posts`}>
-            <StatTiles s={data.own.stats} />
+          <ProfileCard
+            name="You"
+            handle={`@${data.own.username}`}
+            followers={data.own.stats.followers}
+            you
+            s={data.own.stats}
+          >
             <Chips label="Your hashtags" items={data.own.stats.top_hashtags.slice(0, 6)} />
-          </Glance>
+          </ProfileCard>
         )}
       </div>
     </section>
-  )
-}
-
-function CompetitorGlance({ c }: { c: CompetitorInsight }) {
-  const s = c.stats
-  return (
-    <Glance title={`@${c.username}`} meta={`· ${formatCompact(s.followers)} followers`}>
-      <StatTiles s={s} />
-      <Chips label="What they post about" items={texts(c.themes)} tone="primary" />
-      <Chips label="How they start captions" items={texts(c.hooks)} tone="teal" />
-      <Chips label="Offers" items={texts(c.offers)} tone="amber" />
-      <Chips
-        label="Style"
-        items={[c.tone, c.visual_style].filter((x): x is string => !!x && x !== '-')}
-      />
-      <Chips label="Hashtags" items={s.top_hashtags.slice(0, 6)} />
-    </Glance>
   )
 }

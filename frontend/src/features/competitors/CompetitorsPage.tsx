@@ -28,7 +28,7 @@ import {
 } from '@/lib/queries'
 import type { Competitor } from '@/lib/types'
 import { LABEL, parseEntry } from './entries'
-import { InsightsSection } from './Insights'
+import { AnalyseBar, InsightsSection } from './Insights'
 
 function errorText(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
@@ -83,6 +83,9 @@ export function CompetitorsPage() {
                 error={data.run?.status === 'failed' ? data.run.error : null}
               />
             )}
+            {data.instagram_connected && !!tracked.length && (
+              <AnalyseBar brandId={brand.id} owner={owner} />
+            )}
             {running && (
               <p role="status" className="m-0 text-[13px] text-muted">
                 Searching for brands like yours and checking each one with Instagram. This takes
@@ -101,9 +104,7 @@ export function CompetitorsPage() {
               brandId={brand.id}
               owner={owner}
             />
-            {data.instagram_connected && !!tracked.length && (
-              <InsightsSection brandId={brand.id} owner={owner} />
-            )}
+            {data.instagram_connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
             <Section
               title="Suggestions"
               items={suggested}
