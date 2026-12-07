@@ -244,6 +244,10 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
     finally:
         deactivate(token)
     await _update(run_id, status="failed", error=message[:500], finished_at=datetime.now(UTC))
+    if graph_kind(intent) != "content":
+        # A failed run isn't resumed (only paused content runs are), so its checkpoint (the
+        # feed or competitor captions it read) isn't kept either.
+        await forget(run_id)
     if intent == "onboarding":
         from app.modules.onboarding import service as onboarding
 

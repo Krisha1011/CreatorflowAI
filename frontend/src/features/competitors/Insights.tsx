@@ -18,7 +18,7 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { Button, Card, CardTitle, SkeletonCard, Tag, toast } from '@/components/ui'
@@ -69,7 +69,7 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
       {data.analysed_at && <Takeaways data={data} />}
       {!!ready.length && <ReadyPosts ideas={ready} brandId={brandId} onOpen={setOpen} />}
       <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
-      {!!data.moves.length && <Moves moves={data.moves} />}
+      {!!data.moves.length && <Moves moves={data.moves} suggestions={data.search_suggestions} />}
       {!!data.competitors.length && (
         <div className="grid gap-4 min-[900px]:grid-cols-2">
           <FormatChart data={data} />
@@ -77,7 +77,7 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
         </div>
       )}
       {!!data.competitors.length && <BestPosts data={data} />}
-      {!!more.length && <MoreIdeas ideas={more} brandId={brandId} />}
+      {!!more.length && <MoreIdeas ideas={more} brandId={brandId} onOpen={setOpen} />}
       {!!data.gaps.length && <Gaps data={data} />}
       {!!data.competitors.length && (
         <section aria-label="What each competitor posts">
@@ -96,6 +96,18 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
   )
 }
 
+/** The time given, until it has passed; then null (the component re-renders then). */
+function useUntil(at: string | null | undefined) {
+  const [passed, setPassed] = useState<string | null>(null)
+  useEffect(() => {
+    if (!at) return
+    const ms = Math.min(new Date(at).getTime() - Date.now(), 2 ** 31 - 1)
+    const t = setTimeout(() => setPassed(at), Math.max(ms, 0))
+    return () => clearTimeout(t)
+  }, [at])
+  return at && passed !== at ? at : null
+}
+
 function AnalyseCard({
   data,
   brandId,
@@ -108,7 +120,7 @@ function AnalyseCard({
   running: boolean
 }) {
   const analyse = useAnalyseCompetitors(brandId)
-  const wait = data.next_analysis_at
+  const wait = useUntil(data.next_analysis_at)
   const failed = data.run?.status === 'failed' ? data.run.error : null
 
   function start() {
@@ -360,7 +372,7 @@ function moveDate(d: string) {
   })
 }
 
-function Moves({ moves }: { moves: CompetitorMove[] }) {
+function Moves({ moves, suggestions }: { moves: CompetitorMove[]; suggestions?: string }) {
   return (
     <section aria-label="What they are doing">
       <h2 className="m-0 mb-1 text-[14px] font-semibold">What they are doing</h2>
@@ -422,6 +434,16 @@ function Moves({ moves }: { moves: CompetitorMove[] }) {
           )
         })}
       </ul>
+      {/* Google asks for its search suggestions next to what its search found. Its own
+          HTML, in a frame that can't run scripts or reach this page; links open a new tab. */}
+      {suggestions && (
+        <iframe
+          title="Google Search suggestions"
+          sandbox="allow-popups allow-popups-to-escape-sandbox"
+          srcDoc={suggestions}
+          className="mt-2.5 h-[64px] w-full rounded-[12px] border-0 bg-transparent"
+        />
+      )}
     </section>
   )
 }
@@ -479,7 +501,15 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
 }
 
 // ---------------- more ideas (no ready-made post) ----------------
-function MoreIdeas({ ideas, brandId }: { ideas: ContentIdea[]; brandId: string }) {
+function MoreIdeas({
+  ideas,
+  brandId,
+  onOpen,
+}: {
+  ideas: ContentIdea[]
+  brandId: string
+  onOpen: (contentId: string) => void
+}) {
   const ws = useActiveWorkspace()
   const navigate = useNavigate()
   const update = useUpdateIdea(brandId)
@@ -504,6 +534,11 @@ function MoreIdeas({ ideas, brandId }: { ideas: ContentIdea[]; brandId: string }
                 <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag> {used && <Tag tone="gray">Used</Tag>}
                 {i.hook && <p className="m-0 mt-0.5 text-[12.5px] text-muted">“{i.hook}”</p>}
               </div>
+              {used && i.content_id && (
+                <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
+                  Open post
+                </Button>
+              )}
               {canCreate && !used && (
                 <Button
                   size="sm"

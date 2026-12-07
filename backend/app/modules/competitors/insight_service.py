@@ -38,7 +38,7 @@ from app.modules.competitors.schemas import (
     Point,
     ReadyPost,
 )
-from app.modules.competitors.service import ACTIVE_RUN, latest_run
+from app.modules.competitors.service import ACTIVE_RUN, latest_run, lock_brand
 from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion
 from app.modules.content.schemas import DraftPayload
 from app.modules.integrations.models import SocialAccount
@@ -51,8 +51,12 @@ log = logging.getLogger(__name__)
 INTENT = "competitor_insights"
 ANALYSE_EVERY = timedelta(minutes=15)  # unless the followed competitors changed
 AUTO_EVERY = timedelta(days=7)  # the analysis runs again by itself
+# The daily job runs at 04:00; a run finished at 04:00:02 a week ago (or a manual one at
+# noon) still counts as a week old, instead of waiting for day 8.
+AUTO_SLACK = timedelta(hours=12)
 EXCERPT = 140  # characters of a competitor caption shown next to a top post
 POST_DAYS = 30  # competitor captions are kept (and checked against) this long
+ORPHAN_AFTER = timedelta(hours=6)  # a stored picture no post uses, older than this, goes
 API = "/api/v1"
 _THUMB = re.compile(r"^competitors/([0-9a-f-]{36})/([A-Za-z0-9_-]{1,40})\.jpg$")
 
@@ -73,17 +77,42 @@ async def _followed(session: AsyncSession, brand_id: uuid.UUID) -> list[Competit
     )
 
 
-def _stale(run: WorkflowRun | None, followed: list[Competitor]) -> bool:
-    if run is None or run.status != "completed":
+async def _last_done(
+    session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID
+) -> WorkflowRun | None:
+    """The last analysis that finished: what the page shows comes from it."""
+    run: WorkflowRun | None = await session.scalar(
+        select(WorkflowRun)
+        .where(
+            WorkflowRun.workspace_id == workspace_id,
+            WorkflowRun.brand_id == brand_id,
+            WorkflowRun.intent == INTENT,
+            WorkflowRun.status == "completed",
+        )
+        .order_by(WorkflowRun.created_at.desc())
+        .limit(1)
+    )
+    return run
+
+
+def _stale(done: WorkflowRun | None, followed: list[Competitor]) -> bool:
+    """Do we follow other competitors than the last finished analysis looked at?"""
+    if done is None:
         return bool(followed)
-    before = set((run.request or {}).get("usernames") or [])
+    before = set((done.request or {}).get("usernames") or [])
     return before != {c.username for c in followed}
 
 
 def _next(run: WorkflowRun | None, stale: bool) -> datetime | None:
     """When "Analyse" works again: now (None) if the followed list changed or it's been long
-    enough since the last analysis."""
-    if run is None or stale or run.status != "completed" or run.finished_at is None:
+    enough since the last analysis. A run that failed after spending model calls counts too
+    (so a late failure can't be restarted over and over); one that failed before (e.g.
+    Instagram refused) can be retried straight away."""
+    if run is None or stale or run.finished_at is None:
+        return None
+    if run.status == "failed" and not run.llm_calls:
+        return None
+    if run.status not in ("completed", "failed"):
         return None
     at = run.finished_at + ANALYSE_EVERY
     return at if at > datetime.now(UTC) else None
@@ -132,10 +161,16 @@ async def start_analysis(
         raise AppError(
             409, "nothing_followed", "Follow at least one competitor with an Instagram account."
         )
+    await lock_brand(session, brand_id, INTENT)  # released when the new run is committed
     run = await latest_run(session, workspace_id, brand_id, INTENT)
     if run and run.status in ACTIVE_RUN:
         return run
-    if at := _next(run, _stale(run, followed)):
+    done = (
+        run
+        if run and run.status == "completed"
+        else await _last_done(session, workspace_id, brand_id)
+    )
+    if at := _next(run, _stale(done, followed)):
         minutes = max(1, round((at - datetime.now(UTC)).total_seconds() / 60))
         raise AppError(
             429,
@@ -167,6 +202,8 @@ async def start_due_analyses(now: datetime | None = None) -> int:
             )
         ).all()
         for ws, brand_id in brands:
+            await s.commit()  # ends the last brand's transaction, and its lock
+            await lock_brand(s, brand_id, INTENT)
             run = await latest_run(s, ws, brand_id, INTENT)
             if run and run.status in ACTIVE_RUN:
                 continue
@@ -177,7 +214,7 @@ async def start_due_analyses(now: datetime | None = None) -> int:
                     WorkflowRun.status == "completed",
                 )
             )
-            if last and last > now - AUTO_EVERY:
+            if last and last > now - AUTO_EVERY + AUTO_SLACK:
                 continue
             if run and run.status == "failed" and run.created_at > now - timedelta(days=1):
                 continue  # failed today: wait for tomorrow, don't retry every day in a loop
@@ -303,7 +340,12 @@ async def insights(
             .order_by(ContentIdea.status, ContentIdea.created_at.desc(), ContentIdea.rank)
         )
     ).all()
-    stale = _stale(run, followed)
+    done = (
+        run
+        if run and run.status == "completed"
+        else await _last_done(session, workspace_id, brand_id)
+    )
+    stale = _stale(done, followed)
     return InsightsRead(
         run=DiscoveryRun(id=run.id, status=run.status, error=run.error, created_at=run.created_at)
         if run
@@ -319,6 +361,7 @@ async def insights(
             for m in _moves(own.insights.get("moves") if own else None)
             if m.username in followed_names
         ],
+        search_suggestions=str((own.insights.get("search_html") if own else None) or ""),
         ideas=[read_idea(i) for i in ideas],
         auto_every_days=AUTO_EVERY.days,
     )
@@ -378,7 +421,9 @@ async def use_idea(
         originals=await originals(session, workspace_id, brand_id),
     )
     body = payload.model_dump(mode="json")
-    title = (payload.hook or i.title).strip().splitlines()[0][:120]
+    # The hook's first line, else the idea's title (a hook of only spaces has no line).
+    first = next((ln.strip() for ln in (payload.hook or "").splitlines() if ln.strip()), "")
+    title = (first or i.title.strip() or "Ready-made post")[:120]
     asset = ContentAsset(
         workspace_id=workspace_id,
         brand_id=brand_id,
@@ -487,6 +532,44 @@ async def purge_old_posts(session: AsyncSession) -> int:
         )
     ).all()
     res = await session.execute(delete(CompetitorPost).where(CompetitorPost.created_at < since))
+    # A report keeps each top post's caption for the page; it's replaced by every analysis,
+    # but when analyses stop (Instagram disconnected, nobody followed) it would stay.
+    old = (
+        await session.scalars(
+            select(CompetitorReport).where(
+                CompetitorReport.created_at < since, CompetitorReport.competitor_id.is_not(None)
+            )
+        )
+    ).all()
+    for r in old:
+        top = (r.stats or {}).get("top") or []
+        if any(p.get("caption") for p in top):
+            r.stats = {**r.stats, "top": [{**p, "caption": ""} for p in top]}
     await session.commit()
     await drop_thumbnails([k for k in keys if k])
+    await drop_orphan_thumbnails(session)
     return int(res.rowcount or 0)  # type: ignore[attr-defined]
+
+
+async def drop_orphan_thumbnails(session: AsyncSession) -> int:
+    """Delete stored competitor pictures no saved post points at: left by an analysis that
+    failed after saving them, or by a deleted brand. Fresh ones (a run in progress) stay."""
+    from app.ai.agents.insight_tools import THUMB_PREFIX, drop_thumbnails
+    from app.core.storage import get_store
+
+    try:
+        files = await get_store().listing(THUMB_PREFIX)
+    except Exception:  # storage down: try again tomorrow
+        log.info("couldn't list competitor pictures")
+        return 0
+    used = set(
+        (
+            await session.scalars(
+                select(CompetitorPost.thumb_key).where(CompetitorPost.thumb_key.is_not(None))
+            )
+        ).all()
+    )
+    cutoff = datetime.now(UTC) - ORPHAN_AFTER
+    orphans = [k for k, at in files if k not in used and at < cutoff]
+    await drop_thumbnails(orphans)
+    return len(orphans)

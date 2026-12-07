@@ -3081,6 +3081,11 @@ export interface components {
             gaps: components["schemas"]["Gap"][];
             /** Moves */
             moves: components["schemas"]["Move"][];
+            /**
+             * Search Suggestions
+             * @default
+             */
+            search_suggestions: string;
             /** Ideas */
             ideas: components["schemas"]["IdeaRead"][];
             /** Auto Every Days */

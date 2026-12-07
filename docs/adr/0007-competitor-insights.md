@@ -92,3 +92,36 @@ only what they post.
 Cost per analysis: up to 14 model calls (5 describe, 2 for moves, 1 ideas, 3 posts and up to 3
 rewrites), well inside the 25-call budget. The search uses the free monthly grounding
 allowance.
+
+## Update (2026-12-07): review fixes
+A code review of the phase found these gaps; all are fixed:
+
+13. **Pictures:** for a Reel, `media_url` is the video, so only `thumbnail_url` (its cover)
+    is used as its picture; photos and carousels use `media_url`. Pictures no post refers to
+    any more (a run that stopped halfway) are deleted by the daily purge after 6 hours.
+14. **Little is kept, also on failure:** a failed analysis forgets its checkpoint (which held
+    the captions). The daily purge also blanks the captions kept in old reports.
+15. **One run at a time:** "Analyse" (and "Find again" for discovery) takes a Postgres
+    advisory lock per brand before checking for a running run, so two clicks start one run.
+    The weekly job takes the same lock, and allows 12 hours of slack so a brand analysed
+    just under 7 days ago isn't skipped for a day.
+16. **Waiting:** "stale" compares with the last *completed* run. A failed run only makes the
+    owner wait 15 minutes if it spent model calls; the button turns back on by itself when
+    the wait is over.
+17. **Activity log:** reviewers don't see competitor runs in the agent runs list or their
+    events (404), as with the competitor pages.
+18. **Ideas:** a product counts only when the name matches one of ours as whole words
+    ("Bag" is not "Bagel set"). Ideas naming a product we don't sell are dropped.
+    A ready-made post whose hook is blank is titled after the idea.
+19. **Hidden likes:** when an account hides likes on any post, its posts are compared on
+    comments alone, and its engagement rate uses comments only.
+20. **Untrusted names:** a competitor's name or bio that carries instructions is left out of
+    the prompts (its username is used instead), like captions.
+21. **Originality in any script:** words are split by Unicode letter classes (Hindi, CJK and
+    accented text included), text is NFKC-folded, and `#brand` counts as naming the brand.
+22. **Google's terms:** grounding links (`vertexaisearch.cloud.google.com` redirects that
+    expire) are resolved to the page they lead to, reading only the redirect. Google's
+    "Search suggestions" are shown under the moves when a move came from its news, as
+    Google's own HTML in a sandboxed frame (no scripts; links open a new tab).
+23. **Publishing:** the scheduled publisher saves each post in its own transaction as soon
+    as it is out, so a crash later in a batch can't post an earlier one twice.

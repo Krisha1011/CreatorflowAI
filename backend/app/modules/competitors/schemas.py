@@ -211,6 +211,9 @@ class InsightsRead(BaseModel):
     competitors: list[CompetitorInsight]
     gaps: list[Gap]
     moves: list[Move]
+    # Google's search suggestions for the moves found in its news (HTML, for a sandboxed
+    # frame); Google asks for them next to what came from a search. '' when none.
+    search_suggestions: str = ""
     ideas: list[IdeaRead]  # new and used ones; dismissed ones are left out
     auto_every_days: int  # the analysis runs again by itself this often
 

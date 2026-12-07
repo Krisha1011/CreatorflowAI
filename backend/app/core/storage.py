@@ -4,6 +4,7 @@ boto3 is synchronous, so calls run in a worker thread.
 """
 
 import asyncio
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Any, Protocol
 
@@ -18,6 +19,9 @@ class ObjectStore(Protocol):
     async def put(self, key: str, data: bytes, content_type: str) -> None: ...
     async def get(self, key: str) -> bytes: ...
     async def delete(self, key: str) -> None: ...
+    async def listing(self, prefix: str) -> list[tuple[str, datetime]]:
+        """Keys under a prefix, with when each was last written."""
+        ...
 
 
 class S3Store:
@@ -54,6 +58,15 @@ class S3Store:
     def _delete(self, key: str) -> None:
         self._client.delete_object(Bucket=self.bucket, Key=key)
 
+    def _listing(self, prefix: str) -> list[tuple[str, datetime]]:
+        self._ensure_bucket()
+        out: list[tuple[str, datetime]] = []
+        for page in self._client.get_paginator("list_objects_v2").paginate(
+            Bucket=self.bucket, Prefix=prefix
+        ):
+            out += [(o["Key"], o["LastModified"]) for o in page.get("Contents", [])]
+        return out
+
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         await asyncio.to_thread(self._put, key, data, content_type)
 
@@ -63,21 +76,30 @@ class S3Store:
     async def delete(self, key: str) -> None:
         await asyncio.to_thread(self._delete, key)
 
+    async def listing(self, prefix: str) -> list[tuple[str, datetime]]:
+        return await asyncio.to_thread(self._listing, prefix)
+
 
 class MemoryStore:
     """In-process store for tests."""
 
     def __init__(self) -> None:
         self.objects: dict[str, bytes] = {}
+        self.written: dict[str, datetime] = {}
 
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         self.objects[key] = data
+        self.written[key] = datetime.now(UTC)
 
     async def get(self, key: str) -> bytes:
         return self.objects[key]
 
     async def delete(self, key: str) -> None:
         self.objects.pop(key, None)
+        self.written.pop(key, None)
+
+    async def listing(self, prefix: str) -> list[tuple[str, datetime]]:
+        return [(k, self.written[k]) for k in self.objects if k.startswith(prefix)]
 
 
 _override: ObjectStore | None = None

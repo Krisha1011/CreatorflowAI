@@ -60,6 +60,7 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "load_insights": frozenset({"get_brand_profile", "insight_context"}),
     "read_posts": frozenset({"account_posts"}),
     "describe_posts": frozenset({"fetch_image", "save_thumbnail"}),
+    "find_moves": frozenset({"resolve_links"}),
     "write_drafts": frozenset({"get_brand_profile"}),
     "save_insights": frozenset({"store_insights"}),
 }

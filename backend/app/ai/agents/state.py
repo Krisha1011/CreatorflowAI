@@ -172,5 +172,6 @@ class InsightState(TypedDict, total=False):
     insights: dict[str, Any]  # username -> themes, hooks, tone, offers, visual style
     thumbs: dict[str, str]  # media id -> our stored copy of the post's picture
     moves: list[dict[str, Any]]  # signings, sponsorships, launches... with sources
+    search_html: str  # Google's search suggestions, shown when a move came from its news
     ideas: list[dict[str, Any]]  # the best ones carry a ready-made post ("draft")
     theme_gaps: list[dict[str, Any]]  # from the model: {text, usernames}

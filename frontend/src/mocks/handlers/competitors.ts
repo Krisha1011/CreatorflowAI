@@ -24,6 +24,10 @@ export interface MockAnalysis {
   competitors: CompetitorInsight[]
   gaps: CompetitorInsights['gaps']
   moves: CompetitorMove[]
+  /** Google's search suggestions (HTML) for the news behind the moves. */
+  search_suggestions: string
+  /** When "Analyse" works again (null: now). */
+  next_analysis_at: string | null
 }
 
 type IdParams = { id: string }
@@ -248,6 +252,9 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
         post: null,
       },
     ],
+    search_suggestions:
+      '<base target="_blank"><a href="https://www.google.com/search?q=knotty">knotty tales news</a>',
+    next_analysis_at: null,
   }
 }
 
@@ -263,11 +270,12 @@ function insights(brandId: string): CompetitorInsights {
     run: a?.run ?? null,
     analysed_at: a?.run.created_at ?? null,
     stale: a ? a.usernames.join() !== names.join() : followed.length > 0,
-    next_analysis_at: null,
+    next_analysis_at: a?.next_analysis_at ?? null,
     own: a?.own ?? null,
     competitors: a ? a.competitors.filter((c) => ids.has(c.competitor_id)) : [],
     gaps: a?.gaps ?? [],
     moves: a ? a.moves.filter((m) => names.includes(m.username)) : [],
+    search_suggestions: a?.search_suggestions ?? '',
     auto_every_days: 7,
     ideas: db.contentIdeas
       .filter((i) => i.brand_id === brandId && i.status !== 'dismissed')

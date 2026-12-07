@@ -3,11 +3,13 @@ per node in tools.py). Other accounts are only read through Meta's Business Disc
 token is decrypted here and never leaves this module.
 """
 
+import asyncio
 import logging
 import re
 import uuid
 from collections import Counter
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy import delete, select
 
@@ -16,6 +18,7 @@ from app.ai.agents.tools import check
 from app.ai.guardrails.originality import Originals
 from app.core.db import get_sessionmaker
 from app.core.storage import get_store
+from app.modules.brands import autofill
 from app.modules.brands.models import BrandAsset
 from app.modules.competitors.insight_service import originals
 from app.modules.competitors.models import (
@@ -89,9 +92,27 @@ async def account_posts(node: str, workspace_id: uuid.UUID, username: str) -> di
         raise RunFailed(str(exc)) from exc
 
 
+# Google's grounding links point at a redirect that stops working after a few days.
+REDIRECT_HOSTS = ("vertexaisearch.cloud.google.com",)
+
+
+async def resolve_links(node: str, urls: list[str]) -> dict[str, str]:
+    """Each Google redirect link -> the page it leads to (others are kept as they are)."""
+    check(node, "resolve_links")
+    todo = list(dict.fromkeys(u for u in urls if (urlsplit(u).hostname or "") in REDIRECT_HOSTS))[
+        :MAX_LINKS
+    ]
+    finals = await asyncio.gather(*(autofill.final_url(u) for u in todo))
+    return {u: f for u, f in zip(todo, finals, strict=True) if f}
+
+
+MAX_LINKS = 20
+THUMB_PREFIX = "competitors/"
+
+
 def thumb_key(brand_id: uuid.UUID | str, media_id: str) -> str:
     safe = re.sub(r"[^A-Za-z0-9_-]", "", media_id)[:40] or "post"
-    return f"competitors/{brand_id}/{safe}.jpg"
+    return f"{THUMB_PREFIX}{brand_id}/{safe}.jpg"
 
 
 async def save_thumbnail(node: str, brand_id: uuid.UUID, media_id: str, data: bytes) -> str | None:

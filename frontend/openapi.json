@@ -10455,6 +10455,11 @@
             "type": "array",
             "title": "Moves"
           },
+          "search_suggestions": {
+            "type": "string",
+            "title": "Search Suggestions",
+            "default": ""
+          },
           "ideas": {
             "items": {
               "$ref": "#/components/schemas/IdeaRead"
