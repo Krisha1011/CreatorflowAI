@@ -4,6 +4,8 @@
  * Long text stays short: chips and tiles instead of paragraphs. */
 import {
   ArrowDown,
+  Bookmark,
+  Send,
   Camera,
   ChevronDown,
   GalleryHorizontal,
@@ -38,7 +40,12 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { formatCompact, formatDateTime, formatRelative } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import { useAnalyseCompetitors, useCompetitorInsights, useUpdateIdea } from '@/lib/queries'
+import {
+  useActiveBrand,
+  useAnalyseCompetitors,
+  useCompetitorInsights,
+  useUpdateIdea,
+} from '@/lib/queries'
 import type {
   AccountStats,
   CompetitorInsight,
@@ -78,16 +85,10 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
       <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
       {data.analysed_at && <Takeaways data={data} />}
       {!!data.ideas.length && (
-        <SuggestedPosts ideas={data.ideas} brandId={brandId} onOpen={setOpen} />
+        <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
       )}
       <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
-      {!!data.moves.length && (
-        <Moves
-          moves={data.moves}
-          competitors={data.competitors}
-          suggestions={data.search_suggestions}
-        />
-      )}
+      {!!data.moves.length && <Moves moves={data.moves} competitors={data.competitors} />}
       {!!data.competitors.length && <BestPosts data={data} />}
       {!!data.competitors.length && <AtAGlance data={data} />}
     </>
@@ -239,19 +240,117 @@ function Takeaways({ data }: { data: CompetitorInsights }) {
 }
 
 // ---------------- suggested posts ----------------
+/** Whether a "#rrggbb" colour is light, so text on it should be dark. */
+function isLight(hex: string) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
+  if (!m) return false
+  const n = parseInt(m[1]!, 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170
+}
+
+/** How the suggested post could look on Instagram, in the brand's colours: its opening
+ * line on the picture, the start of the caption under it. Nothing is generated for it. */
+function IdeaPreview({
+  idea,
+  handle,
+  colors,
+}: {
+  idea: ContentIdea
+  handle: string
+  colors: string[]
+}) {
+  const hex = colors.filter((c) => /^#?[0-9a-f]{6}$/i.test(c.trim()))
+  const [c1, c2] = [hex[0] ?? '#8a4b55', hex[1] ?? hex[0] ?? '#6f8a6c']
+  const dark = isLight(c1) && isLight(c2)
+  const carousel = idea.format === 'carousel_outline'
+  return (
+    <figure
+      aria-label={`Preview: ${idea.title}`}
+      className="m-0 overflow-hidden rounded-[12px] border border-line bg-paper text-[11.5px] shadow-sm"
+    >
+      <figcaption className="flex items-center gap-1.5 px-2 py-1.5">
+        <span
+          aria-hidden
+          className="grid size-5 place-items-center rounded-full text-[9px] font-bold uppercase"
+          style={{ background: c1, color: isLight(c1) ? '#1f1f1f' : '#fff' }}
+        >
+          {handle.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
+        </span>
+        <b className="truncate">{handle}</b>
+        <span className="ml-auto text-muted">{carousel ? 'Carousel' : 'Post'}</span>
+      </figcaption>
+      <div
+        className="relative grid aspect-[4/5] place-items-center p-4 text-center"
+        style={{ background: `linear-gradient(140deg, ${c1}, ${c2})` }}
+      >
+        <p
+          className={cn(
+            'm-0 line-clamp-6 font-display text-[16px] leading-snug font-semibold',
+            dark ? 'text-[#1f1f1f]' : 'text-white drop-shadow-sm',
+          )}
+        >
+          {idea.hook || idea.title}
+        </p>
+        {carousel && (
+          <span className="absolute top-2 right-2 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            1/5
+          </span>
+        )}
+        {idea.product_name && (
+          <span className="absolute bottom-2 left-2 inline-flex max-w-[85%] items-center gap-1 truncate rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-medium text-[#1f1f1f]">
+            <ShoppingBag aria-hidden className="size-3 shrink-0" />
+            {idea.product_name}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2.5 px-2 pt-1.5 text-ink-soft" aria-hidden>
+        <Heart className="size-3.5" />
+        <MessageCircle className="size-3.5" />
+        <Send className="size-3.5" />
+        {carousel && (
+          <span className="mx-auto flex gap-0.5">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className={cn('size-1 rounded-full', i ? 'bg-line' : 'bg-primary')} />
+            ))}
+          </span>
+        )}
+        <Bookmark className="ml-auto size-3.5" />
+      </div>
+      <div className="px-2 pt-1 pb-2">
+        <p className="m-0 line-clamp-2 leading-snug text-ink-soft">
+          <b className="text-ink">{handle}</b> {idea.brief}
+        </p>
+      </div>
+    </figure>
+  )
+}
+
 function SuggestedPosts({
   ideas,
   brandId,
+  data,
   onOpen,
 }: {
   ideas: ContentIdea[]
   brandId: string
+  data: CompetitorInsights
   onOpen: (contentId: string) => void
 }) {
   const ws = useActiveWorkspace()
+  const { brand } = useActiveBrand()
   const navigate = useNavigate()
   const update = useUpdateIdea(brandId)
   const canCreate = can(ws?.role, 'content.create')
+  const ours = brand?.id === brandId ? brand : null
+  const handle =
+    ours?.visual.handle?.replace(/^@/, '') ||
+    data.own?.username ||
+    (ours?.name ?? 'your.brand').toLowerCase().replace(/\s+/g, '')
+  // Their posts an idea comes from, with pictures where we kept one.
+  const tops = new Map(
+    data.competitors.flatMap((c) => c.stats.top.map((p) => [p.permalink, p] as const)),
+  )
   return (
     <section id="ideas" aria-label="Suggested posts">
       <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
@@ -259,74 +358,91 @@ function SuggestedPosts({
         Suggested posts for you
       </h2>
       <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Ideas from what works for your competitors, made for your brand.
+        Ideas from what works for your competitors, with a preview of how yours could look.
       </p>
-      <ul className="m-0 grid list-none gap-3 p-0 min-[760px]:grid-cols-2">
+      <ul className="m-0 grid list-none gap-3 p-0 min-[1000px]:grid-cols-2">
         {ideas.map((i) => {
           const used = i.status === 'used'
           return (
             <li
               key={i.id}
               aria-label={i.title}
-              className="flex flex-col rounded-[14px] border border-line bg-paper p-3.5"
+              className="grid gap-3 rounded-[14px] border border-line bg-paper p-3 min-[480px]:grid-cols-[170px_1fr]"
             >
-              <div className="mb-1.5 flex flex-wrap gap-1">
-                <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag>
-                {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
-                {used && <Tag tone="gray">Used</Tag>}
-              </div>
-              <b className="text-[14px] leading-snug">{i.title}</b>
-              {i.hook && (
-                <p className="m-0 mt-2 rounded-[10px] bg-subtle px-2.5 py-1.5 text-[13px] italic">
-                  “{i.hook}”
-                </p>
-              )}
-              {!!i.evidence.length && (
-                <ul aria-label="Based on" className="m-0 mt-2 flex list-none flex-wrap gap-1.5 p-0">
-                  {i.evidence.map((e) => (
-                    <li key={e.permalink}>
-                      <a
-                        href={e.permalink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
-                      >
-                        <TrendingUp aria-hidden className="size-3" />
-                        {e.text}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                {used && i.content_id && (
-                  <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
-                    Open post
-                  </Button>
+              <IdeaPreview idea={i} handle={handle} colors={ours?.visual.colors ?? []} />
+              <div className="flex min-w-0 flex-col">
+                <div className="mb-1.5 flex flex-wrap gap-1">
+                  <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag>
+                  {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
+                  {used && <Tag tone="gray">Used</Tag>}
+                </div>
+                <b className="text-[14px] leading-snug">{i.title}</b>
+                {i.why && <p className="m-0 mt-1 text-[12.5px] text-muted">{i.why}</p>}
+                {!!i.evidence.length && (
+                  <div className="mt-2.5">
+                    <div className="mb-1 text-[11.5px] font-semibold text-ink-soft">
+                      Inspired by
+                    </div>
+                    <ul aria-label="Based on" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+                      {i.evidence.map((e) => {
+                        const pic = tops.get(e.permalink)?.image_url
+                        return (
+                          <li key={e.permalink}>
+                            <a
+                              href={e.permalink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft py-0.5 pr-2.5 pl-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
+                            >
+                              {pic ? (
+                                <img
+                                  src={pic}
+                                  alt=""
+                                  className="size-6 rounded-full object-cover"
+                                />
+                              ) : (
+                                <span className="grid size-6 place-items-center rounded-full bg-paper">
+                                  <TrendingUp aria-hidden className="size-3" />
+                                </span>
+                              )}
+                              {e.text}
+                            </a>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
                 )}
-                {canCreate && !used && (
-                  <Button
-                    size="sm"
-                    onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
-                  >
-                    Create post
-                  </Button>
-                )}
-                {canCreate && !used && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={update.isPending}
-                    onClick={() =>
-                      update.mutate(
-                        { id: i.id, status: 'dismissed' },
-                        { onSuccess: () => toast.success('Idea hidden') },
-                      )
-                    }
-                  >
-                    Not for us
-                  </Button>
-                )}
+                <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                  {used && i.content_id && (
+                    <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
+                      Open post
+                    </Button>
+                  )}
+                  {canCreate && !used && (
+                    <Button
+                      size="sm"
+                      onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
+                    >
+                      Create post
+                    </Button>
+                  )}
+                  {canCreate && !used && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={update.isPending}
+                      onClick={() =>
+                        update.mutate(
+                          { id: i.id, status: 'dismissed' },
+                          { onSuccess: () => toast.success('Idea hidden') },
+                        )
+                      }
+                    >
+                      Not for us
+                    </Button>
+                  )}
+                </div>
               </div>
             </li>
           )
@@ -528,11 +644,9 @@ function MoveCard({
 function Moves({
   moves,
   competitors,
-  suggestions,
 }: {
   moves: CompetitorMove[]
   competitors: CompetitorInsight[]
-  suggestions?: string
 }) {
   const brands = new Map<string, CompetitorMove[]>()
   for (const m of moves) brands.set(m.username, [...(brands.get(m.username) ?? []), m])
@@ -557,16 +671,6 @@ function Moves({
           <MoveCard key={c.username} username={c.username} who={c.who} moves={c.moves} />
         ))}
       </div>
-      {/* Google asks for its search suggestions next to what its search found. Its own
-          HTML, in a frame that can't run scripts or reach this page; links open a new tab. */}
-      {suggestions && (
-        <iframe
-          title="Google Search suggestions"
-          sandbox="allow-popups allow-popups-to-escape-sandbox"
-          srcDoc={suggestions}
-          className="mt-2.5 h-[64px] w-full rounded-[12px] border-0 bg-transparent"
-        />
-      )}
     </section>
   )
 }

@@ -160,3 +160,11 @@ want posts written for them before they picked an idea.
     ranked 1–3, each with how many times their average post it got, likes, comments, kind
     and age. The "What they do that you don't" list is no longer shown (gaps are still
     worked out, and the posting and engagement boxes cover the main ones).
+30. **Suggested posts** show a preview of how each could look on Instagram, in the brand's
+    colours: the handle, the opening line on the picture (with the product and, for a
+    carousel, its slides), and the start of the caption. Nothing is generated for it. The
+    competitor posts it comes from show under "Inspired by", with their picture where kept.
+31. **Google's Search suggestions are no longer shown**, at the owner's request. Google's
+    terms ask for them wherever its search grounded the answer, as the moves are; the HTML
+    is still stored, so showing them again is a one-line change. Point 22's display part is
+    replaced.
