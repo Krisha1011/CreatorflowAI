@@ -146,3 +146,10 @@ want posts written for them before they picked an idea.
     takeaway tiles, the suggested posts as cards, moves, best posts, gaps as tiles, and
     each competitor's details as stat tiles and chips instead of paragraphs.
 26. The weekly notification says how many post ideas are ready and links to them.
+27. **The top boxes** each ask a question ("What works best", "How often to post", "How many
+    followers react", "What they did lately"), answer it big and say in one sentence what
+    that means. They use the *typical* competitor (the median), because one account posting
+    16 times a week or with 3.6% engagement made the averages misleading. Engagement is
+    said in people ("1 in 1,000 followers like or comment"). Each box says how we compare
+    (green when on par, amber when behind) only once we have 3 or more posts; before that,
+    one line under the boxes says so.
