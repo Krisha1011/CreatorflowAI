@@ -9,7 +9,6 @@ from app.modules.onboarding.models import BrandProposal
 from app.modules.onboarding.schemas import (
     AnswersIn,
     ConfirmIn,
-    FeedbackIn,
     OnboardingAnswers,
     OnboardingRead,
     ProposalList,
@@ -26,7 +25,7 @@ router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 
 @router.get("", response_model=OnboardingRead)
 async def get_onboarding(session: SessionDep, ctx: Owner) -> OnboardingRead:
-    """Where onboarding is and what it waits on: questions, the draft or sample posts."""
+    """Where onboarding is and what it waits on: questions or the draft."""
     return await service.read(session, ctx.workspace_id)
 
 
@@ -48,13 +47,6 @@ async def answers(data: AnswersIn, session: SessionDep, ctx: Owner) -> Onboardin
 async def confirm(data: ConfirmIn, session: SessionDep, ctx: Owner) -> OnboardingRead:
     """Save the (edited) draft to the brand. Nothing is saved before this."""
     await service.confirm(session, ctx.workspace_id, data)
-    return await service.read(session, ctx.workspace_id)
-
-
-@router.post("/samples/feedback", response_model=OnboardingRead, status_code=202)
-async def sample_feedback(data: FeedbackIn, session: SessionDep, ctx: Owner) -> OnboardingRead:
-    """ "Sounds like me", or "Not quite" with what's off (the posts are rewritten once)."""
-    await service.feedback(session, ctx.workspace_id, data)
     return await service.read(session, ctx.workspace_id)
 
 

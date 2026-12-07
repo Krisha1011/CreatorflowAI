@@ -46,3 +46,24 @@ A new owner used to land on an empty Brand page and fill in about twenty fields 
 - An onboarding costs about $0.03–0.05 in model calls: one multimodal call, one draft, three sample posts, plus one adjust call if the owner says "Not quite". Tests use fakes and cost nothing.
 - Signup creates an `onboarding_sessions` row, so Home shows "Finish setting up your brand" until the owner is done or skips. Workspaces created before this change see no card and can open `/onboarding` themselves.
 - Brand edits now queue a background run. If the queue is down, the save still succeeds and the run is marked failed.
+
+## Update (2026-12-07): no sample posts; Instagram with enough posts asks nothing
+Owners found the sample-posts step slowed setup down, and the questions felt pointless
+when their Instagram already says who they are.
+
+9. **No sample posts.** `sample_posts`, `sample_feedback` and `adjust_profile` are gone:
+   `human_confirm` saves the profile and the run ends (setup is done, the wizard opens
+   Create). The `samples/feedback` endpoint is removed; an old session left at `samples`
+   reads as `done`.
+10. **More than 5 posts: no questions.** When the connected account has more than 5 posts
+    (`ENOUGH_POSTS`), the profile is built from them:
+    - the account's post count (`media_count`) is stored when it is connected, so the
+      wizard knows before it starts. It skips the "About you" step: coming back from
+      Meta's login it starts the run at once, and an account connected earlier gets a
+      "Build my brand profile" button;
+    - `assess_gaps` never pauses when the run read more than 5 posts. Photos that look
+      like products are offered on the draft, unticked ("Do you sell any of these?"),
+      and are not given to the model as facts.
+
+    With 5 posts or fewer (or no Instagram) the questions and follow-ups work as before.
+    The owner still checks the draft before anything is saved (point 3).

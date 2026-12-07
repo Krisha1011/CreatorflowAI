@@ -1,4 +1,4 @@
-import { AtSign, Camera, Globe } from 'lucide-react'
+import { AtSign, Camera, Globe, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Button, Card, CardTitle, Field, Input, Note, Textarea, toast } from '@/components/ui'
 import { ChoiceChips } from '@/features/brand/Pickers'
@@ -23,10 +23,24 @@ const GOALS: { value: Goal; label: string }[] = [
   { value: 'visit', label: 'Visit my website' },
 ]
 
-/** Step 1: connect Instagram so the agent can read the profile, or go on without it. */
-export function ConnectStep({ data, onNext }: { data: Onboarding; onNext: () => void }) {
+/** Step 1: connect Instagram so the agent can read the profile, or go on without it.
+ * With more than `enough_posts` posts the profile is built from them: no questions. */
+export function ConnectStep({
+  data,
+  enough,
+  busy,
+  onNext,
+  onBuild,
+}: {
+  data: Onboarding
+  enough: boolean
+  busy: boolean
+  onNext: () => void
+  onBuild: () => void
+}) {
   const connect = useConnectInstagram('onboarding')
   const username = data.instagram.username
+  const posts = data.instagram.posts
 
   async function start() {
     try {
@@ -47,10 +61,22 @@ export function ConnectStep({ data, onNext }: { data: Onboarding; onNext: () => 
       {username ? (
         <>
           <p className="m-0 text-[14px]">
-            Connected as <b>@{username}</b>. We'll read your last 15 posts.
+            Connected as <b>@{username}</b>.{' '}
+            {enough
+              ? `You have ${posts} posts: we'll build your brand profile from them, no questions needed.`
+              : posts === null || posts === undefined
+                ? "We'll read your last 15 posts."
+                : `With ${posts === 0 ? 'no posts' : `only ${posts} post${posts === 1 ? '' : 's'}`} yet, we'll ask a few quick questions too.`}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <Button onClick={onNext}>Continue</Button>
+            {enough ? (
+              <Button onClick={onBuild} disabled={busy}>
+                <Sparkles aria-hidden />
+                {busy ? 'Starting…' : 'Build my brand profile'}
+              </Button>
+            ) : (
+              <Button onClick={onNext}>Continue</Button>
+            )}
             {/* A different account, or a login that has run out. */}
             <Button variant="ghost" onClick={() => void start()} disabled={connect.isPending}>
               {connect.isPending ? 'Opening Instagram…' : 'Connect again'}

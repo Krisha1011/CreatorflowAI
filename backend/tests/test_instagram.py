@@ -58,6 +58,7 @@ class FakeGraph:
                     "username": "violet.studio",
                     "name": "Violet",
                     "profile_picture_url": "https://x/p.jpg",
+                    "media_count": 42,
                 },
             )
         if path == "/1784/media":
@@ -137,6 +138,7 @@ async def test_connects_and_keeps_the_token_secret(
         row = await s.scalar(select(SocialAccount))
         assert row is not None and "SUAT" not in row.token_enc  # encrypted at rest
         assert row.token_expires_at is not None  # the long-lived token's ~60 days
+        assert row.media_count == 42  # onboarding asks nothing when there are enough posts
 
     assert (
         await client.delete(f"{API}/integrations/instagram", headers=alice.headers)

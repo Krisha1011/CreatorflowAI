@@ -60,9 +60,6 @@ STARTED = {
     "draft_profile": "Drafting your brand profile",
     "check_draft": "Checking every field against your posts",
     "human_confirm": "Waiting for you to check the profile",
-    "sample_posts": "Writing sample posts",
-    "sample_feedback": "Waiting for your thoughts on the samples",
-    "adjust_profile": "Adjusting the voice",
     "brand_update": "Comparing the new material with your brand",
     # competitor discovery
     "load_profile": "Reading your brand and Instagram",
@@ -86,7 +83,6 @@ STARTED = {
 WAITING = {
     "assess_gaps": "Waiting for your answers",
     "human_confirm": "Waiting for you to check the profile",
-    "sample_feedback": "Waiting for your thoughts on the samples",
 }
 
 
@@ -230,9 +226,6 @@ def build_onboarding_graph(
         ("draft_profile", o.draft_profile),
         ("check_draft", o.check_draft),
         ("human_confirm", o.human_confirm),
-        ("sample_posts", o.sample_posts),
-        ("sample_feedback", o.sample_feedback),
-        ("adjust_profile", o.adjust_profile),
     ):
         g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
     g.add_edge(START, "collect_answers")
@@ -251,10 +244,7 @@ def build_onboarding_graph(
     g.add_edge("assess_gaps", "draft_profile")
     g.add_edge("draft_profile", "check_draft")
     g.add_edge("check_draft", "human_confirm")
-    g.add_edge("human_confirm", "sample_posts")
-    g.add_edge("sample_posts", "sample_feedback")
-    g.add_conditional_edges("sample_feedback", o.route_after_feedback, ["adjust_profile", END])
-    g.add_edge("adjust_profile", "sample_posts")
+    g.add_edge("human_confirm", END)
     return g.compile(checkpointer=checkpointer)
 
 

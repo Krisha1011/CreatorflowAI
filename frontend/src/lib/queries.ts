@@ -822,8 +822,6 @@ export const useAnswerOnboarding = () =>
   useOnboardingStep<{ answers: Record<string, string>; products: ProductPick[] }>('answers')
 export const useConfirmOnboarding = () =>
   useOnboardingStep<{ draft: DraftProfile; products: ProductPick[] }>('confirm')
-export const useSampleFeedback = () =>
-  useOnboardingStep<{ fits: boolean; comment?: string }>('samples/feedback')
 export const useSkipOnboarding = () => useOnboardingStep<Record<string, never>>('skip')
 
 // ---------- brand change proposals ----------

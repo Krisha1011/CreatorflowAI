@@ -20,9 +20,6 @@ export const ONBOARDING_NODES: Record<string, string> = {
   draft_profile: 'Drafting your profile',
   check_draft: 'Checking the facts',
   human_confirm: 'Your check',
-  sample_posts: 'Sample posts',
-  sample_feedback: 'Your thoughts',
-  adjust_profile: 'Adjusting the voice',
   brand_update: 'Brand check',
   // competitor discovery
   load_profile: 'Your brand',

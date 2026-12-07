@@ -16,7 +16,6 @@ Status = Literal[
     "running",
     "needs_input",
     "draft_ready",
-    "samples",
     "done",
     "skipped",
     "failed",
@@ -68,6 +67,8 @@ class Photo(BaseModel):
     n: int  # the post number ("caption 3")
     image_url: str
     label: str  # what the agent thinks it shows, or the owner's product name
+    # Only the agent's guess (nobody was asked): shown unticked on the draft.
+    suggested: bool = False
 
 
 class Question(BaseModel):
@@ -85,18 +86,13 @@ class Dropped(BaseModel):
     reason: str
 
 
-class SamplePost(BaseModel):
-    model_config = _REQUIRED
-
-    hook: str
-    body: str
-    cta: str
-    hashtags: list[str]
-
-
 class InstagramInfo(BaseModel):
     available: bool  # Instagram is set up on this server
     username: str | None  # the connected account, if any
+    # How many posts it has (null: not known). More than `enough_posts`: the profile is
+    # built from them and no questions are asked.
+    posts: int | None = None
+    enough_posts: int = 5
 
 
 class OnboardingRead(BaseModel):
@@ -113,9 +109,7 @@ class OnboardingRead(BaseModel):
     draft: DraftProfile | None  # status draft_ready
     evidence: dict[str, str]  # field -> where it came from
     dropped: list[Dropped]
-    products: list[Photo]  # photos the owner marked as products
-    samples: list[SamplePost]  # status samples
-    sample_round: int  # 1, or 2 after "Not quite"
+    products: list[Photo]  # product photos to tick on the draft
     error: str | None
 
 
@@ -136,11 +130,6 @@ class AnswersIn(BaseModel):
 class ConfirmIn(BaseModel):
     draft: DraftProfile
     products: list[ProductPick] = Field(default_factory=list, max_length=8)
-
-
-class FeedbackIn(BaseModel):
-    fits: bool  # "Sounds like me"
-    comment: str = Field(default="", max_length=500)  # what's off, for "Not quite"
 
 
 class ProposalRead(BaseModel):

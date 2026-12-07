@@ -104,6 +104,7 @@ async def connect_instagram(
     row.username = acc.username or acc.id
     row.name = acc.name
     row.picture_url = acc.picture_url
+    row.media_count = acc.media_count
     row.token_enc = crypto.encrypt(token)
     row.token_expires_at = datetime.now(UTC) + timedelta(seconds=expires_in) if expires_in else None
     row.connected_by = user_id

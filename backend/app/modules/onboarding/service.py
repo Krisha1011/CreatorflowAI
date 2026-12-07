@@ -1,7 +1,7 @@
 """Onboarding: one session per workspace, driven by the onboarding agent run.
 
 The wizard starts a run, then answers whatever the run paused on (follow-up questions,
-the draft, the sample posts). Each answer resumes the run in the worker.
+the draft). Each answer resumes the run in the worker.
 """
 
 import uuid
@@ -16,7 +16,8 @@ from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.logging import request_id_ctx
 from app.modules.brands.models import Brand
-from app.modules.integrations import instagram
+from app.modules.integrations import crypto, instagram
+from app.modules.integrations.models import SocialAccount
 from app.modules.integrations.service import get_account
 from app.modules.jobs import service as jobs
 from app.modules.onboarding.models import OnboardingSession
@@ -25,18 +26,18 @@ from app.modules.onboarding.schemas import (
     ConfirmIn,
     DraftProfile,
     Dropped,
-    FeedbackIn,
     InstagramInfo,
     OnboardingAnswers,
     OnboardingRead,
     Photo,
     Question,
-    SamplePost,
 )
 from app.modules.workflows.models import WorkflowRun
 
-WAITING_STATUS = {"questions": "needs_input", "draft": "draft_ready", "samples": "samples"}
-ACTIVE = ("running", "needs_input", "draft_ready", "samples")
+ENOUGH_POSTS = 5  # the agent's rule too (ai/agents/onboarding.py)
+
+WAITING_STATUS = {"questions": "needs_input", "draft": "draft_ready"}
+ACTIVE = ("running", "needs_input", "draft_ready")
 
 
 async def get_row(session: AsyncSession, workspace_id: uuid.UUID) -> OnboardingSession | None:
@@ -70,10 +71,31 @@ async def begin(
         )
 
 
+async def _post_count(session: AsyncSession, acc: SocialAccount) -> None:
+    """An account connected before post counts were kept: ask Instagram once."""
+    token = crypto.decrypt(acc.token_enc)
+    if not token:
+        return
+    try:
+        n = await instagram.media_count(acc.external_id, token)
+    except instagram.GraphError:
+        return  # the wizard asks the questions, as when the count isn't known
+    if n is not None:
+        acc.media_count = n
+        await session.commit()
+
+
 async def read(session: AsyncSession, workspace_id: uuid.UUID) -> OnboardingRead:
     row = await get_row(session, workspace_id)
     acc = await get_account(session, workspace_id, "instagram")
-    ig = InstagramInfo(available=instagram.configured(), username=acc.username if acc else None)
+    if acc and acc.media_count is None and not (row and row.status in ACTIVE):
+        await _post_count(session, acc)
+    ig = InstagramInfo(
+        available=instagram.configured(),
+        username=acc.username if acc else None,
+        posts=acc.media_count if acc else None,
+        enough_posts=ENOUGH_POSTS,
+    )
     if row is None:
         brand = await _first_brand(session, workspace_id)
         return OnboardingRead(
@@ -87,14 +109,13 @@ async def read(session: AsyncSession, workspace_id: uuid.UUID) -> OnboardingRead
             evidence={},
             dropped=[],
             products=[],
-            samples=[],
-            sample_round=0,
             error=None,
         )
     p: dict[str, Any] = row.pending or {}
     kind = p.get("kind")
     return OnboardingRead(
-        status=row.status,
+        # Sample posts came after the profile was saved (setup no longer writes them).
+        status="done" if row.status == "samples" else row.status,
         run_id=row.run_id,
         brand_id=row.brand_id,
         answers=OnboardingAnswers.model_validate(row.answers or {}),
@@ -110,10 +131,6 @@ async def read(session: AsyncSession, workspace_id: uuid.UUID) -> OnboardingRead
         products=[Photo.model_validate(x) for x in p.get("products") or []]
         if kind == "draft"
         else [],
-        samples=[SamplePost.model_validate(x) for x in p.get("samples") or []]
-        if kind == "samples"
-        else [],
-        sample_round=int(p.get("round") or 0) if kind == "samples" else 0,
         error=row.error,
     )
 
@@ -201,16 +218,6 @@ async def confirm(
     )
 
 
-async def feedback(
-    session: AsyncSession, workspace_id: uuid.UUID, data: FeedbackIn
-) -> OnboardingSession:
-    if not data.fits and len(data.comment.strip()) < 3:
-        raise AppError(422, "validation_error", "Say what's off, so the next posts fit better")
-    return await _resume(
-        session, workspace_id, "samples", {"fits": data.fits, "comment": data.comment.strip()}
-    )
-
-
 async def skip(
     session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID
 ) -> OnboardingSession:
@@ -220,15 +227,14 @@ async def skip(
         brand = await _first_brand(session, workspace_id)
         row = OnboardingSession(workspace_id=workspace_id, brand_id=brand.id, user_id=user_id)
         session.add(row)
-    if row.run_id and row.status in ("needs_input", "draft_ready", "samples"):
+    if row.run_id and row.status in ("needs_input", "draft_ready"):
         run = await session.get(WorkflowRun, row.run_id)
         if run and run.status == "awaiting_input":
             run.status, run.error = "failed", "Onboarding was skipped"
             run.finished_at = datetime.now(UTC)
     if row.status == "running":
         raise AppError(409, "already_running", "Wait a moment: the agent is still working")
-    # Samples come after the profile is saved: skipping them still counts as done.
-    row.status = "done" if row.status == "samples" else "skipped"
+    row.status = "skipped"
     row.pending, row.finished_at = {}, datetime.now(UTC)
     await session.commit()
     return row

@@ -119,6 +119,7 @@ class Account:
     username: str
     name: str | None
     picture_url: str | None
+    media_count: int | None = None
 
 
 async def exchange_code(code: str) -> tuple[str, int | None]:
@@ -177,7 +178,9 @@ async def first_account(token: str) -> Account:
             )
         ig = accounts[0]
         try:
-            prof = await _call(c, "GET", f"/{ig['id']}", fields="username,name,profile_picture_url")
+            prof = await _call(
+                c, "GET", f"/{ig['id']}", fields="username,name,profile_picture_url,media_count"
+            )
         except GraphError:
             prof = {}
     return Account(
@@ -185,7 +188,16 @@ async def first_account(token: str) -> Account:
         username=str(prof.get("username") or ig.get("username") or ""),
         name=prof.get("name"),
         picture_url=prof.get("profile_picture_url"),
+        media_count=int(prof["media_count"]) if prof.get("media_count") is not None else None,
     )
+
+
+async def media_count(ig_id: str, token: str) -> int | None:
+    """How many posts the account has (None if Instagram doesn't say)."""
+    async with _client(token) as c:
+        data = await _call(c, "GET", f"/{ig_id}", fields="media_count")
+    n = data.get("media_count")
+    return int(n) if n is not None else None
 
 
 RECENT_POSTS = 15
