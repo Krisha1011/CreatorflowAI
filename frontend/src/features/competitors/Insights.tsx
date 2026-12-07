@@ -79,7 +79,13 @@ export function InsightsSection({ brandId, owner }: { brandId: string; owner: bo
         <SuggestedPosts ideas={data.ideas} brandId={brandId} onOpen={setOpen} />
       )}
       <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
-      {!!data.moves.length && <Moves moves={data.moves} suggestions={data.search_suggestions} />}
+      {!!data.moves.length && (
+        <Moves
+          moves={data.moves}
+          competitors={data.competitors}
+          suggestions={data.search_suggestions}
+        />
+      )}
       {!!data.competitors.length && <BestPosts data={data} />}
       {!!data.gaps.length && <Gaps data={data} />}
       {!!data.competitors.length && <AtAGlance data={data} />}
@@ -353,7 +359,49 @@ function moveDate(d: string) {
   })
 }
 
-function Moves({ moves, suggestions }: { moves: CompetitorMove[]; suggestions?: string }) {
+/** A competitor's picture, or its first letter when there's none (or it won't load). */
+function BrandPicture({ name, src }: { name: string; src?: string | null }) {
+  const [broken, setBroken] = useState(false)
+  if (src && !broken) {
+    return (
+      <img
+        src={src}
+        alt=""
+        className="size-10 shrink-0 rounded-full object-cover"
+        onError={() => setBroken(true)}
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden
+      className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-soft text-[14px] font-semibold text-primary-ink uppercase"
+    >
+      {name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
+    </span>
+  )
+}
+
+/** What each competitor did lately: one card per brand, its moves newest first on a
+ * timeline, each with what we could do about it. */
+function Moves({
+  moves,
+  competitors,
+  suggestions,
+}: {
+  moves: CompetitorMove[]
+  competitors: CompetitorInsight[]
+  suggestions?: string
+}) {
+  const brands = new Map<string, CompetitorMove[]>()
+  for (const m of moves) brands.set(m.username, [...(brands.get(m.username) ?? []), m])
+  const cards = [...brands.entries()]
+    .map(([username, ms]) => ({
+      username,
+      who: competitors.find((c) => c.username === username),
+      moves: [...ms].sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+    }))
+    .sort((a, b) => b.moves.length - a.moves.length)
   return (
     <section id="moves" aria-label="What they are doing">
       <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
@@ -361,64 +409,110 @@ function Moves({ moves, suggestions }: { moves: CompetitorMove[]; suggestions?: 
         What they are doing
       </h2>
       <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Signings, launches and campaigns, and what you could do.
+        Each brand’s signings, launches and campaigns, newest first, and what you could do.
       </p>
-      <ul className="m-0 grid list-none gap-2.5 p-0 min-[760px]:grid-cols-2">
-        {moves.map((m) => {
-          const { icon: Icon, label } = MOVE[m.kind]
+      <div className="grid items-start gap-3 min-[900px]:grid-cols-2">
+        {cards.map(({ username, who, moves: ms }) => {
+          const kinds = [...new Set(ms.map((m) => m.kind))]
           return (
-            <li
-              key={`${m.username}-${m.headline}`}
-              aria-label={m.headline}
-              className="flex gap-3 rounded-[14px] border border-line bg-paper p-3.5"
+            <article
+              key={username}
+              aria-label={`@${username}`}
+              className="rounded-[16px] border border-line bg-paper p-3.5"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
-                <Icon aria-hidden className="size-4" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="text-[12px] text-muted">
-                  @{m.username} · {label}
-                  {m.date && ` · ${moveDate(m.date)}`}
+              <header className="mb-3 flex items-center gap-2.5">
+                <BrandPicture name={who?.name || username} src={who?.picture_url} />
+                <div className="min-w-0 flex-1">
+                  <b className="block truncate text-[14px]">{who?.name || `@${username}`}</b>
+                  <span className="text-[12px] text-muted">
+                    @{username} · {ms.length} move{ms.length === 1 ? '' : 's'}
+                  </span>
                 </div>
-                <b className="text-[14px]">{m.headline}</b>
-                {m.detail && (
-                  <p className="m-0 mt-0.5 line-clamp-2 text-[12.5px] text-muted">{m.detail}</p>
-                )}
-                {m.for_you && m.for_you !== '-' && (
-                  <p className="m-0 mt-2 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
-                    <span className="font-semibold">Your move:</span> {m.for_you}
-                  </p>
-                )}
-                <p className="m-0 mt-1.5 flex flex-wrap gap-x-3 text-[12px]">
-                  {m.sources.map((s) => (
-                    <a
-                      key={s.url}
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-muted underline"
+                <span className="flex flex-wrap justify-end gap-1" aria-hidden>
+                  {kinds.slice(0, 3).map((k) => {
+                    const { icon: Icon } = MOVE[k]
+                    return (
+                      <span
+                        key={k}
+                        className="grid size-6 place-items-center rounded-full bg-subtle text-ink-soft"
+                      >
+                        <Icon className="size-3.5" />
+                      </span>
+                    )
+                  })}
+                </span>
+              </header>
+              <ol className="m-0 list-none p-0">
+                {ms.map((m, i) => {
+                  const { icon: Icon, label } = MOVE[m.kind]
+                  const last = i === ms.length - 1
+                  return (
+                    <li
+                      key={`${m.headline}-${i}`}
+                      aria-label={m.headline}
+                      className="relative flex gap-3 pb-3.5 last:pb-0"
                     >
-                      <ExternalLink aria-hidden className="size-3" />
-                      {s.title || 'Source'}
-                    </a>
-                  ))}
-                  {m.post && (
-                    <a
-                      href={m.post.permalink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-muted underline"
-                    >
-                      <ExternalLink aria-hidden className="size-3" />
-                      Their post
-                    </a>
-                  )}
-                </p>
-              </div>
-            </li>
+                      {!last && (
+                        <span
+                          aria-hidden
+                          className="absolute top-8 bottom-0 left-[13.5px] w-px bg-line"
+                        />
+                      )}
+                      <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
+                        <Icon aria-hidden className="size-3.5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[11.5px] font-medium text-muted uppercase">
+                          {label}
+                          {m.date && ` · ${moveDate(m.date)}`}
+                        </div>
+                        <b className="text-[13.5px] leading-snug">{m.headline}</b>
+                        {m.detail && (
+                          <p className="m-0 mt-0.5 line-clamp-2 text-[12.5px] text-muted">
+                            {m.detail}
+                          </p>
+                        )}
+                        {m.for_you && m.for_you !== '-' && (
+                          <p className="m-0 mt-1.5 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
+                            <span className="font-semibold">Your move:</span> {m.for_you}
+                          </p>
+                        )}
+                        {(!!m.sources.length || m.post) && (
+                          <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[12px]">
+                            {m.sources.map((s) => (
+                              <a
+                                key={s.url}
+                                href={s.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-muted underline"
+                              >
+                                <ExternalLink aria-hidden className="size-3" />
+                                {s.title || 'Source'}
+                              </a>
+                            ))}
+                            {m.post && (
+                              <a
+                                href={m.post.permalink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-muted underline"
+                              >
+                                <ExternalLink aria-hidden className="size-3" />
+                                Their post
+                              </a>
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </article>
           )
         })}
-      </ul>
+      </div>
       {/* Google asks for its search suggestions next to what its search found. Its own
           HTML, in a frame that can't run scripts or reach this page; links open a new tab. */}
       {suggestions && (

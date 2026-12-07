@@ -153,3 +153,6 @@ want posts written for them before they picked an idea.
     said in people ("1 in 1,000 followers like or comment"). Each box says how we compare
     (green when on par, amber when behind) only once we have 3 or more posts; before that,
     one line under the boxes says so.
+28. **Moves** are grouped into one card per brand (most moves first): its picture, name and
+    how many moves, then each move newest first on a small timeline, with "Your move" and
+    its sources.
