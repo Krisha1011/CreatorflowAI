@@ -168,3 +168,8 @@ want posts written for them before they picked an idea.
     terms ask for them wherever its search grounded the answer, as the moves are; the HTML
     is still stored, so showing them again is a one-line change. Point 22's display part is
     replaced.
+32. **Layout:** the Analyse bar (when it last ran, Analyse again) sits right under "Looking
+    in". Suggested posts fold behind a "See N post ideas" button (open when reached from
+    Home's #ideas link). Each competitor at a glance is a profile card folded to its picture,
+    name, followers and a one-line summary; opening it shows the four numbers, topics as
+    chips that wrap, and how captions start and offers as short lines.
