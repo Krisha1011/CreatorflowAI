@@ -75,7 +75,6 @@ STARTED = {
     "describe_posts": "Reading captions and looking at their best posts",
     "find_moves": "Looking up their signings, launches and campaigns",
     "suggest_ideas": "Finding gaps and post ideas for your brand",
-    "write_drafts": "Writing ready-made posts for the best ideas",
     "save_insights": "Saving the insights and ideas",
 }
 
@@ -295,7 +294,6 @@ def build_insight_graph(
         ("describe_posts", i.describe_posts),
         ("find_moves", i.find_moves),
         ("suggest_ideas", i.suggest_ideas),
-        ("write_drafts", i.write_drafts),
         ("save_insights", i.save_insights),
     )
     for name, fn in steps:

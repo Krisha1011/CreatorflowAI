@@ -33,7 +33,6 @@ from app.modules.competitors.models import (
     CompetitorReport,
     ContentIdea,
 )
-from app.modules.content.models import ContentAsset
 from app.modules.content.schemas import DraftPayload
 from app.modules.integrations import crypto, instagram
 from app.modules.integrations.models import SocialAccount
@@ -617,23 +616,19 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     assert "F1. (Rival One) In October 2026 Rival One signed" in structure[0]["user"]
     assert "no source" not in structure[0]["user"]
 
-    # Ready-made posts for the best ideas: written, checked, rewritten once when they copy.
+    # Ideas only: no posts are written for them (Create post takes one to the Studio).
     assert [i["title"] for i in data["ideas"]] == [
         "Race-day stories from customers",
         "How to lace for long runs, our way",
     ]
-    ready = race["draft"]
-    assert ready["payload"]["body"] == DRAFT["body"] and ready["validation"]["errors"] == []
-    assert race["content_id"] is None  # nothing in Content until someone picks it
-    assert lace["draft"]["payload"]["slides"]
+    assert "draft" not in race and race["content_id"] is None
     writer = [
         c
         for c in llm.calls
         if c["system"]
         not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM, agent.NEWS_SYSTEM, agent.MOVES_SYSTEM)
     ]
-    assert len(writer) == 3  # one rewrite: the first race-day draft copied a caption
-    assert sum("broke these rules" in c["user"] for c in writer) == 1
+    assert writer == []
     content = await client.get(f"{API}/content", headers=alice.headers)
     assert content.json()["items"] == []
     assert TOKEN not in str(llm.calls)
@@ -653,7 +648,6 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         "describe_posts",
         "find_moves",
         "suggest_ideas",
-        "write_drafts",
         "save_insights",
     ]
     del ids
@@ -963,55 +957,6 @@ async def test_old_captions_are_purged(client: AsyncClient, alice: Account) -> N
         assert await s.scalar(select(func.count()).select_from(ContentIdea)) == 0
 
 
-async def test_picking_a_ready_made_post_puts_it_in_content(
-    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
-) -> None:
-    await setup(alice, Graph())
-    provider.set_llm(InsightLLM())
-    assert await analyse(client, alice, fakes) == "completed"
-    race = next(i for i in (await get_insights(client, alice))["ideas"] if i["rank"] == 0)
-    url = f"{API}/brands/{alice.brand_id}/competitors/ideas/{race['id']}/use"
-
-    res = await client.post(url, headers=alice.headers)
-    assert res.status_code == 201, res.text
-    cid = res.json()["content_id"]
-    assert fakes.calls[-1][0] == "illustrate_job" and fakes.calls[-1][1][0] == cid
-    post = (await client.get(f"{API}/content/{cid}", headers=alice.headers)).json()
-    assert post["status"] == "draft" and post["format"] == "social_caption"
-    assert post["current"]["body"] == race["draft"]["payload"]["body"]
-    async with get_sessionmaker()() as s:
-        asset = await s.get(ContentAsset, uuid.UUID(cid))
-        assert asset is not None and asset.brief["product_id"] == race["product_id"]
-        assert asset.brief["image_pending"] is True
-
-    # Picking it again gives the same post; the idea shows it was used.
-    assert (await client.post(url, headers=alice.headers)).json()["content_id"] == cid
-    again = next(i for i in (await get_insights(client, alice))["ideas"] if i["id"] == race["id"])
-    assert again["status"] == "used" and again["content_id"] == cid
-
-    # A ready-made post whose hook is only spaces is titled after the idea.
-    async with get_sessionmaker()() as s:
-        idea = await s.get(ContentIdea, uuid.UUID(race["id"]))
-        assert idea is not None and idea.draft is not None
-        draft = dict(idea.draft)
-        draft["payload"] = {**draft["payload"], "hook": "  \n   "}
-        idea.draft, idea.content_id = draft, None
-        await s.commit()
-    res = await client.post(url, headers=alice.headers)
-    assert res.status_code == 201, res.text
-    post = await client.get(f"{API}/content/{res.json()['content_id']}", headers=alice.headers)
-    assert post.json()["title"] == race["title"]
-
-    # An idea without a ready-made post goes through the Studio instead.
-    async with get_sessionmaker()() as s:
-        idea = await s.get(ContentIdea, uuid.UUID(race["id"]))
-        assert idea is not None
-        idea.draft, idea.content_id = None, None
-        await s.commit()
-    res = await client.post(url, headers=alice.headers)
-    assert res.status_code == 409 and res.json()["error"]["code"] == "no_draft"
-
-
 async def test_the_analysis_runs_again_by_itself_every_week(
     client: AsyncClient, alice: Account, fakes: FakePool, web: Any
 ) -> None:
@@ -1023,7 +968,8 @@ async def test_the_analysis_runs_again_by_itself_every_week(
     assert fn == "run_workflow_job"
     assert await run_workflow(uuid.UUID(args[0])) == "completed"
     notes = (await client.get(f"{API}/notifications", headers=alice.headers)).json()["items"]
-    assert any("ready-made posts" in n["message"] for n in notes)
+    note = next(n for n in notes if n["kind"] == "competitor_insights")
+    assert "2 post ideas" in note["message"] and note["link"] == "/competitors#ideas"
     assert (await get_insights(client, alice))["auto_every_days"] == 7
 
     # Analysed this week: nothing to do. A week later: again.

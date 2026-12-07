@@ -4,8 +4,6 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.content.schemas import DraftPayload, ValidationReport
-
 CompetitorStatus = Literal["suggested", "tracked", "dismissed"]
 CompetitorLabel = Literal["direct_rival", "leader"]
 
@@ -173,13 +171,6 @@ class Move(BaseModel):
     post: MovePost | None  # or their post that shows it
 
 
-class ReadyPost(BaseModel):
-    """A finished post written for an idea. It isn't in Content until someone picks it."""
-
-    payload: DraftPayload
-    validation: ValidationReport
-
-
 class IdeaRead(BaseModel):
     id: uuid.UUID
     title: str
@@ -193,7 +184,6 @@ class IdeaRead(BaseModel):
     status: IdeaStatus
     created_at: datetime
     rank: int = 0
-    draft: ReadyPost | None = None
     content_id: uuid.UUID | None = None  # the post made from it
 
 
@@ -216,10 +206,6 @@ class InsightsRead(BaseModel):
     search_suggestions: str = ""
     ideas: list[IdeaRead]  # new and used ones; dismissed ones are left out
     auto_every_days: int  # the analysis runs again by itself this often
-
-
-class IdeaUsed(BaseModel):
-    content_id: uuid.UUID
 
 
 class IdeaUpdate(BaseModel):

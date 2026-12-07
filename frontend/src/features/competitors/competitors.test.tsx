@@ -32,7 +32,14 @@ describe('Competitors', () => {
     expect(within(suggestions).getByText('Leader to learn from')).toBeInTheDocument()
 
     await userEvent.click(within(knotty).getByRole('button', { name: 'Follow' }))
+    // Following starts folded to a row of avatars and names; open it to see the cards.
     const following = await screen.findByRole('region', { name: 'Following (1 of 5)' })
+    const toggle = within(following).getByRole('button', { name: /Following \(1 of 5\)/ })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(following).getByText('@knotty.tales')).toBeInTheDocument()
+    expect(within(following).queryByText('Knotty Tales')).not.toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(within(following).getByText('Knotty Tales')).toBeInTheDocument()
 
     const yarn = within(screen.getByRole('region', { name: 'Suggestions' }))

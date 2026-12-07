@@ -208,23 +208,20 @@ async def store_insights(
                     product_name=i.get("product_name", "")[:200],
                     status="new",
                     rank=rank,
-                    draft=i.get("draft"),
                 )
             )
-        drafts = sum(1 for i in ideas if i.get("draft"))
         if tell_team and ideas:
-            what = (
-                f"{drafts} ready-made post{'' if drafts == 1 else 's'}"
-                if drafts
-                else f"{len(ideas)} post idea{'' if len(ideas) == 1 else 's'}"
-            )
+            n = len(ideas)
             notify(
                 s,
                 workspace_id=workspace_id,
                 user_ids=await member_ids(s, workspace_id, CAN_EDIT),
                 kind="competitor_insights",
-                message=f"This week's competitor check is ready: {what} for you to pick from",
-                link="/competitors#ready",
+                message=(
+                    f"This week's competitor check is ready: {n} post idea{'' if n == 1 else 's'} "
+                    "for you"
+                ),
+                link="/competitors#ideas",
             )
         await s.commit()
     kept = {p.get("thumb_key") for p in posts}

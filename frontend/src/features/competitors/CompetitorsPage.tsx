@@ -1,4 +1,4 @@
-import { AtSign, Globe, Plus, Radar, RefreshCw, Search, Undo2 } from 'lucide-react'
+import { AtSign, ChevronDown, Globe, Plus, Radar, RefreshCw, Search, Undo2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -16,6 +16,7 @@ import {
   toast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/cn'
 import { formatCompact, initials } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import {
@@ -89,7 +90,7 @@ export function CompetitorsPage() {
               </p>
             )}
 
-            <Section
+            <Following
               title={`Following (${tracked.length} of ${data.max_tracked})`}
               empty={
                 suggested.length
@@ -216,6 +217,72 @@ function Section({
   )
 }
 
+/** The followed accounts, folded to a row of avatars so the charts under it come first.
+ * Open it to see each one (and to unfollow). */
+function Following({
+  title,
+  items,
+  brandId,
+  owner,
+  empty,
+}: {
+  title: string
+  items: Competitor[]
+  brandId: string
+  owner: boolean
+  empty: string | null
+}) {
+  const [open, setOpen] = useState(false)
+  if (!items.length && !empty) return null
+  if (!items.length) {
+    return (
+      <section aria-label={title}>
+        <h2 className="m-0 mb-2 text-[14px] font-semibold">{title}</h2>
+        <p className="m-0 text-[13px] text-muted">{empty}</p>
+      </section>
+    )
+  }
+  return (
+    <section aria-label={title} className="rounded-[16px] border border-line bg-paper">
+      <h2 className="m-0">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="following-list"
+          onClick={() => setOpen(!open)}
+          className="flex w-full cursor-pointer items-center gap-3 rounded-[16px] bg-transparent px-3.5 py-3 text-left text-[14px] font-semibold text-ink"
+        >
+          <span className="flex -space-x-2" aria-hidden>
+            {items.slice(0, 5).map((c) => (
+              <span key={c.id} className="rounded-full ring-2 ring-paper">
+                <Avatar c={c} small />
+              </span>
+            ))}
+          </span>
+          <span className="min-w-0 flex-1">
+            {title}
+            <span className="block truncate text-[12.5px] font-normal text-muted">
+              {items.map((c) => (c.username ? `@${c.username}` : c.name)).join(', ')}
+            </span>
+          </span>
+          <span className="text-[12.5px] font-normal text-muted">{open ? 'Close' : 'Open'}</span>
+          <ChevronDown
+            aria-hidden
+            className={cn('size-4 text-muted transition-transform', open && 'rotate-180')}
+          />
+        </button>
+      </h2>
+      {open && (
+        <ul id="following-list" className="m-0 grid list-none gap-2.5 p-0 px-3.5 pb-3.5">
+          {items.map((c) => (
+            <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={false} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 /** Dismissed accounts are hidden and never suggested again; Undo puts one back in the
  * suggestions. Closed by default so it stays out of the way. */
 function DismissedList({ items, brandId }: { items: Competitor[]; brandId: string }) {
@@ -269,20 +336,26 @@ function DismissedList({ items, brandId }: { items: Competitor[]; brandId: strin
   )
 }
 
-function Avatar({ c }: { c: Competitor }) {
+function Avatar({ c, small = false }: { c: Competitor; small?: boolean }) {
   const [broken, setBroken] = useState(false)
+  const size = small ? 'size-8 text-[11px]' : 'size-11 text-[13px]'
   if (c.picture_url && !broken) {
     return (
       <img
         src={c.picture_url}
         alt=""
-        className="size-11 shrink-0 rounded-full object-cover"
+        className={cn(size, 'block shrink-0 rounded-full object-cover')}
         onError={() => setBroken(true)}
       />
     )
   }
   return (
-    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-ink">
+    <span
+      className={cn(
+        size,
+        'grid shrink-0 place-items-center rounded-full bg-primary-soft font-semibold text-primary-ink',
+      )}
+    >
       {c.username ? initials(c.name || c.username) : <Globe aria-hidden className="size-4" />}
     </span>
   )

@@ -6075,81 +6075,6 @@
         }
       }
     },
-    "/api/v1/brands/{brand_id}/competitors/ideas/{idea_id}/use": {
-      "post": {
-        "tags": [
-          "competitors"
-        ],
-        "summary": "Use Idea",
-        "description": "Pick a ready-made post: it becomes a draft in Content (its image is being made),\nready to send for approval.",
-        "operationId": "use_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__use_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "brand_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Brand Id"
-            }
-          },
-          {
-            "name": "idea_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Idea Id"
-            }
-          },
-          {
-            "name": "x-workspace-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Workspace-Id"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IdeaUsed"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
       "patch": {
         "tags": [
@@ -10214,16 +10139,6 @@
             "title": "Rank",
             "default": 0
           },
-          "draft": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReadyPost"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "content_id": {
             "anyOf": [
               {
@@ -10270,20 +10185,6 @@
           "status"
         ],
         "title": "IdeaUpdate"
-      },
-      "IdeaUsed": {
-        "properties": {
-          "content_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Content Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "content_id"
-        ],
-        "title": "IdeaUsed"
       },
       "ImageLimitIn": {
         "properties": {
@@ -12094,23 +11995,6 @@
           "redis"
         ],
         "title": "Readiness"
-      },
-      "ReadyPost": {
-        "properties": {
-          "payload": {
-            "$ref": "#/components/schemas/DraftPayload-Output"
-          },
-          "validation": {
-            "$ref": "#/components/schemas/ValidationReport"
-          }
-        },
-        "type": "object",
-        "required": [
-          "payload",
-          "validation"
-        ],
-        "title": "ReadyPost",
-        "description": "A finished post written for an idea. It isn't in Content until someone picks it."
       },
       "RefreshIn": {
         "properties": {

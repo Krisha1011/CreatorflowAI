@@ -1,15 +1,15 @@
-"""Competitor insights agent: what the competitors we follow post and do, post ideas for
-us, and ready-made posts for the best ideas.
+"""Competitor insights agent: what the competitors we follow post and do, and post ideas
+for us.
 
 load_insights → read_posts → measure_posts → describe_posts → find_moves → suggest_ideas
-→ write_drafts → save_insights
+→ save_insights
 
 Code measures the numbers (rhythm, formats, relative engagement, top posts). The model reads
 captions and looks at the best posts' images, but every point it makes has to name the posts
 it comes from, and every idea has to rest on real posts and use our own products. Ideas that
 name a competitor are dropped. Moves (signings, sponsorships, launches...) come from a Google
-search and the posts, and are kept only when a search result or a post backs them. Ready-made
-posts stay with their idea until someone picks one: nothing is posted or put in Content here.
+search and the posts, and are kept only when a search result or a post backs them. Nothing
+is posted or put in Content here: "Create post" takes an idea to the Studio.
 """
 
 import asyncio
@@ -24,19 +24,10 @@ from app.ai.agents import onboarding_tools
 from app.ai.agents.context import RunFailed, call_llm
 from app.ai.agents.state import InsightState
 from app.ai.agents.tools import get_brand_profile
-from app.ai.guardrails.content_checks import BrandRules, validate_draft
 from app.ai.guardrails.injection import find_injection
-from app.ai.guardrails.originality import Originals
 from app.modules.competitors import insights as measure
 from app.modules.competitors.insights import FORMAT_NAMES, KEEP_POSTS, TOP_POSTS, when
 from app.modules.competitors.service import profile_text
-from app.modules.content.generation import (
-    build_brief,
-    build_system_prompt,
-    revision_prompt,
-    write_draft,
-)
-from app.modules.content.schemas import DraftPayload, GenerateIn
 
 log = logging.getLogger(__name__)
 Out = tuple[dict[str, Any], str]
@@ -44,7 +35,6 @@ DESCRIBE_VERSION = "competitor_describe@1"
 IDEAS_VERSION = "competitor_ideas@1"
 NEWS_VERSION = "competitor_news@1"
 MOVES_VERSION = "competitor_moves@2"
-DRAFTS = 3  # ready-made posts per analysis, for the best ideas
 MOVES_PER_RIVAL = 3
 MAX_FACTS = 40
 FACT_OVERLAP = 0.3
@@ -762,89 +752,7 @@ async def suggest_ideas(state: InsightState) -> Out:
     )
 
 
-# ---------------- 7. ready-made posts (the writer) ----------------
-def idea_brief(idea: dict[str, Any]) -> str:
-    hook = f"\nOpen with something like: {idea['hook']}" if idea.get("hook") else ""
-    return f"{idea['title']}. {idea['brief']}{hook}"[:2000]
-
-
-async def _draft_for(
-    idea: dict[str, Any], brand_id: uuid.UUID, brand: Any, g: Any, originals: Originals
-) -> dict[str, Any]:
-    req = GenerateIn(
-        brand_id=brand_id,
-        brief=idea_brief(idea),
-        format=idea["format"],
-        platform="instagram",
-        product_id=uuid.UUID(idea["product_id"]) if idea.get("product_id") else None,
-    )
-    rules = BrandRules(g.words_to_avoid, g.claims_to_avoid, g.hashtag_policy)
-    system, user = build_system_prompt(brand, g, req), build_brief(req)
-
-    def checked(d: Any) -> tuple[DraftPayload, Any]:
-        payload = DraftPayload.model_validate(d.model_dump())
-        if req.format != "carousel_outline":
-            payload.slides = None
-        report = validate_draft(
-            payload, fmt=req.format, platform="instagram", rules=rules, originals=originals
-        )
-        return payload, report
-
-    draft, res = await write_draft(
-        node="write_drafts", purpose="competitor_draft", system=system, user=user
-    )
-    payload, report = checked(draft)
-    if report.errors:  # one rewrite, like the writer does
-        draft, res = await write_draft(
-            node="write_drafts",
-            purpose="competitor_draft_revise",
-            system=system,
-            user=revision_prompt(user, draft, report),
-        )
-        payload, report = checked(draft)
-    return {
-        "payload": payload.model_dump(mode="json"),
-        "validation": report.model_dump(mode="json"),
-        "request": req.model_dump(mode="json"),
-        "model": res.model,
-        "assumptions": list(draft.assumptions)[:20],
-    }
-
-
-async def write_drafts(state: InsightState) -> Out:
-    """Write the best ideas as finished posts. They wait on the Competitors page; nothing goes
-    to Content until someone picks one."""
-    ideas = [dict(i) for i in state.get("ideas") or []]
-    if not ideas:
-        return {}, "No ideas to write up"
-    ws, brand_id = _ids(state)
-    brand, g = await get_brand_profile("write_drafts", ws, brand_id)
-    rivals = state.get("competitors") or []
-    originals = Originals(
-        captions=[
-            (p["caption"], c["username"])
-            for c in rivals
-            for p in (state.get("accounts") or {}).get(c["username"], {}).get("posts") or []
-            if p.get("caption")
-        ],
-        names=[(c["username"], c.get("name") or "") for c in rivals],
-    )
-    done = await asyncio.gather(
-        *(_draft_for(i, brand_id, brand, g, originals) for i in ideas[:DRAFTS]),
-        return_exceptions=True,
-    )
-    for i, d in zip(ideas, done, strict=False):
-        if isinstance(d, RunFailed):
-            raise d
-        if isinstance(d, dict):
-            i["draft"] = d
-    made = sum(1 for i in ideas if i.get("draft"))
-    clean = sum(1 for i in ideas if i.get("draft") and not i["draft"]["validation"]["errors"])
-    note = f" · {made - clean} need a fix" if made > clean else ""
-    return {"ideas": ideas}, f"Wrote {_plural(made, 'ready-made post')}{note}"
-
-
-# ---------------- 8. save ----------------
+# ---------------- 7. save ----------------
 async def save_insights(state: InsightState) -> Out:
     ws, brand_id = _ids(state)
     stats = state.get("stats") or {}
