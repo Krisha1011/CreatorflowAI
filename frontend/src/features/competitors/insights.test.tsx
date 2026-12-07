@@ -62,11 +62,16 @@ describe('Competitor insights', () => {
     expect(within(ideas).getByText('5 ways to care for a crochet toy')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this post' })).not.toBeInTheDocument()
 
-    // What they are doing: one card per brand with all its moves, each with the source and
-    // what we could do.
+    // What they are doing: one card per brand, folded to its latest move; open it for all
+    // its moves, each with the source and what we could do.
     const moves = screen.getByRole('region', { name: 'What they are doing' })
     const brand = within(moves).getByRole('article', { name: '@knotty.tales' })
     expect(within(brand).getByText(/@knotty\.tales · 1 move/)).toBeInTheDocument()
+    expect(within(brand).getByText(/Latest: Signed a craft creator/)).toBeInTheDocument()
+    expect(within(brand).queryByRole('listitem')).not.toBeInTheDocument()
+    const toggle = within(brand).getByRole('button', { name: /Knotty Tales/ })
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const move = within(brand).getByRole('listitem', {
       name: 'Signed a craft creator as ambassador',
     })
@@ -101,12 +106,15 @@ describe('Competitor insights', () => {
     expect(reels).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getAllByText('Show as a table').length).toBe(1)
 
-    // Their best posts link to Instagram.
+    // Their best posts: picture cards, ranked, linking to Instagram.
     const best = screen.getByRole('list', { name: '@knotty.tales best posts' })
-    expect(within(best).getAllByRole('link')[0]).toHaveAttribute(
-      'href',
-      'https://www.instagram.com/p/knotty.tales-1/',
-    )
+    const top = within(best).getAllByRole('link')[0]!
+    expect(top).toHaveAttribute('href', 'https://www.instagram.com/p/knotty.tales-1/')
+    expect(top).toHaveAccessibleName('#1: Reel, 2.2× their average post')
+    expect(within(top).getByText('800')).toBeInTheDocument() // likes
+
+    // The gaps list is gone.
+    expect(screen.queryByRole('region', { name: /What they do that you/ })).not.toBeInTheDocument()
 
     // Each competitor's details stay folded away, as short chips.
     const each = screen.getByRole('region', { name: 'What each competitor posts' })
