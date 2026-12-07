@@ -62,12 +62,15 @@ describe('Competitor insights', () => {
     expect(within(ideas).getByText('5 ways to care for a crochet toy')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this post' })).not.toBeInTheDocument()
 
-    // What they are doing, with the source and what we could do.
+    // What they are doing: one card per brand with all its moves, each with the source and
+    // what we could do.
     const moves = screen.getByRole('region', { name: 'What they are doing' })
-    const move = within(moves).getByRole('listitem', {
+    const brand = within(moves).getByRole('article', { name: '@knotty.tales' })
+    expect(within(brand).getByText(/@knotty\.tales · 1 move/)).toBeInTheDocument()
+    const move = within(brand).getByRole('listitem', {
       name: 'Signed a craft creator as ambassador',
     })
-    expect(within(move).getByText(/@knotty\.tales · Ambassador · Nov 2026/)).toBeInTheDocument()
+    expect(within(move).getByText(/Ambassador · Nov 2026/)).toBeInTheDocument()
     expect(within(move).getByText(/Team up with a small local crochet creator/)).toBeInTheDocument()
     expect(within(move).getByRole('link', { name: 'news.example' })).toHaveAttribute(
       'href',
