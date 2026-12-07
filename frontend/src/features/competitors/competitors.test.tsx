@@ -42,33 +42,38 @@ describe('Competitors', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(within(following).getByText('Knotty Tales')).toBeInTheDocument()
 
-    const yarn = within(screen.getByRole('region', { name: 'Suggestions' }))
-      .getByText('Yarn Friends')
-      .closest('li')!
+    // Once one is followed, the other suggestions leave the page: they're in "Add a brand",
+    // beside Analyse, with the box to add one we missed.
+    expect(screen.queryByRole('region', { name: 'Suggestions' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Instagram username or website')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Add a brand' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a brand' })
+    const more = within(dialog).getByRole('region', { name: 'More suggestions' })
+    const yarn = within(more).getByText('Yarn Friends').closest('li')!
     await userEvent.click(within(yarn).getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(screen.queryByText('Yarn Friends')).not.toBeInTheDocument())
+    await waitFor(() => expect(within(dialog).queryByText('Yarn Friends')).not.toBeInTheDocument())
 
     // A dismiss by mistake can be undone from the Dismissed list.
-    await userEvent.click(screen.getByText('Dismissed (1)'))
-    const dismissed = screen.getByRole('list', { name: 'Dismissed' })
+    await userEvent.click(within(dialog).getByText('Dismissed (1)'))
+    const dismissed = within(dialog).getByRole('list', { name: 'Dismissed' })
     expect(within(dismissed).getByText('@yarnfriends')).toBeInTheDocument()
     await userEvent.click(
       within(dismissed).getByRole('button', { name: 'Undo dismiss: @yarnfriends' }),
     )
     expect(await screen.findByText('@yarnfriends is back in Suggestions')).toBeInTheDocument()
-    const back = await screen.findByRole('region', { name: 'Suggestions' })
-    expect(await within(back).findByText('Yarn Friends')).toBeInTheDocument()
-    expect(screen.queryByText(/^Dismissed \(/)).not.toBeInTheDocument()
+    expect(await within(dialog).findByText('Yarn Friends')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/^Dismissed \(/)).not.toBeInTheDocument()
 
     // Adding by hand: an unreadable account says why; a website goes in as a website.
-    const add = screen.getByLabelText('Instagram username or website')
+    const add = within(dialog).getByLabelText('Instagram username or website')
     await userEvent.type(add, '@ghost.brand')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     expect(await screen.findByText(/can't be read/)).toBeInTheDocument()
     await userEvent.clear(add)
     await userEvent.type(add, 'puma.com')
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(db.lastCompetitorAdd).toEqual({ website: 'puma.com' }))
+    await userEvent.keyboard('{Escape}')
     expect(await screen.findByRole('region', { name: 'Following (2 of 5)' })).toBeInTheDocument()
   }, 20_000) // a long walk-through; slow when the whole suite runs
 

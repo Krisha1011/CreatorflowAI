@@ -71,11 +71,20 @@ function errorText(e: unknown, fallback: string) {
 
 /** "Analyse their posts" / "Analyse again", with when it last ran; the page puts it under
  * "Looking in". */
-export function AnalyseBar({ brandId, owner }: { brandId: string; owner: boolean }) {
+export function AnalyseBar({
+  brandId,
+  owner,
+  extra,
+}: {
+  brandId: string
+  owner: boolean
+  /** Shown beside the Analyse button (the page's "Add a brand"). */
+  extra?: ReactNode
+}) {
   const { data } = useCompetitorInsights(brandId)
   if (!data) return null
   const running = data.run?.status === 'queued' || data.run?.status === 'running'
-  return <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
+  return <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} extra={extra} />
 }
 
 export function InsightsSection({ brandId }: { brandId: string }) {
@@ -121,11 +130,13 @@ function AnalyseCard({
   brandId,
   owner,
   running,
+  extra,
 }: {
   data: CompetitorInsights
   brandId: string
   owner: boolean
   running: boolean
+  extra?: ReactNode
 }) {
   const analyse = useAnalyseCompetitors(brandId)
   const wait = useUntil(data.next_analysis_at)
@@ -154,6 +165,7 @@ function AnalyseCard({
         <p role={running ? 'status' : undefined} className="m-0 min-w-[220px] flex-1 text-[13px]">
           {line}
         </p>
+        {extra}
         {owner && (
           <Button
             size="sm"
