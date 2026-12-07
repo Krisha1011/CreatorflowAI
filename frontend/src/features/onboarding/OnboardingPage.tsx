@@ -22,7 +22,6 @@ import {
   useAnswerOnboarding,
   useConfirmOnboarding,
   useOnboarding,
-  useSampleFeedback,
   useSkipOnboarding,
   useStartOnboarding,
 } from '@/lib/queries'
@@ -30,17 +29,15 @@ import type { Onboarding, OnboardingStatus } from '@/lib/types'
 import { useJobEvents } from '@/lib/useJobEvents'
 import { DraftStep } from './DraftStep'
 import { FollowUpStep } from './FollowUpStep'
-import { SamplesStep } from './SamplesStep'
 import { ConnectStep, QuestionsStep } from './StartSteps'
 
-const STAGES = ['connect', 'questions', 'agent', 'draft', 'samples'] as const
+const STAGES = ['connect', 'questions', 'agent', 'draft'] as const
 type Stage = (typeof STAGES)[number]
 const STAGE_LABEL: Record<Stage, string> = {
   connect: 'Instagram',
   questions: 'About you',
   agent: 'Reading',
   draft: 'Your brand',
-  samples: 'Sample posts',
 }
 /** Statuses where the owner hasn't started (or can start again). */
 const FRESH: OnboardingStatus[] = ['not_started', 'answering', 'skipped', 'failed']
@@ -50,10 +47,11 @@ function errorText(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
 }
 
-/** After Meta's login the server sends people back here with ?instagram=… */
-function useInstagramReturn(): boolean {
+/** After Meta's login the server sends people back here with ?instagram=… (returns
+ * that result: 'connected', 'cancelled', 'error' or null). */
+function useInstagramReturn(): string | null {
   const [params, setParams] = useSearchParams()
-  const [returned] = useState(() => params.has('instagram'))
+  const [returned] = useState(() => params.get('instagram'))
   const shown = useRef(false)
   useEffect(() => {
     const result = params.get('instagram')
@@ -111,7 +109,6 @@ function Wizard({ data }: { data: Onboarding }) {
   const start = useStartOnboarding()
   const answer = useAnswerOnboarding()
   const confirm = useConfirmOnboarding()
-  const feedback = useSampleFeedback()
   const skip = useSkipOnboarding()
   const [phase, setPhase] = useState<'connect' | 'questions'>(() =>
     data.instagram.available || returned ? 'connect' : 'questions',
@@ -130,10 +127,10 @@ function Wizard({ data }: { data: Onboarding }) {
     if (ends) void refetch()
   }, [ends, refetch])
 
-  // Once the profile is saved, the run goes on to write the sample posts.
-  const saved = stream.events.some((e) => e.node === 'human_confirm' && e.status === 'completed')
-  const stage: Stage =
-    status === 'draft_ready' ? 'draft' : status === 'samples' || saved ? 'samples' : 'agent'
+  const stage: Stage = status === 'draft_ready' ? 'draft' : 'agent'
+  // Enough Instagram posts to go on: the profile is built from them, nothing is asked.
+  const ig = data.instagram
+  const enough = !!ig.username && (ig.posts ?? 0) > ig.enough_posts
 
   // Finished while the owner watched: straight to Studio.
   useEffect(() => {
@@ -160,6 +157,26 @@ function Wizard({ data }: { data: Onboarding }) {
   const fresh = FRESH.includes(status) || (status === 'done' && again)
   const current: Stage = fresh ? phase : stage
 
+  function build() {
+    start.mutate(
+      { kind: null, about: '', goal: null, website: '', rivals: '' },
+      {
+        onSuccess: () => {
+          setAgain(false)
+          resumed()
+        },
+        onError: fail('Could not start'),
+      },
+    )
+  }
+  // Back from connecting an account with enough posts: start right away.
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (returned !== 'connected' || !enough || !fresh || autoStarted.current) return
+    autoStarted.current = true
+    build()
+  }) // oxlint-disable-line react-hooks/exhaustive-deps
+
   if (status === 'done' && !again) {
     return (
       <Card>
@@ -184,13 +201,13 @@ function Wizard({ data }: { data: Onboarding }) {
     )
   }
 
-  const busy =
-    start.isPending || answer.isPending || confirm.isPending || feedback.isPending || skip.isPending
-  const canSkip = status !== 'running' && status !== 'samples'
+  const busy = start.isPending || answer.isPending || confirm.isPending || skip.isPending
+  const canSkip = status !== 'running'
+  const steps = enough ? STAGES.filter((s) => s !== 'questions') : STAGES
 
   return (
     <>
-      <ProgressStrip steps={STAGES} current={current} labels={STAGE_LABEL} label="Setup steps" />
+      <ProgressStrip steps={steps} current={current} labels={STAGE_LABEL} label="Setup steps" />
       {status === 'failed' && data.error && (
         <div
           role="alert"
@@ -201,7 +218,13 @@ function Wizard({ data }: { data: Onboarding }) {
       )}
 
       {fresh && phase === 'connect' && (
-        <ConnectStep data={data} onNext={() => setPhase('questions')} />
+        <ConnectStep
+          data={data}
+          enough={enough}
+          busy={busy}
+          onNext={() => setPhase('questions')}
+          onBuild={build}
+        />
       )}
       {fresh && phase === 'questions' && (
         <QuestionsStep
@@ -224,7 +247,7 @@ function Wizard({ data }: { data: Onboarding }) {
       {status === 'running' && (
         <Card>
           <CardTitle
-            title={stage === 'samples' ? 'Writing three sample posts…' : 'Reading your brand…'}
+            title={enough ? 'Building your brand from your posts…' : 'Reading your brand…'}
             subtitle="This takes about a minute. You can leave and come back: we'll keep going."
           />
           <AgentTimeline events={stream.events} finished={false} />
@@ -253,30 +276,6 @@ function Wizard({ data }: { data: Onboarding }) {
             confirm.mutate(
               { draft, products },
               { onSuccess: resumed, onError: fail('Could not save the profile') },
-            )
-          }
-        />
-      )}
-
-      {status === 'samples' && (
-        <SamplesStep
-          key={data.sample_round}
-          samples={data.samples}
-          round={data.sample_round}
-          busy={busy}
-          onFeedback={(fits, comment) =>
-            feedback.mutate(
-              { fits, comment },
-              { onSuccess: resumed, onError: fail('Could not send that') },
-            )
-          }
-          onFinish={() =>
-            skip.mutate(
-              {},
-              {
-                onSuccess: () => navigate('/studio', { replace: true }),
-                onError: fail('Could not finish right now'),
-              },
             )
           }
         />

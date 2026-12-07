@@ -653,6 +653,8 @@ function seed() {
     invitations: [] as MockInvite[],
     /** Onboarding per workspace (none: not started). */
     onboarding: {} as Record<string, MockOnboarding>,
+    /** Posts on the connected Instagram account (null: not known). */
+    instagramPosts: null as number | null,
     proposals,
     /** What the wizard sent last (tests check the edits and picked photos). */
     lastOnboardingAnswers: null as {

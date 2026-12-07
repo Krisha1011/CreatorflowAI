@@ -15,7 +15,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.db import Base
 from app.core.models import Timestamps, UUIDPk, WorkspaceScoped
 
-# answering -> running -> needs_input -> running -> draft_ready -> samples -> done
+# answering -> running -> [needs_input -> running] -> draft_ready -> done
+# ("samples" is from before setup stopped writing sample posts; it reads as done)
 # ("skipped" when the owner sets the brand up by hand; "failed" lets them retry)
 ONBOARDING_STATUSES = (
     "answering",

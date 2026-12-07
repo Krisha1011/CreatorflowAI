@@ -5135,7 +5135,7 @@
           "onboarding"
         ],
         "summary": "Get Onboarding",
-        "description": "Where onboarding is and what it waits on: questions, the draft or sample posts.",
+        "description": "Where onboarding is and what it waits on: questions or the draft.",
         "operationId": "get_onboarding_api_v1_onboarding_get",
         "security": [
           {
@@ -5351,71 +5351,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConfirmIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/onboarding/samples/feedback": {
-      "post": {
-        "tags": [
-          "onboarding"
-        ],
-        "summary": "Sample Feedback",
-        "description": "\"Sounds like me\", or \"Not quite\" with what's off (the posts are rewritten once).",
-        "operationId": "sample_feedback_api_v1_onboarding_samples_feedback_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "x-workspace-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Workspace-Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FeedbackIn"
               }
             }
           }
@@ -9826,25 +9761,6 @@
         ],
         "title": "Evidence"
       },
-      "FeedbackIn": {
-        "properties": {
-          "fits": {
-            "type": "boolean",
-            "title": "Fits"
-          },
-          "comment": {
-            "type": "string",
-            "maxLength": 500,
-            "title": "Comment",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "fits"
-        ],
-        "title": "FeedbackIn"
-      },
       "FormatActivity": {
         "properties": {
           "format": {
@@ -10503,6 +10419,22 @@
               }
             ],
             "title": "Username"
+          },
+          "posts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posts"
+          },
+          "enough_posts": {
+            "type": "integer",
+            "title": "Enough Posts",
+            "default": 5
           }
         },
         "type": "object",
@@ -11454,7 +11386,6 @@
               "running",
               "needs_input",
               "draft_ready",
-              "samples",
               "done",
               "skipped",
               "failed"
@@ -11522,17 +11453,6 @@
             "type": "array",
             "title": "Products"
           },
-          "samples": {
-            "items": {
-              "$ref": "#/components/schemas/SamplePost"
-            },
-            "type": "array",
-            "title": "Samples"
-          },
-          "sample_round": {
-            "type": "integer",
-            "title": "Sample Round"
-          },
           "error": {
             "anyOf": [
               {
@@ -11557,8 +11477,6 @@
           "evidence",
           "dropped",
           "products",
-          "samples",
-          "sample_round",
           "error"
         ],
         "title": "OnboardingRead",
@@ -11622,13 +11540,19 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "suggested": {
+            "type": "boolean",
+            "title": "Suggested",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "n",
           "image_url",
-          "label"
+          "label",
+          "suggested"
         ],
         "title": "Photo"
       },
@@ -12755,37 +12679,6 @@
         },
         "type": "object",
         "title": "RunReviewIn"
-      },
-      "SamplePost": {
-        "properties": {
-          "hook": {
-            "type": "string",
-            "title": "Hook"
-          },
-          "body": {
-            "type": "string",
-            "title": "Body"
-          },
-          "cta": {
-            "type": "string",
-            "title": "Cta"
-          },
-          "hashtags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Hashtags"
-          }
-        },
-        "type": "object",
-        "required": [
-          "hook",
-          "body",
-          "cta",
-          "hashtags"
-        ],
-        "title": "SamplePost"
       },
       "SearchIn": {
         "properties": {

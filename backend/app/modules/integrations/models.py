@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -23,6 +23,8 @@ class SocialAccount(UUIDPk, Timestamps, WorkspaceScoped, Base):
     username: Mapped[str] = mapped_column(String(120))
     name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     picture_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Posts on the account when it was connected (onboarding asks nothing above 5).
+    media_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     token_enc: Mapped[str] = mapped_column(Text)
     token_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

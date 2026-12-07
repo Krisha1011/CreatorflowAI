@@ -1,6 +1,6 @@
-"""The onboarding agent: answers (and Instagram) -> follow-up questions -> a drafted
-profile the owner confirms -> sample posts. Instagram, websites, photos and the model
-are faked; nothing leaves the machine."""
+"""The onboarding agent: Instagram (and answers, when it has 5 posts or fewer) -> a
+drafted profile the owner confirms. Instagram, websites, photos and the model are faked;
+nothing leaves the machine."""
 
 import uuid
 from io import BytesIO
@@ -66,14 +66,6 @@ PHOTOS = {
     "colors": ["#f4c2c2", "nope"],
     "products": [{"photo": 1, "label": "Crochet bunny"}, {"photo": 99, "label": "ghost"}],
 }
-ADJUST = {
-    "voice_tone": "Minimal and informative",
-    "voice_traits": ["calm", "clear"],
-    "emoji_policy": "none",
-    "add_words_to_use": ["small batch"],
-    "add_words_to_avoid": ["omg"],
-    "cta_style": "Simple link in bio",
-}
 
 
 class AgentLLM:
@@ -85,7 +77,6 @@ class AgentLLM:
         self.replies = {
             onboarding.DRAFT_SYSTEM: over.get("draft", DRAFT),
             onboarding.PHOTOS_SYSTEM: over.get("photos", PHOTOS),
-            onboarding.ADJUST_SYSTEM: over.get("adjust", ADJUST),
             brand_update.SYSTEM: over.get("update", {"proposals": []}),
         }
         self.calls: list[dict[str, Any]] = []
@@ -138,6 +129,7 @@ class Graph:
                     "biography": "Crochet plushies, made by hand in Pune.",
                     "website": "https://loopyknots.example",
                     "profile_picture_url": "https://cdn.example/avatar.png",
+                    "media_count": len(self.captions),
                 },
             )
         if path == "/1784/media":
@@ -199,6 +191,7 @@ async def connect_instagram(acct: Account, graph: Graph) -> None:
                 external_id="1784",
                 username="loopy.knots",
                 token_enc=crypto.encrypt(TOKEN),
+                media_count=len(graph.captions),
             )
         )
         await s.commit()
@@ -241,7 +234,7 @@ async def guidelines(client: AsyncClient, acct: Account) -> dict[str, Any]:
 ANSWERS = {"kind": "creator", "about": "Crochet plushies", "goal": "buy", "website": ""}
 
 
-async def test_questions_only_path_from_answers_to_samples(
+async def test_questions_only_path_from_answers_to_a_saved_profile(
     client: AsyncClient, alice: Account, fakes: FakePool, web: Any
 ) -> None:
     llm = AgentLLM()
@@ -277,34 +270,19 @@ async def test_questions_only_path_from_answers_to_samples(
 
     edited = {**ob["draft"], "name": "Loopy Knots Studio", "words_to_use": ["handmade"]}
     await post(client, alice, "confirm", {"draft": edited, "products": []})
-    assert await drain(fakes) == "awaiting_input"
+    # Confirm saves the profile and setup is done: no sample posts.
+    assert await drain(fakes) == "completed"
     saved = await brand(client, alice)
     g = await guidelines(client, alice)
     assert saved["name"] == "Loopy Knots Studio"
     assert g["version"] == version + 1 and g["words_to_use"] == ["handmade"]
     assert g["voice"]["tone"] == "Playful and energetic"
-
-    ob = await get(client, alice)
-    assert ob["status"] == "samples" and len(ob["samples"]) == 3 and ob["sample_round"] == 1
-    # Sample posts are shown, never saved as content.
-    assert (await client.get(f"{API}/content", headers=alice.headers)).json()["items"] == []
-
-    # "Not quite" needs a reason, then adjusts the voice once and writes new samples.
-    res = await client.post(
-        f"{API}/onboarding/samples/feedback", json={"fits": False}, headers=alice.headers
-    )
-    assert res.status_code == 422
-    await post(client, alice, "samples/feedback", {"fits": False, "comment": "Too bubbly"})
-    assert await drain(fakes) == "awaiting_input"
-    assert "Too bubbly" in llm.to(onboarding.ADJUST_SYSTEM)[0]["user"]
-    g = await guidelines(client, alice)
-    assert g["voice"]["tone"] == "Minimal and informative" and g["emoji_policy"] == "none"
-    assert "small batch" in g["words_to_use"]
-    assert (await get(client, alice))["sample_round"] == 2
-
-    await post(client, alice, "samples/feedback", {"fits": True})
-    assert await drain(fakes) == "completed"
     assert (await get(client, alice))["status"] == "done"
+    assert (await client.get(f"{API}/content", headers=alice.headers)).json()["items"] == []
+    res = await client.post(
+        f"{API}/onboarding/samples/feedback", json={"fits": True}, headers=alice.headers
+    )
+    assert res.status_code in (404, 405)  # gone
 
     # The run is in the Activity log with its steps; its checkpoint (the feed) is gone.
     run_id = started["run_id"]
@@ -312,13 +290,13 @@ async def test_questions_only_path_from_answers_to_samples(
     assert run["intent"] == "onboarding" and run["status"] == "completed"
     nodes = [s["node"] for s in run["steps"]]
     assert nodes[:3] == ["collect_answers", "assess_gaps", "draft_profile"]
-    assert "read_instagram" not in nodes and nodes.count("sample_posts") == 2
+    assert "read_instagram" not in nodes and nodes[-1] == "human_confirm"
     graph = await get_graph("onboarding")
     snap = await graph.aget_state({"configurable": {"thread_id": run_id}})
     assert not snap.values
 
 
-async def test_instagram_path_reads_posts_photos_and_saves_products(
+async def test_instagram_with_more_than_5_posts_asks_nothing(
     client: AsyncClient, alice: Account, fakes: FakePool, web: Any
 ) -> None:
     llm = AgentLLM()
@@ -327,30 +305,32 @@ async def test_instagram_path_reads_posts_photos_and_saves_products(
     await connect_instagram(alice, g)
     ob = await get(client, alice)
     assert ob["instagram"]["username"] == "loopy.knots"
+    assert ob["instagram"]["posts"] == 6 and ob["instagram"]["enough_posts"] == 5
 
-    await post(client, alice, "start", {"goal": "buy"})
+    await post(client, alice, "start", {})
     assert await drain(fakes) == "awaiting_input"
     assert g.auth == {f"Bearer {TOKEN}"}  # the token goes in a header, nowhere else
 
-    # Six good captions and a website: only the possible product is asked about.
+    # Six posts: straight to the draft built from them, no questions.
     ob = await get(client, alice)
-    [q] = ob["questions"]
-    assert q["kind"] == "products"
-    assert [(p["n"], p["label"]) for p in q["photos"]] == [(1, "Crochet bunny")]
+    assert ob["status"] == "draft_ready" and ob["questions"] == []
     photo_call = llm.to(onboarding.PHOTOS_SYSTEM)[0]
     assert photo_call["images"] == 6  # the text model looked at the photos
-
-    await post(client, alice, "answers", {"products": [{"n": 1, "name": "Bunny plushie"}]})
-    assert await drain(fakes) == "awaiting_input"
-    ob = await get(client, alice)
     assert ob["draft"]["handle"] == "@loopy.knots"
     assert ob["draft"]["website"] == "https://loopyknots.example"
     assert ob["draft"]["colors"][0].startswith("#")
+    # What looks like a product is offered on the draft, unticked: only a guess.
     assert ob["products"] == [
-        {"n": 1, "image_url": "https://cdn.example/p1.png", "label": "Bunny plushie"}
+        {
+            "n": 1,
+            "image_url": "https://cdn.example/p1.png",
+            "label": "Crochet bunny",
+            "suggested": True,
+        }
     ]
     prompt = llm.to(onboarding.DRAFT_SYSTEM)[0]["user"]
     assert "Caption 3:" in prompt and "gift shoppers who love cosy" in prompt
+    assert "they sell" not in prompt  # a guess isn't a fact about the brand
     assert TOKEN not in str(llm.calls) and TOKEN not in str(ob)
 
     await post(
@@ -359,7 +339,7 @@ async def test_instagram_path_reads_posts_photos_and_saves_products(
         "confirm",
         {"draft": ob["draft"], "products": [{"n": 1, "name": "Bunny plushie"}]},
     )
-    assert await drain(fakes) == "awaiting_input"
+    assert await drain(fakes) == "completed"
     async with get_sessionmaker()() as s:
         assets = (await s.scalars(select(BrandAsset))).all()
     assert sorted((a.kind, a.name) for a in assets) == [
@@ -378,6 +358,44 @@ async def test_instagram_path_reads_posts_photos_and_saves_products(
         "read_website",
         "look_at_photos",
         "assess_gaps",
+    ]
+
+
+async def test_an_account_connected_earlier_gets_its_post_count_once(
+    client: AsyncClient, alice: Account, web: Any
+) -> None:
+    await connect_instagram(alice, Graph([caption(i) for i in range(1, 10)]))
+    async with get_sessionmaker()() as s:
+        acc = await s.scalar(select(SocialAccount))
+        assert acc is not None
+        acc.media_count = None  # connected before counts were kept
+        await s.commit()
+    assert (await get(client, alice))["instagram"]["posts"] == 9
+    async with get_sessionmaker()() as s:
+        assert (await s.scalar(select(SocialAccount.media_count))) == 9  # kept
+
+
+async def test_five_posts_or_fewer_still_ask(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    provider.set_llm(AgentLLM())
+    await connect_instagram(alice, Graph([caption(i) for i in range(1, 6)]))
+    await post(client, alice, "start", {})
+    assert await drain(fakes) == "awaiting_input"
+    ob = await get(client, alice)
+    assert ob["status"] == "needs_input"
+    [q] = ob["questions"]
+    assert q["kind"] == "products"  # 5 good captions and a website: only the product
+    await post(client, alice, "answers", {"products": [{"n": 1, "name": "Bunny plushie"}]})
+    assert await drain(fakes) == "awaiting_input"
+    ob = await get(client, alice)
+    assert ob["products"] == [
+        {
+            "n": 1,
+            "image_url": "https://cdn.example/p1.png",
+            "label": "Bunny plushie",
+            "suggested": False,
+        }
     ]
 
 

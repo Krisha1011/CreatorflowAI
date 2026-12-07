@@ -106,10 +106,6 @@ class OnboardingState(TypedDict, total=False):
     evidence: dict[str, str]  # field -> where it came from
     dropped: list[dict[str, str]]  # fields check_draft removed, and why
     saved: bool
-    samples: list[dict[str, Any]]
-    sample_round: int
-    sample_fits: bool | None
-    sample_comment: str | None
 
 
 class BrandUpdateState(TypedDict, total=False):

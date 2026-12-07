@@ -274,7 +274,6 @@ DONE = {
 ASKS = {
     "questions": "A couple of quick questions",
     "draft": "Your brand profile is ready to check",
-    "samples": "Three sample posts are ready",
 }
 
 

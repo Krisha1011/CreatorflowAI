@@ -1254,7 +1254,7 @@ export interface paths {
         };
         /**
          * Get Onboarding
-         * @description Where onboarding is and what it waits on: questions, the draft or sample posts.
+         * @description Where onboarding is and what it waits on: questions or the draft.
          */
         get: operations["get_onboarding_api_v1_onboarding_get"];
         put?: never;
@@ -1319,26 +1319,6 @@ export interface paths {
          * @description Save the (edited) draft to the brand. Nothing is saved before this.
          */
         post: operations["confirm_api_v1_onboarding_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/onboarding/samples/feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sample Feedback
-         * @description "Sounds like me", or "Not quite" with what's off (the posts are rewritten once).
-         */
-        post: operations["sample_feedback_api_v1_onboarding_samples_feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2820,16 +2800,6 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** FeedbackIn */
-        FeedbackIn: {
-            /** Fits */
-            fits: boolean;
-            /**
-             * Comment
-             * @default
-             */
-            comment: string;
-        };
         /** FormatActivity */
         FormatActivity: {
             /** Format */
@@ -3097,6 +3067,13 @@ export interface components {
             available: boolean;
             /** Username */
             username: string | null;
+            /** Posts */
+            posts?: number | null;
+            /**
+             * Enough Posts
+             * @default 5
+             */
+            enough_posts: number;
         };
         /** InstagramStatus */
         InstagramStatus: {
@@ -3489,7 +3466,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "not_started" | "answering" | "running" | "needs_input" | "draft_ready" | "samples" | "done" | "skipped" | "failed";
+            status: "not_started" | "answering" | "running" | "needs_input" | "draft_ready" | "done" | "skipped" | "failed";
             /** Run Id */
             run_id: string | null;
             /**
@@ -3510,10 +3487,6 @@ export interface components {
             dropped: components["schemas"]["Dropped"][];
             /** Products */
             products: components["schemas"]["Photo"][];
-            /** Samples */
-            samples: components["schemas"]["SamplePost"][];
-            /** Sample Round */
-            sample_round: number;
             /** Error */
             error: string | null;
         };
@@ -3538,6 +3511,11 @@ export interface components {
             image_url: string;
             /** Label */
             label: string;
+            /**
+             * Suggested
+             * @default false
+             */
+            suggested: boolean;
         };
         /** PlannedItemIn */
         PlannedItemIn: {
@@ -3970,17 +3948,6 @@ export interface components {
         RunReviewIn: {
             /** Comment */
             comment?: string | null;
-        };
-        /** SamplePost */
-        SamplePost: {
-            /** Hook */
-            hook: string;
-            /** Body */
-            body: string;
-            /** Cta */
-            cta: string;
-            /** Hashtags */
-            hashtags: string[];
         };
         /** SearchIn */
         SearchIn: {
@@ -7076,41 +7043,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnboardingRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    sample_feedback_api_v1_onboarding_samples_feedback_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FeedbackIn"];
             };
         };
         responses: {

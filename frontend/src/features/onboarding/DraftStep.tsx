@@ -53,8 +53,10 @@ export function DraftStep({
   // The draft step is only shown when the run paused with a draft.
   const [d, setD] = useState<DraftProfile>(() => data.draft as DraftProfile)
   const [picks, setPicks] = useState<Record<number, string | null>>(() =>
-    Object.fromEntries(data.products.map((p) => [p.n, p.label])),
+    // Photos the owner marked are ticked; the agent's guesses start unticked.
+    Object.fromEntries(data.products.map((p) => [p.n, p.suggested ? null : p.label])),
   )
+  const guessed = data.products.some((p) => p.suggested)
   const set = <K extends keyof DraftProfile>(k: K, v: DraftProfile[K]) => setD({ ...d, [k]: v })
   const from = (k: string): ReactNode =>
     data.evidence[k] ? (
@@ -276,8 +278,12 @@ export function DraftStep({
       {data.products.length > 0 && (
         <Card className="mb-4">
           <CardTitle
-            title="Product photos"
-            subtitle="These are saved to your brand's photos. Untick any you don't want."
+            title={guessed ? 'Do you sell any of these?' : 'Product photos'}
+            subtitle={
+              guessed
+                ? 'These look like products in your posts. Tick and name the ones you sell; they are saved to your brand’s photos.'
+                : "These are saved to your brand's photos. Untick any you don't want."
+            }
           />
           <PhotoPicker photos={data.products} picks={picks} onChange={setPicks} disabled={busy} />
         </Card>
