@@ -17,6 +17,16 @@ async function followOne() {
   return page
 }
 
+/** Follow another suggestion from the "Add a brand" window, then close it. */
+async function followFromAddBrand(name: string) {
+  await userEvent.click(screen.getByRole('button', { name: 'Add a brand' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Add a brand' })
+  const row = within(dialog).getByText(name).closest('li')!
+  await userEvent.click(within(row).getByRole('button', { name: 'Follow' }))
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+}
+
 /** Analyse, then open the suggested posts (folded behind a button). */
 async function analyse() {
   await userEvent.click(await screen.findByRole('button', { name: 'Analyse their posts' }))
@@ -154,9 +164,7 @@ describe('Competitor insights', () => {
     const brandId = Object.keys(db.competitorAnalyses)[0]!
     db.competitorAnalyses[brandId]!.next_analysis_at = new Date(Date.now() + 1500).toISOString()
     // Following another competitor refetches the insights (and makes them stale).
-    const suggestions = screen.getByRole('region', { name: 'Suggestions' })
-    const yarn = within(suggestions).getByText('Yarn Friends').closest('li')!
-    await userEvent.click(within(yarn).getByRole('button', { name: 'Follow' }))
+    await followFromAddBrand('Yarn Friends')
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Analyse again' })).toBeDisabled(),
     )
@@ -227,9 +235,7 @@ describe('Competitor insights', () => {
   it('says when the followed competitors changed since the last analysis', async () => {
     await followOne()
     await analyse()
-    const suggestions = screen.getByRole('region', { name: 'Suggestions' })
-    const yarn = within(suggestions).getByText('Yarn Friends').closest('li')!
-    await userEvent.click(within(yarn).getByRole('button', { name: 'Follow' }))
+    await followFromAddBrand('Yarn Friends')
     expect(await screen.findByText(/You follow different competitors now/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Analyse again' })).toBeEnabled()
   })

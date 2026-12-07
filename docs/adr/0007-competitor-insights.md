@@ -173,3 +173,8 @@ want posts written for them before they picked an idea.
     Home's #ideas link). Each competitor at a glance is a profile card folded to its picture,
     name, followers and a one-line summary; opening it shows the four numbers, topics as
     chips that wrap, and how captions start and offers as short lines.
+33. **Adding brands:** an "Add a brand" button sits beside Analyse (or, before any are
+    followed, in a short bar under "Looking in"). It opens a window to add one by Instagram
+    username or website, follow one of the other suggestions, or undo a dismiss. Once at
+    least one brand is followed, the Suggestions list and the Dismissed list leave the
+    bottom of the page; they live in that window.

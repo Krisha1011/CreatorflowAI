@@ -1,4 +1,4 @@
-import { AtSign, ChevronDown, Globe, Plus, Radar, RefreshCw, Search, Undo2 } from 'lucide-react'
+import { AtSign, ChevronDown, Globe, Plus, Radar, RefreshCw, Undo2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   Input,
+  Modal,
   PageHeader,
   SkeletonCard,
   Tag,
@@ -84,7 +85,32 @@ export function CompetitorsPage() {
               />
             )}
             {data.instagram_connected && !!tracked.length && (
-              <AnalyseBar brandId={brand.id} owner={owner} />
+              <AnalyseBar
+                brandId={brand.id}
+                owner={owner}
+                extra={
+                  owner && (
+                    <AddBrand
+                      brandId={brand.id}
+                      suggested={suggested}
+                      dismissed={data.dismissed}
+                      full={tracked.length >= data.max_tracked}
+                    />
+                  )
+                }
+              />
+            )}
+            {owner && data.instagram_connected && !tracked.length && (
+              <Card>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="m-0 min-w-[220px] flex-1 text-[13px]">
+                    {suggested.length
+                      ? 'Follow the brands you want to compare with from the suggestions below, or add one we missed.'
+                      : 'Know a brand like yours already? Add it by its Instagram username or website.'}
+                  </p>
+                  <AddBrand brandId={brand.id} suggested={[]} dismissed={[]} full={false} />
+                </div>
+              </Card>
             )}
             {running && (
               <p role="status" className="m-0 text-[13px] text-muted">
@@ -105,13 +131,16 @@ export function CompetitorsPage() {
               owner={owner}
             />
             {data.instagram_connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
-            <Section
-              title="Suggestions"
-              items={suggested}
-              brandId={brand.id}
-              owner={owner}
-              full={tracked.length >= data.max_tracked}
-            />
+            {/* Once some are followed, the rest live in "Add a brand". */}
+            {!tracked.length && (
+              <Section
+                title="Suggestions"
+                items={suggested}
+                brandId={brand.id}
+                owner={owner}
+                full={false}
+              />
+            )}
             {!data.items.length && !running && (
               <EmptyState
                 icon={<Radar />}
@@ -123,8 +152,7 @@ export function CompetitorsPage() {
                 }
               />
             )}
-            {owner && data.instagram_connected && <AddCard brandId={brand.id} />}
-            {owner && !!data.dismissed.length && (
+            {owner && !tracked.length && !!data.dismissed.length && (
               <DismissedList items={data.dismissed} brandId={brand.id} />
             )}
           </>
@@ -456,7 +484,53 @@ function CompetitorCard({
   )
 }
 
-function AddCard({ brandId }: { brandId: string }) {
+/** "Add a brand": a window to add one we missed by username or website, follow one of the
+ * other suggestions, or undo a dismiss. Sits beside "Analyse again". */
+function AddBrand({
+  brandId,
+  suggested,
+  dismissed,
+  full,
+}: {
+  brandId: string
+  suggested: Competitor[]
+  dismissed: Competitor[]
+  full: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button size="sm" variant="light" onClick={() => setOpen(true)}>
+        <Plus aria-hidden />
+        Add a brand
+      </Button>
+      <Modal
+        open={open}
+        onOpenChange={setOpen}
+        title="Add a brand"
+        description="Add one we missed by its Instagram username or website. We check it straight away."
+        className="max-w-2xl"
+      >
+        <div className="mt-4 grid gap-4">
+          <AddForm brandId={brandId} />
+          {!!suggested.length && (
+            <section aria-label="More suggestions">
+              <h3 className="m-0 mb-2 text-[13.5px] font-semibold">Or follow one we found</h3>
+              <ul className="m-0 grid list-none gap-2.5 p-0">
+                {suggested.map((c) => (
+                  <CompetitorCard key={c.id} c={c} brandId={brandId} owner full={full} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {!!dismissed.length && <DismissedList items={dismissed} brandId={brandId} />}
+        </div>
+      </Modal>
+    </>
+  )
+}
+
+function AddForm({ brandId }: { brandId: string }) {
   const [text, setText] = useState('')
   const add = useAddCompetitor(brandId)
 
@@ -475,26 +549,19 @@ function AddCard({ brandId }: { brandId: string }) {
   }
 
   return (
-    <Card>
-      <CardTitle
-        icon={<Search />}
-        title="Missing one?"
-        subtitle="Add an Instagram username or a website. We check it straight away."
+    <form onSubmit={submit} className="flex flex-wrap gap-2">
+      <Input
+        aria-label="Instagram username or website"
+        className="min-w-[220px] flex-1"
+        placeholder="@puma or puma.com"
+        maxLength={300}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        disabled={add.isPending}
       />
-      <form onSubmit={submit} className="flex flex-wrap gap-2">
-        <Input
-          aria-label="Instagram username or website"
-          className="min-w-[220px] flex-1"
-          placeholder="@puma or puma.com"
-          maxLength={300}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          disabled={add.isPending}
-        />
-        <Button type="submit" disabled={add.isPending || !text.trim()}>
-          {add.isPending ? 'Checking…' : 'Add'}
-        </Button>
-      </form>
-    </Card>
+      <Button type="submit" disabled={add.isPending || !text.trim()}>
+        {add.isPending ? 'Checking…' : 'Add'}
+      </Button>
+    </form>
   )
 }
