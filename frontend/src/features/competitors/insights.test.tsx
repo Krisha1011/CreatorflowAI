@@ -32,10 +32,28 @@ describe('Competitor insights', () => {
 
     expect(screen.getByText(/We check again by itself every 7 days/)).toBeInTheDocument()
     const tiles = screen.getByRole('list', { name: 'Takeaways' })
-    expect(within(tiles).getByText('Reels')).toBeInTheDocument()
-    expect(within(tiles).getByText(/do best for 1 of 1 · 1\.8× their usual/)).toBeInTheDocument()
-    expect(within(tiles).getByText('4.5 a week')).toBeInTheDocument()
-    expect(within(tiles).getByText('1 move')).toBeInTheDocument()
+    // Each box asks a question, answers it in plain words and says how we compare.
+    const bestTile = within(tiles).getByRole('listitem', { name: 'What works best' })
+    expect(within(bestTile).getByText('Reels')).toBeInTheDocument()
+    expect(
+      within(bestTile).getByText(
+        'For 1 of 1 competitors, reels get 80% more likes & comments than their average post.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(bestTile).getByText(/You: carousels do best for you\. Try more reels/),
+    ).toBeInTheDocument()
+    const often = within(tiles).getByRole('listitem', { name: 'How often to post' })
+    expect(within(often).getByText('About 4.5 a week')).toBeInTheDocument()
+    expect(within(often).getByText(/You: 4\.5 a week\. You keep up/)).toBeInTheDocument()
+    const react = within(tiles).getByRole('listitem', { name: 'How many followers react' })
+    expect(within(react).getByText('3 in 100')).toBeInTheDocument()
+    const lately = within(tiles).getByRole('listitem', { name: 'What they did lately' })
+    expect(within(lately).getByText('1 move')).toBeInTheDocument()
+    expect(within(lately).getByRole('link', { name: /See them below/ })).toHaveAttribute(
+      'href',
+      '#moves',
+    )
 
     // Suggested posts: each with its opening line and what it's based on. No ready-made posts.
     const post = within(ideas).getByRole('listitem', { name: MAKING })

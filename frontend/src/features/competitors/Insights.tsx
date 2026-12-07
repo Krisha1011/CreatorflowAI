@@ -3,7 +3,10 @@
  * launches...), their best posts, where you can catch up, and each competitor at a glance.
  * Long text stays short: chips and tiles instead of paragraphs. */
 import {
+  ArrowDown,
   CalendarDays,
+  CircleCheck,
+  CircleDashed,
   Clapperboard,
   ExternalLink,
   Handshake,
@@ -20,6 +23,7 @@ import {
   Store,
   Tag as TagIcon,
   TrendingUp,
+  TriangleAlert,
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
@@ -29,6 +33,7 @@ import { useActiveWorkspace } from '@/app/auth'
 import { Button, Card, CardTitle, SkeletonCard, Tag, toast } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/cn'
 import { formatCompact, formatDateTime, formatRelative } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { useAnalyseCompetitors, useCompetitorInsights, useUpdateIdea } from '@/lib/queries'
@@ -42,7 +47,7 @@ import type {
 } from '@/lib/types'
 import { ideaToStudio } from './ideas'
 import { FormatChart, PostingChart } from './InsightCharts'
-import { FORMAT_NAME, takeaways } from './takeaways'
+import { FORMAT_NAME, MIN_OWN_POSTS, takeaways, type Takeaway } from './takeaways'
 
 const IDEA_FORMAT: Record<ContentIdea['format'], string> = {
   social_caption: 'Post',
@@ -153,32 +158,76 @@ function AnalyseCard({
   )
 }
 
-const TAKEAWAY_ICON: Record<string, LucideIcon> = {
+const TAKEAWAY_ICON: Record<Takeaway['id'], LucideIcon> = {
   format: Trophy,
   rhythm: CalendarDays,
   engagement: Heart,
   moves: Rocket,
 }
+const YOU: Record<NonNullable<Takeaway['you']>['tone'], { icon: LucideIcon; className: string }> = {
+  good: { icon: CircleCheck, className: 'text-sage-ink' },
+  behind: { icon: TriangleAlert, className: 'text-amber-ink' },
+}
 
+/** The headline boxes: each asks a question, answers it big, says what that means in one
+ * sentence, and how you compare. */
 function Takeaways({ data }: { data: CompetitorInsights }) {
   const tiles = takeaways(data)
   if (!tiles.length) return null
+  const early = !!data.own && data.own.stats.posts < MIN_OWN_POSTS
   return (
-    <ul
-      aria-label="Takeaways"
-      className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 min-[760px]:grid-cols-4"
-    >
-      {tiles.map((t) => {
-        const Icon = TAKEAWAY_ICON[t.id] ?? Sparkles
-        return (
-          <li key={t.id} className="rounded-[14px] border border-line bg-paper p-3.5">
-            <Icon aria-hidden className="mb-1.5 size-4 text-primary-ink" />
-            <div className="font-display text-[22px] leading-tight font-semibold">{t.value}</div>
-            <div className="mt-1 text-[12.5px] text-muted">{t.label}</div>
-          </li>
-        )
-      })}
-    </ul>
+    <div>
+      <ul
+        aria-label="Takeaways"
+        className="cf-stagger m-0 grid list-none gap-2.5 p-0 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-4"
+      >
+        {tiles.map((t) => {
+          const Icon = TAKEAWAY_ICON[t.id]
+          const you = t.you && YOU[t.you.tone]
+          return (
+            <li
+              key={t.id}
+              aria-label={t.question}
+              className="flex flex-col rounded-[14px] border border-line bg-paper p-3.5"
+            >
+              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
+                <Icon aria-hidden className="size-3.5 text-primary-ink" />
+                {t.question}
+              </span>
+              <b className="mt-1 font-display text-[22px] leading-tight font-semibold">{t.value}</b>
+              <p className="m-0 mt-1 text-[12.5px] leading-snug text-ink-soft">{t.text}</p>
+              <div className="mt-auto pt-2.5">
+                {t.you && you && (
+                  <p
+                    className={cn(
+                      'm-0 flex items-start gap-1.5 text-[12px] font-medium',
+                      you.className,
+                    )}
+                  >
+                    <you.icon aria-hidden className="mt-px size-3.5 shrink-0" />
+                    {t.you.text}
+                  </p>
+                )}
+                {t.id === 'moves' && (
+                  <a
+                    href="#moves"
+                    className="inline-flex items-center gap-1 text-[12px] font-medium text-primary-ink"
+                  >
+                    See them below <ArrowDown aria-hidden className="size-3.5" />
+                  </a>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {early && (
+        <p className="m-0 mt-2 flex items-center gap-1.5 text-[12.5px] text-muted">
+          <CircleDashed aria-hidden className="size-3.5 shrink-0" />
+          Once you have {MIN_OWN_POSTS} or more posts on Instagram, each box shows how you compare.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -306,7 +355,7 @@ function moveDate(d: string) {
 
 function Moves({ moves, suggestions }: { moves: CompetitorMove[]; suggestions?: string }) {
   return (
-    <section aria-label="What they are doing">
+    <section id="moves" aria-label="What they are doing">
       <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
         <Rocket aria-hidden className="size-4 text-primary-ink" />
         What they are doing
