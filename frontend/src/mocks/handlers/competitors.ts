@@ -9,9 +9,8 @@ import type {
   CompetitorList,
   CompetitorMove,
   ContentIdea,
-  ContentItem,
 } from '@/lib/types'
-import { db, NO_IMAGES } from '../db'
+import { db } from '../db'
 import { API, apiError, guarded, newId, notFound } from '../utils'
 
 export type MockCompetitor = Competitor & { brand_id: string }
@@ -202,22 +201,6 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
       created_at: now,
       rank: n,
       content_id: null,
-      // The first idea comes with a ready-made post; the second is only an idea.
-      draft:
-        n === 0
-          ? {
-              payload: {
-                hook: x.hook,
-                body: 'From one ball of yarn to a bunny you can hug: here is how we make each one.',
-                cta: 'Which animal should we make next?',
-                hashtags: ['#crochet', '#handmade'],
-                visual_brief: 'Hands crocheting a small bunny on a wooden table.',
-                alt_text: 'Hands crocheting a bunny.',
-                slides: null,
-              },
-              validation: { errors: [], warnings: [], voice_score: null },
-            }
-          : null,
     }
   })
   db.contentIdeas = [
@@ -329,47 +312,6 @@ export const competitorHandlers = [
       db.lastIdeaUpdate = { id: idea.id, status }
       const { brand_id: _b, ...out } = idea
       return HttpResponse.json(out)
-    }),
-  ),
-
-  http.post(
-    `${API}/brands/:id/competitors/ideas/:iid/use`,
-    guarded<IdeaParams>(({ params, ctx }) => {
-      if (ctx.role === 'reviewer') return noRole()
-      const idea = db.contentIdeas.find((i) => i.id === params.iid && i.brand_id === params.id)
-      if (!idea || !ctx.brandIds.has(params.id)) return notFound('Idea')
-      if (idea.content_id)
-        return HttpResponse.json({ content_id: idea.content_id }, { status: 201 })
-      if (!idea.draft) {
-        return apiError(409, 'no_draft', 'This idea has no ready-made post.')
-      }
-      const now = new Date().toISOString()
-      const item: ContentItem = {
-        id: newId('c'),
-        brand_id: params.id,
-        campaign_id: null,
-        title: idea.draft.payload.hook,
-        format: idea.format,
-        platform: 'instagram',
-        status: 'draft',
-        scheduled_at: null,
-        published_url: null,
-        published_at: null,
-        publish_error: null,
-        current: idea.draft.payload,
-        validation: idea.draft.validation,
-        sources: [],
-        review_comment: null,
-        ...NO_IMAGES,
-        image_pending: true,
-        created_at: now,
-        updated_at: now,
-      }
-      db.content.unshift(item)
-      db.versions[item.id] = []
-      idea.status = 'used'
-      idea.content_id = item.id
-      return HttpResponse.json({ content_id: item.id }, { status: 201 })
     }),
   ),
 

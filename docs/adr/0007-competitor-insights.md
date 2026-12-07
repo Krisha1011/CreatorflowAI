@@ -125,3 +125,22 @@ A code review of the phase found these gaps; all are fixed:
     Google's own HTML in a sandboxed frame (no scripts; links open a new tab).
 23. **Publishing:** the scheduled publisher saves each post in its own transaction as soon
     as it is out, so a crash later in a batch can't post an earlier one twice.
+
+## Update (2026-12-07): ideas only, charts first, less reading
+Owners didn't read the long analysis text, didn't understand the format chart, and didn't
+want posts written for them before they picked an idea.
+
+24. **No ready-made posts.** The `write_drafts` step, the `/ideas/{id}/use` endpoint and the
+    `draft` field on ideas are gone (point 9 is replaced). An analysis now ends with
+    suggested post ideas; "Create post" takes one to the Studio, where the post is written,
+    checked and sent for approval as usual. This saves up to 6 model calls per analysis
+    (now up to 8). The `content_ideas.draft` column stays, unused.
+25. **The page** (replaces point 12): the followed accounts fold into one row of avatars
+    and names (open it to see each card and unfollow), and the two charts come right
+    under it. "What works for them" is a plain list per account: each format with a bar
+    and a label in words against the account's own average post ("1.6× the likes & comments
+    of their average post", "40% fewer ...", "About as many ...", with the number of posts) and a "Reels work best" badge on the winner. It says the
+    numbers come from the last 25 posts, and each row shows how many posts it read. Then come short
+    takeaway tiles, the suggested posts as cards, moves, best posts, gaps as tiles, and
+    each competitor's details as stat tiles and chips instead of paragraphs.
+26. The weekly notification says how many post ideas are ready and links to them.

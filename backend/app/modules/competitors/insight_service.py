@@ -12,13 +12,11 @@ from pydantic import ValidationError
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.guardrails.content_checks import BrandRules, validate_draft
 from app.ai.guardrails.originality import Originals
-from app.core.audit import audit
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.signing import signed_url
-from app.modules.brands.service import get_brand, latest_guidelines
+from app.modules.brands.service import get_brand
 from app.modules.competitors.models import (
     Competitor,
     CompetitorPost,
@@ -36,11 +34,8 @@ from app.modules.competitors.schemas import (
     Move,
     OwnInsight,
     Point,
-    ReadyPost,
 )
 from app.modules.competitors.service import ACTIVE_RUN, latest_run, lock_brand
-from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion
-from app.modules.content.schemas import DraftPayload
 from app.modules.integrations.models import SocialAccount
 from app.modules.integrations.service import get_account
 from app.modules.jobs import service as jobs
@@ -268,15 +263,6 @@ def _moves(raw: Any) -> list[Move]:
     return out
 
 
-def _ready(raw: dict[str, Any] | None) -> ReadyPost | None:
-    if not raw:
-        return None
-    try:
-        return ReadyPost.model_validate(raw)
-    except ValidationError:
-        return None
-
-
 def read_idea(i: ContentIdea) -> IdeaRead:
     return IdeaRead(
         id=i.id,
@@ -291,7 +277,6 @@ def read_idea(i: ContentIdea) -> IdeaRead:
         status=i.status,
         created_at=i.created_at,
         rank=i.rank or 0,
-        draft=_ready(i.draft),
         content_id=i.content_id,
     )
 
@@ -388,103 +373,6 @@ async def set_idea_status(
     await session.commit()
     await session.refresh(i)
     return i
-
-
-async def use_idea(
-    session: AsyncSession,
-    workspace_id: uuid.UUID,
-    brand_id: uuid.UUID,
-    idea_id: uuid.UUID,
-    user_id: uuid.UUID,
-) -> uuid.UUID:
-    """Someone picked a ready-made post: now it becomes a real draft in Content (with its
-    image being made), ready to send for approval. Picking it twice gives the same post."""
-    i = await _idea(session, workspace_id, brand_id, idea_id)
-    if i.content_id:
-        done = await session.get(ContentAsset, i.content_id)
-        if done is not None and done.deleted_at is None:
-            return done.id
-    ready = _ready(i.draft)
-    if ready is None or not i.draft:
-        raise AppError(
-            409, "no_draft", "This idea has no ready-made post. Use Create post to write one."
-        )
-    g = await latest_guidelines(session, workspace_id, brand_id)
-    request = dict(i.draft.get("request") or {})
-    fmt, platform = str(request.get("format") or i.format), "instagram"
-    payload: DraftPayload = ready.payload
-    report = validate_draft(
-        payload,
-        fmt=fmt,
-        platform=platform,
-        rules=BrandRules(g.words_to_avoid, g.claims_to_avoid, g.hashtag_policy),
-        originals=await originals(session, workspace_id, brand_id),
-    )
-    body = payload.model_dump(mode="json")
-    # The hook's first line, else the idea's title (a hook of only spaces has no line).
-    first = next((ln.strip() for ln in (payload.hook or "").splitlines() if ln.strip()), "")
-    title = (first or i.title.strip() or "Ready-made post")[:120]
-    asset = ContentAsset(
-        workspace_id=workspace_id,
-        brand_id=brand_id,
-        run_id=i.run_id,
-        title=title,
-        format=fmt,
-        platform=platform,
-        status="draft",
-        brief={**request, "idea_id": str(i.id), "image_pending": True},
-        current=body,
-        validation=report.model_dump(mode="json"),
-        sources=[],
-        created_by=user_id,
-    )
-    session.add(asset)
-    await session.flush()
-    session.add(
-        ContentVersion(
-            workspace_id=workspace_id,
-            content_id=asset.id,
-            version=1,
-            payload=body,
-            validation=report.model_dump(mode="json"),
-            sources=[],
-            assumptions=list(i.draft.get("assumptions") or [])[:20],
-            edited_by_user=False,
-            author="competitor_insights",
-            model=i.draft.get("model"),
-            prompt_version="content_creation/v1",
-            guideline_version=g.version,
-        )
-    )
-    session.add(
-        ContentStatusHistory(
-            workspace_id=workspace_id,
-            content_id=asset.id,
-            from_status=None,
-            to_status="draft",
-            actor_id=user_id,
-            source="user",
-            note="picked from the competitor insights",
-        )
-    )
-    i.status, i.content_id = "used", asset.id
-    audit(
-        session,
-        actor_id=user_id,
-        workspace_id=workspace_id,
-        action="generate",
-        entity="content",
-        entity_id=asset.id,
-        diff={"from_idea": str(i.id), "format": fmt},
-    )
-    await session.commit()
-    try:
-        pool = await jobs.get_pool()
-        await pool.enqueue_job("illustrate_job", str(asset.id), _job_id=f"illustrate:{asset.id}")
-    except Exception:  # the post is there; its image can be made from the editor
-        asset.brief = {k: v for k, v in asset.brief.items() if k != "image_pending"}
-        await session.commit()
-    return asset.id
 
 
 async def originals(

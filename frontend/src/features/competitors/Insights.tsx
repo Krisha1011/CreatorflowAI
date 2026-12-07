@@ -1,13 +1,17 @@
-/** The Competitors page's insights: headline numbers, ready-made posts to pick from, what
- * competitors are doing (signings, launches...), charts and their best posts. The long
- * details stay folded away. A ready-made post only goes to Content when someone picks it. */
+/** The Competitors page's insights, made to be scanned rather than read: the two charts
+ * first, then headline numbers, suggested posts, what competitors are doing (signings,
+ * launches...), their best posts, where you can catch up, and each competitor at a glance.
+ * Long text stays short: chips and tiles instead of paragraphs. */
 import {
   CalendarDays,
+  Clapperboard,
   ExternalLink,
   Handshake,
+  Heart,
   Images,
   Lightbulb,
   Megaphone,
+  MessageCircle,
   RefreshCw,
   Rocket,
   ShoppingBag,
@@ -15,10 +19,11 @@ import {
   Star,
   Store,
   Tag as TagIcon,
+  TrendingUp,
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { Button, Card, CardTitle, SkeletonCard, Tag, toast } from '@/components/ui'
@@ -26,13 +31,7 @@ import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { formatCompact, formatDateTime, formatRelative } from '@/lib/format'
 import { can } from '@/lib/permissions'
-import {
-  useAnalyseCompetitors,
-  useBrandAssets,
-  useCompetitorInsights,
-  useUpdateIdea,
-  useUseIdea,
-} from '@/lib/queries'
+import { useAnalyseCompetitors, useCompetitorInsights, useUpdateIdea } from '@/lib/queries'
 import type {
   AccountStats,
   CompetitorInsight,
@@ -56,42 +55,29 @@ function errorText(e: unknown, fallback: string) {
 
 export function InsightsSection({ brandId, owner }: { brandId: string; owner: boolean }) {
   const { data, isPending } = useCompetitorInsights(brandId)
-  // The picked post opens here, so it stays open when it leaves the ready-made list.
+  // A used idea's post opens here.
   const [open, setOpen] = useState<string | null>(null)
   if (isPending) return <SkeletonCard lines={3} />
   if (!data) return null
   const running = data.run?.status === 'queued' || data.run?.status === 'running'
-  const ready = data.ideas.filter((i) => i.draft && i.status === 'new')
-  const more = data.ideas.filter((i) => !ready.includes(i))
   return (
     <>
-      <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
-      {data.analysed_at && <Takeaways data={data} />}
-      {!!ready.length && <ReadyPosts ideas={ready} brandId={brandId} onOpen={setOpen} />}
-      <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
-      {!!data.moves.length && <Moves moves={data.moves} suggestions={data.search_suggestions} />}
       {!!data.competitors.length && (
         <div className="grid gap-4 min-[900px]:grid-cols-2">
           <FormatChart data={data} />
           <PostingChart data={data} />
         </div>
       )}
-      {!!data.competitors.length && <BestPosts data={data} />}
-      {!!more.length && <MoreIdeas ideas={more} brandId={brandId} onOpen={setOpen} />}
-      {!!data.gaps.length && <Gaps data={data} />}
-      {!!data.competitors.length && (
-        <section aria-label="What each competitor posts">
-          <h2 className="m-0 mb-2 text-[14px] font-semibold">All the details</h2>
-          <div className="grid gap-2">
-            {data.own && (
-              <AccountDetails title={`You (@${data.own.username})`} stats={data.own.stats} />
-            )}
-            {data.competitors.map((c) => (
-              <CompetitorDetails key={c.competitor_id} c={c} />
-            ))}
-          </div>
-        </section>
+      <AnalyseCard data={data} brandId={brandId} owner={owner} running={running} />
+      {data.analysed_at && <Takeaways data={data} />}
+      {!!data.ideas.length && (
+        <SuggestedPosts ideas={data.ideas} brandId={brandId} onOpen={setOpen} />
       )}
+      <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
+      {!!data.moves.length && <Moves moves={data.moves} suggestions={data.search_suggestions} />}
+      {!!data.competitors.length && <BestPosts data={data} />}
+      {!!data.gaps.length && <Gaps data={data} />}
+      {!!data.competitors.length && <AtAGlance data={data} />}
     </>
   )
 }
@@ -130,13 +116,11 @@ function AnalyseCard({
   }
 
   let line: string
-  if (running)
-    line =
-      'Reading their latest posts and news, and writing posts for you. This takes a minute or two.'
+  if (running) line = 'Reading their latest posts and news. This takes a minute or two.'
   else if (!data.analysed_at)
     line = owner
-      ? 'See what works for your competitors and what they are up to, and get ready-made posts for your brand.'
-      : 'The owner can analyse the competitors you follow to get ready-made posts.'
+      ? 'See what works for your competitors and get post ideas for your brand.'
+      : 'The owner can analyse the competitors you follow to get post ideas.'
   else if (data.stale)
     line = `You follow different competitors now. Analyse again to update (last time ${formatRelative(data.analysed_at)}).`
   else
@@ -169,6 +153,13 @@ function AnalyseCard({
   )
 }
 
+const TAKEAWAY_ICON: Record<string, LucideIcon> = {
+  format: Trophy,
+  rhythm: CalendarDays,
+  engagement: Heart,
+  moves: Rocket,
+}
+
 function Takeaways({ data }: { data: CompetitorInsights }) {
   const tiles = takeaways(data)
   if (!tiles.length) return null
@@ -177,18 +168,22 @@ function Takeaways({ data }: { data: CompetitorInsights }) {
       aria-label="Takeaways"
       className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 min-[760px]:grid-cols-4"
     >
-      {tiles.map((t) => (
-        <li key={t.id} className="rounded-[14px] border border-line bg-paper p-3.5">
-          <div className="font-display text-[22px] leading-tight font-semibold">{t.value}</div>
-          <div className="mt-1 text-[12.5px] text-muted">{t.label}</div>
-        </li>
-      ))}
+      {tiles.map((t) => {
+        const Icon = TAKEAWAY_ICON[t.id] ?? Sparkles
+        return (
+          <li key={t.id} className="rounded-[14px] border border-line bg-paper p-3.5">
+            <Icon aria-hidden className="mb-1.5 size-4 text-primary-ink" />
+            <div className="font-display text-[22px] leading-tight font-semibold">{t.value}</div>
+            <div className="mt-1 text-[12.5px] text-muted">{t.label}</div>
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
-// ---------------- ready-made posts ----------------
-function ReadyPosts({
+// ---------------- suggested posts ----------------
+function SuggestedPosts({
   ideas,
   brandId,
   onOpen,
@@ -197,154 +192,91 @@ function ReadyPosts({
   brandId: string
   onOpen: (contentId: string) => void
 }) {
-  const photos = Object.fromEntries(
-    (useBrandAssets(brandId).data ?? []).map((a) => [a.id, a.thumb_url]),
-  )
+  const ws = useActiveWorkspace()
+  const navigate = useNavigate()
+  const update = useUpdateIdea(brandId)
+  const canCreate = can(ws?.role, 'content.create')
   return (
-    <section id="ready" aria-label="Ready-made posts">
+    <section id="ideas" aria-label="Suggested posts">
       <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
-        <Sparkles aria-hidden className="size-4 text-amber-ink" />
-        Ready-made posts for you
+        <Lightbulb aria-hidden className="size-4 text-amber-ink" />
+        Suggested posts for you
       </h2>
       <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Written in your voice from what works for your competitors. Pick one and it goes to Content,
-        where its image is made and you send it for approval.
+        Ideas from what works for your competitors, made for your brand.
       </p>
-      <ul className="m-0 grid list-none gap-3 p-0 min-[760px]:grid-cols-3">
-        {ideas.map((i) => (
-          <ReadyCard
-            key={i.id}
-            idea={i}
-            brandId={brandId}
-            photo={i.product_id ? photos[i.product_id] : undefined}
-            onOpen={onOpen}
-          />
-        ))}
+      <ul className="m-0 grid list-none gap-3 p-0 min-[760px]:grid-cols-2">
+        {ideas.map((i) => {
+          const used = i.status === 'used'
+          return (
+            <li
+              key={i.id}
+              aria-label={i.title}
+              className="flex flex-col rounded-[14px] border border-line bg-paper p-3.5"
+            >
+              <div className="mb-1.5 flex flex-wrap gap-1">
+                <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag>
+                {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
+                {used && <Tag tone="gray">Used</Tag>}
+              </div>
+              <b className="text-[14px] leading-snug">{i.title}</b>
+              {i.hook && (
+                <p className="m-0 mt-2 rounded-[10px] bg-subtle px-2.5 py-1.5 text-[13px] italic">
+                  “{i.hook}”
+                </p>
+              )}
+              {!!i.evidence.length && (
+                <ul aria-label="Based on" className="m-0 mt-2 flex list-none flex-wrap gap-1.5 p-0">
+                  {i.evidence.map((e) => (
+                    <li key={e.permalink}>
+                      <a
+                        href={e.permalink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
+                      >
+                        <TrendingUp aria-hidden className="size-3" />
+                        {e.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                {used && i.content_id && (
+                  <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
+                    Open post
+                  </Button>
+                )}
+                {canCreate && !used && (
+                  <Button
+                    size="sm"
+                    onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
+                  >
+                    Create post
+                  </Button>
+                )}
+                {canCreate && !used && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={update.isPending}
+                    onClick={() =>
+                      update.mutate(
+                        { id: i.id, status: 'dismissed' },
+                        { onSuccess: () => toast.success('Idea hidden') },
+                      )
+                    }
+                  >
+                    Not for us
+                  </Button>
+                )}
+              </div>
+            </li>
+          )
+        })}
       </ul>
     </section>
-  )
-}
-
-function ReadyCard({
-  idea,
-  brandId,
-  photo,
-  onOpen,
-}: {
-  idea: ContentIdea
-  brandId: string
-  photo: string | undefined
-  onOpen: (contentId: string) => void
-}) {
-  const ws = useActiveWorkspace()
-  const canCreate = can(ws?.role, 'content.create')
-  const use = useUseIdea(brandId)
-  const update = useUpdateIdea(brandId)
-  const post = idea.draft!.payload
-  const problems = idea.draft!.validation.errors
-  const slides = post.slides?.length ?? 0
-
-  function pick() {
-    use.mutate(idea.id, {
-      onSuccess: ({ content_id }) => {
-        toast.success('Added to Content. Its image is being made.')
-        onOpen(content_id)
-      },
-      onError: (e) => toast.error(errorText(e, 'Could not use this post')),
-    })
-  }
-
-  function hide() {
-    update.mutate(
-      { id: idea.id, status: 'dismissed' },
-      {
-        onSuccess: () => toast.success('Post hidden'),
-        onError: (e) => toast.error(errorText(e, 'Could not hide that post')),
-      },
-    )
-  }
-
-  return (
-    <li
-      aria-label={idea.title}
-      className="flex flex-col overflow-hidden rounded-[14px] border border-line bg-paper"
-    >
-      <div className="relative aspect-[4/3] overflow-hidden bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)]">
-        {photo && <img src={photo} alt="" className="size-full object-cover" />}
-        <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent p-3 pt-8">
-          <p className="m-0 line-clamp-2 text-[14px] leading-snug font-semibold text-white">
-            {post.hook}
-          </p>
-        </div>
-        <span className="absolute top-2 left-2 flex gap-1">
-          <Tag tone="ink">
-            {IDEA_FORMAT[idea.format]}
-            {slides ? ` · ${slides} slides` : ''}
-          </Tag>
-          {problems.length > 0 && (
-            <Tag tone="red" title={problems.map((p) => p.message).join(' ')}>
-              Needs a fix
-            </Tag>
-          )}
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col p-3">
-        <p className="m-0 line-clamp-3 text-[13px]">{post.body || post.slides?.[0]?.text}</p>
-        {!!post.hashtags.length && (
-          <p className="m-0 mt-1 line-clamp-1 text-[12px] text-muted">{post.hashtags.join(' ')}</p>
-        )}
-        <details className="mt-1.5">
-          <summary className="cursor-pointer text-[12px] text-muted select-none">
-            Read it all · why this post
-          </summary>
-          <div className="mt-1.5 grid gap-1.5 text-[12.5px]">
-            {post.body && <p className="m-0 whitespace-pre-line">{post.body}</p>}
-            {post.slides?.map((s, n) => (
-              <p key={n} className="m-0">
-                <b>
-                  {n + 1}. {s.heading}
-                </b>{' '}
-                {s.text}
-              </p>
-            ))}
-            {post.cta && <p className="m-0 font-medium">{post.cta}</p>}
-            {idea.why && idea.why !== '-' && (
-              <p className="m-0 text-muted">
-                <span className="font-medium">Why:</span> {idea.why}
-              </p>
-            )}
-            <Evidence idea={idea} />
-          </div>
-        </details>
-        {canCreate && (
-          <div className="mt-auto flex flex-wrap gap-2 pt-3">
-            <Button size="sm" loading={use.isPending} onClick={pick}>
-              Use this post
-            </Button>
-            <Button size="sm" variant="ghost" disabled={update.isPending} onClick={hide}>
-              Not for us
-            </Button>
-          </div>
-        )}
-      </div>
-    </li>
-  )
-}
-
-function Evidence({ idea }: { idea: ContentIdea }) {
-  if (!idea.evidence.length) return null
-  return (
-    <p className="m-0 text-muted">
-      <span className="font-medium">Based on:</span>{' '}
-      {idea.evidence.map((e, n) => (
-        <span key={e.permalink}>
-          {n > 0 && ' · '}
-          <a href={e.permalink} target="_blank" rel="noopener noreferrer" className="underline">
-            {e.text}
-          </a>
-        </span>
-      ))}
-    </p>
   )
 }
 
@@ -375,10 +307,12 @@ function moveDate(d: string) {
 function Moves({ moves, suggestions }: { moves: CompetitorMove[]; suggestions?: string }) {
   return (
     <section aria-label="What they are doing">
-      <h2 className="m-0 mb-1 text-[14px] font-semibold">What they are doing</h2>
+      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
+        <Rocket aria-hidden className="size-4 text-primary-ink" />
+        What they are doing
+      </h2>
       <p className="m-0 mb-2.5 text-[12.5px] text-muted">
-        Signings, sponsorships, launches and campaigns from the news and their posts, with what you
-        could do.
+        Signings, launches and campaigns, and what you could do.
       </p>
       <ul className="m-0 grid list-none gap-2.5 p-0 min-[760px]:grid-cols-2">
         {moves.map((m) => {
@@ -398,7 +332,9 @@ function Moves({ moves, suggestions }: { moves: CompetitorMove[]; suggestions?: 
                   {m.date && ` · ${moveDate(m.date)}`}
                 </div>
                 <b className="text-[14px]">{m.headline}</b>
-                {m.detail && <p className="m-0 mt-0.5 text-[12.5px] text-muted">{m.detail}</p>}
+                {m.detail && (
+                  <p className="m-0 mt-0.5 line-clamp-2 text-[12.5px] text-muted">{m.detail}</p>
+                )}
                 {m.for_you && m.for_you !== '-' && (
                   <p className="m-0 mt-2 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
                     <span className="font-semibold">Your move:</span> {m.for_you}
@@ -457,7 +393,7 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
       <CardTitle
         icon={<Images />}
         title="Their best recent posts"
-        subtitle="The number is engagement compared with the account's usual"
+        subtitle="The number: how much better it did than their average post"
       />
       <div className="mt-2 grid gap-3">
         {rows.map((c) => (
@@ -500,69 +436,51 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
   )
 }
 
-// ---------------- more ideas (no ready-made post) ----------------
-function MoreIdeas({
-  ideas,
-  brandId,
-  onOpen,
-}: {
-  ideas: ContentIdea[]
-  brandId: string
-  onOpen: (contentId: string) => void
-}) {
-  const ws = useActiveWorkspace()
-  const navigate = useNavigate()
-  const update = useUpdateIdea(brandId)
-  const canCreate = can(ws?.role, 'content.create')
+// ---------------- where you can catch up ----------------
+function gapIcon(text: string): LucideIcon {
+  const t = text.toLowerCase()
+  if (t.includes('week')) return CalendarDays
+  if (t.includes('question')) return MessageCircle
+  if (/reel|carousel|photo|video/.test(t)) return Clapperboard
+  return Sparkles
+}
+
+function Gaps({ data }: { data: CompetitorInsights }) {
   return (
-    <section id="ideas" aria-label="More post ideas">
-      <h2 className="m-0 mb-2 flex items-center gap-2 text-[14px] font-semibold">
-        <Lightbulb aria-hidden className="size-4 text-amber-ink" />
-        More ideas
+    <section aria-label="What they do that you don’t">
+      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
+        <Sparkles aria-hidden className="size-4 text-amber-ink" />
+        What they do that you don’t
       </h2>
-      <ul className="m-0 grid list-none gap-2 p-0">
-        {ideas.map((i) => {
-          const used = i.status === 'used'
+      {data.own && (
+        <p className="m-0 mb-2.5 text-[12.5px] text-muted">Compared with @{data.own.username}</p>
+      )}
+      <ul aria-label="Gaps" className="m-0 grid list-none gap-2.5 p-0 min-[760px]:grid-cols-2">
+        {data.gaps.map((g) => {
+          const Icon = gapIcon(g.text)
+          // "They post 7 times a week; you post 1." → the point, then the detail.
+          const [point, ...rest] = g.text.split(/;\s*/)
           return (
             <li
-              key={i.id}
-              aria-label={i.title}
-              className="flex flex-wrap items-center gap-2 rounded-[12px] border border-line bg-paper px-3 py-2"
+              key={g.text}
+              className="flex gap-3 rounded-[14px] border border-line bg-paper p-3.5"
             >
-              <div className="min-w-0 flex-1">
-                <b className="text-[13.5px]">{i.title}</b>{' '}
-                <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag> {used && <Tag tone="gray">Used</Tag>}
-                {i.hook && <p className="m-0 mt-0.5 text-[12.5px] text-muted">“{i.hook}”</p>}
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-ink">
+                <Icon aria-hidden className="size-4" />
+              </span>
+              <div className="min-w-0 text-[13px]">
+                <b className="font-semibold">{point}</b>
+                {!!rest.length && <span className="text-muted"> · {rest.join('; ')}</span>}
+                {!!g.usernames.length && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {g.usernames.map((u) => (
+                      <Tag key={u} tone="gray">
+                        @{u}
+                      </Tag>
+                    ))}
+                  </div>
+                )}
               </div>
-              {used && i.content_id && (
-                <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
-                  Open post
-                </Button>
-              )}
-              {canCreate && !used && (
-                <Button
-                  size="sm"
-                  variant="light"
-                  onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
-                >
-                  Create post
-                </Button>
-              )}
-              {canCreate && !used && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={update.isPending}
-                  onClick={() =>
-                    update.mutate(
-                      { id: i.id, status: 'dismissed' },
-                      { onSuccess: () => toast.success('Idea hidden') },
-                    )
-                  }
-                >
-                  Not for us
-                </Button>
-              )}
             </li>
           )
         })}
@@ -571,138 +489,114 @@ function MoreIdeas({
   )
 }
 
-function Gaps({ data }: { data: CompetitorInsights }) {
-  return (
-    <Card>
-      <CardTitle
-        icon={<Sparkles />}
-        tone="amber"
-        title="What they do that you don’t"
-        subtitle={data.own ? `Compared with @${data.own.username}` : undefined}
-        className="mb-2"
-      />
-      <ul aria-label="Gaps" className="m-0 grid gap-1.5 pl-5 text-[13px]">
-        {data.gaps.map((g) => (
-          <li key={g.text}>
-            {g.text}
-            {!!g.usernames.length && (
-              <span className="text-muted"> · {g.usernames.map((u) => `@${u}`).join(', ')}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
-
-// ---------------- folded details ----------------
+// ---------------- each competitor at a glance ----------------
 function pct(n: number | null | undefined) {
   return n === null || n === undefined ? '—' : `${Math.round(n * 100)}%`
 }
 
-function summary(s: AccountStats) {
-  const parts = []
-  if (s.posts_per_week !== null) parts.push(`${s.posts_per_week} posts a week`)
-  if (s.best_format) {
-    const rel = s.formats[s.best_format]?.relative
-    parts.push(`best: ${FORMAT_NAME[s.best_format]}${rel ? ` (${rel.toFixed(1)}×)` : ''}`)
-  }
-  if (s.engagement_rate !== null) parts.push(`${pct(s.engagement_rate)} engagement`)
-  return parts.join(' · ')
-}
-
-function Stats({ s }: { s: AccountStats }) {
-  const formats = Object.entries(s.formats).sort((a, b) => b[1].count - a[1].count)
+function StatTiles({ s }: { s: AccountStats }) {
+  const tiles: [string, string][] = [
+    ['Posts a week', s.posts_per_week === null ? '—' : String(s.posts_per_week)],
+    ['Works best', s.best_format ? (FORMAT_NAME[s.best_format] ?? s.best_format) : '—'],
+    ['Engagement', pct(s.engagement_rate)],
+    ['Busiest day', s.top_days[0] ?? '—'],
+  ]
   return (
-    <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-[12.5px]">
-      <dt className="text-muted">Formats</dt>
-      <dd className="m-0">
-        {formats.length
-          ? formats
-              .map(
-                ([f, v]) =>
-                  `${FORMAT_NAME[f] ?? f} ${pct(v.share)} (${v.relative.toFixed(1)}× usual)`,
-              )
-              .join(' · ')
-          : '—'}
-      </dd>
-      {!!s.top_days.length && (
-        <>
-          <dt className="text-muted">Busiest days</dt>
-          <dd className="m-0">{s.top_days.join(', ')}</dd>
-        </>
-      )}
-      <dt className="text-muted">Captions</dt>
-      <dd className="m-0">
-        {s.caption_words ?? '—'} words, {pct(s.question_share)} ask a question,{' '}
-        {s.hashtags_per_post ?? 0} hashtags a post
-        {!!s.top_hashtags.length && ` (${s.top_hashtags.slice(0, 5).join(' ')})`}
-      </dd>
+    <dl className="m-0 grid grid-cols-2 gap-2 min-[560px]:grid-cols-4">
+      {tiles.map(([label, value]) => (
+        <div key={label} className="rounded-[10px] bg-subtle px-2.5 py-2">
+          <dt className="text-[11.5px] text-muted">{label}</dt>
+          <dd className="m-0 text-[14px] font-semibold">{value}</dd>
+        </div>
+      ))}
     </dl>
   )
 }
 
-function AccountDetails({ title, stats }: { title: string; stats: AccountStats }) {
-  return (
-    <details className="rounded-[12px] border border-line bg-paper px-3.5 py-2.5">
-      <summary className="cursor-pointer text-[13px] select-none">
-        <b>{title}</b>{' '}
-        <span className="text-muted">· {summary(stats) || `${stats.posts} posts`}</span>
-      </summary>
-      <div className="mt-2.5">
-        <Stats s={stats} />
-      </div>
-    </details>
-  )
-}
-
-function Points({ label, items }: { label: string; items: InsightPoint[] }) {
+function Chips({
+  label,
+  items,
+  tone = 'gray',
+}: {
+  label: string
+  items: string[]
+  tone?: 'gray' | 'teal' | 'primary' | 'amber'
+}) {
   if (!items.length) return null
   return (
     <div>
-      <div className="text-[12px] font-semibold text-ink-soft">{label}</div>
-      <ul className="m-0 mt-0.5 grid gap-0.5 pl-5 text-[13px]">
-        {items.map((p) => (
-          <li key={p.text}>
-            {p.text} <span className="text-muted">(posts {p.posts.join(', ')})</span>
-          </li>
+      <div className="mb-1 text-[12px] font-semibold text-ink-soft">{label}</div>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((t) => (
+          <Tag key={t} tone={tone}>
+            {t}
+          </Tag>
         ))}
-      </ul>
+      </div>
     </div>
   )
 }
 
-function CompetitorDetails({ c }: { c: CompetitorInsight }) {
-  const s = c.stats
+const texts = (ps: InsightPoint[]) => ps.map((p) => p.text)
+
+function Glance({
+  title,
+  meta,
+  children,
+}: {
+  title: string
+  meta: ReactNode
+  children: ReactNode
+}) {
   return (
-    <details className="rounded-[12px] border border-line bg-paper px-3.5 py-2.5">
-      <summary className="cursor-pointer text-[13px] select-none">
-        <b>@{c.username}</b>{' '}
-        <span className="text-muted">
-          · {formatCompact(s.followers)} followers
-          {summary(s) && ` · ${summary(s)}`}
+    <details className="group rounded-[14px] border border-line bg-paper px-3.5 py-2.5">
+      <summary className="flex cursor-pointer items-center gap-2.5 text-[13px] select-none">
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary-ink uppercase"
+        >
+          {title.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
         </span>
+        <b>{title}</b>
+        <span className="text-muted">{meta}</span>
       </summary>
-      <div className="mt-2.5 grid gap-2.5">
-        <Stats s={s} />
-        <Points label="Themes" items={c.themes} />
-        <Points label="Hooks" items={c.hooks} />
-        <Points label="Offers" items={c.offers} />
-        {(c.tone || c.visual_style) && (
-          <p className="m-0 text-[13px]">
-            {c.tone && (
-              <>
-                <span className="font-medium">Tone:</span> {c.tone}{' '}
-              </>
-            )}
-            {c.visual_style && (
-              <>
-                <span className="font-medium">Look:</span> {c.visual_style}
-              </>
-            )}
-          </p>
+      <div className="mt-3 grid gap-3">{children}</div>
+    </details>
+  )
+}
+
+function AtAGlance({ data }: { data: CompetitorInsights }) {
+  return (
+    <section aria-label="What each competitor posts">
+      <h2 className="m-0 mb-2 text-[14px] font-semibold">Each competitor at a glance</h2>
+      <div className="grid gap-2">
+        {data.competitors.map((c) => (
+          <CompetitorGlance key={c.competitor_id} c={c} />
+        ))}
+        {data.own && (
+          <Glance title={`You (@${data.own.username})`} meta={`· ${data.own.stats.posts} posts`}>
+            <StatTiles s={data.own.stats} />
+            <Chips label="Your hashtags" items={data.own.stats.top_hashtags.slice(0, 6)} />
+          </Glance>
         )}
       </div>
-    </details>
+    </section>
+  )
+}
+
+function CompetitorGlance({ c }: { c: CompetitorInsight }) {
+  const s = c.stats
+  return (
+    <Glance title={`@${c.username}`} meta={`· ${formatCompact(s.followers)} followers`}>
+      <StatTiles s={s} />
+      <Chips label="What they post about" items={texts(c.themes)} tone="primary" />
+      <Chips label="How they start captions" items={texts(c.hooks)} tone="teal" />
+      <Chips label="Offers" items={texts(c.offers)} tone="amber" />
+      <Chips
+        label="Style"
+        items={[c.tone, c.visual_style].filter((x): x is string => !!x && x !== '-')}
+      />
+      <Chips label="Hashtags" items={s.top_hashtags.slice(0, 6)} />
+    </Glance>
   )
 }

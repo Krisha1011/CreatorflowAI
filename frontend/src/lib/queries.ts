@@ -952,17 +952,3 @@ export function useUpdateIdea(brandId: string) {
     onSuccess: () => void qc.invalidateQueries({ queryKey: insightsKey(ws, brandId) }),
   })
 }
-
-/** Pick a ready-made post: it becomes a draft in Content (its image is being made). */
-export function useUseIdea(brandId: string) {
-  const ws = useWs()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) =>
-      api.post<{ content_id: string }>(`/brands/${brandId}/competitors/ideas/${id}/use`),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: insightsKey(ws, brandId) })
-      void qc.invalidateQueries({ queryKey: ['ws', ws, 'content'] })
-    },
-  })
-}
