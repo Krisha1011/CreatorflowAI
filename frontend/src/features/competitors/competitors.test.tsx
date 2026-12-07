@@ -70,7 +70,7 @@ describe('Competitors', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
     await waitFor(() => expect(db.lastCompetitorAdd).toEqual({ website: 'puma.com' }))
     expect(await screen.findByRole('region', { name: 'Following (2 of 5)' })).toBeInTheDocument()
-  })
+  }, 20_000) // a long walk-through; slow when the whole suite runs
 
   it('an empty "Looking in" searches the whole world', async () => {
     signInAsDemo()

@@ -57,7 +57,10 @@ describe('Competitor insights', () => {
 
     // Suggested posts: each with its opening line and what it's based on. No ready-made posts.
     const post = within(ideas).getByRole('listitem', { name: MAKING })
-    expect(within(post).getByText(/Watch one ball of yarn become a bunny/)).toBeInTheDocument()
+    // A preview of how the post could look: the opening line on the picture.
+    const preview = within(post).getByRole('figure', { name: `Preview: ${MAKING}` })
+    expect(within(preview).getByText('Watch one ball of yarn become a bunny')).toBeInTheDocument()
+    expect(within(post).getByText('Inspired by')).toBeInTheDocument()
     expect(within(post).getByRole('button', { name: 'Create post' })).toBeInTheDocument()
     expect(within(ideas).getByText('5 ways to care for a crochet toy')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this post' })).not.toBeInTheDocument()
@@ -81,10 +84,8 @@ describe('Competitor insights', () => {
       'href',
       'https://news.example/craft',
     )
-    // Google's search suggestions, in a frame that can't run scripts.
-    const chips = within(moves).getByTitle('Google Search suggestions')
-    expect(chips).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox')
-    expect(chips.getAttribute('srcdoc')).toContain('knotty tales news')
+    // Google's search suggestions are not shown.
+    expect(within(moves).queryByTitle('Google Search suggestions')).not.toBeInTheDocument()
 
     // The charts sit above everything else; "What works for them" says it in words.
     const works = screen.getByText('What works for them')
