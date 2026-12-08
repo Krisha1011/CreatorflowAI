@@ -247,8 +247,9 @@ export const onboardingHandlers = [
       db.onboarding[ctx.workspace.id] = row
       db.lastOnboardingAnswers = null
       // More than 5 posts: built from them. Otherwise, with little to go on (no
-      // Instagram, a short answer), the agent asks first.
-      const thin = !enough(row) && (!row.instagram.username || answers.about.length < 60)
+      // Instagram, a short answer and no website), the agent asks first.
+      const thin =
+        !enough(row) && (!row.instagram.username || (!answers.website && answers.about.length < 60))
       return resume(row, thin ? 'questions' : 'draft')
     }),
   ),

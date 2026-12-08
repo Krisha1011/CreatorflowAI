@@ -26,7 +26,13 @@ describe('Onboarding wizard', () => {
     signInAsDemo()
     const { router } = renderRoute('/onboarding')
     // No Meta app keys on this server: straight to the questions.
-    await userEvent.type(await screen.findByLabelText('What do you post about?'), 'Crochet toys')
+    // Topics are picked like on LinkedIn: suggestions, or your own.
+    const topics = await screen.findByRole('group', { name: 'What do you post about?' })
+    expect(topics).toHaveTextContent('0/5 picked')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Handmade & crafts' }))
+    await userEvent.type(screen.getByLabelText('Add your own topic'), 'Crochet toys{Enter}')
+    expect(screen.getByRole('checkbox', { name: 'Crochet toys' })).toBeChecked()
+    expect(topics).toHaveTextContent('2/5 picked')
     await userEvent.click(screen.getByRole('radio', { name: 'Buy something' }))
     await userEvent.type(
       screen.getByLabelText('Who do your customers compare you with?'),
@@ -34,7 +40,7 @@ describe('Onboarding wizard', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Find my brand' }))
     expect(db.onboarding.ws_violet!.answers).toMatchObject({
-      about: 'Crochet toys',
+      about: 'Handmade & crafts, Crochet toys',
       goal: 'buy',
       rivals: '@knotty.tales, loopy.com',
     })
@@ -81,7 +87,7 @@ describe('Onboarding wizard', () => {
     const { router } = renderRoute('/onboarding?instagram=connected')
     // Back from Meta: the profile is built from the posts right away.
     expect(await screen.findByRole('heading', { name: 'We found your brand' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('What do you post about?')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'What do you post about?' })).not.toBeInTheDocument()
     expect(screen.queryByText(/quick question/)).not.toBeInTheDocument()
     expect(db.onboarding.ws_violet!.answers.about).toBe('')
     const steps = screen.getByRole('list', { name: 'Setup steps' })
@@ -112,7 +118,7 @@ describe('Onboarding wizard', () => {
     renderRoute('/onboarding?instagram=connected')
     expect(await screen.findByText(/With only 3 posts yet/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    expect(screen.getByLabelText('What do you post about?')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'What do you post about?' })).toBeInTheDocument()
   })
 
   it('with Instagram connected and enough answers, goes straight to the draft', async () => {
@@ -122,13 +128,24 @@ describe('Onboarding wizard', () => {
     expect(await screen.findByText('Instagram connected')).toBeInTheDocument() // the toast
     expect(screen.getByText(/Connected as/)).toHaveTextContent('@violet.studio')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await userEvent.type(
-      screen.getByLabelText('What do you post about?'),
-      'Handmade crochet toys for babies and toddlers, made to order in Pune',
-    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Handmade & crafts' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Kids & parenting' }))
+    await userEvent.type(screen.getByLabelText('Website'), 'https://violet.studio')
     await userEvent.click(screen.getByRole('button', { name: 'Find my brand' }))
     expect(await screen.findByRole('heading', { name: 'We found your brand' })).toBeInTheDocument()
     expect(screen.queryByText(/quick question/)).not.toBeInTheDocument()
+  })
+
+  it('stops at 5 topics', async () => {
+    signInAsDemo()
+    renderRoute('/onboarding')
+    await screen.findByRole('group', { name: 'What do you post about?' })
+    for (const name of ['Fashion', 'Fitness', 'Travel', 'Pets', 'Music'])
+      await userEvent.click(screen.getByRole('checkbox', { name }))
+    expect(screen.getByRole('checkbox', { name: 'Sports' })).toBeDisabled()
+    expect(screen.getByLabelText('Add your own topic')).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pets' }))
+    expect(screen.getByRole('checkbox', { name: 'Sports' })).toBeEnabled()
   })
 
   it('offers Connect or Skip when the server can connect Instagram', async () => {

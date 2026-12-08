@@ -1,7 +1,7 @@
 import { AtSign, Camera, Globe, Sparkles } from 'lucide-react'
 import { useState } from 'react'
-import { Button, Card, CardTitle, Field, Input, Note, Textarea, toast } from '@/components/ui'
-import { ChoiceChips } from '@/features/brand/Pickers'
+import { Button, Card, CardTitle, Field, Input, Note, toast } from '@/components/ui'
+import { ChoiceChips, TopicChips } from '@/features/brand/Pickers'
 import { ApiError } from '@/lib/api'
 import { useConnectInstagram } from '@/lib/queries'
 import type { Onboarding, OnboardingAnswers } from '@/lib/types'
@@ -22,6 +22,36 @@ const GOALS: { value: Goal; label: string }[] = [
   { value: 'book', label: 'Book a call or slot' },
   { value: 'visit', label: 'Visit my website' },
 ]
+
+/** Topics to pick from, like LinkedIn's "topics you post about". */
+const TOPICS = [
+  'Fashion',
+  'Beauty & skincare',
+  'Food & recipes',
+  'Fitness',
+  'Health & wellness',
+  'Handmade & crafts',
+  'Home decor',
+  'Jewellery',
+  'Kids & parenting',
+  'Travel',
+  'Tech & gadgets',
+  'Education',
+  'Art & design',
+  'Photography',
+  'Pets',
+  'Finance',
+  'Sports',
+  'Music',
+]
+
+/** The saved answer is plain text; the topics are its comma-separated parts. */
+const toTopics = (about: string) =>
+  about
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 5)
 
 /** Step 1: connect Instagram so the agent can read the profile, or go on without it.
  * With more than `enough_posts` posts the profile is built from them: no questions. */
@@ -120,14 +150,14 @@ export function QuestionsStep({
   onStart: (a: OnboardingAnswers) => void
 }) {
   const [kind, setKind] = useState<Kind | ''>(initial.kind ?? '')
-  const [about, setAbout] = useState(initial.about)
+  const [topics, setTopics] = useState(() => toTopics(initial.about))
   const [goal, setGoal] = useState<Goal | ''>(initial.goal ?? '')
   const [website, setWebsite] = useState(initial.website)
   const [rivals, setRivals] = useState(initial.rivals ?? '')
 
   const answers: OnboardingAnswers = {
     kind: kind || null,
-    about: about.trim(),
+    about: topics.join(', '),
     goal: goal || null,
     website: website.trim(),
     rivals: rivals.trim(),
@@ -158,15 +188,14 @@ export function QuestionsStep({
           onChange={setKind}
           disabled={busy}
         />
-        <Field label="What do you post about?" hint="e.g. Handmade crochet toys for kids">
-          <Textarea
-            rows={2}
-            maxLength={1500}
-            value={about}
-            disabled={busy}
-            onChange={(e) => setAbout(e.target.value)}
-          />
-        </Field>
+        <TopicChips
+          label="What do you post about?"
+          hint="Pick up to 5."
+          suggestions={TOPICS}
+          value={topics}
+          onChange={setTopics}
+          disabled={busy}
+        />
         <ChoiceChips<Goal | ''>
           label="What should followers do after a post?"
           options={GOALS}

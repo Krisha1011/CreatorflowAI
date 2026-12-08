@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Check, Plus, X } from 'lucide-react'
 import { useState, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -128,6 +128,114 @@ export function ChoiceChips<T extends string>({
             {o.label}
           </label>
         ))}
+      </div>
+    </fieldset>
+  )
+}
+
+/** Several topics as tappable chips, like LinkedIn's "topics you post about": pick from
+ * suggestions or add your own. A checkbox group underneath. */
+export function TopicChips({
+  label,
+  hint,
+  suggestions,
+  value,
+  onChange,
+  max = 5,
+  disabled,
+}: {
+  label: string
+  hint?: string
+  suggestions: string[]
+  value: string[]
+  onChange: (v: string[]) => void
+  max?: number
+  disabled?: boolean
+}) {
+  const [draft, setDraft] = useState('')
+  const has = (t: string) => value.some((v) => v.toLowerCase() === t.toLowerCase())
+  // Topics the user added themselves come first, then the suggestions.
+  const options = [
+    ...value.filter((v) => !suggestions.some((s) => s.toLowerCase() === v.toLowerCase())),
+    ...suggestions,
+  ]
+  const full = value.length >= max
+
+  function toggle(t: string) {
+    if (has(t)) onChange(value.filter((v) => v.toLowerCase() !== t.toLowerCase()))
+    else if (!full) onChange([...value, t])
+  }
+
+  function addOwn() {
+    const t = draft.trim().replace(/^#/, '').slice(0, 60)
+    if (t && !has(t) && !full) onChange([...value, t])
+    setDraft('')
+  }
+
+  return (
+    <fieldset className="my-3 min-w-0 border-0 p-0" disabled={disabled}>
+      <legend className="mb-0.5 block p-0 text-[13px] font-medium text-ink-soft">{label}</legend>
+      <p className="m-0 mb-2 text-[12.5px] text-muted">
+        {hint ? `${hint} ` : ''}
+        {value.length}/{max} picked
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((t) => {
+          const on = has(t)
+          return (
+            <label
+              key={t}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors',
+                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/30',
+                on
+                  ? 'border-primary bg-primary text-white'
+                  : 'border-line bg-paper text-ink-soft hover:border-primary/40',
+                !on && full && 'cursor-not-allowed opacity-50 hover:border-line',
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={!on && full}
+                onChange={() => toggle(t)}
+                className="sr-only"
+              />
+              {on ? (
+                <Check aria-hidden className="size-3.5" />
+              ) : (
+                <Plus aria-hidden className="size-3.5" />
+              )}
+              {t}
+            </label>
+          )
+        })}
+      </div>
+      <div className="mt-2 flex max-w-sm items-center gap-1.5">
+        <input
+          aria-label="Add your own topic"
+          value={draft}
+          maxLength={60}
+          disabled={disabled || full}
+          placeholder={full ? `You've picked ${max}` : 'Add your own, e.g. Crochet toys'}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault()
+              addOwn()
+            }
+          }}
+          className="h-9 min-w-0 flex-1 rounded-full border border-line bg-paper px-3.5 text-[13px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
+        />
+        <button
+          type="button"
+          onClick={addOwn}
+          disabled={disabled || full || !draft.trim()}
+          className="inline-flex h-9 items-center gap-1 rounded-full border border-primary px-3.5 text-[12.5px] font-medium text-primary-ink disabled:opacity-50"
+        >
+          <Plus aria-hidden className="size-3.5" />
+          Add
+        </button>
       </div>
     </fieldset>
   )
