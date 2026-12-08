@@ -680,7 +680,7 @@ def clean_ideas(raw: Any, state: InsightState) -> list[dict[str, Any]]:
                     {
                         "username": user,
                         "permalink": p.get("permalink") or "",
-                        "text": f"@{user}: a {fmt} at {rel:.1f}× their usual engagement",  # noqa: RUF001
+                        "text": f"@{user}: a {fmt} with {measure.vs_average(rel)}",
                     }
                 )
         if not evidence:

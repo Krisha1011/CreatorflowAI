@@ -34,6 +34,17 @@ def engagement(p: dict[str, Any], comments_only: bool = False) -> int:
     return comments if comments_only else int(p.get("likes") or 0) + comments
 
 
+def vs_average(rel: float) -> str:
+    """A post's (or format's) lift in words people read at a glance: "140% more likes &
+    comments than their average post", rather than a ratio like "2.4 times"."""
+    pct = round(abs(rel - 1) * 100)
+    if rel >= 1.05:
+        return f"{pct}% more likes & comments than their average post"
+    if rel <= 0.95:
+        return f"{pct}% fewer likes & comments than their average post"
+    return "about as many likes & comments as their average post"
+
+
 def hides_likes(posts: list[dict[str, Any]]) -> bool:
     """Does the account hide likes on any of these posts? Then its posts are compared on
     comments alone: a hidden count isn't zero, and mixing would make the rest look better."""
@@ -150,7 +161,7 @@ def gaps(ours: dict[str, Any], theirs: dict[str, dict[str, Any]]) -> list[dict[s
             out.append(
                 {
                     "text": f"{name.capitalize()} do best for {wins} of {len(rivals)} competitors "
-                    f"({max(lifts):.1f}× their usual engagement at best); "  # noqa: RUF001
+                    f"(at best {vs_average(max(lifts))}); "
                     f"{round(our_share * 100)}% of your recent posts are {name}.",
                     "usernames": sorted(
                         u for u, s in rivals.items() if s.get("best_format") == fmt

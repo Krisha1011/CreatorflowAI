@@ -25,7 +25,6 @@ import { useDashboard, useMarkPosted } from '@/lib/queries'
 import { InsightsSnapshot } from './InsightsSnapshot'
 import { NeedsAttention } from './NeedsAttention'
 import { CompetitorsCard } from './CompetitorsCard'
-import { IdeasCard } from './IdeasCard'
 import { SetupCard } from './SetupCard'
 
 function greeting() {
@@ -67,12 +66,10 @@ export function OverviewPage() {
       />
 
       <div className="grid max-w-[860px] gap-4">
+        {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}
         {can(ws?.role, 'brand.edit') && <SetupCard />}
         {can(ws?.role, 'competitors.manage') && <CompetitorsCard />}
-        {canCreate && <IdeasCard />}
         <NeedsAttention />
-
-        {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}
 
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />

@@ -192,7 +192,7 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
         {
           username: first.username,
           permalink: top.permalink,
-          text: `@${first.username}: a ${top.format} at ${top.relative.toFixed(1)}\u00d7 their usual engagement`,
+          text: `@${first.username}: a ${top.format} with ${Math.round((top.relative - 1) * 100)}% more likes & comments than their average post`,
         },
       ],
       product_id: n === 0 && product ? product.id : null,
