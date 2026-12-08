@@ -30,9 +30,9 @@ function median(xs: number[]) {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
 }
 
-/** "20% more", or "2.4× the" when it's well over double. */
+/** "20% more" (or "140% more"): a percentage reads easier than "2.4×". */
 function more(rel: number) {
-  return rel >= 2 ? `${rel.toFixed(1)}× the` : `${Math.round((rel - 1) * 100)}% more`
+  return `${Math.round((rel - 1) * 100)}% more`
 }
 
 /** Likes and comments per follower, as "3 in 100" or "1 in 1,000" people. */

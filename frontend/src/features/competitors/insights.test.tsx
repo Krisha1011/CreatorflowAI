@@ -95,27 +95,45 @@ describe('Competitor insights', () => {
     const works = screen.getByText('What works for them')
     expect(screen.getByText('How often they post')).toBeInTheDocument()
     expect(works.compareDocumentPosition(ideas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // One line of bubbles per account; the winner is picked and said in words underneath.
-    expect(screen.getByText(/^From last 25 posts/)).toBeInTheDocument()
+    // A podium of the kinds of post, the winner on the top step with a percentage (never
+    // "1.6×"); the picked step says each competitor's result in words underneath.
+    expect(screen.getByText(/^Which kind of post gets the most likes/)).toBeInTheDocument()
     expect(screen.getByText('Reels win for 1 of 1 competitor')).toBeInTheDocument()
-    const knotty = screen.getByRole('listitem', { name: '@knotty.tales' })
-    const reels = within(knotty).getByRole('button', {
-      name: /^Reels: \d\.\d× the likes & comments of their average post · \d+ posts$/,
-    })
+    const podium = screen.getByRole('list', { name: 'Kinds of post on the podium' })
+    const kinds = within(podium).getAllByRole('button')
+    const reels = within(podium).getByRole('button', { name: /^Reels, place 1: / })
+    expect(reels).toHaveAccessibleName(
+      /^Reels, place 1: \d+% more likes & comments than their average post for a typical competitor · best for 1 of 1/,
+    )
+    // The winner stands in the middle.
+    expect(kinds.indexOf(reels)).toBe(kinds.length > 1 ? 1 : 0)
     expect(reels).toHaveAttribute('aria-pressed', 'true')
+    expect(reels).toHaveTextContent(/\+\d+%/)
+    expect(screen.getByText('Your next reel could be your best post')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /See post ideas/ })).toHaveAttribute(
+      'href',
+      '/competitors#ideas',
+    )
+    // Underneath, a scoreboard: each brand's score at a glance, the sentence only in its label.
+    const board = within(screen.getByRole('list', { name: 'Reels for each account' }))
+    const knotty = board.getByRole('listitem', {
+      name: /^@knotty\.tales: \d+% more likes & comments than their average post \(\d+ of \d+ posts\)$/,
+    })
+    expect(knotty).toHaveTextContent(/^@knotty\.tales\+\d+%$/)
+    await userEvent.click(kinds.find((b) => /^Photos,/.test(b.getAttribute('aria-label') ?? ''))!)
     expect(
-      screen.getByText(/Reels: \d\.\d× the likes & comments of their average post/),
-    ).toBeInTheDocument()
-    await userEvent.click(within(knotty).getByRole('button', { name: /^Photos:/ }))
-    expect(screen.getByText(/Photos: .*their average post/)).toBeInTheDocument()
+      within(screen.getByRole('list', { name: 'Photos for each account' })).getAllByRole('listitem')
+        .length,
+    ).toBeGreaterThan(0)
     expect(reels).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getAllByText('Show as a table').length).toBe(1)
+    expect(screen.getAllByText('Show as a table').length).toBe(2)
 
     // Their best posts: picture cards, ranked, linking to Instagram.
     const best = screen.getByRole('list', { name: '@knotty.tales best posts' })
     const top = within(best).getAllByRole('link')[0]!
     expect(top).toHaveAttribute('href', 'https://www.instagram.com/p/knotty.tales-1/')
-    expect(top).toHaveAccessibleName('#1: Reel, 2.2× their average post')
+    expect(top).toHaveAccessibleName(/^#1: Reel, 800 likes, \d+ comments$/)
+    expect(screen.queryByText(/\d×/)).not.toBeInTheDocument()
     expect(within(top).getByText('800')).toBeInTheDocument() // likes
 
     // The gaps list is gone.
@@ -204,20 +222,19 @@ describe('Competitor insights', () => {
     )
   })
 
-  it('Home points to the suggested posts; editors use them but the owner analyses', async () => {
+  it('a #ideas link opens the suggested posts; editors use them but the owner analyses', async () => {
     const page = await followOne()
     await analyse()
     page.unmount()
 
-    renderRoute('/')
-    expect(await screen.findByText('2 suggested posts for you')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /See ideas/ })).toHaveAttribute(
-      'href',
-      '/competitors#ideas',
-    )
+    // Home leads with Your week and no longer has a suggested-posts card.
+    const home = renderRoute('/')
+    expect(await screen.findByRole('region', { name: 'Your week' })).toBeInTheDocument()
+    expect(screen.queryByText(/suggested posts? for you/)).not.toBeInTheDocument()
+    home.unmount()
 
     signInAsDemo('ws_violet', 'u_raj') // editor
-    // Home's link (#ideas) opens the suggested posts straight away.
+    // A link to #ideas opens the suggested posts straight away.
     renderRoute('/competitors#ideas')
     const ideas = await screen.findByRole('region', { name: 'Suggested posts' })
     expect(within(ideas).getByRole('button', { name: 'Hide ideas' })).toHaveAttribute(

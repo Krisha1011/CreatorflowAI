@@ -579,7 +579,7 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         {
             "username": "rival.one",
             "permalink": "https://www.instagram.com/p/2/",
-            "text": "@rival.one: a reel at 2.4× their usual engagement",  # noqa: RUF001
+            "text": "@rival.one: a reel with 144% more likes & comments than their average post",
         }
     ]
     lace = ideas["How to lace for long runs, our way"]

@@ -367,9 +367,18 @@ function SuggestedPosts({
   const navigate = useNavigate()
   const update = useUpdateIdea(brandId)
   const canCreate = can(ws?.role, 'content.create')
-  // Folded until asked for; the Home card's link (#ideas) opens it.
-  const { hash } = useLocation()
-  const [open, setOpen] = useState(hash === '#ideas')
+  // Folded until asked for. Each visit to a #ideas link (from another page, or the podium's
+  // "See post ideas") opens it; the button toggles it after that.
+  const { hash, key } = useLocation()
+  const [toggled, setToggled] = useState({ open: false, key: '' })
+  const linked = hash === '#ideas' && toggled.key !== key
+  const open = linked || toggled.open
+  const setOpen = (v: boolean) => setToggled({ open: v, key })
+  useEffect(() => {
+    if (hash === '#ideas') {
+      document.getElementById('ideas')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    }
+  }, [hash, key])
   const ours = brand?.id === brandId ? brand : null
   const handle =
     ours?.visual.handle?.replace(/^@/, '') ||
@@ -715,7 +724,7 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
                 href={p.permalink}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`#${i + 1}: ${kind}, ${p.relative.toFixed(1)}× their average post`}
+                aria-label={`#${i + 1}: ${kind}, ${p.likes === null ? 'likes hidden' : `${formatCompact(p.likes)} likes`}, ${formatCompact(p.comments)} comments`}
                 className="group relative block aspect-[4/5] overflow-hidden rounded-[14px] bg-subtle ring-1 ring-line transition-transform hover:-translate-y-0.5"
               >
                 {p.image_url ? (
@@ -741,10 +750,6 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
                   )}
                 >
                   {i + 1}
-                </span>
-                <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-paper/95 px-2 py-0.5 text-[12px] font-bold text-sage-ink shadow-sm">
-                  <TrendingUp aria-hidden className="size-3" />
-                  {p.relative.toFixed(1)}×
                 </span>
                 <span className="absolute inset-x-0 bottom-0 p-2.5 text-white">
                   <span className="flex items-center gap-1 text-[11px] opacity-90">

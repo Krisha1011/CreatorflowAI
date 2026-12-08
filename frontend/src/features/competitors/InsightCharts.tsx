@@ -16,12 +16,16 @@ import {
   CalendarDays,
   Camera,
   Clapperboard,
+  Crown,
   GalleryHorizontal,
+  Medal,
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Card, CardTitle } from '@/components/ui'
+import { Link } from 'react-router'
+import { Card, CardTitle, buttonClass } from '@/components/ui'
+import { Arrow } from '@/components/ui/Arrow'
 import { cn } from '@/lib/cn'
 import type { AccountStats, CompetitorInsights } from '@/lib/types'
 import { FORMAT_NAME } from './takeaways'
@@ -99,174 +103,281 @@ const FORMAT_ICON: Record<string, LucideIcon> = {
   video: Clapperboard,
 }
 
-/** In words, against the account's own average post: "1.6× the likes & comments of their
+/** In words, against the account's own average post: "60% more likes & comments than their
  * average post", "40% fewer ..." or "About as many ...". */
 function vsAverage(r: number, you: boolean) {
   const avg = `${you ? 'your' : 'their'} average post`
-  if (r >= 1.05) return `${r.toFixed(1)}× the likes & comments of ${avg}`
+  if (r >= 1.05) return `${Math.round((r - 1) * 100)}% more likes & comments than ${avg}`
   if (r <= 0.95) return `${Math.round((1 - r) * 100)}% fewer likes & comments than ${avg}`
   return `About as many likes & comments as ${avg}`
 }
 
-interface Cell {
-  key: string
+/** The same comparison in short: "+60%", "−40%" or "Same". */
+function vsAverageShort(r: number) {
+  if (r >= 1.05) return `+${Math.round((r - 1) * 100)}%`
+  if (r <= 0.95) return `−${Math.round((1 - r) * 100)}%`
+  return 'Same'
+}
+
+/** The kind of post that clearly does best for an account: 5% over its average post, and
+ * only when it tried more than one kind. */
+function bestFormat(s: AccountStats): string | null {
+  const tried = FORMATS.flatMap((f) => {
+    const v = s.formats[f.key]
+    return v && v.count > 0 ? [{ key: f.key as string, relative: v.relative }] : []
+  }).sort((a, b) => b.relative - a.relative)
+  return tried.length > 1 && tried[0]!.relative >= 1.05 ? tried[0]!.key : null
+}
+
+function median(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
+}
+
+interface AccountCell {
+  name: string
   relative: number
   count: number
-}
-interface Row {
-  name: string
-  you: boolean
   posts: number
-  cells: Record<string, Cell>
-  /** The format that clearly does best (5% over average, and more than one tried). */
-  best: string | null
+}
+interface FormatRow {
+  key: string
+  /** The middle competitor's result for this kind of post (1 = their average post). */
+  typical: number
+  wins: number
+  accounts: AccountCell[]
+  you: AccountCell | null
 }
 
-/** Which kind of post works best for each account, as a grid of bubbles: one line per
- * account, one column per kind of post. A bigger bubble gets more likes and comments; the
- * winner is green. Tapping a bubble says it in words underneath. */
-export function FormatChart({ data }: { data: CompetitorInsights }) {
-  const [picked, setPicked] = useState<{ row: string; key: string } | null>(null)
-  const toRow = (name: string, s: AccountStats, you: boolean): Row => {
-    const cells: Record<string, Cell> = {}
-    for (const f of FORMATS) {
-      const v = s.formats[f.key]
-      if (v && v.count > 0) cells[f.key] = { key: f.key, relative: v.relative, count: v.count }
-    }
-    const sorted = Object.values(cells).sort((x, y) => y.relative - x.relative)
-    const best = sorted.length > 1 && sorted[0]!.relative >= 1.05 ? sorted[0]!.key : null
-    return { name, you, posts: s.posts, cells, best }
-  }
-  const rows = [
-    ...data.competitors
-      .filter((c) => c.stats.posts > 0)
-      .map((c) => toRow(`@${c.username}`, c.stats, false)),
-    ...(data.own && data.own.stats.posts > 0 ? [toRow('You', data.own.stats, true)] : []),
-  ].filter((r) => Object.keys(r.cells).length)
-  const first = rows.find((r) => !r.you)
-  if (!first) return null
+/** One kind of post, brand by brand, as a scoreboard: a short bar from the middle line
+ * (their average post) to the right in green when it gets more likes & comments, to the
+ * left in red when fewer, and the score beside it. Best first; you are marked. The
+ * sentence and post count stay in the label and tooltip, not on screen. */
+function Scoreboard({ name, scores }: { name: string; scores: AccountCell[] }) {
+  const sorted = [...scores].sort((a, b) => b.relative - a.relative)
+  const reach = Math.max(0.5, ...sorted.map((a) => Math.abs(a.relative - 1)))
+  return (
+    <div className="mt-3 animate-fade rounded-[12px] bg-subtle px-3 py-2.5">
+      <p className="m-0 mb-1.5 flex items-center justify-between text-[11.5px] text-muted">
+        <span className="font-semibold text-ink">{name}</span>
+        <span>vs their average post</span>
+      </p>
+      <ul aria-label={`${name} for each account`} className="m-0 list-none space-y-1 p-0">
+        {sorted.map((a) => {
+          const you = a.name === 'You'
+          const d = a.relative - 1
+          const up = a.relative >= 1.05
+          const down = a.relative <= 0.95
+          const w = (Math.min(Math.abs(d), reach) / reach) * 50
+          return (
+            <li
+              key={a.name}
+              aria-label={`${a.name}: ${vsAverage(a.relative, you)} (${a.count} of ${a.posts} posts)`}
+              title={`${a.count} of ${a.posts} posts`}
+              className="grid grid-cols-[minmax(0,120px)_minmax(0,1fr)_48px] items-center gap-2.5"
+            >
+              <span
+                className={cn(
+                  'truncate text-[12.5px] font-semibold',
+                  you ? 'text-primary-ink' : 'text-ink',
+                )}
+              >
+                {a.name}
+              </span>
+              <span aria-hidden className="relative block h-2.5 rounded-full bg-paper">
+                <span className="absolute top-[-3px] left-1/2 h-4 w-px bg-ink-soft/30" />
+                {(up || down) && (
+                  <span
+                    className={cn(
+                      'absolute top-0 h-full',
+                      up ? 'left-1/2 rounded-r-full bg-sage' : 'right-1/2 rounded-l-full bg-rose',
+                      you && 'opacity-80',
+                    )}
+                    style={{ width: `${w}%` }}
+                  />
+                )}
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  'text-right text-[13px] font-bold tabular-nums',
+                  up ? 'text-sage-ink' : down ? 'text-rose-ink' : 'text-muted',
+                )}
+              >
+                {vsAverageShort(a.relative)}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
 
-  const cols = FORMATS.map((f) => f.key as string).filter((k) => rows.some((r) => r.cells[k]))
-  const grid = { gridTemplateColumns: `minmax(0,1fr) repeat(${cols.length}, 56px)` }
-  const max = Math.max(...rows.flatMap((r) => Object.values(r.cells).map((c) => c.relative)), 1)
-  const theirs = rows.filter((r) => !r.you)
-  const wins = new Map<string, number>()
-  for (const r of theirs) if (r.best) wins.set(r.best, (wins.get(r.best) ?? 0) + 1)
-  const [topKey, topWins] = [...wins.entries()].sort((a, b) => b[1] - a[1])[0] ?? []
-  const show = picked ?? { row: first.name, key: first.best ?? Object.keys(first.cells)[0]! }
-  const shownRow = rows.find((r) => r.name === show.row)
-  const shownCell = shownRow?.cells[show.key]
+/** The podium's steps, by place: first is gold, second silver, third bronze. The height is
+ * the place, not the number, so the winner always stands tallest. */
+const PLACES = [
+  { step: 'h-32', tone: 'bg-amber-soft text-amber-ink border-amber-ink/25', medal: Crown },
+  { step: 'h-24', tone: 'bg-subtle text-ink-soft border-line', medal: Medal },
+  { step: 'h-[72px]', tone: 'bg-rose-soft text-rose-ink border-rose-ink/20', medal: Medal },
+] as const
+
+/** Which kind of post wins, as a podium: reels, carousels and photos on gold, silver and
+ * bronze steps, ranked by how the middle competitor's posts of that kind do against their
+ * average post. Picking a step lists each competitor's own result underneath, and the
+ * winner leads to the post ideas. */
+export function FormatChart({ data }: { data: CompetitorInsights }) {
+  const [picked, setPicked] = useState<string | null>(null)
+  const rivals = data.competitors.filter((c) => c.stats.posts > 0)
+  const own = data.own && data.own.stats.posts > 0 ? data.own.stats : null
+  const rows: FormatRow[] = FORMATS.map((f) => {
+    const accounts = rivals.flatMap((c) => {
+      const v = c.stats.formats[f.key]
+      return v && v.count > 0
+        ? [{ name: `@${c.username}`, relative: v.relative, count: v.count, posts: c.stats.posts }]
+        : []
+    })
+    const mine = own?.formats[f.key]
+    return {
+      key: f.key as string,
+      typical: accounts.length ? median(accounts.map((a) => a.relative)) : 1,
+      wins: rivals.filter((c) => bestFormat(c.stats) === f.key).length,
+      accounts,
+      you:
+        own && mine && mine.count > 0
+          ? { name: 'You', relative: mine.relative, count: mine.count, posts: own.posts }
+          : null,
+    }
+  })
+    .filter((r) => r.accounts.length)
+    .sort((a, b) => b.typical - a.typical)
+  if (!rows.length) return null
+
+  const top = rows[0]!
+  const winner = top.wins > 0 && top.typical >= 1.05 ? top : null
+  const shown = rows.find((r) => r.key === picked) ?? top
+  const n = rivals.length
+  // Second, first, third: the winner in the middle.
+  const podium = [rows[1], rows[0], rows[2]].filter((r): r is FormatRow => !!r)
+  const hasIdeas = data.ideas.some((i) => i.status === 'new')
+  const one = (key: string) => (FORMAT_NAME[key] ?? key).toLowerCase().replace(/s$/, '')
 
   return (
     <Card>
       <CardTitle
         icon={<BarChart3 />}
         title="What works for them"
-        subtitle="From last 25 posts · bigger bubble = more likes & comments"
+        subtitle="Which kind of post gets the most likes & comments · their last 25 posts"
       />
-      {topKey && (
-        <p className="m-0 mb-2.5 inline-flex animate-fade items-center gap-1.5 rounded-full bg-sage-soft px-2.5 py-1 text-[12.5px] font-semibold text-sage-ink">
+      {winner && (
+        <p className="m-0 mb-1 inline-flex animate-fade items-center gap-1.5 rounded-full bg-sage-soft px-2.5 py-1 text-[12.5px] font-semibold text-sage-ink">
           <Trophy aria-hidden className="size-3.5" />
-          {`${FORMAT_NAME[topKey]} win for ${topWins} of ${theirs.length} competitor${theirs.length === 1 ? '' : 's'}`}
+          {`${FORMAT_NAME[winner.key]} win for ${winner.wins} of ${n} competitor${n === 1 ? '' : 's'}`}
         </p>
       )}
-      <div aria-hidden className="grid items-end gap-1 pb-1 text-[11.5px] text-muted" style={grid}>
-        <span />
-        {cols.map((k) => {
-          const Icon = FORMAT_ICON[k] ?? Camera
+      <ul
+        aria-label="Kinds of post on the podium"
+        className="mx-auto mt-3 grid max-w-[440px] list-none items-end gap-2 p-0"
+        style={{ gridTemplateColumns: `repeat(${podium.length}, minmax(0, 1fr))` }}
+      >
+        {podium.map((r) => {
+          const place = rows.indexOf(r)
+          const look = PLACES[place] ?? PLACES[2]
+          const Icon = FORMAT_ICON[r.key] ?? Camera
+          const MedalIcon = look.medal
+          const name = FORMAT_NAME[r.key] ?? r.key
+          const on = shown.key === r.key
           return (
-            <span key={k} className="flex flex-col items-center gap-0.5">
-              <Icon className="size-3.5" />
-              {FORMAT_NAME[k]}
-            </span>
+            <li key={r.key}>
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-label={`${name}, place ${place + 1}: ${vsAverage(r.typical, false)} for a typical competitor · best for ${r.wins} of ${n}${r.you ? ` · you: ${vsAverageShort(r.you.relative)}` : ''}`}
+                onClick={() => setPicked(r.key)}
+                className="group flex w-full cursor-pointer flex-col items-center text-center"
+              >
+                <span
+                  className={cn(
+                    'relative grid size-11 place-items-center rounded-full border-2 bg-paper transition-transform group-hover:-translate-y-0.5',
+                    on ? 'border-primary' : 'border-line',
+                  )}
+                >
+                  <Icon aria-hidden className="size-5 text-ink-soft" />
+                  <MedalIcon
+                    aria-hidden
+                    className={cn(
+                      'absolute -top-2 -right-2 size-5 rounded-full bg-paper p-0.5',
+                      place === 0 ? 'text-amber-ink' : 'text-muted',
+                    )}
+                  />
+                </span>
+                <span className="mt-1 text-[13px] font-semibold text-ink">{name}</span>
+                <span className="h-4 text-[11px] text-primary-ink">
+                  {r.you ? `You ${vsAverageShort(r.you.relative)}` : ''}
+                </span>
+                <span
+                  className={cn(
+                    'mt-1 flex w-full animate-pop flex-col items-center justify-center rounded-t-[14px] border border-b-0 transition-[filter] group-hover:brightness-95',
+                    look.step,
+                    look.tone,
+                    on && 'ring-2 ring-primary ring-offset-1 ring-offset-paper',
+                  )}
+                  style={{ animationDelay: `${place * 120}ms` }}
+                >
+                  <span className="text-[24px] leading-none font-bold">{place + 1}</span>
+                  <span className="mt-1 text-[14px] font-bold tabular-nums">
+                    {vsAverageShort(r.typical)}
+                  </span>
+                  {place === 0 && (
+                    <span className="mt-0.5 px-1 text-[11px] leading-tight">
+                      {`likes · best for ${r.wins} of ${n}`}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
           )
         })}
-      </div>
-      <ul className="m-0 list-none p-0">
-        {rows.map((r, ri) => (
-          <li
-            key={r.name}
-            aria-label={r.name}
-            className={cn(
-              'grid items-center gap-1 border-t border-line py-0.5',
-              r.you && 'border-dashed',
-            )}
-            style={grid}
-          >
-            <span
-              className={cn(
-                'truncate text-[12.5px] font-semibold',
-                r.you ? 'text-primary-ink' : 'text-ink',
-              )}
-              title={r.name}
-            >
-              {r.name}
-            </span>
-            {cols.map((k, ci) => {
-              const c = r.cells[k]
-              if (!c) {
-                return (
-                  <span key={k} className="text-center text-[12px] text-muted">
-                    –
-                  </span>
-                )
-              }
-              const won = r.best === k
-              const size = Math.round(24 + Math.min(c.relative / max, 1) * 20)
-              const on = show.row === r.name && show.key === k
-              const pick = () => setPicked({ row: r.name, key: k })
-              const posts = `${c.count} post${c.count === 1 ? '' : 's'}`
-              return (
-                <span key={k} className="grid h-11 place-items-center">
-                  <button
-                    type="button"
-                    aria-label={`${FORMAT_NAME[k]}: ${vsAverage(c.relative, r.you)} · ${posts}`}
-                    aria-pressed={on}
-                    onClick={pick}
-                    onMouseEnter={pick}
-                    onFocus={pick}
-                    className={cn(
-                      'relative grid animate-pop cursor-pointer place-items-center rounded-full border text-[11px] font-semibold tabular-nums transition-transform hover:scale-110',
-                      won
-                        ? 'border-sage bg-sage text-white'
-                        : c.relative >= 1.05
-                          ? 'border-sage/40 bg-sage-soft text-sage-ink'
-                          : c.relative <= 0.95
-                            ? 'border-line bg-transparent text-muted'
-                            : 'border-line bg-subtle text-ink-soft',
-                      on && 'ring-2 ring-primary ring-offset-1 ring-offset-paper',
-                    )}
-                    style={{
-                      width: size,
-                      height: size,
-                      animationDelay: `${(ri * cols.length + ci) * 55}ms`,
-                    }}
-                  >
-                    {c.relative.toFixed(1)}×
-                    {won && (
-                      <Trophy
-                        aria-hidden
-                        className="absolute -top-1.5 -right-1.5 size-4 rounded-full bg-paper p-0.5 text-sage-ink"
-                      />
-                    )}
-                  </button>
-                </span>
-              )
-            })}
-          </li>
-        ))}
       </ul>
-      {shownRow && shownCell && (
-        <p
-          key={`${show.row}-${show.key}`}
-          aria-live="polite"
-          className="m-0 mt-2 animate-fade rounded-[10px] bg-subtle px-3 py-2 text-[12.5px] text-ink-soft"
-        >
-          <b className="text-ink">{shownRow.name}</b>
-          {` · ${FORMAT_NAME[show.key]}: ${vsAverage(shownCell.relative, shownRow.you)}`}
-          <span className="text-muted">{` (${shownCell.count} of ${shownRow.posts} posts)`}</span>
-        </p>
+      <div aria-hidden className="mx-auto h-1 max-w-[460px] rounded-full bg-line" />
+      <Scoreboard
+        key={shown.key}
+        name={FORMAT_NAME[shown.key] ?? shown.key}
+        scores={[...shown.accounts, ...(shown.you ? [shown.you] : [])]}
+      />
+      {winner && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+          <span className="text-[13px] text-ink-soft">
+            {`Your next ${one(winner.key)} could be your best post`}
+          </span>
+          {hasIdeas ? (
+            <Link to={{ hash: 'ideas' }} className={buttonClass('primary', 'sm')}>
+              See post ideas <Arrow />
+            </Link>
+          ) : (
+            <Link to="/studio" className={buttonClass('primary', 'sm')}>
+              {`Create a ${one(winner.key)}`} <Arrow />
+            </Link>
+          )}
+        </div>
       )}
+      <ChartTable
+        caption="Likes & comments on each kind of post, against the account's average post"
+        head={['Account', ...rows.map((r) => FORMAT_NAME[r.key] ?? r.key)]}
+        rows={[
+          ...rivals.map((c) => [
+            `@${c.username}`,
+            ...rows.map((r) => {
+              const a = r.accounts.find((x) => x.name === `@${c.username}`)
+              return a ? vsAverageShort(a.relative) : '–'
+            }),
+          ]),
+          ...(own
+            ? [['You', ...rows.map((r) => (r.you ? vsAverageShort(r.you.relative) : '–'))]]
+            : []),
+        ]}
+      />
     </Card>
   )
 }
