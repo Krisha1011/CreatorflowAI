@@ -53,7 +53,7 @@ export function CompetitorsPage() {
         title="Competitors"
         subtitle="Brands and creators like yours on Instagram. Follow up to 5 to learn from."
       />
-      <div className="grid max-w-[860px] gap-4">
+      <div className="grid max-w-[860px] gap-6">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
