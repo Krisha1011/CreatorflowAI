@@ -82,7 +82,7 @@ async def test_new_person_signs_up_with_the_invite_and_joins(
         json={
             "name": "Rita",
             "email": "rev@example.com",
-            "password": "password123",
+            "password": "Password123!",
             "invite_token": token,
         },
     )
@@ -106,7 +106,7 @@ async def test_signup_with_invite_for_another_email_is_refused(
         json={
             "name": "M",
             "email": "other@example.com",
-            "password": "password123",
+            "password": "Password123!",
             "invite_token": token,
         },
     )
@@ -114,7 +114,7 @@ async def test_signup_with_invite_for_another_email_is_refused(
     assert res.json()["error"]["code"] == "invitation_email_mismatch"
     # No account was left behind.
     login = await client.post(
-        f"{API}/auth/login", json={"email": "other@example.com", "password": "password123"}
+        f"{API}/auth/login", json={"email": "other@example.com", "password": "Password123!"}
     )
     assert login.status_code == 401
 
@@ -122,7 +122,7 @@ async def test_signup_with_invite_for_another_email_is_refused(
 async def test_signup_needs_a_workspace_name_or_an_invite(client: AsyncClient) -> None:
     res = await client.post(
         f"{API}/auth/signup",
-        json={"name": "N", "email": "n@example.com", "password": "password123"},
+        json={"name": "N", "email": "n@example.com", "password": "Password123!"},
     )
     assert res.status_code == 422
 

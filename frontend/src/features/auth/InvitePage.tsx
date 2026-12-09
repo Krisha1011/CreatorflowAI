@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { useAuth } from '@/app/auth'
@@ -11,11 +11,13 @@ import { ROLE_DESCRIPTION, ROLE_LABEL } from '@/lib/permissions'
 import { useInvitePreview } from '@/lib/queries'
 import type { InvitationPreview } from '@/lib/types'
 import { AuthCard } from './AuthCard'
+import { newPassword } from './password'
+import { PasswordChecklist } from './PasswordChecklist'
 import { Arrow } from '@/components/ui/Arrow'
 
 const signupSchema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(80),
-  password: z.string().min(8, 'Use at least 8 characters').max(128),
+  password: newPassword,
 })
 type SignupValues = z.infer<typeof signupSchema>
 
@@ -52,9 +54,11 @@ function JoinForm({ token, invite }: { token: string; invite: InvitationPreview 
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<SignupValues>({ resolver: zodResolver(signupSchema) })
+  const typed = useWatch({ control, name: 'password' }) ?? ''
 
   const onSubmit = handleSubmit(async ({ name, password }) => {
     setFormError(null)
@@ -75,9 +79,10 @@ function JoinForm({ token, invite }: { token: string; invite: InvitationPreview 
       <Field label="Your name" error={errors.name?.message}>
         <Input autoComplete="name" {...register('name')} />
       </Field>
-      <Field label="Password" hint="At least 8 characters" error={errors.password?.message}>
+      <Field label="Password" error={errors.password?.message}>
         <Input type="password" autoComplete="new-password" {...register('password')} />
       </Field>
+      <PasswordChecklist value={typed} />
       <FormError>{formError}</FormError>
       <Button type="submit" className="mt-1 w-full" loading={isSubmitting}>
         Create account &amp; join
