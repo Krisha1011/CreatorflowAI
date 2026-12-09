@@ -1,17 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import { useAuth } from '@/app/auth'
 import { Button, Field, Input } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { AuthCard } from './AuthCard'
+import { newPassword } from './password'
+import { PasswordChecklist } from './PasswordChecklist'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(80),
   email: z.email('Enter a valid email'),
-  password: z.string().min(8, 'Use at least 8 characters').max(128),
+  password: newPassword,
   workspace_name: z.string().trim().min(1, 'Name your workspace').max(80),
 })
 type Values = z.infer<typeof schema>
@@ -21,10 +23,12 @@ export function SignupPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema) })
+  const typed = useWatch({ control, name: 'password' }) ?? ''
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null)
@@ -55,9 +59,10 @@ export function SignupPage() {
         <Field label="Email" error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...register('email')} />
         </Field>
-        <Field label="Password" hint="At least 8 characters" error={errors.password?.message}>
+        <Field label="Password" error={errors.password?.message}>
           <Input type="password" autoComplete="new-password" {...register('password')} />
         </Field>
+        <PasswordChecklist value={typed} />
         <Field
           label="Workspace name"
           hint="Usually your brand or agency"

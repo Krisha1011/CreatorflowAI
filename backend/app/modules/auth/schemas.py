@@ -1,7 +1,7 @@
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.modules.workspaces.schemas import WorkspaceSummary
 
@@ -15,6 +15,25 @@ class UserRead(BaseModel):
     avatar_url: str | None
 
 
+def password_problems(password: str) -> list[str]:
+    """What a new password still needs. Empty when it is strong enough.
+
+    The same rules are checked as you type on the sign-up form.
+    """
+    needs = []
+    if len(password) < 8:
+        needs.append("at least 8 characters")
+    if not any(c.isupper() for c in password):
+        needs.append("a capital letter")
+    if not any(c.islower() for c in password):
+        needs.append("a small letter")
+    if not any(c.isdigit() for c in password):
+        needs.append("a number")
+    if not any(not c.isalnum() and not c.isspace() for c in password):
+        needs.append("a special character such as ! @ # $")
+    return needs
+
+
 class SignupIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
@@ -23,6 +42,13 @@ class SignupIn(BaseModel):
     # token you join the inviting workspace instead and no workspace is created.
     workspace_name: str | None = Field(default=None, min_length=1, max_length=120)
     invite_token: str | None = Field(default=None, min_length=10, max_length=200)
+
+    @field_validator("password")
+    @classmethod
+    def _strong_password(cls, v: str) -> str:
+        if needs := password_problems(v):
+            raise ValueError("Password needs " + ", ".join(needs))
+        return v
 
     @model_validator(mode="after")
     def _workspace_or_invite(self) -> "SignupIn":

@@ -25,7 +25,7 @@ async def test_signup_rejects_duplicate_email_case_insensitive(
         json={
             "name": "X",
             "email": "ALICE@example.com",
-            "password": "password123",
+            "password": "Password123!",
             "workspace_name": "W",
         },
     )
@@ -57,12 +57,12 @@ async def test_password_is_hashed_with_argon2(client: AsyncClient, alice: Accoun
         user = await s.scalar(select(User).where(User.email == "alice@example.com"))
     assert user is not None
     assert user.password_hash.startswith("$argon2")
-    assert "password123" not in user.password_hash
+    assert "Password123!" not in user.password_hash
 
 
 async def test_login_success_and_uniform_failure(client: AsyncClient, alice: Account) -> None:
     ok = await client.post(
-        f"{API}/auth/login", json={"email": "Alice@Example.com", "password": "password123"}
+        f"{API}/auth/login", json={"email": "Alice@Example.com", "password": "Password123!"}
     )
     assert ok.status_code == 200
     assert ok.json()["token_type"] == "bearer"
@@ -136,3 +136,34 @@ async def test_two_accounts_get_separate_workspaces(client: AsyncClient, db: Non
     a = await make_account(client, "one@example.com", "One")
     b = await make_account(client, "two@example.com", "Two")
     assert a.workspace_id != b.workspace_id
+
+
+@pytest.mark.parametrize(
+    ("password", "missing"),
+    [
+        ("Ab1!xyz", "at least 8 characters"),
+        ("password123!", "a capital letter"),
+        ("PASSWORD123!", "a small letter"),
+        ("Password!!!", "a number"),
+        ("Password123", "a special character"),
+    ],
+)
+async def test_signup_needs_a_strong_password(
+    client: AsyncClient, password: str, missing: str
+) -> None:
+    res = await client.post(
+        f"{API}/auth/signup",
+        json={"name": "X", "email": "x@example.com", "password": password, "workspace_name": "W"},
+    )
+    assert res.status_code == 422
+    [detail] = res.json()["error"]["details"]
+    assert detail["loc"][-1] == "password"
+    assert missing in detail["msg"]
+    assert password not in res.text
+
+
+def test_password_rules() -> None:
+    from app.modules.auth.schemas import password_problems
+
+    assert password_problems("Crafty#2026") == []
+    assert len(password_problems("")) == 5
