@@ -1,6 +1,6 @@
 /** The Competitors page's insights, made to be scanned rather than read: the two charts
- * first, then headline numbers, suggested posts, what competitors are doing (signings,
- * launches...), their best posts, where you can catch up, and each competitor at a glance.
+ * first, then headline numbers, what competitors are doing (signings, launches...), each
+ * competitor at a glance, their best posts, and last the posts we suggest for you.
  * Long text stays short: chips and tiles instead of paragraphs. */
 import {
   ArrowDown,
@@ -93,21 +93,22 @@ export function InsightsSection({ brandId }: { brandId: string }) {
   if (isPending) return <SkeletonCard lines={3} />
   if (!data) return null
   return (
-    <>
+    <div className="mt-2 grid gap-8 border-t border-line pt-8">
       {!!data.competitors.length && (
-        <div className="grid gap-4 min-[900px]:grid-cols-2">
+        <div className="grid gap-5 min-[900px]:grid-cols-2">
           <FormatChart data={data} />
           <PostingChart data={data} />
         </div>
       )}
       {data.analysed_at && <Takeaways data={data} />}
+      {!!data.competitors.length && <CompetitorCards data={data} />}
+      {!!data.competitors.length && <BestPosts data={data} />}
+      {/* Last, so the page reads "what they do" before "what you could post". */}
       {!!data.ideas.length && (
         <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
       )}
       <ContentDrawer contentId={open} onClose={() => setOpen(null)} />
-      {!!data.competitors.length && <CompetitorCards data={data} />}
-      {!!data.competitors.length && <BestPosts data={data} />}
-    </>
+    </div>
   )
 }
 
@@ -206,7 +207,7 @@ function Takeaways({ data }: { data: CompetitorInsights }) {
     <div>
       <ul
         aria-label="Takeaways"
-        className="cf-stagger m-0 grid list-none gap-2.5 p-0 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-4"
+        className="cf-stagger m-0 grid list-none gap-3 p-0 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-4"
       >
         {tiles.map((t) => {
           const Icon = TAKEAWAY_ICON[t.id]
@@ -395,7 +396,7 @@ function SuggestedPosts({
     <section
       id="ideas"
       aria-label="Suggested posts"
-      className="rounded-[16px] border border-line bg-paper p-3.5"
+      className="rounded-[16px] border border-line bg-paper p-4"
     >
       <div className="flex flex-wrap items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-ink">
@@ -436,7 +437,7 @@ function SuggestedPosts({
       {open && (
         <ul
           id="ideas-list"
-          className="m-0 mt-3 grid animate-fade list-none gap-3 p-0 min-[1000px]:grid-cols-2"
+          className="m-0 mt-4 grid animate-fade list-none gap-4 p-0 min-[1000px]:grid-cols-2"
         >
           {ideas.map((i) => {
             const used = i.status === 'used'
@@ -685,10 +686,10 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
       <CardTitle
         icon={<Images />}
         title="Their best recent posts"
-        subtitle="The posts that did best, and how many times their average post they got"
+        subtitle="The posts that did best, with their likes and comments"
       />
       {rows.length > 1 && (
-        <div role="group" aria-label="Brand" className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
+        <div role="group" aria-label="Brand" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {rows.map((r) => {
             const on = r === c
             return (
@@ -713,7 +714,7 @@ function BestPosts({ data }: { data: CompetitorInsights }) {
       <ul
         key={c.competitor_id}
         aria-label={`@${c.username} best posts`}
-        className="cf-stagger m-0 mt-2 flex snap-x list-none gap-3 overflow-x-auto overflow-y-hidden p-0 pt-1.5 pb-2"
+        className="cf-stagger m-0 mt-3 flex snap-x list-none gap-3 overflow-x-auto overflow-y-hidden p-0 pt-1.5 pb-2"
       >
         {c.stats.top.map((p, i) => {
           const Icon = POST_ICON[p.format] ?? Camera
@@ -939,10 +940,10 @@ function CompetitorCards({ data }: { data: CompetitorInsights }) {
         <Users aria-hidden className="size-4 text-primary-ink" />
         Your competitors
       </h2>
-      <p className="m-0 mb-2.5 text-[12.5px] text-muted">
+      <p className="m-0 mb-4 text-[12.5px] text-muted">
         Open a brand for its numbers, what it posts about and what it did lately.
       </p>
-      <div className="grid grid-cols-1 items-start gap-3 min-[760px]:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 min-[760px]:grid-cols-2">
         {data.competitors.map((c) => {
           const moves = movesOf(c.username)
           return (
