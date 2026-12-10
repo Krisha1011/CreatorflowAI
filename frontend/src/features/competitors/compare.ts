@@ -399,6 +399,48 @@ export const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const lowerFirst = (s: string) =>
   /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s
 
+// ---------------- emoji for "What works for them" ----------------
+/** One emoji per kind of post. */
+export const KIND_EMOJI: Record<KindId, string> = { video: '🎬', carousel: '🗂️', photo: '📸' }
+
+/** Their best post of one kind among the posts we read (their last ones): the most likes and
+ * comments against their average post, the newest when two tie. */
+export function bestOfKind(s: AccountStats, id: KindId): TopPost | undefined {
+  const k = KINDS.find((x) => x.id === id)
+  return postsOf(s)
+    .filter((p) => !!k?.formats.includes(p.format as Format))
+    .sort(
+      (a, b) => b.relative - a.relative || (b.timestamp ?? '').localeCompare(a.timestamp ?? ''),
+    )[0]
+}
+
+// First match wins: the more telling words come first ("Pink Friday sales" is shopping, not
+// pink; "under-eye blush" is blush, not eyes).
+const TOPIC_EMOJI: [RegExp, string][] = [
+  [/\b(sales?|discounts?|deals?|hauls?|shopping|store|retail)\b/i, '🛍️'],
+  [/\b(wedding|bridal|brides?|shaadi)\b/i, '💍'],
+  [/\b(festive|festival|diwali|holi|party|parties|celebrat\w*)\b/i, '🎉'],
+  [/\b(celebrit\w*|influencers?|ambassadors?|stars?|creators?)\b/i, '⭐'],
+  [/\b(memes?|humou?r|funny|jokes?|cats?)\b/i, '😂'],
+  [/\b(concerts?|music|dance|dancing)\b/i, '🎤'],
+  [/\b(office|work|desk|commute)\b/i, '💼'],
+  [/\blip/i, '💄'],
+  [/\b(blush\w*|cheeks?)\b/i, '🌸'],
+  [/\b(eye\w*|kajal|kohl|mascara|lash\w*|brows?)|liner/i, '👁️'],
+  [/\b(trend\w*|viral|pop culture)\b/i, '🔥'],
+  [/\b(skin|base|foundations?|tints?|primers?|serums?|sprays?|dewy|glow)\b/i, '✨'],
+  [/\b(swatch\w*|shades?|colou?rs?|palettes?)\b/i, '🎨'],
+  [/\b(tutorials?|how-to|how to|hacks?|tips?|routines?|steps?|guides?)\b/i, '🎓'],
+  [/\b(launch\w*|re-launch\w*|new|drops?|announce\w*|restock\w*)\b/i, '🚀'],
+  [/\b(behind|making|made|process|studio)\b/i, '🎬'],
+  [/\b(shoes?|sneakers?|running|runners?)\b/i, '👟'],
+  [/\b(toys?|crochet|plush\w*)\b/i, '🧸'],
+  [/\b(food|cakes?|bak\w*|recipes?)\b/i, '🍰'],
+  [/\b(customers?|reviews?|testimonials?)\b/i, '💬'],
+]
+/** An emoji for a topic they post about, from its words; ✨ when none fits. */
+export const topicEmoji = (text: string) => TOPIC_EMOJI.find(([re]) => re.test(text))?.[1] ?? '✨'
+
 // ---------------- what works, for them and for you ----------------
 /** Each kind an account posts, with how it does against its average post (videos and reels
  * together, weighted by how many of each) and its best post, best kind first. */

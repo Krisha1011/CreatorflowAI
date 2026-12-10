@@ -6075,6 +6075,91 @@
         }
       }
     },
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}/compare": {
+      "post": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Compare Pair",
+        "description": "One of their photos or carousels next to one of yours, picked on the Compare page: what\neach shows, the difference and your next step. Saved, so the same pair again is free.",
+        "operationId": "compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "competitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Competitor Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VsYou"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
       "patch": {
         "tags": [
@@ -11612,6 +11697,27 @@
         ],
         "title": "Page[BrandRead]"
       },
+      "PairIn": {
+        "properties": {
+          "their_post": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Their Post"
+          },
+          "your_post": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Your Post"
+          }
+        },
+        "type": "object",
+        "required": [
+          "their_post",
+          "your_post"
+        ],
+        "title": "PairIn",
+        "description": "A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),\nboth photos or carousels."
+      },
       "Photo": {
         "properties": {
           "n": {
@@ -13587,6 +13693,17 @@
             "type": "array",
             "title": "Fun Ideas",
             "default": []
+          },
+          "same_product": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Product"
           }
         },
         "type": "object",

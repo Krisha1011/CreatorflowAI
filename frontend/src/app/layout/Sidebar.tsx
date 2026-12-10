@@ -147,7 +147,7 @@ export function Sidebar() {
     {
       area: 'studio' as Area,
       to: '/studio',
-      label: 'Create',
+      label: 'AI create',
       icon: Sparkles,
       also: ['/campaigns'],
     },

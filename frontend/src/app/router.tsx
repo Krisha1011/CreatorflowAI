@@ -133,7 +133,7 @@ export const routes = [
             <StudioPage />
           </RoleGate>
         ),
-        handle: h('Create'),
+        handle: h('AI create'),
       },
       { path: 'content', element: <ContentLibraryPage />, handle: h('Content') },
       // Sent-back drafts live in Content now; old links (notifications) still work.
@@ -150,7 +150,7 @@ export const routes = [
             <CampaignsPage />
           </RoleGate>
         ),
-        handle: h('Create'),
+        handle: h('AI create'),
       },
       {
         path: 'campaigns/:id',
