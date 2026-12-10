@@ -17,6 +17,11 @@ FORMATS = ("reel", "carousel", "photo", "video")
 FORMAT_NAMES = {"reel": "reels", "carousel": "carousels", "photo": "photos", "video": "videos"}
 TOP_POSTS = 3  # shown as evidence and looked at by the model
 KEEP_POSTS = 5  # stored per competitor for the evidence links and the originality check
+RECENT_POSTS = 3  # their newest posts, shown on the Compare page with a better way to write ours
+# Their post next to ours is a picture next to a picture: photos and carousels, never reels or
+# videos. Their best few are kept, for the model to find the one showing a product like ours.
+STILL_FORMATS = ("photo", "carousel")
+PAIR_POSTS = 3
 _HASHTAG = re.compile(r"#(\w{2,60})", re.UNICODE)
 _DAYS = ("Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays")
 
@@ -35,14 +40,14 @@ def engagement(p: dict[str, Any], comments_only: bool = False) -> int:
 
 
 def vs_average(rel: float) -> str:
-    """A post's (or format's) lift in words people read at a glance: "140% more likes &
-    comments than their average post", rather than a ratio like "2.4 times"."""
+    """A post's (or format's) lift in words people read at a glance: "140% more likes and
+    comments than usual" (than the account's average post), not a ratio like "2.4 times"."""
     pct = round(abs(rel - 1) * 100)
     if rel >= 1.05:
-        return f"{pct}% more likes & comments than their average post"
+        return f"{pct}% more likes and comments than usual"
     if rel <= 0.95:
-        return f"{pct}% fewer likes & comments than their average post"
-    return "about as many likes & comments as their average post"
+        return f"{pct}% fewer likes and comments than usual"
+    return "about as many likes and comments as usual"
 
 
 def hides_likes(posts: list[dict[str, Any]]) -> bool:
@@ -81,6 +86,19 @@ def measure(acc: dict[str, Any], tz: str = "UTC") -> dict[str, Any]:
     out["posts_per_week"] = round(7 * (n - 1) / span, 1) if span >= 1 else float(n)
     days = Counter(t.astimezone(zone).weekday() for t in stamps)
     out["top_days"] = [_DAYS[d] for d, c in days.most_common(2) if c >= 2]
+    # Monday to Sunday: how many posts went out that day, and how they did against the
+    # account's usual (null on a day with none). The Compare page draws the week from it.
+    by_day: dict[int, list[float]] = {}
+    for p, t in zip(posts, times, strict=True):
+        if t:
+            by_day.setdefault(t.astimezone(zone).weekday(), []).append(p["relative"])
+    out["week"] = [
+        {
+            "posts": len(by_day.get(d, [])),
+            "relative": round(mean(by_day[d]), 2) if by_day.get(d) else None,
+        }
+        for d in range(7)
+    ]
 
     formats: dict[str, dict[str, Any]] = {}
     for f in FORMATS:
@@ -107,22 +125,36 @@ def measure(acc: dict[str, Any], tz: str = "UTC") -> dict[str, Any]:
     out["top_hashtags"] = [f"#{t}" for t, _ in Counter(tags).most_common(5)]
     out["caption_words"] = int(median(len((p.get("caption") or "").split()) for p in posts))
     out["question_share"] = round(sum("?" in (p.get("caption") or "") for p in posts) / n, 2)
-    out["top"] = [
-        {
-            "n": p["n"],
-            "id": p.get("id") or "",
-            "permalink": p.get("permalink") or "",
-            "format": p.get("format") or "photo",
-            "relative": p["relative"],
-            "likes": p.get("likes"),
-            "comments": int(p.get("comments") or 0),
-            "timestamp": p.get("timestamp"),
-            "caption": (p.get("caption") or "")[:500],
-            "image_url": p.get("image_url"),
-        }
-        for p in sorted(posts, key=lambda p: -p["relative"])[:KEEP_POSTS]
-    ]
+    ranked = sorted(posts, key=lambda p: -p["relative"])
+    keep = ranked[:KEEP_POSTS]
+    # Plus the best post of each format that isn't in already: the Compare page shows each
+    # brand's best reel, carousel and photo side by side.
+    for f in FORMATS:
+        best = next((p for p in ranked if p.get("format") == f), None)
+        if best and best not in keep:
+            keep.append(best)
+    # Plus their best few photos and carousels: their post next to ours is one of those.
+    for p in [p for p in ranked if p.get("format") in STILL_FORMATS][:PAIR_POSTS]:
+        if p not in keep:
+            keep.append(p)
+    out["top"] = [_post(p) for p in keep]
+    out["recent"] = [_post(p) for p in posts[:RECENT_POSTS]]  # newest first
     return out
+
+
+def _post(p: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "n": p["n"],
+        "id": p.get("id") or "",
+        "permalink": p.get("permalink") or "",
+        "format": p.get("format") or "photo",
+        "relative": p["relative"],
+        "likes": p.get("likes"),
+        "comments": int(p.get("comments") or 0),
+        "timestamp": p.get("timestamp"),
+        "caption": (p.get("caption") or "")[:500],
+        "image_url": p.get("image_url"),
+    }
 
 
 def _count(n: float) -> str:

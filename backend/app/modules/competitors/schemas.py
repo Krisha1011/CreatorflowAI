@@ -86,6 +86,12 @@ class TopPost(BaseModel):
     timestamp: str | None
     caption: str  # a short excerpt, for context; never copied into our posts
     image_url: str | None = None  # our stored copy of its picture (a signed link)
+    hashtags: list[str] = Field(default_factory=list)  # from the caption, which has none left
+
+
+class DayStat(BaseModel):
+    posts: int  # posts that went out on this weekday
+    relative: float | None  # how they did against the account's usual; None with no posts
 
 
 class AccountStats(BaseModel):
@@ -95,6 +101,7 @@ class AccountStats(BaseModel):
     followers: int = 0
     posts_per_week: float | None = None
     top_days: list[str] = Field(default_factory=list)
+    week: list[DayStat] = Field(default_factory=list)  # Monday to Sunday; [] in older analyses
     formats: dict[str, FormatStat] = Field(default_factory=dict)
     best_format: PostFormat | None = None
     engagement_rate: float | None = None
@@ -103,11 +110,48 @@ class AccountStats(BaseModel):
     caption_words: int | None = None
     question_share: float | None = None
     top: list[TopPost] = Field(default_factory=list)
+    recent: list[TopPost] = Field(default_factory=list)  # newest first; [] in older analyses
 
 
 class Point(BaseModel):
     text: str
     posts: list[int]  # the post numbers (TopPost.n / the account's recent posts) behind it
+
+
+class VsYou(BaseModel):
+    """Their best photo or carousel (never a reel) that shows a product like ours, our photo
+    or carousel that shows the same kind of product, a line on what each shows, in plain
+    words what theirs does that ours doesn't, and the tip: what to do in our next post
+    ("In your next post, …"). Post numbers are TopPost.n (theirs, ours)."""
+
+    their_post: int
+    your_post: int | None  # None when none of ours shows the same kind of product
+    product: str = ""  # the kind of product theirs shows, e.g. "running shoes"
+    their_shows: str = ""  # one line on what their post shows
+    your_shows: str = ""  # one line on what ours shows
+    difference: str  # '' when we have no post of the same kind to compare
+    tip: str
+    # Why their picture grabs attention, in lively everyday words ('' for older analyses).
+    why_it_works: str = ""
+    # Two or three fun things to add to our picture (or a new one) so it feels as lively.
+    fun_ideas: list[str] = []
+
+
+class PostNote(BaseModel):
+    """What one of their posts shows, and for their best ones why people liked it."""
+
+    n: int  # TopPost.n
+    summary: str
+    why: str  # '' for posts that aren't among their best
+
+
+class Rewrite(BaseModel):
+    """One of their newest posts (TopPost.n), with a better way to write ours."""
+
+    n: int
+    tip: str
+    caption: str  # ready to copy; ours, about our products
+    hashtags: list[str]
 
 
 class CompetitorInsight(BaseModel):
@@ -121,11 +165,21 @@ class CompetitorInsight(BaseModel):
     offers: list[Point]
     tone: str
     visual_style: str
+    vs_you: VsYou | None = None  # their product post next to ours, when the model saw both
+    notes: list[PostNote] = Field(default_factory=list)  # [] in older analyses
+    rewrites: list[Rewrite] = Field(default_factory=list)  # [] in older analyses
+
+
+class GapExample(BaseModel):
+    username: str
+    permalink: str
+    image_url: str | None  # our stored copy of its picture (a signed link)
 
 
 class Gap(BaseModel):
     text: str
     usernames: list[str]
+    example: GapExample | None = None  # one of their posts that shows it
 
 
 class Evidence(BaseModel):
@@ -171,6 +225,15 @@ class Move(BaseModel):
     post: MovePost | None  # or their post that shows it
 
 
+class IdeaLook(BaseModel):
+    """How a post idea looks: the page draws the words and stickers on its picture."""
+
+    style: Literal["bold", "doodle", "clean"] = "bold"
+    words: str = ""  # written on the picture, in the brand's voice
+    stickers: list[str] = Field(default_factory=list)
+    scene: str = ""  # what the picture shows
+
+
 class IdeaRead(BaseModel):
     id: uuid.UUID
     title: str
@@ -178,6 +241,10 @@ class IdeaRead(BaseModel):
     hook: str
     brief: str
     why: str
+    fits_brand: str = ""  # how it suits our brand's voice and customers ('' on older ideas)
+    shots: list[str] = Field(default_factory=list)  # what to photograph or film, in order
+    caption: str = ""  # the words to post, ready to copy ('' on older ideas)
+    hashtags: list[str] = Field(default_factory=list)
     evidence: list[Evidence]
     product_id: uuid.UUID | None
     product_name: str
@@ -185,6 +252,8 @@ class IdeaRead(BaseModel):
     created_at: datetime
     rank: int = 0
     content_id: uuid.UUID | None = None  # the post made from it
+    look: IdeaLook | None = None  # None on older ideas
+    picture_url: str | None = None  # drawn by the image model; None if it couldn't be
 
 
 class OwnInsight(BaseModel):

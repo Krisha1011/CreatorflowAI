@@ -1582,6 +1582,8 @@ export interface components {
             posts_per_week: number | null;
             /** Top Days */
             top_days: string[];
+            /** Week */
+            week: components["schemas"]["DayStat"][];
             /** Formats */
             formats: {
                 [key: string]: components["schemas"]["FormatStat"];
@@ -1600,6 +1602,8 @@ export interface components {
             question_share: number | null;
             /** Top */
             top: components["schemas"]["TopPost"][];
+            /** Recent */
+            recent: components["schemas"]["TopPost"][];
         };
         /** AiUsage */
         AiUsage: {
@@ -2232,6 +2236,11 @@ export interface components {
             tone: string;
             /** Visual Style */
             visual_style: string;
+            vs_you?: components["schemas"]["VsYou"] | null;
+            /** Notes */
+            notes?: components["schemas"]["PostNote"][];
+            /** Rewrites */
+            rewrites?: components["schemas"]["Rewrite"][];
         };
         /** CompetitorList */
         CompetitorList: {
@@ -2537,6 +2546,13 @@ export interface components {
             /** Published */
             published: number;
         };
+        /** DayStat */
+        DayStat: {
+            /** Posts */
+            posts: number;
+            /** Relative */
+            relative: number | null;
+        };
         /** DiscoverIn */
         DiscoverIn: {
             /** Market */
@@ -2803,6 +2819,16 @@ export interface components {
             text: string;
             /** Usernames */
             usernames: string[];
+            example?: components["schemas"]["GapExample"] | null;
+        };
+        /** GapExample */
+        GapExample: {
+            /** Username */
+            username: string;
+            /** Permalink */
+            permalink: string;
+            /** Image Url */
+            image_url: string | null;
         };
         /** GenerateIn */
         GenerateIn: {
@@ -2948,6 +2974,30 @@ export interface components {
             /** Env */
             env: string;
         };
+        /**
+         * IdeaLook
+         * @description How a post idea looks: the page draws the words and stickers on its picture.
+         */
+        IdeaLook: {
+            /**
+             * Style
+             * @default bold
+             * @enum {string}
+             */
+            style: "bold" | "doodle" | "clean";
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+            /** Stickers */
+            stickers?: string[];
+            /**
+             * Scene
+             * @default
+             */
+            scene: string;
+        };
         /** IdeaRead */
         IdeaRead: {
             /**
@@ -2968,6 +3018,20 @@ export interface components {
             brief: string;
             /** Why */
             why: string;
+            /**
+             * Fits Brand
+             * @default
+             */
+            fits_brand: string;
+            /** Shots */
+            shots?: string[];
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Hashtags */
+            hashtags?: string[];
             /** Evidence */
             evidence: components["schemas"]["Evidence"][];
             /** Product Id */
@@ -2991,6 +3055,9 @@ export interface components {
             rank: number;
             /** Content Id */
             content_id?: string | null;
+            look?: components["schemas"]["IdeaLook"] | null;
+            /** Picture Url */
+            picture_url?: string | null;
         };
         /** IdeaUpdate */
         IdeaUpdate: {
@@ -3579,6 +3646,18 @@ export interface components {
             readonly url: string;
         };
         /**
+         * PostNote
+         * @description What one of their posts shows, and for their best ones why people liked it.
+         */
+        PostNote: {
+            /** N */
+            n: number;
+            /** Summary */
+            summary: string;
+            /** Why */
+            why: string;
+        };
+        /**
          * PreviousImage
          * @description An earlier version of a post image, kept so it can be brought back.
          */
@@ -3780,6 +3859,20 @@ export interface components {
         ReviseIn: {
             /** Note */
             note?: string | null;
+        };
+        /**
+         * Rewrite
+         * @description One of their newest posts (TopPost.n), with a better way to write ours.
+         */
+        Rewrite: {
+            /** N */
+            n: number;
+            /** Tip */
+            tip: string;
+            /** Caption */
+            caption: string;
+            /** Hashtags */
+            hashtags: string[];
         };
         /**
          * Role
@@ -4119,6 +4212,8 @@ export interface components {
             caption: string;
             /** Image Url */
             image_url?: string | null;
+            /** Hashtags */
+            hashtags?: string[];
         };
         /** UsageRead */
         UsageRead: {
@@ -4206,6 +4301,48 @@ export interface components {
             tone: string;
             /** Traits */
             traits: string[];
+        };
+        /**
+         * VsYou
+         * @description Their best photo or carousel (never a reel) that shows a product like ours, our photo
+         *     or carousel that shows the same kind of product, a line on what each shows, in plain
+         *     words what theirs does that ours doesn't, and the tip: what to do in our next post
+         *     ("In your next post, …"). Post numbers are TopPost.n (theirs, ours).
+         */
+        VsYou: {
+            /** Their Post */
+            their_post: number;
+            /** Your Post */
+            your_post: number | null;
+            /**
+             * Product
+             * @default
+             */
+            product: string;
+            /**
+             * Their Shows
+             * @default
+             */
+            their_shows: string;
+            /**
+             * Your Shows
+             * @default
+             */
+            your_shows: string;
+            /** Difference */
+            difference: string;
+            /** Tip */
+            tip: string;
+            /**
+             * Why It Works
+             * @default
+             */
+            why_it_works: string;
+            /**
+             * Fun Ideas
+             * @default []
+             */
+            fun_ideas: string[];
         };
         /** WorkspaceSummary */
         WorkspaceSummary: {

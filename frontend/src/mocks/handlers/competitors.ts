@@ -118,13 +118,22 @@ const tracked = (brandId: string) =>
   db.competitors.filter((c) => c.brand_id === brandId && c.status === 'tracked').length
 
 // ---------- insights and post ideas (phase 2) ----------
+// Monday to Sunday. Rivals' posts do best on Friday; ours go out most on Sunday.
+const RIVAL_WEEK = [2, 3, 1, 3, 5, 2, 0].map((posts, i) => ({
+  posts,
+  relative: posts ? (i === 4 ? 1.6 : 0.9) : null,
+}))
+const OWN_WEEK = [1, 0, 1, 0, 1, 0, 4].map((posts) => ({ posts, relative: posts ? 1 : null }))
+
 function stats(username: string, followers: number, best: 'reel' | 'carousel'): AccountStats {
   const other = best === 'reel' ? 'carousel' : 'reel'
+  const own = username === 'you'
   return {
     posts: 25,
     followers,
     posts_per_week: 4.5,
-    top_days: ['Fri', 'Sun'],
+    top_days: own ? ['Sun'] : ['Fri', 'Sun'],
+    week: own ? OWN_WEEK : RIVAL_WEEK,
     formats: {
       [best]: { count: 10, share: 0.4, relative: 1.8 },
       [other]: { count: 5, share: 0.2, relative: 1.1 },
@@ -132,8 +141,8 @@ function stats(username: string, followers: number, best: 'reel' | 'carousel'): 
     },
     best_format: best,
     engagement_rate: 0.031,
-    hashtags_per_post: 4,
-    top_hashtags: ['#crochet', '#amigurumi', '#handmade'],
+    hashtags_per_post: own ? 1.4 : 4,
+    top_hashtags: own ? ['#crochet', '#plushie'] : ['#crochet', '#amigurumi', '#handmade'],
     caption_words: 38,
     question_share: 0.5,
     top: [1, 2, 3].map((n) => ({
@@ -147,8 +156,27 @@ function stats(username: string, followers: number, best: 'reel' | 'carousel'): 
       caption: `A sample caption from @${username}, post ${n}`,
       image_url: null,
     })),
+    // Their newest posts (here also their best), the words apart from the hashtags.
+    recent: [1, 2, 3].map((n) => ({
+      n,
+      permalink: `https://www.instagram.com/p/${username}-${n}/`,
+      format: n === 3 ? 'photo' : best,
+      relative: 2.6 - n * 0.4,
+      likes: 900 - n * 100,
+      comments: 30,
+      timestamp: new Date(Date.now() - n * 2 * 86_400_000).toISOString(),
+      caption: RECENT_WORDS[n - 1]!,
+      image_url: null,
+      hashtags: n === 3 ? [] : ['#crochet', '#handmade'],
+    })),
   }
 }
+
+const RECENT_WORDS = [
+  'Meet Bun, our newest friend. Made by hand, one stitch at a time.',
+  'The shelf is full again! Which one would you pick?',
+  'Restocked: the sleepy fox.',
+]
 
 function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
   const now = new Date().toISOString()
@@ -163,6 +191,54 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
     offers: [],
     tone: 'Warm and playful',
     visual_style: 'Soft pastel flat lays',
+    // The first one's product post next to ours, with what's different.
+    vs_you: i
+      ? null
+      : {
+          their_post: 3, // their best photo or carousel: never a reel
+          your_post: 1,
+          product: 'crochet toys',
+          their_shows: 'A child hugs a soft crochet bunny on a sofa.',
+          your_shows: 'Your crochet bunny sits alone on a wooden table.',
+          difference: 'Theirs shows a child hugging the toy; yours shows the toy on a table.',
+          tip: 'In your next post, show someone holding your toy up close.',
+          why_it_works:
+            'It feels like a hug you can see: a happy child squeezing the bunny makes you want one too.',
+          fun_ideas: [
+            'Put your bunny in a child’s arms on a cosy sofa.',
+            'Add a speech bubble from the bunny saying something cheeky.',
+            'Tuck a tiny paper heart next to it.',
+          ],
+        },
+    // What their posts show, why the best ones worked, and a better way to write ours (the
+    // first one only: the second shows the notes for older analyses).
+    notes: i
+      ? []
+      : [
+          {
+            n: 1,
+            summary: 'A bunny plushie being stitched by hand.',
+            why: 'You see the toy come to life.',
+          },
+          { n: 2, summary: 'A shelf full of new toys.', why: '' },
+          { n: 3, summary: 'A sleepy fox toy, back in stock.', why: 'One cute toy, up close.' },
+        ],
+    rewrites: i
+      ? []
+      : [
+          {
+            n: 1,
+            tip: 'Start with a question, then show your toy being made.',
+            caption: 'Guess what this yarn becomes? A soft bunny, made by hand just for you.',
+            hashtags: ['#crochet', '#handmadetoys', '#bunny'],
+          },
+          {
+            n: 2,
+            tip: 'Ask people to pick their favourite in the comments.',
+            caption: 'New toys are in! Tell us which one you would take home.',
+            hashtags: ['#crochettoys', '#plushie'],
+          },
+        ],
   }))
   const first = competitors[0]
   const product = db.brandAssets.find((a) => a.brand_id === brandId && a.kind === 'product')
@@ -173,6 +249,22 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
       hook: 'Watch one ball of yarn become a bunny',
       brief: 'A short making-of post showing one plushie from yarn to finished toy, in our voice.',
       why: `Making-of reels did best for @${first.username}`,
+      fits_brand: 'Hands-on making suits your warm voice and parents who love handmade toys.',
+      shots: [
+        'A ball of soft yarn on the table.',
+        'Hands crocheting the bunny.',
+        'The finished bunny.',
+      ],
+      caption: 'Watch one ball of yarn become a bunny. Made by hand, just for you.',
+      hashtags: ['#crochet', '#handmade', '#bunny'],
+      // The look the AI picked for the picture, and the picture it drew (no words on it).
+      look: {
+        style: 'doodle' as const,
+        words: 'Yarn to bunny!',
+        stickers: ['arrow', 'sparkles'],
+        scene: 'A half-made crochet bunny next to a ball of yarn on a sunny table.',
+      },
+      picture_url: 'https://media.example.test/ideas/making.jpg',
     },
     {
       title: '5 ways to care for a crochet toy',
@@ -180,6 +272,9 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
       hook: 'Keep your plushie soft for years',
       brief: 'A carousel with five simple care tips, one per slide, ending with a question.',
       why: 'How-to carousels get saved and shared',
+      // An older idea: no steps, words, tags or brand fit yet.
+      fits_brand: '',
+      caption: '',
     },
   ]
   const ideas: MockIdea[] = base.map((x, n) => {
@@ -192,7 +287,7 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
         {
           username: first.username,
           permalink: top.permalink,
-          text: `@${first.username}: a ${top.format} with ${Math.round((top.relative - 1) * 100)}% more likes & comments than their average post`,
+          text: `@${first.username}'s ${top.format} got ${Math.round((top.relative - 1) * 100)}% more likes and comments than usual`,
         },
       ],
       product_id: n === 0 && product ? product.id : null,
@@ -220,6 +315,15 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
       {
         text: `Reels do best for @${first.username}; only 10% of your posts are reels.`,
         usernames: [first.username],
+      },
+      {
+        text: 'They film each toy being made, start to finish.',
+        usernames: [first.username],
+        example: {
+          username: first.username,
+          permalink: first.stats.top[0]!.permalink,
+          image_url: null,
+        },
       },
     ],
     moves: [

@@ -29,11 +29,16 @@ from app.modules.competitors.schemas import (
     DiscoveryRun,
     Evidence,
     Gap,
+    GapExample,
+    IdeaLook,
     IdeaRead,
     InsightsRead,
     Move,
     OwnInsight,
     Point,
+    PostNote,
+    Rewrite,
+    VsYou,
 )
 from app.modules.competitors.service import ACTIVE_RUN, latest_run, lock_brand
 from app.modules.integrations.models import SocialAccount
@@ -50,6 +55,8 @@ AUTO_EVERY = timedelta(days=7)  # the analysis runs again by itself
 # noon) still counts as a week old, instead of waiting for day 8.
 AUTO_SLACK = timedelta(hours=12)
 EXCERPT = 140  # characters of a competitor caption shown next to a top post
+RECENT_EXCERPT = 300  # and under one of their newest posts ("What they wrote")
+_HASHTAG = re.compile(r"#\w+")
 POST_DAYS = 30  # competitor captions are kept (and checked against) this long
 ORPHAN_AFTER = timedelta(hours=6)  # a stored picture no post uses, older than this, goes
 API = "/api/v1"
@@ -233,16 +240,23 @@ def thumb_link(key: str | None) -> str | None:
     return signed_url(f"{API}/media/competitor-posts/{m[1]}/{m[2]}") if m else None
 
 
+def _post(p: dict[str, Any], excerpt: int) -> dict[str, Any]:
+    """A stored post for the page: its words without the hashtags (listed apart), cut to
+    an excerpt, and our copy of its picture."""
+    caption = str(p.get("caption") or "")
+    tags = list(dict.fromkeys(_HASHTAG.findall(caption)))[:8]
+    return {
+        **p,
+        "caption": " ".join(_HASHTAG.sub(" ", caption).split())[:excerpt],
+        "hashtags": tags,
+        "image_url": thumb_link(p.get("thumb")),
+    }
+
+
 def _stats(raw: dict[str, Any]) -> AccountStats:
     s = dict(raw or {})
-    s["top"] = [
-        {
-            **p,
-            "caption": " ".join(str(p.get("caption") or "").split())[:EXCERPT],
-            "image_url": thumb_link(p.get("thumb")),
-        }
-        for p in s.get("top") or []
-    ]
+    s["top"] = [_post(p, EXCERPT) for p in s.get("top") or []]
+    s["recent"] = [_post(p, RECENT_EXCERPT) for p in s.get("recent") or []]
     try:
         return AccountStats.model_validate(s)
     except ValidationError:
@@ -251,6 +265,45 @@ def _stats(raw: dict[str, Any]) -> AccountStats:
 
 def _points(raw: Any) -> list[Point]:
     return [Point.model_validate(p) for p in raw or [] if isinstance(p, dict)]
+
+
+def _vs_you(raw: Any) -> VsYou | None:
+    try:
+        return VsYou.model_validate(raw) if isinstance(raw, dict) else None
+    except ValidationError:
+        return None
+
+
+def _each(model: Any, raw: Any) -> list[Any]:
+    """The items of a stored list that still read as `model`; the rest are skipped."""
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        try:
+            out.append(model.model_validate(x))
+        except ValidationError:
+            continue
+    return out
+
+
+def _gaps(raw: Any, pictures: dict[tuple[str, int], str | None]) -> list[Gap]:
+    """The gaps, each example with the picture we kept of that post (if any)."""
+    out: list[Gap] = []
+    for g in raw or []:
+        if not isinstance(g, dict):
+            continue
+        ex = g.get("example") if isinstance(g.get("example"), dict) else None
+        example = None
+        if ex and ex.get("username") and ex.get("permalink"):
+            example = GapExample(
+                username=str(ex["username"]),
+                permalink=str(ex["permalink"]),
+                image_url=thumb_link(pictures.get((str(ex["username"]), int(ex.get("n") or 0)))),
+            )
+        try:
+            out.append(Gap(text=g.get("text"), usernames=g.get("usernames") or [], example=example))
+        except ValidationError:
+            continue
+    return out
 
 
 def _moves(raw: Any) -> list[Move]:
@@ -271,6 +324,10 @@ def read_idea(i: ContentIdea) -> IdeaRead:
         hook=i.hook,
         brief=i.brief,
         why=i.why,
+        fits_brand=i.fits_brand or "",
+        shots=[str(x) for x in i.shots or []],
+        caption=i.caption or "",
+        hashtags=[str(x) for x in i.hashtags or []],
         evidence=[Evidence.model_validate(e) for e in i.evidence or []],
         product_id=i.product_id,
         product_name=i.product_name,
@@ -278,7 +335,18 @@ def read_idea(i: ContentIdea) -> IdeaRead:
         created_at=i.created_at,
         rank=i.rank or 0,
         content_id=i.content_id,
+        look=_look(i.look),
+        picture_url=signed_url(f"{API}/media/ideas/{i.id}") if i.picture_key else None,
     )
+
+
+def _look(raw: Any) -> IdeaLook | None:
+    if not raw:
+        return None
+    try:
+        return IdeaLook.model_validate(raw)
+    except ValidationError:
+        return None
 
 
 async def insights(
@@ -309,6 +377,9 @@ async def insights(
             offers=_points(r.insights.get("offers")),
             tone=str(r.insights.get("tone") or ""),
             visual_style=str(r.insights.get("visual_style") or ""),
+            vs_you=_vs_you(r.insights.get("vs_you")),
+            notes=_each(PostNote, r.insights.get("notes")),
+            rewrites=_each(Rewrite, r.insights.get("rewrites")),
         )
         for r in reports
         if r.competitor_id is not None and (c := by_id.get(r.competitor_id)) is not None
@@ -340,7 +411,14 @@ async def insights(
         next_analysis_at=_next(run, stale),
         own=OwnInsight(username=own.username, stats=_stats(own.stats)) if own else None,
         competitors=competitors,
-        gaps=[Gap.model_validate(g) for g in (own.insights.get("gaps") if own else None) or []],
+        gaps=_gaps(
+            own.insights.get("gaps") if own else None,
+            {
+                (r.username, int(p.get("n") or 0)): p.get("thumb")
+                for r in reports
+                for p in (r.stats or {}).get("top") or []
+            },
+        ),
         moves=[
             m
             for m in _moves(own.insights.get("moves") if own else None)
@@ -430,9 +508,13 @@ async def purge_old_posts(session: AsyncSession) -> int:
         )
     ).all()
     for r in old:
-        top = (r.stats or {}).get("top") or []
-        if any(p.get("caption") for p in top):
-            r.stats = {**r.stats, "top": [{**p, "caption": ""} for p in top]}
+        stats = dict(r.stats or {})
+        for part in ("top", "recent"):
+            posts = stats.get(part) or []
+            if any(p.get("caption") for p in posts):
+                stats[part] = [{**p, "caption": ""} for p in posts]
+        if stats != (r.stats or {}):
+            r.stats = stats
     await session.commit()
     await drop_thumbnails([k for k in keys if k])
     await drop_orphan_thumbnails(session)
@@ -457,6 +539,10 @@ async def drop_orphan_thumbnails(session: AsyncSession) -> int:
             )
         ).all()
     )
+    # Our own best posts' pictures are only in our report (there's no CompetitorPost row).
+    for stats in (await session.scalars(select(CompetitorReport.stats))).all():
+        for part in ("top", "recent"):
+            used.update(p["thumb"] for p in (stats or {}).get(part) or [] if p.get("thumb"))
     cutoff = datetime.now(UTC) - ORPHAN_AFTER
     orphans = [k for k, at in files if k not in used and at < cutoff]
     await drop_thumbnails(orphans)

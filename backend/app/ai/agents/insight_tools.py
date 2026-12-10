@@ -158,6 +158,15 @@ async def store_insights(
                 )
             )
         ).all()
+        pictures = (
+            await s.scalars(
+                select(ContentIdea.picture_key).where(
+                    ContentIdea.brand_id == brand_id,
+                    ContentIdea.status == "new",
+                    ContentIdea.picture_key.is_not(None),
+                )
+            )
+        ).all()
         await s.execute(delete(CompetitorReport).where(CompetitorReport.brand_id == brand_id))
         await s.execute(delete(CompetitorPost).where(CompetitorPost.brand_id == brand_id))
         await s.execute(
@@ -202,10 +211,15 @@ async def store_insights(
                     format=i["format"],
                     hook=i["hook"][:300],
                     brief=i["brief"][:2000],
+                    shots=i.get("shots") or [],
+                    caption=str(i.get("caption") or "")[:400],
+                    hashtags=i.get("hashtags") or [],
                     why=i["why"][:500],
+                    fits_brand=str(i.get("fits_brand") or "")[:300],
                     evidence=i["evidence"],
                     product_id=uuid.UUID(i["product_id"]) if i.get("product_id") else None,
                     product_name=i.get("product_name", "")[:200],
+                    look=i.get("look") or {},
                     status="new",
                     rank=rank,
                 )
@@ -226,7 +240,20 @@ async def store_insights(
         await s.commit()
     kept = {p.get("thumb_key") for p in posts}
     await drop_thumbnails([k for k in old if k and k not in kept])
+    await drop_thumbnails([k for k in pictures if k])  # the replaced ideas' pictures
     return len(ideas)
+
+
+async def draw_idea_pictures(
+    node: str, *, workspace_id: uuid.UUID, brand_id: uuid.UUID, run_id: uuid.UUID
+) -> tuple[int, str | None]:
+    """A picture for each of this run's post ideas, drawn by the image model."""
+    check(node, "draw_idea_pictures")
+    from app.ai.images.creative import illustrate_ideas
+
+    return await illustrate_ideas(
+        workspace_id=workspace_id, brand_id=brand_id, run_id=run_id, node=node
+    )
 
 
 async def competitor_texts(node: str, workspace_id: uuid.UUID, brand_id: uuid.UUID) -> Originals:

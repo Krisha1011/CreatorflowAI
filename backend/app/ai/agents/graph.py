@@ -76,6 +76,7 @@ STARTED = {
     "find_moves": "Looking up their signings, launches and campaigns",
     "suggest_ideas": "Finding gaps and post ideas for your brand",
     "save_insights": "Saving the insights and ideas",
+    "picture_ideas": "Drawing a picture for each post idea",
 }
 
 # What a paused step is waiting for (shown in the Activity log and the live steps).
@@ -295,6 +296,7 @@ def build_insight_graph(
         ("find_moves", i.find_moves),
         ("suggest_ideas", i.suggest_ideas),
         ("save_insights", i.save_insights),
+        ("picture_ideas", i.picture_ideas),
     )
     for name, fn in steps:
         g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]

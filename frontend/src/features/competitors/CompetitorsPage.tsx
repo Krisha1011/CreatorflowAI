@@ -1,5 +1,17 @@
-import { AtSign, ChevronDown, Globe, Plus, Radar, RefreshCw, Undo2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import {
+  ArrowRight,
+  AtSign,
+  Check,
+  ChevronDown,
+  Globe,
+  Plus,
+  Radar,
+  RefreshCw,
+  Search,
+  Undo2,
+  UserPlus,
+} from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -23,13 +35,18 @@ import { can } from '@/lib/permissions'
 import {
   useActiveBrand,
   useAddCompetitor,
+  useCompetitorInsights,
   useCompetitors,
   useDiscoverCompetitors,
+  useInstagramAccount,
   useUpdateCompetitor,
 } from '@/lib/queries'
-import type { Competitor } from '@/lib/types'
+import type { Competitor, CompetitorList } from '@/lib/types'
 import { LABEL, parseEntry } from './entries'
 import { AnalyseBar, InsightsSection } from './Insights'
+
+/** The followed accounts' list: "Manage the list" opens it and scrolls to it. */
+const LIST_ID = 'your-competitors'
 
 function errorText(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
@@ -38,29 +55,72 @@ function errorText(e: unknown, fallback: string) {
 export function CompetitorsPage() {
   const { brand } = useActiveBrand()
   const ws = useActiveWorkspace()
+  const ig = useInstagramAccount()
   const owner = can(ws?.role, 'competitors.manage')
   const { data, error, isPending, refetch } = useCompetitors(brand?.id)
+  const [listOpen, setListOpen] = useState(false)
 
   if (!brand) return null
   const running = data?.run?.status === 'queued' || data?.run?.status === 'running'
   const tracked = data?.items.filter((c) => c.status === 'tracked') ?? []
   const suggested = data?.items.filter((c) => c.status === 'suggested') ?? []
+  const max = data?.max_tracked ?? 5
+  const full = tracked.length >= max
+  const connected = !!data?.instagram_connected
+
+  function manageList() {
+    setListOpen(true)
+    // Once the list has opened.
+    window.setTimeout(() =>
+      document.getElementById(LIST_ID)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+    )
+  }
+
+  // "Add competitors" and "Update the analysis" sit at the top right, beside the title.
+  const actions = data && connected && !!tracked.length && (
+    <AnalyseBar
+      brandId={brand.id}
+      owner={owner}
+      extra={
+        owner && (
+          <AddCompetitors
+            brandId={brand.id}
+            data={data}
+            suggested={suggested}
+            full={full}
+            onManage={manageList}
+          />
+        )
+      }
+    />
+  )
 
   return (
     <>
       <PageHeader
         icon={<Radar />}
         title="Competitors"
-        subtitle="Brands and creators like yours on Instagram. Follow up to 5 to learn from."
+        subtitle="See what brands like yours post on Instagram, compare their results with yours, and find ideas to try."
+        action={actions || undefined}
       />
-      <div className="grid max-w-[860px] gap-6">
+      <div className="grid gap-6">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
           <SkeletonCard lines={4} />
         ) : (
           <>
-            {!data.instagram_connected && (
+            <FirstSteps
+              brandId={brand.id}
+              brandName={brand.name}
+              handle={ig?.username ?? null}
+              connected={connected}
+              owner={owner}
+              tracked={tracked.length}
+              max={max}
+              onManage={manageList}
+            />
+            {!connected && (
               <Card className="border-amber-ink/30 bg-amber-soft">
                 <CardTitle
                   icon={<AtSign />}
@@ -76,39 +136,33 @@ export function CompetitorsPage() {
                 )}
               </Card>
             )}
-            {owner && data.instagram_connected && (
-              <SearchCard
-                brandId={brand.id}
-                market={data.market}
-                running={running}
-                error={data.run?.status === 'failed' ? data.run.error : null}
-              />
-            )}
-            {data.instagram_connected && !!tracked.length && (
-              <AnalyseBar
-                brandId={brand.id}
-                owner={owner}
-                extra={
-                  owner && (
-                    <AddBrand
-                      brandId={brand.id}
-                      suggested={suggested}
-                      dismissed={data.dismissed}
-                      full={tracked.length >= data.max_tracked}
-                    />
-                  )
-                }
-              />
-            )}
-            {owner && data.instagram_connected && !tracked.length && (
+            {owner && connected && !tracked.length && (
               <Card>
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="m-0 min-w-[220px] flex-1 text-[13px]">
-                    {suggested.length
-                      ? 'Follow the brands you want to compare with from the suggestions below, or add one we missed.'
-                      : 'Know a brand like yours already? Add it by its Instagram username or website.'}
-                  </p>
-                  <AddBrand brandId={brand.id} suggested={[]} dismissed={[]} full={false} />
+                <div className="grid gap-6 md:grid-cols-2">
+                  <section aria-label="Find competitors" className="min-w-0">
+                    <AddHeading
+                      icon={<Search />}
+                      title="Find competitors"
+                      text="We look for Instagram accounts like yours and check each one."
+                    />
+                    <SearchForm
+                      brandId={brand.id}
+                      market={data.market}
+                      running={running}
+                      error={data.run?.status === 'failed' ? data.run.error : null}
+                    />
+                  </section>
+                  <section
+                    aria-label="Add an Instagram account"
+                    className="min-w-0 border-line max-md:border-t max-md:pt-5 md:border-l md:pl-6"
+                  >
+                    <AddHeading
+                      icon={<UserPlus />}
+                      title="Add an Instagram account"
+                      text="Know a brand like yours already? Add it by its username or website."
+                    />
+                    <AddForm brandId={brand.id} />
+                  </section>
                 </div>
               </Card>
             )}
@@ -119,8 +173,9 @@ export function CompetitorsPage() {
               </p>
             )}
 
+            {connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
             <Following
-              title={`Following (${tracked.length} of ${data.max_tracked})`}
+              title={`Your competitors (${tracked.length} of ${max})`}
               empty={
                 suggested.length
                   ? 'Follow the ones you want to compare with from the suggestions below.'
@@ -129,9 +184,12 @@ export function CompetitorsPage() {
               items={tracked}
               brandId={brand.id}
               owner={owner}
+              full={full}
+              max={max}
+              open={listOpen}
+              onOpenChange={setListOpen}
             />
-            {data.instagram_connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
-            {/* Once some are followed, the rest live in "Add a brand". */}
+            {/* Once some are followed, the rest live in "Add competitors". */}
             {!tracked.length && (
               <Section
                 title="Suggestions"
@@ -162,7 +220,136 @@ export function CompetitorsPage() {
   )
 }
 
-function SearchCard({
+/** Three steps, ticked off as they're done, so a first visit knows where to start: your
+ * brand, the competitors you follow, then the comparison. */
+function FirstSteps({
+  brandId,
+  brandName,
+  handle,
+  connected,
+  owner,
+  tracked,
+  max,
+  onManage,
+}: {
+  brandId: string
+  brandName: string
+  handle: string | null
+  connected: boolean
+  owner: boolean
+  tracked: number
+  max: number
+  onManage: () => void
+}) {
+  const { data } = useCompetitorInsights(brandId, connected && tracked > 0)
+  const analysed = tracked > 0 && !!data?.analysed_at
+  const link = 'inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-ink'
+  const steps: { title: string; done: boolean; text: ReactNode; action?: ReactNode }[] = [
+    {
+      title: 'Your brand',
+      done: connected,
+      text: connected ? (
+        <>
+          <b className="font-semibold text-ink">{brandName}</b>
+          {handle && ` · @${handle}`}
+        </>
+      ) : (
+        `${brandName}: connect its Instagram account first.`
+      ),
+      action: (
+        <Link to="/brands" className={link}>
+          Switch brand
+        </Link>
+      ),
+    },
+    {
+      title: 'Add competitors',
+      done: tracked > 0,
+      text: tracked
+        ? `You follow ${tracked} of ${max}.`
+        : `Follow up to ${max} brands like yours on Instagram.`,
+      action: tracked > 0 && (
+        <button type="button" onClick={onManage} className={cn(link, 'cursor-pointer')}>
+          Manage the list
+        </button>
+      ),
+    },
+    {
+      title: 'Compare results',
+      done: analysed,
+      text: analysed
+        ? 'See each brand next to yours, and what to try.'
+        : tracked
+          ? owner
+            ? 'Press “Analyse their posts” at the top.'
+            : 'Opens once the owner analyses their posts.'
+          : 'Opens once you follow a brand.',
+      action: analysed && (
+        <Link to="/competitors/compare" className={link}>
+          Open Compare
+          <ArrowRight aria-hidden className="size-3.5" />
+        </Link>
+      ),
+    },
+  ]
+  const now = steps.findIndex((s) => !s.done)
+  return (
+    <ol aria-label="Getting started" className="m-0 grid list-none gap-2.5 p-0 md:grid-cols-3">
+      {steps.map((s, i) => (
+        <li
+          key={s.title}
+          aria-current={i === now ? 'step' : undefined}
+          className={cn(
+            'flex gap-3 rounded-[16px] border bg-paper p-3.5 transition-shadow',
+            i === now ? 'border-primary/40 shadow-card' : 'border-line',
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-7 shrink-0 place-items-center rounded-full text-[12.5px] font-bold',
+              s.done
+                ? 'bg-sage-ink text-paper'
+                : i === now
+                  ? 'bg-primary text-on-primary'
+                  : 'bg-subtle text-muted',
+            )}
+          >
+            {s.done ? <Check className="size-4" /> : i + 1}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13.5px] leading-tight font-semibold">
+              {s.title}
+              {s.done && <span className="sr-only"> (done)</span>}
+            </div>
+            <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-muted">{s.text}</p>
+            {s.action && <div className="mt-1.5">{s.action}</div>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function AddHeading({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
+  return (
+    <div className="mb-3 flex items-start gap-2.5">
+      <span
+        aria-hidden
+        className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink [&_svg]:size-4"
+      >
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <h2 className="m-0 text-[15px] leading-tight font-semibold">{title}</h2>
+        <p className="m-0 mt-0.5 text-[12.5px] text-muted">{text}</p>
+      </div>
+    </div>
+  )
+}
+
+/** "Find competitors": suggestions from the country where your customers are. */
+function SearchForm({
   brandId,
   market,
   running,
@@ -184,10 +371,10 @@ function SearchCard({
   }
 
   return (
-    <Card>
-      <form onSubmit={find} className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-[200px] flex-1 gap-1 text-[12.5px] font-medium text-muted">
-          Looking in
+    <div>
+      <form onSubmit={find} className="flex flex-wrap items-end gap-2">
+        <label className="grid min-w-[160px] flex-1 gap-1 text-[12.5px] font-medium text-muted">
+          Country
           <Input
             value={where}
             maxLength={80}
@@ -199,18 +386,18 @@ function SearchCard({
         </label>
         <Button type="submit" disabled={running || discover.isPending}>
           <RefreshCw aria-hidden className={running ? 'animate-spin' : ''} />
-          {running ? 'Searching…' : 'Find again'}
+          {running ? 'Searching…' : 'Find competitors'}
         </Button>
       </form>
       <p id="looking-in-hint" className="m-0 mt-1.5 text-[12.5px] text-muted">
-        A country, or Anywhere for the whole world
+        Where your customers are. Type Anywhere for the whole world.
       </p>
       {error && !running && (
         <p role="alert" className="m-0 mt-3 text-[13px] text-red-ink">
           The last search stopped: {error}
         </p>
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -246,39 +433,50 @@ function Section({
   )
 }
 
-/** The followed accounts, folded to a row of avatars so the charts under it come first.
- * Open it to see each one (and to unfollow). */
+/** The followed accounts, folded to a row of avatars so the summary above comes first.
+ * Open it to see each one (and to stop following one, which makes room for another). */
 function Following({
   title,
   items,
   brandId,
   owner,
   empty,
+  full,
+  max,
+  open,
+  onOpenChange,
 }: {
   title: string
   items: Competitor[]
   brandId: string
   owner: boolean
   empty: string | null
+  full: boolean
+  max: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
   if (!items.length && !empty) return null
   if (!items.length) {
     return (
-      <section aria-label={title}>
+      <section id={LIST_ID} aria-label={title} className="scroll-mt-4">
         <h2 className="m-0 mb-2 text-[14px] font-semibold">{title}</h2>
         <p className="m-0 text-[13px] text-muted">{empty}</p>
       </section>
     )
   }
   return (
-    <section aria-label={title} className="rounded-[16px] border border-line bg-paper">
+    <section
+      id={LIST_ID}
+      aria-label={title}
+      className="scroll-mt-4 rounded-[16px] border border-line bg-paper"
+    >
       <h2 className="m-0">
         <button
           type="button"
           aria-expanded={open}
           aria-controls="following-list"
-          onClick={() => setOpen(!open)}
+          onClick={() => onOpenChange(!open)}
           className="flex w-full cursor-pointer items-center gap-3 rounded-[16px] bg-transparent px-3.5 py-3 text-left text-[14px] font-semibold text-ink"
         >
           <span className="flex -space-x-2" aria-hidden>
@@ -294,6 +492,7 @@ function Following({
               {items.map((c) => (c.username ? `@${c.username}` : c.name)).join(', ')}
             </span>
           </span>
+          {full && <Tag tone="amber">Full</Tag>}
           <span className="text-[12.5px] font-normal text-muted">{open ? 'Close' : 'Open'}</span>
           <ChevronDown
             aria-hidden
@@ -302,11 +501,20 @@ function Following({
         </button>
       </h2>
       {open && (
-        <ul id="following-list" className="m-0 grid list-none gap-2.5 p-0 px-3.5 pb-3.5">
-          {items.map((c) => (
-            <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={false} />
-          ))}
-        </ul>
+        <div id="following-list" className="grid gap-2.5 px-3.5 pb-3.5">
+          {owner && (
+            <p className="m-0 text-[12.5px] text-muted">
+              {full
+                ? `You can follow ${max} at a time. To add another, stop following one here first.`
+                : `You can follow ${max - items.length} more. Stop following one to make room for another.`}
+            </p>
+          )}
+          <ul className="m-0 grid list-none gap-2.5 p-0">
+            {items.map((c) => (
+              <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={false} />
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   )
@@ -462,7 +670,7 @@ function CompetitorCard({
               <Button
                 size="sm"
                 disabled={busy || full}
-                title={full ? 'You follow 5 already' : undefined}
+                title={full ? 'Your list is full. Stop following one first.' : undefined}
                 onClick={() => set('tracked', `Following ${handle}`)}
               >
                 <Plus aria-hidden />
@@ -484,46 +692,97 @@ function CompetitorCard({
   )
 }
 
-/** "Add a brand": a window to add one we missed by username or website, follow one of the
- * other suggestions, or undo a dismiss. Sits beside "Analyse again". */
-function AddBrand({
+/** "Add competitors": a window with the two ways to add one, each clearly named: add an
+ * Instagram account you know, or find competitors (our suggestions, to follow or dismiss).
+ * When the list is full it says how to make room, with a way straight to the list. */
+function AddCompetitors({
   brandId,
+  data,
   suggested,
-  dismissed,
   full,
+  onManage,
 }: {
   brandId: string
+  data: CompetitorList
   suggested: Competitor[]
-  dismissed: Competitor[]
   full: boolean
+  onManage: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const running = data.run?.status === 'queued' || data.run?.status === 'running'
   return (
     <>
       <Button size="sm" variant="light" onClick={() => setOpen(true)}>
         <Plus aria-hidden />
-        Add a brand
+        Add competitors
       </Button>
       <Modal
         open={open}
         onOpenChange={setOpen}
-        title="Add a brand"
-        description="Add one we missed by its Instagram username or website. We check it straight away."
+        title="Add competitors"
+        description={`Follow up to ${data.max_tracked} brands like yours. We check each one with Instagram straight away.`}
         className="max-w-2xl"
       >
-        <div className="mt-4 grid gap-4">
-          <AddForm brandId={brandId} />
-          {!!suggested.length && (
-            <section aria-label="More suggestions">
-              <h3 className="m-0 mb-2 text-[13.5px] font-semibold">Or follow one we found</h3>
-              <ul className="m-0 grid list-none gap-2.5 p-0">
+        <div className="mt-4 grid gap-5">
+          {full && (
+            <div
+              role="note"
+              className="flex flex-wrap items-center gap-3 rounded-[14px] bg-amber-soft px-3.5 py-3 text-[13px] text-amber-ink"
+            >
+              <p className="m-0 min-w-[200px] flex-1">
+                <b>Your list is full.</b> You follow {data.max_tracked}, the most at a time. To add
+                another, stop following one first.
+              </p>
+              <Button
+                size="sm"
+                variant="light"
+                onClick={() => {
+                  setOpen(false)
+                  onManage()
+                }}
+              >
+                Manage the list
+              </Button>
+            </div>
+          )}
+          <section aria-label="Add an Instagram account">
+            <AddHeading
+              icon={<UserPlus />}
+              title="Add an Instagram account"
+              text={
+                full
+                  ? 'It waits in your suggestions until there’s room to follow it.'
+                  : 'Know one already? Add it by its username or website.'
+              }
+            />
+            <AddForm brandId={brandId} />
+          </section>
+          <section aria-label="Find competitors" className="border-t border-line pt-5">
+            <AddHeading
+              icon={<Search />}
+              title="Find competitors"
+              text="Brands like yours that we found. Follow the ones to compare with."
+            />
+            <SearchForm
+              brandId={brandId}
+              market={data.market}
+              running={running}
+              error={data.run?.status === 'failed' ? data.run.error : null}
+            />
+            {running && (
+              <p role="status" className="m-0 mt-2 text-[12.5px] text-muted">
+                Searching… this takes about a minute.
+              </p>
+            )}
+            {!!suggested.length && (
+              <ul aria-label="Found for you" className="m-0 mt-4 grid list-none gap-2.5 p-0">
                 {suggested.map((c) => (
                   <CompetitorCard key={c.id} c={c} brandId={brandId} owner full={full} />
                 ))}
               </ul>
-            </section>
-          )}
-          {!!dismissed.length && <DismissedList items={dismissed} brandId={brandId} />}
+            )}
+          </section>
+          {!!data.dismissed.length && <DismissedList items={data.dismissed} brandId={brandId} />}
         </div>
       </Modal>
     </>
@@ -552,7 +811,7 @@ function AddForm({ brandId }: { brandId: string }) {
     <form onSubmit={submit} className="flex flex-wrap gap-2">
       <Input
         aria-label="Instagram username or website"
-        className="min-w-[220px] flex-1"
+        className="min-w-[200px] flex-1"
         placeholder="@puma or puma.com"
         maxLength={300}
         value={text}

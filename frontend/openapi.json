@@ -6350,6 +6350,13 @@
             "type": "array",
             "title": "Top Days"
           },
+          "week": {
+            "items": {
+              "$ref": "#/components/schemas/DayStat"
+            },
+            "type": "array",
+            "title": "Week"
+          },
           "formats": {
             "additionalProperties": {
               "$ref": "#/components/schemas/FormatStat"
@@ -6431,6 +6438,13 @@
             },
             "type": "array",
             "title": "Top"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/TopPost"
+            },
+            "type": "array",
+            "title": "Recent"
           }
         },
         "type": "object",
@@ -6439,6 +6453,7 @@
           "followers",
           "posts_per_week",
           "top_days",
+          "week",
           "formats",
           "best_format",
           "engagement_rate",
@@ -6446,7 +6461,8 @@
           "top_hashtags",
           "caption_words",
           "question_share",
-          "top"
+          "top",
+          "recent"
         ],
         "title": "AccountStats"
       },
@@ -8149,6 +8165,30 @@
           "visual_style": {
             "type": "string",
             "title": "Visual Style"
+          },
+          "vs_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VsYou"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PostNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "rewrites": {
+            "items": {
+              "$ref": "#/components/schemas/Rewrite"
+            },
+            "type": "array",
+            "title": "Rewrites"
           }
         },
         "type": "object",
@@ -9075,6 +9115,31 @@
         ],
         "title": "DayActivity"
       },
+      "DayStat": {
+        "properties": {
+          "posts": {
+            "type": "integer",
+            "title": "Posts"
+          },
+          "relative": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "relative"
+        ],
+        "title": "DayStat"
+      },
       "DiscoverIn": {
         "properties": {
           "market": {
@@ -9744,6 +9809,16 @@
             },
             "type": "array",
             "title": "Usernames"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GapExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -9752,6 +9827,36 @@
           "usernames"
         ],
         "title": "Gap"
+      },
+      "GapExample": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "permalink": {
+            "type": "string",
+            "title": "Permalink"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "permalink",
+          "image_url"
+        ],
+        "title": "GapExample"
       },
       "GenerateIn": {
         "properties": {
@@ -10066,6 +10171,40 @@
         ],
         "title": "Health"
       },
+      "IdeaLook": {
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "bold",
+              "doodle",
+              "clean"
+            ],
+            "title": "Style",
+            "default": "bold"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words",
+            "default": ""
+          },
+          "stickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stickers"
+          },
+          "scene": {
+            "type": "string",
+            "title": "Scene",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "IdeaLook",
+        "description": "How a post idea looks: the page draws the words and stickers on its picture."
+      },
       "IdeaRead": {
         "properties": {
           "id": {
@@ -10096,6 +10235,30 @@
           "why": {
             "type": "string",
             "title": "Why"
+          },
+          "fits_brand": {
+            "type": "string",
+            "title": "Fits Brand",
+            "default": ""
+          },
+          "shots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shots"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "default": ""
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
           },
           "evidence": {
             "items": {
@@ -10150,6 +10313,27 @@
               }
             ],
             "title": "Content Id"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdeaLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
           }
         },
         "type": "object",
@@ -11667,6 +11851,30 @@
         "title": "PostImage",
         "description": "One image of a post: slot 0 is the post image (or the first carousel slide)."
       },
+      "PostNote": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "summary",
+          "why"
+        ],
+        "title": "PostNote",
+        "description": "What one of their posts shows, and for their best ones why people liked it."
+      },
       "PreviousImage": {
         "properties": {
           "id": {
@@ -12172,6 +12380,38 @@
         "type": "object",
         "title": "ReviseIn",
         "description": "Optional extra instruction from the editor, added to the reviewer's request."
+      },
+      "Rewrite": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "tip": {
+            "type": "string",
+            "title": "Tip"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "tip",
+          "caption",
+          "hashtags"
+        ],
+        "title": "Rewrite",
+        "description": "One of their newest posts (TopPost.n), with a better way to write ours."
       },
       "Role": {
         "type": "string",
@@ -13038,6 +13278,13 @@
               }
             ],
             "title": "Image Url"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
           }
         },
         "type": "object",
@@ -13287,6 +13534,70 @@
           "traits"
         ],
         "title": "Voice"
+      },
+      "VsYou": {
+        "properties": {
+          "their_post": {
+            "type": "integer",
+            "title": "Their Post"
+          },
+          "your_post": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Your Post"
+          },
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "default": ""
+          },
+          "their_shows": {
+            "type": "string",
+            "title": "Their Shows",
+            "default": ""
+          },
+          "your_shows": {
+            "type": "string",
+            "title": "Your Shows",
+            "default": ""
+          },
+          "difference": {
+            "type": "string",
+            "title": "Difference"
+          },
+          "tip": {
+            "type": "string",
+            "title": "Tip"
+          },
+          "why_it_works": {
+            "type": "string",
+            "title": "Why It Works",
+            "default": ""
+          },
+          "fun_ideas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fun Ideas",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "their_post",
+          "your_post",
+          "difference",
+          "tip"
+        ],
+        "title": "VsYou",
+        "description": "Their best photo or carousel (never a reel) that shows a product like ours, our photo\nor carousel that shows the same kind of product, a line on what each shows, in plain\nwords what theirs does that ours doesn't, and the tip: what to do in our next post\n(\"In your next post, \u2026\"). Post numbers are TopPost.n (theirs, ours)."
       },
       "WorkspaceSummary": {
         "properties": {

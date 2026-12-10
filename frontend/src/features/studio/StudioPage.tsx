@@ -212,7 +212,7 @@ export function StudioPage() {
   const [job, setJob] = useState<JobRef | null>(null)
   const stream = useJobEvents(job?.job_id ?? null)
   const { data: generated } = useContent(stream.done?.content_id)
-  // "Create post" on a post idea (Competitors) opens the Studio with its brief filled in.
+  // "Create draft" on a post idea (Competitors, Compare) opens the Studio with its brief filled in.
   const idea = studioIdea(useLocation().state)
   const updateIdea = useUpdateIdea(brand?.id ?? '')
   const [ideaMarked, setIdeaMarked] = useState(false)
@@ -230,7 +230,8 @@ export function StudioPage() {
           ...(product_id ? { product_id } : {}),
         }),
       )
-      if (idea && !ideaMarked) {
+      // A saved idea is marked used; a draft from the Compare page's "Try this" has no id.
+      if (idea?.id && !ideaMarked) {
         setIdeaMarked(true)
         updateIdea.mutate({ id: idea.id, status: 'used' })
       }
@@ -280,7 +281,7 @@ export function StudioPage() {
                 </p>
               )}
               <BriefForm
-                key={idea?.id ?? 'blank'}
+                key={idea ? idea.id || idea.title : 'blank'}
                 defaultValues={
                   idea
                     ? {

@@ -9,18 +9,18 @@ async function followOne() {
   db.integrations.instagram = { available: true, account: CONNECTED }
   signInAsDemo()
   const page = renderRoute('/competitors')
-  await userEvent.click(await screen.findByRole('button', { name: 'Find again' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Find competitors' }))
   const suggestions = await screen.findByRole('region', { name: 'Suggestions' })
   const knotty = within(suggestions).getByText('Knotty Tales').closest('li')!
   await userEvent.click(within(knotty).getByRole('button', { name: 'Follow' }))
-  await screen.findByRole('region', { name: 'Following (1 of 5)' })
+  await screen.findByRole('region', { name: 'Your competitors (1 of 5)' })
   return page
 }
 
-/** Follow another suggestion from the "Add a brand" window, then close it. */
+/** Follow another suggestion from the "Add competitors" window, then close it. */
 async function followFromAddBrand(name: string) {
-  await userEvent.click(screen.getByRole('button', { name: 'Add a brand' }))
-  const dialog = await screen.findByRole('dialog', { name: 'Add a brand' })
+  await userEvent.click(await screen.findByRole('button', { name: 'Add competitors' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Add competitors' })
   const row = within(dialog).getByText(name).closest('li')!
   await userEvent.click(within(row).getByRole('button', { name: 'Follow' }))
   await userEvent.keyboard('{Escape}')
@@ -45,134 +45,108 @@ async function openIdeas() {
 const MAKING = 'Show a toy being made, start to finish'
 
 describe('Competitor insights', () => {
-  it('shows the charts first, then takeaways, suggested posts and their moves', async () => {
+  it('sums up what we found first, with every number behind a button', async () => {
     await followOne()
-    expect(screen.getByText(/get post ideas for your brand/)).toBeInTheDocument()
-    // The Analyse bar sits right under "Looking in", above the followed accounts.
-    const looking = screen.getByLabelText('Looking in')
+    expect(await screen.findByText(/get post ideas for your brand/)).toBeInTheDocument()
+    // "Add competitors" and the Analyse button sit at the top, beside the page title.
+    const title = screen.getByRole('heading', { level: 1, name: 'Competitors' })
+    const add = screen.getByRole('button', { name: 'Add competitors' })
     const start = screen.getByRole('button', { name: 'Analyse their posts' })
-    const following = screen.getByRole('region', { name: 'Following (1 of 5)' })
-    expect(looking.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(start.compareDocumentPosition(following) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(title.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(add.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The third first step waits for the analysis.
+    const steps = screen.getByRole('list', { name: 'Getting started' })
+    expect(within(steps).getAllByRole('listitem')[2]).toHaveTextContent(
+      'Press “Analyse their posts” at the top.',
+    )
     const ideas = await analyse()
-
-    expect(screen.getByText(/We check again by itself every 7 days/)).toBeInTheDocument()
-    const tiles = screen.getByRole('list', { name: 'Takeaways' })
-    // Each box asks a question, answers it in plain words and says how we compare.
-    const bestTile = within(tiles).getByRole('listitem', { name: 'What works best' })
-    expect(within(bestTile).getByText('Reels')).toBeInTheDocument()
-    expect(
-      within(bestTile).getByText(
-        'For 1 of 1 competitors, reels get 80% more likes & comments than their average post.',
-      ),
-    ).toBeInTheDocument()
-    expect(
-      within(bestTile).getByText(/You: carousels do best for you\. Try more reels/),
-    ).toBeInTheDocument()
-    const often = within(tiles).getByRole('listitem', { name: 'How often to post' })
-    expect(within(often).getByText('About 4.5 a week')).toBeInTheDocument()
-    expect(within(often).getByText(/You: 4\.5 a week\. You keep up/)).toBeInTheDocument()
-    const react = within(tiles).getByRole('listitem', { name: 'How many followers react' })
-    expect(within(react).getByText('3 in 100')).toBeInTheDocument()
-    const lately = within(tiles).getByRole('listitem', { name: 'What they did lately' })
-    expect(within(lately).getByText('1 move')).toBeInTheDocument()
-    expect(within(lately).getByRole('link', { name: /See them below/ })).toHaveAttribute(
+    expect(screen.queryByText(/Last checked|We check again by itself/)).not.toBeInTheDocument()
+    expect(await within(steps).findByRole('link', { name: 'Open Compare' })).toHaveAttribute(
       'href',
-      '#moves',
+      '/competitors/compare',
     )
 
+    // At a glance: a few lines, each with something to try, and where they come from.
+    const glance = screen.getByRole('region', { name: 'At a glance' })
+    expect(
+      within(glance).getByText(/From each brand’s last 25 posts · Updated/),
+    ).toBeInTheDocument()
+    const found = within(glance).getByRole('list', { name: 'What we found' })
+    expect(
+      within(found)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'Reels work best for Knotty Tales.Try a few reels this week.',
+      'Knotty Tales posts about 5 times a week. You post 5 times a week.You keep up with them.',
+      'Your followers react as much as theirs, or more (3.1 in 100).Keep doing what gets people talking.',
+    ])
+    expect(within(glance).getByRole('link', { name: 'Compare one by one' })).toHaveAttribute(
+      'href',
+      '/competitors/compare',
+    )
+    // Every number: folded until asked for.
+    expect(screen.queryByRole('tablist', { name: 'Rank brands by' })).not.toBeInTheDocument()
+    const more = within(glance).getByRole('button', { name: /See all the numbers/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+
+    // One number at a time, the brands ranked on it; a crown on the leader.
+    const by = screen.getByRole('tablist', { name: 'Rank brands by' })
+    expect(within(by).getByRole('tab', { name: 'Followers' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByText('Knotty Tales has the most followers: 3,100.')).toBeInTheDocument()
+    expect(screen.getByText('You’re 2nd of 2')).toBeInTheDocument()
+    const ranked = screen.getByRole('list', { name: 'Ranked by followers' })
+    const [first, second] = within(ranked).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Knotty Tales')
+    expect(first).toHaveTextContent('3,100')
+    expect(within(first!).getByText('(leads)')).toBeInTheDocument()
+    expect(
+      within(first!).getByRole('link', { name: 'Compare Knotty Tales with you' }),
+    ).toHaveAttribute('href', '/competitors/compare?with=knotty.tales')
+    expect(second).toHaveTextContent('You')
+    expect(second).toHaveTextContent('1,200')
+    // Another number ranks them again.
+    await userEvent.click(within(by).getByRole('tab', { name: 'Fans who react' }))
+    expect(within(by).getByRole('tab', { name: 'Fans who react' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByRole('list', { name: 'Ranked by fans who react' })).toBeInTheDocument()
+    // What works best for each, grouped by kind of post.
+    const works = screen.getByRole('region', { name: 'What works best' })
+    expect(within(works).getByText('Reels').closest('li')).toHaveTextContent('Knotty Tales')
+    expect(within(works).getByText('Carousels').closest('li')).toHaveTextContent('You')
+    // The old sections are gone: the tabs on the Compare page have the detail.
+    expect(screen.queryByRole('list', { name: 'Takeaways' })).not.toBeInTheDocument()
+
     // Suggested posts: each with its opening line and what it's based on. No ready-made posts.
+    expect(by.compareDocumentPosition(ideas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const post = within(ideas).getByRole('listitem', { name: MAKING })
     // A preview of how the post could look: the opening line on the picture.
     const preview = within(post).getByRole('figure', { name: `Preview: ${MAKING}` })
     expect(within(preview).getByText('Watch one ball of yarn become a bunny')).toBeInTheDocument()
-    expect(within(post).getByText('Inspired by')).toBeInTheDocument()
+    expect(within(post).getByText('Learned from')).toBeInTheDocument()
+    // Our own ideas, in our brand's voice: each says how it fits the brand.
+    expect(within(ideas).getByText(/^In your brand’s voice:/)).toHaveTextContent(
+      'In your brand’s voice: Friendly, confident and creative',
+    )
+    expect(
+      within(post).getByText(
+        'Hands-on making suits your warm voice and parents who love handmade toys.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(post).getByText('Made for your brand:')).toBeInTheDocument()
     expect(within(post).getByRole('button', { name: 'Create post' })).toBeInTheDocument()
     expect(within(ideas).getByText('5 ways to care for a crochet toy')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this post' })).not.toBeInTheDocument()
-
-    // The charts sit above everything else; "What works for them" says it in words.
-    const works = screen.getByText('What works for them')
-    expect(screen.getByText('How often they post')).toBeInTheDocument()
-    expect(works.compareDocumentPosition(ideas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // A podium of the kinds of post, the winner on the top step with a percentage (never
-    // "1.6×"); the picked step says each competitor's result in words underneath.
-    expect(screen.getByText(/^Which kind of post gets the most likes/)).toBeInTheDocument()
-    expect(screen.getByText('Reels win for 1 of 1 competitor')).toBeInTheDocument()
-    const podium = screen.getByRole('list', { name: 'Kinds of post on the podium' })
-    const kinds = within(podium).getAllByRole('button')
-    const reels = within(podium).getByRole('button', { name: /^Reels, place 1: / })
-    expect(reels).toHaveAccessibleName(
-      /^Reels, place 1: \d+% more likes & comments than their average post for a typical competitor · best for 1 of 1/,
-    )
-    // The winner stands in the middle.
-    expect(kinds.indexOf(reels)).toBe(kinds.length > 1 ? 1 : 0)
-    expect(reels).toHaveAttribute('aria-pressed', 'true')
-    expect(reels).toHaveTextContent(/\+\d+%/)
-    expect(screen.getByText('Your next reel could be your best post')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /See post ideas/ })).toHaveAttribute(
-      'href',
-      '/competitors#ideas',
-    )
-    // Underneath, a scoreboard: each brand's score at a glance, the sentence only in its label.
-    const board = within(screen.getByRole('list', { name: 'Reels for each account' }))
-    const knotty = board.getByRole('listitem', {
-      name: /^@knotty\.tales: \d+% more likes & comments than their average post \(\d+ of \d+ posts\)$/,
-    })
-    expect(knotty).toHaveTextContent(/^@knotty\.tales\+\d+%$/)
-    await userEvent.click(kinds.find((b) => /^Photos,/.test(b.getAttribute('aria-label') ?? ''))!)
-    expect(
-      within(screen.getByRole('list', { name: 'Photos for each account' })).getAllByRole('listitem')
-        .length,
-    ).toBeGreaterThan(0)
-    expect(reels).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getAllByText('Show as a table').length).toBe(2)
-
-    // Their best posts: picture cards, ranked, linking to Instagram.
-    const best = screen.getByRole('list', { name: '@knotty.tales best posts' })
-    const top = within(best).getAllByRole('link')[0]!
-    expect(top).toHaveAttribute('href', 'https://www.instagram.com/p/knotty.tales-1/')
-    expect(top).toHaveAccessibleName(/^#1: Reel, 800 likes, \d+ comments$/)
-    expect(screen.queryByText(/\d×/)).not.toBeInTheDocument()
-    expect(within(top).getByText('800')).toBeInTheDocument() // likes
-
-    // The gaps list is gone.
-    expect(screen.queryByRole('region', { name: /What they do that you/ })).not.toBeInTheDocument()
-
-    // Your competitors: one card each, merging their numbers and moves. Folded to the name
-    // and a summary; open it for the numbers, topics and what they did lately.
-    const cards = screen.getByRole('region', { name: 'Your competitors' })
-    expect(screen.queryByRole('region', { name: 'What they are doing' })).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('region', { name: 'What each competitor posts' }),
-    ).not.toBeInTheDocument()
-    const profile = within(cards).getByRole('article', { name: '@knotty.tales profile' })
-    expect(
-      within(profile).getByText(/4\.5 posts a week · Reels work best · 1 move/),
-    ).toBeInTheDocument()
-    expect(within(profile).queryByText('Behind-the-scenes making videos')).not.toBeInTheDocument()
-    const open = within(profile).getByRole('button', { name: /Knotty Tales/ })
-    await userEvent.click(open)
-    expect(open).toHaveAttribute('aria-expanded', 'true')
-    expect(within(profile).getByText('posts a week')).toBeInTheDocument()
-    expect(within(profile).getByText('Behind-the-scenes making videos')).toBeInTheDocument()
-    // Only what's useful: how their captions start is no longer listed.
-    expect(
-      within(profile).queryByText('Ends with a question to the reader'),
-    ).not.toBeInTheDocument()
-    const move = within(profile).getByRole('listitem', {
-      name: 'Signed a craft creator as ambassador',
-    })
-    expect(within(move).getByText(/Ambassador · Nov 2026/)).toBeInTheDocument()
-    expect(within(move).getByText(/Team up with a small local crochet creator/)).toBeInTheDocument()
-    expect(within(move).getByRole('link', { name: 'news.example' })).toHaveAttribute(
-      'href',
-      'https://news.example/craft',
-    )
-    expect(within(cards).queryByTitle('Google Search suggestions')).not.toBeInTheDocument()
   })
 
-  it('Analyse again works by itself once the wait is over', async () => {
+  it('Update the analysis works by itself once the wait is over', async () => {
     await followOne()
     await analyse()
     const brandId = Object.keys(db.competitorAnalyses)[0]!
@@ -180,10 +154,10 @@ describe('Competitor insights', () => {
     // Following another competitor refetches the insights (and makes them stale).
     await followFromAddBrand('Yarn Friends')
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Analyse again' })).toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Update the analysis' })).toBeDisabled(),
     )
     await waitFor(
-      () => expect(screen.getByRole('button', { name: 'Analyse again' })).toBeEnabled(),
+      () => expect(screen.getByRole('button', { name: 'Update the analysis' })).toBeEnabled(),
       { timeout: 4000 },
     )
   })
@@ -250,6 +224,6 @@ describe('Competitor insights', () => {
     await analyse()
     await followFromAddBrand('Yarn Friends')
     expect(await screen.findByText(/You follow different competitors now/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Analyse again' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Update the analysis' })).toBeEnabled()
   })
 })

@@ -19,6 +19,7 @@ from app.ai.agents.graph import get_graph
 from app.ai.agents.runner import run_workflow
 from app.ai.guardrails.content_checks import BrandRules, validate_draft
 from app.ai.guardrails.originality import copied, named
+from app.ai.images.provider import FakeImageModel, set_image_model
 from app.ai.llm import provider
 from app.ai.llm.provider import LLMError, LLMResult
 from app.core.db import get_sessionmaker
@@ -100,7 +101,7 @@ ACCOUNTS = {
         50_000,
         [
             post(1, "reel", 3000, f"{COPY_ME}. Who is running this weekend?", 0),
-            post(2, "reel", 2600, "Race day with our athletes. Ready?", 1),
+            post(2, "reel", 2600, "Race day with our athletes. Ready? #RaceDay #run", 1),
             post(3, "photo", 400, "New colourway drops Friday?", 2),
             post(4, "reel", 2800, "Behind the scenes at the shoot. Guess where?", 3),
             *(post(10 + i, "photo", 300, "Shop the collection", 4 + i) for i in range(6)),
@@ -159,6 +160,12 @@ IDEAS = {
         {
             "text": "Athlete stories are their best theme; you have none",
             "usernames": ["rival.one", "stranger"],
+            "example": {"username": "rival.one", "post": 2},
+        },
+        {
+            "text": "They point at a post that isn't one of their best",
+            "usernames": ["rival.two"],
+            "example": {"username": "rival.two", "post": 99},
         },
     ],
     "ideas": [
@@ -167,8 +174,16 @@ IDEAS = {
             "format": "social_caption",
             "hook": "Your first trail race, in one photo",
             "brief": "Share a customer's first trail race wearing our shoe, in their words.",
+            "shots": ["Close-up: a muddy shoe at the finish line.", "", 5],
+            "caption": "Your first trail race, in one photo. Tell us yours! #TrailRunning",
+            "hashtags": ["#TrailRunning", "FirstRace", "#RivalOne"],
             "product": "trail runner",
             "why": "Race-day reels were rival.one's best posts",
+            "fits_brand": "Real race days suit your warm voice and first-time trail runners.",
+            "scene": "A muddy trail shoe on a finish-line mat at sunrise, mud splashes around it.",
+            "look": "bold",
+            "words": "Mud? Bring it. #muddy",
+            "stickers": ["speed", "arrow", "speed", "badge"],
             "evidence": [
                 {"username": "@rival.one", "post": 2},
                 {"username": "rival.one", "post": 99},
@@ -207,6 +222,8 @@ IDEAS = {
             "hook": "Five lacing tricks for comfy long runs",
             "brief": "A carousel with five lacing tips for long runs, one per slide, in our voice.",
             "product": "",
+            "look": "sparkly",
+            "words": "Rival One laces",
             "why": "How-to carousels did best for rival.two",
             "evidence": [{"username": "rival.two", "post": 2}],
         },
@@ -278,6 +295,103 @@ MOVES = {
     ]
 }
 SOURCES = [{"url": "https://news.example/asha-rao", "title": "news.example"}]
+COMPARE = {
+    "pairs": [
+        {
+            "username": "@rival.one",
+            "their_post": 5,  # one of their best photos and carousels (3, 5 and 6)
+            "product": "trail running shoes",
+            "their_shows": "A runner jumps over a rock in muddy trail shoes.",
+            "your_post": 1,
+            "your_shows": "A green trail shoe on a wooden table.",
+            "difference": "Theirs shows a runner on a trail; yours shows the shoe on a table.",
+            "tip": "In your next post, show someone wearing your shoes outside.",
+            "why_it_works": "It feels like a day out with a friend: mud, a rock and a big jump.",
+            "fun_ideas": [
+                "Splash some mud on the shoe and shoot it on a rock.",
+                "  ",
+                "Add a cheeky line across the top in your own words.",
+                "Draw a playful arrow to the grippy sole.",
+                "A fourth idea is one too many.",
+            ],
+        },
+        # Picks a reel of theirs: we never offered it, so this answer is ignored.
+        {
+            "username": "rival.two",
+            "their_post": 3,
+            "product": "trail shoes",
+            "their_shows": "x",
+            "your_post": 1,
+            "your_shows": "x",
+            "difference": "x",
+            "tip": "x",
+            "why_it_works": "x",
+            "fun_ideas": ["x"],
+        },
+        # Names a post we don't have: as if none of ours showed the same kind of product.
+        {
+            "username": "rival.two",
+            "their_post": 2,
+            "product": "water bottles",
+            "their_shows": "A steel bottle on a gym bench.",
+            "your_post": 77,
+            "your_shows": "x",
+            "difference": "x",
+            "tip": "Show your shoes next to a gym bag.",
+            "why_it_works": "A shiny bottle on a bench looks ready for a workout.",
+            "fun_ideas": ["Put your shoes in a gym bag with a towel."],
+        },
+        # A second answer for the same brand is ignored.
+        {
+            "username": "rival.one",
+            "their_post": 3,
+            "product": "socks",
+            "their_shows": "x",
+            "your_post": 2,
+            "your_shows": "x",
+            "difference": "x",
+            "tip": "x",
+            "why_it_works": "x",
+            "fun_ideas": ["x"],
+        },
+    ]
+}
+# A better way to write ours, for rival.one's newest posts (1, 2 and 3).
+REWRITE_ONE = {
+    "posts": [
+        # Copies their caption: dropped (the next answer for post 1 is kept).
+        {"post": 1, "tip": "x", "caption": f"{COPY_ME}. Who else?", "hashtags": []},
+        {
+            "post": 1,
+            "tip": "Start with a question, then show your shoe on the trail.",
+            "caption": "Can your shoes handle a muddy trail? Ours can. #TrailRunner",
+            "hashtags": [
+                "#TrailRunning",
+                "trail",
+                "#trail",
+                "#RivalOneFan",
+                "#a b",
+                "#Run",
+                "#Morning",
+                "#Shoes",
+                "#Extra",
+            ],
+        },
+        # Names a competitor: dropped.
+        {"post": 2, "tip": "Be bold.", "caption": "Rival One would never.", "hashtags": []},
+        {"post": 99, "tip": "x", "caption": "Not one of their newest posts.", "hashtags": []},
+    ]
+}
+REWRITE_TWO = {
+    "posts": [
+        {
+            "post": 2,
+            "tip": "Show your own lacing trick, one step a slide.",
+            "caption": "Three ways to lace for a long run.",
+            "hashtags": ["#LacingTips"],
+        }
+    ]
+}
 # What Gemini sends: a Google redirect link that expires, and its suggestion chips.
 GROUNDING_LINK = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc"
 CHIPS = '<style>.chip{}</style><div class="chip"><a href="https://www.google.com/search?q=rival">rival one news</a></div><script>alert(1)</script>'
@@ -351,6 +465,15 @@ class InsightLLM:
             return LLMResult(
                 data=MOVES, model=self.model_name, tokens_in=300, tokens_out=200, latency_ms=2
             )
+        if system == agent.COMPARE_SYSTEM:
+            return LLMResult(
+                data=COMPARE, model=self.model_name, tokens_in=300, tokens_out=200, latency_ms=2
+            )
+        if system == agent.REWRITE_SYSTEM:
+            data = REWRITE_ONE if "Lace up" in user else REWRITE_TWO
+            return LLMResult(
+                data=data, model=self.model_name, tokens_in=300, tokens_out=200, latency_ms=2
+            )
         if system not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM):  # the writer
             first = "broke these rules" not in user and "Race-day" in user
             body = f"{COPY_ME}. Show us your race." if first else DRAFT["body"]
@@ -371,6 +494,13 @@ class InsightLLM:
                 "tone": "Bold and upbeat",
                 "offers": [],
                 "visual_style": "Bright outdoor shots",
+                "notes": [
+                    {"post": 1, "summary": "A runner laces up at sunrise.", "why": "It asks you."},
+                    # Post 2 is one of their newest, not one of their best: no "why".
+                    {"post": 2, "summary": "Athletes on race day.", "why": "Not asked for."},
+                    {"post": 3, "summary": "A new shoe colour.", "why": "The shoe, up close."},
+                    {"post": 99, "summary": "No such post.", "why": "x"},
+                ],
             }
         else:
             data = IDEAS
@@ -472,7 +602,13 @@ def test_measure_counts_rhythm_formats_and_top_posts() -> None:
     assert s["formats"]["photo"]["relative"] < 1
     assert [p["n"] for p in s["top"][:3]] == [1, 4, 2]  # by engagement vs their average
     assert s["question_share"] == 0.4
-    assert len(s["top"]) == measure.KEEP_POSTS
+    # The best few, then the best post of each format not among them (for the Compare page).
+    ranked = sorted(s["top"][: measure.KEEP_POSTS], key=lambda p: -p["relative"])
+    assert s["top"][: measure.KEEP_POSTS] == ranked
+    assert len({p["permalink"] for p in s["top"]}) == len(s["top"])
+    for f in s["formats"]:
+        best = max(p["relative"] for p in measure.numbered(acc) if p["format"] == f)
+        assert any(p["format"] == f and p["relative"] == best for p in s["top"])
 
 
 def instagram_shape(acc: dict[str, Any]) -> dict[str, Any]:
@@ -544,6 +680,9 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     ids = await setup(alice, graph)
     llm = InsightLLM()
     provider.set_llm(llm)
+    images = FakeImageModel()
+    set_image_model(images)
+    await get_store().put("k", b"product photo", "image/png")  # the product's photo
 
     assert await analyse(client, alice, fakes) == "completed"
     data = await get_insights(client, alice)
@@ -563,12 +702,93 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     assert pic.startswith("/api/v1/media/competitor-posts/") and "sig=" in pic
     assert (await client.get(pic)).status_code == 200
     assert data["own"]["username"] == "loopy.knots" and data["own"]["stats"]["posts"] == 6
+    # Their 3 newest posts, newest first, with our copy of each picture. The words and the
+    # hashtags are apart.
+    recent = one["stats"]["recent"]
+    assert [p["n"] for p in recent] == [1, 2, 3]
+    assert all(p["image_url"] for p in recent)
+    assert recent[1]["caption"] == "Race day with our athletes. Ready?"
+    assert recent[1]["hashtags"] == ["#RaceDay", "#run"]
+    # What each shows, and for their best of each kind (reel 1, photo 3) why it worked.
+    assert one["notes"] == [
+        {"n": 1, "summary": "A runner laces up at sunrise.", "why": "It asks you."},
+        {"n": 2, "summary": "Athletes on race day.", "why": ""},
+        {"n": 3, "summary": "A new shoe colour.", "why": "The shoe, up close."},
+    ]
+    # A better way to write ours: copies of their caption and posts naming a competitor are
+    # dropped; hashtags are cleaned (no competitor names, none twice, 5 at most).
+    assert one["rewrites"] == [
+        {
+            "n": 1,
+            "tip": "Start with a question, then show your shoe on the trail.",
+            "caption": "Can your shoes handle a muddy trail? Ours can.",
+            "hashtags": ["#TrailRunning", "#trail", "#Run", "#Morning", "#Shoes"],
+        }
+    ]
+    assert [r["n"] for r in by_user["rival.two"]["rewrites"]] == [2]
+    rewrite = [c for c in llm.calls if c["system"] == agent.REWRITE_SYSTEM]
+    assert len(rewrite) == 2 and "Products: Trail Runner X1" in rewrite[0]["user"]
+    assert any("shows: A runner laces up at sunrise." in c["user"] for c in rewrite)
+    # Monday to Sunday, every post counted once.
+    week = one["stats"]["week"]
+    assert len(week) == 7 and sum(d["posts"] for d in week) == 10
+    assert all((d["relative"] is None) == (d["posts"] == 0) for d in week)
+
+    # Their product post next to ours, fairly (the same kind of product, photos and carousels
+    # only, never a reel), with a line on what each shows, what's different in plain words
+    # and what to do in our next post.
+    assert one["vs_you"] == {
+        "their_post": 5,
+        "your_post": 1,
+        "product": "trail running shoes",
+        "their_shows": "A runner jumps over a rock in muddy trail shoes.",
+        "your_shows": "A green trail shoe on a wooden table.",
+        "difference": "Theirs shows a runner on a trail; yours shows the shoe on a table.",
+        "tip": "In your next post, show someone wearing your shoes outside.",
+        # Why theirs works, lively; at most three fun ideas for ours, blanks dropped.
+        "why_it_works": "It feels like a day out with a friend: mud, a rock and a big jump.",
+        "fun_ideas": [
+            "Splash some mud on the shoe and shoot it on a rock.",
+            "Add a cheeky line across the top in your own words.",
+            "Draw a playful arrow to the grippy sole.",
+        ],
+    }
+    # Our post numbers are checked: none of ours, so nothing to compare, but what theirs
+    # shows and a tip for a post of our own still count.
+    two = by_user["rival.two"]["vs_you"]
+    assert two["their_post"] == 2 and two["your_post"] is None
+    assert two["product"] == "water bottles" and two["their_shows"]
+    assert two["your_shows"] == "" and two["difference"] == ""
+    assert two["tip"] == "Show your shoes next to a gym bag."
+    # With none of ours to compare, the fun ideas are for a new picture of our own.
+    assert two["fun_ideas"] == ["Put your shoes in a gym bag with a towel."]
+    assert data["own"]["stats"]["top"][0]["image_url"]  # our picture, to sit beside theirs
+    compare = [c for c in llm.calls if c["system"] == agent.COMPARE_SYSTEM]
+    assert len(compare) == 1
+    # Every one of our best and newest photos and carousels with a picture, then each
+    # competitor's best three photos and carousels, best first (never a reel), and what we sell.
+    own_stats = data["own"]["stats"]
+    ours = {p["n"] for p in own_stats["top"] + own_stats["recent"] if p["image_url"]}
+    assert len(ours) > 4 and compare[0]["images"] == len(ours) + 6
+    assert "@rival.one: posts 3, 5, 6\n@rival.two: posts 1, 2, 5" in compare[0]["user"]
+    assert "The owner sells: Trail Runner X1" in compare[0]["user"]
+    # Their best three photos and carousels are kept, to sit next to ours.
+    kept = {p["n"]: p["format"] for p in one["stats"]["top"]}
+    assert {3, 5, 6} <= set(kept) and kept[5] == "photo"
 
     # Gaps: from the numbers, then from the model (unknown accounts filtered out).
     gap_texts = [g["text"] for g in data["gaps"]]
     assert any("times a week" in t for t in gap_texts)
     theme_gap = next(g for g in data["gaps"] if g["text"].startswith("Athlete stories"))
     assert theme_gap["usernames"] == ["rival.one"]
+    # With one of their best posts as an example, and our copy of its picture.
+    example = theme_gap["example"]
+    assert example["username"] == "rival.one"
+    assert example["permalink"] == "https://www.instagram.com/p/2/"
+    assert example["image_url"].startswith("/api/v1/media/competitor-posts/")
+    # An example that isn't one of their best posts is left out; the gap stays.
+    other = next(g for g in data["gaps"] if g["text"].startswith("They point"))
+    assert other["example"] is None
 
     # Ideas: backed by real posts, about our products, naming no competitor.
     ideas = {i["title"]: i for i in data["ideas"]}
@@ -579,19 +799,51 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         {
             "username": "rival.one",
             "permalink": "https://www.instagram.com/p/2/",
-            "text": "@rival.one: a reel with 144% more likes & comments than their average post",
+            "text": "@rival.one's reel got 144% more likes and comments than usual",
         }
     ]
+    # Ready to post: what to show, the words (no hashtags in them) and the hashtags.
+    assert race["shots"] == ["Close-up: a muddy shoe at the finish line."]
+    assert race["caption"] == "Your first trail race, in one photo. Tell us yours!"
+    assert race["hashtags"] == ["#TrailRunning", "#FirstRace"]
+    assert race["fits_brand"] == (
+        "Real race days suit your warm voice and first-time trail runners."
+    )
     lace = ideas["How to lace for long runs, our way"]
     assert lace["format"] == "carousel_outline" and lace["product_id"] is None
+    assert lace["shots"] == [] and lace["caption"] == "" and lace["hashtags"] == []
+    assert lace["fits_brand"] == ""  # none given
+    # How each looks: words in our voice (no hashtags, no competitor), only the look's own
+    # stickers, and the scene the picture was drawn from.
+    assert race["look"] == {
+        "style": "bold",
+        "words": "Mud? Bring it.",
+        "stickers": ["speed", "badge"],
+        "scene": "A muddy trail shoe on a finish-line mat at sunrise, mud splashes around it.",
+    }
+    assert lace["look"] == {"style": "bold", "words": "", "stickers": [], "scene": ""}
+    # A picture drawn for each idea, behind a signed link: our product photo as the
+    # reference, no words in it, space left for the words.
+    for i in (race, lace):
+        assert i["picture_url"].startswith("/api/v1/media/ideas/") and "sig=" in i["picture_url"]
+        got = await client.get(i["picture_url"])
+        assert got.status_code == 200 and got.headers["content-type"] == "image/jpeg"
+    drawn = {c["reference"]: c["prompt"] for c in images.calls if c["aspect"] == "4:5"}
+    assert len(images.calls) == 2 and set(drawn) == {True, False}  # race: our product photo
+    assert "Scene: A muddy trail shoe on a finish-line mat" in drawn[True]
+    assert "Keep the lower third simple" in drawn[True]
+    assert "Do not put any text" in drawn[True]
+    assert "How to lace for long runs, our way" in drawn[False]  # no photo: from the idea
     assert all(i["status"] == "new" for i in data["ideas"])
     assert data["stale"] is False and data["next_analysis_at"] is not None
 
-    # 25 posts per account were asked for; the describe calls saw the top posts' images.
+    # 25 posts per account were asked for; the describe calls saw the top posts' images,
+    # and those of the newest posts and the best of each kind not among them.
     assert set(graph.limits) == {"25"}
     describe = [c for c in llm.calls if c["system"] == agent.DESCRIBE_SYSTEM]
     assert len(describe) == 2
-    assert [c["images"] for c in describe] == [3, 3]  # the 3 best posts each, reels too
+    assert [c["images"] for c in describe] == [4, 4]  # 3 best each (reels too) + 1 more
+    assert "Sum up: posts 1, 2, 3\nExplain: posts 1, 3" in describe[0]["user"]
 
     # Moves: kept only when a Google result or one of their posts backs them.
     moves = {m["headline"]: m for m in data["moves"]}
@@ -626,7 +878,14 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         c
         for c in llm.calls
         if c["system"]
-        not in (agent.DESCRIBE_SYSTEM, agent.IDEAS_SYSTEM, agent.NEWS_SYSTEM, agent.MOVES_SYSTEM)
+        not in (
+            agent.DESCRIBE_SYSTEM,
+            agent.COMPARE_SYSTEM,
+            agent.REWRITE_SYSTEM,
+            agent.IDEAS_SYSTEM,
+            agent.NEWS_SYSTEM,
+            agent.MOVES_SYSTEM,
+        )
     ]
     assert writer == []
     content = await client.get(f"{API}/content", headers=alice.headers)
@@ -640,7 +899,9 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
                 select(WorkflowStep.node).where(WorkflowStep.run_id == uuid.UUID(data["run"]["id"]))
             )
         ).all()
-    assert stored == 2 * measure.KEEP_POSTS
+    # Their newest posts are among their best here; plus rival.one's third-best photo, kept
+    # with its best photos and carousels to sit next to ours.
+    assert stored == 2 * measure.KEEP_POSTS + 1
     assert list(steps) == [
         "load_insights",
         "read_posts",
@@ -649,8 +910,121 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         "find_moves",
         "suggest_ideas",
         "save_insights",
+        "picture_ideas",
     ]
     del ids
+
+
+class VoiceLLM(InsightLLM):
+    """Answers that break our brand's rules or copy a competitor, to see what's kept."""
+
+    async def generate_json(self, **kw: Any) -> LLMResult:
+        res = await super().generate_json(**kw)
+        if kw["system"] == agent.IDEAS_SYSTEM:
+            race, lace = IDEAS["ideas"][0], IDEAS["ideas"][4]
+            ideas = [
+                {**race, "caption": "Your first trail race, in one photo 🏃‍♀️✨ Tell us yours!"},
+                # Copies rival.one's post 1, though its evidence is another post.
+                {**lace, "caption": f"{COPY_ME}, and a lacing trick for you."},
+                {**race, "title": "Cheap shoes for race day", "hook": "Cheap and quick"},
+            ]
+            return LLMResult(
+                data={**IDEAS, "ideas": ideas},
+                model=self.model_name,
+                tokens_in=1,
+                tokens_out=1,
+                latency_ms=1,
+            )
+        if kw["system"] == agent.COMPARE_SYSTEM:
+            one = {
+                **COMPARE["pairs"][0],
+                "tip": "Show how cheap your shoe is.",
+                "fun_ideas": [
+                    "Label each sole layer like a blueprint.",
+                    "Add a sticker saying it's cheap.",
+                    "Copy the Rival Two jump shot.",
+                ],
+            }
+            return LLMResult(
+                data={"pairs": [one]},
+                model=self.model_name,
+                tokens_in=1,
+                tokens_out=1,
+                latency_ms=1,
+            )
+        if kw["system"] == agent.REWRITE_SYSTEM and "Lace up" in kw["user"]:
+            posts = [
+                {"post": 1, "tip": "Ask a question.", "caption": "Cheap trail shoes, anyone?"},
+                {"post": 3, "tip": "Show the colour.", "caption": "New colour, same grip 😍"},
+            ]
+            return LLMResult(
+                data={"posts": [{**x, "hashtags": []} for x in posts]},
+                model=self.model_name,
+                tokens_in=1,
+                tokens_out=1,
+                latency_ms=1,
+            )
+        return res
+
+
+async def test_ideas_follow_our_brand_voice_and_stay_our_own(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    graph = Graph()
+    await setup(alice, graph)
+    rules = {
+        "voice": {"tone": "Precise and calm", "traits": ["Technical"]},
+        "audience": {"segments": ["Trail runners"], "pain_points": ["Shoes that wobble"]},
+        "words_to_use": ["Engineered"],
+        "words_to_avoid": ["cheap"],
+        "claims_to_avoid": ["Guaranteed injury cure"],
+        "platforms": ["instagram"],
+        "cta_style": "Invite people to DM to order",
+        "emoji_policy": "none",
+        "hashtag_policy": "Two tags at the end",
+        "notes": "",
+    }
+    res = await client.put(
+        f"{API}/brands/{alice.brand_id}/guidelines", json=rules, headers=alice.headers
+    )
+    assert res.status_code == 200, res.text
+    llm = VoiceLLM()
+    provider.set_llm(llm)
+
+    assert await analyse(client, alice, fakes) == "completed"
+    data = await get_insights(client, alice)
+
+    # Every call that writes for us gets our voice rules: tone, words, emoji, customers.
+    voice = (
+        "- Tone: Precise and calm, Technical\n- Words it likes: Engineered\n"
+        "- Words it never uses: cheap\n- Claims it never makes: Guaranteed injury cure\n"
+        "- Emoji: no emoji at all\n- How its posts end: Invite people to DM to order\n"
+        "- Hashtags: Two tags at the end\n- Its customers: Trail runners\n"
+        "- What bothers them: Shoes that wobble"
+    )
+    for system in (agent.IDEAS_SYSTEM, agent.COMPARE_SYSTEM, agent.REWRITE_SYSTEM):
+        calls = [c for c in llm.calls if c["system"] == system]
+        assert calls and all(voice in c["user"] for c in calls), system
+
+    # Ideas: emoji gone (our rule is none), a caption copying any of their posts dropped
+    # (the idea stays), an idea with a word we never use dropped.
+    ideas = {i["title"]: i for i in data["ideas"]}
+    assert set(ideas) == {"Race-day stories from customers", "How to lace for long runs, our way"}
+    assert ideas["Race-day stories from customers"]["caption"] == (
+        "Your first trail race, in one photo Tell us yours!"
+    )
+    assert ideas["How to lace for long runs, our way"]["caption"] == ""
+
+    # Their product next to ours: the tip and fun ideas keep to our words and name no one.
+    vs = next(c for c in data["competitors"] if c["username"] == "rival.one")["vs_you"]
+    assert vs["tip"] == ""
+    assert vs["fun_ideas"] == ["Label each sole layer like a blueprint."]
+
+    # A better way to write ours: a word we never use drops it; emoji are taken out.
+    one = next(c for c in data["competitors"] if c["username"] == "rival.one")
+    assert one["rewrites"] == [
+        {"n": 3, "tip": "Show the colour.", "caption": "New colour, same grip", "hashtags": []}
+    ]
 
 
 async def test_analyse_rules_and_ideas_kept_across_runs(
@@ -930,7 +1304,11 @@ async def test_old_captions_are_purged(client: AsyncClient, alice: Account) -> N
                 brand_id=uuid.UUID(alice.brand_id),
                 competitor_id=ids["rival.one"],
                 username="rival.one",
-                stats={"posts": 3, "top": [{"id": "m1", "caption": COPY_ME, "relative": 2.0}]},
+                stats={
+                    "posts": 3,
+                    "top": [{"id": "m1", "caption": COPY_ME, "relative": 2.0}],
+                    "recent": [{"id": "m1", "caption": COPY_ME, "relative": 2.0}],
+                },
                 created_at=NOW - timedelta(days=40),
             )
         )
@@ -950,6 +1328,7 @@ async def test_old_captions_are_purged(client: AsyncClient, alice: Account) -> N
     assert report is not None and report.stats["top"] == [
         {"id": "m1", "caption": "", "relative": 2.0}
     ]
+    assert report.stats["recent"] == [{"id": "m1", "caption": "", "relative": 2.0}]
     assert report.stats["posts"] == 3  # the numbers stay
     pics = {k.rsplit("/", 1)[1] for k in store.objects if k.startswith("competitors/")}
     assert pics == {"new.jpg", "running.jpg"}
