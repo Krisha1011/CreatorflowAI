@@ -17,7 +17,7 @@ import logging
 import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from app.ai.agents import insight_tools as tools
 from app.ai.agents import onboarding_tools
@@ -27,6 +27,9 @@ from app.ai.agents.tools import get_brand_profile
 from app.ai.guardrails.content_checks import find_term
 from app.ai.guardrails.injection import find_injection
 from app.ai.guardrails.originality import copied
+from app.ai.llm.provider import get_llm
+from app.core.config import get_settings
+from app.core.db import get_sessionmaker
 from app.modules.brands.schemas import GuidelinesRead
 from app.modules.competitors import insights as measure
 from app.modules.competitors.insights import (
@@ -38,6 +41,7 @@ from app.modules.competitors.insights import (
     when,
 )
 from app.modules.competitors.service import profile_text
+from app.modules.content.models import LLMCall
 
 log = logging.getLogger(__name__)
 Out = tuple[dict[str, Any], str]
@@ -200,6 +204,55 @@ COMPARE_SCHEMA: dict[str, Any] = {
         }
     },
     "required": ["pairs"],
+}
+
+# A pair the owner picked on the Compare page: one of their photos or carousels next to one
+# of ours, compared on its own (not in a run), with the same rules as the pair above.
+PAIR_VERSION = "competitor_pair@1"
+PAIR_SYSTEM = (
+    "You compare two Instagram pictures for a small business owner who has never done social "
+    "media marketing. Image 1 is the owner's own post; image 2 is a competitor's post the "
+    "owner picked to put next to it. Both are photo or carousel posts, never reels.\n"
+    "Give: product (the kind of product the competitor's post shows, 1 to 3 plain words, "
+    "e.g. 'matte lipstick'); same_product (true when both pictures show the same kind of "
+    "product: lipstick with lipstick, shoes with shoes); their_shows (one sentence, max 15 "
+    "words, on what their post shows); your_shows (one sentence, max 15 words, on what the "
+    "owner's post shows); difference (one sentence, max 22 words, on how their picture shows "
+    "its product that the owner's doesn't: how close, how clear and sharp, who uses it, "
+    "where; when the products differ, compare only how each picture shows its product, e.g. "
+    "'Theirs shows the blush up close on a cheek; yours shows the kajal small, on a "
+    "table.'); tip (one sentence, max 24 words, starting with 'In your next post,': the one "
+    "change that lets customers see the owner's product better, from the difference, e.g. "
+    "'In your next post, show a closer, sharper look at your lipstick so customers can see "
+    "its colour and finish.'); why_it_works (one or two lively sentences, max 35 words, on "
+    "why their picture makes people stop scrolling, told with an everyday comparison); "
+    "fun_ideas (2 or 3 ideas, each max 14 words and starting with a verb: eye-catching things "
+    "to add to the owner's picture so it feels as lively, in the owner's own brand style).\n"
+    # The same brand, safety and plain-words rules as the pairs the analysis matches.
+    + COMPARE_SYSTEM[COMPARE_SYSTEM.index("Fit the owner's brand") :]
+)
+PAIR_SCHEMA: dict[str, Any] = {
+    "type": "OBJECT",
+    "properties": {
+        "product": _STR,
+        "same_product": {"type": "BOOLEAN"},
+        "their_shows": _STR,
+        "your_shows": _STR,
+        "difference": _STR,
+        "tip": _STR,
+        "why_it_works": _STR,
+        "fun_ideas": {"type": "ARRAY", "items": _STR},
+    },
+    "required": [
+        "product",
+        "same_product",
+        "their_shows",
+        "your_shows",
+        "difference",
+        "tip",
+        "why_it_works",
+        "fun_ideas",
+    ],
 }
 
 IDEAS_SYSTEM = (
@@ -796,6 +849,83 @@ async def _side_by_side(
         if vs["your_post"] is not None:
             vs["your_shows"] = _sentence(r.get("your_shows"), 20)[:160]
             vs["difference"] = _sentence(r.get("difference"), 30)[:240]
+
+
+async def compare_pair(
+    *,
+    workspace_id: uuid.UUID,
+    rival: dict[str, Any],
+    their_post: int,
+    your_post: int,
+    their_jpeg: bytes,
+    your_jpeg: bytes,
+    your_caption: str,
+    brand_voice: str,
+    avoid: list[str],
+) -> dict[str, Any]:
+    """A pair the owner picked on the Compare page: one of their photos or carousels next to
+    one of ours, read from both pictures with the same words as the pair the analysis matched
+    (what each shows, the difference, the next step, why theirs works, fun ideas). Not part
+    of a run: one model call, recorded on its own. Raises LLMError when the model fails."""
+    llm = get_llm()
+    caption = " ".join(your_caption.split())[:160]
+    res = await llm.generate_json(
+        system=PAIR_SYSTEM,
+        # Their caption stays out: only what their picture shows counts.
+        user=f"Image 1 = your post {your_post}: {caption or '(no caption)'}\n"
+        f"Image 2 = @{rival['username']} post {their_post}\n"
+        f"The owner's brand:\n{brand_voice or '-'}",
+        schema=PAIR_SCHEMA,
+        temperature=0.3,
+        max_tokens=1200,
+        images=[(your_jpeg, "image/jpeg"), (their_jpeg, "image/jpeg")],
+    )
+    s = get_settings()
+    async with get_sessionmaker()() as session:
+        session.add(
+            LLMCall(
+                workspace_id=workspace_id,
+                node="compare_pair",
+                purpose="competitor_pair",
+                model=res.model,
+                prompt_version=PAIR_VERSION,
+                tokens_in=res.tokens_in,
+                tokens_out=res.tokens_out,
+                cost_usd=round(
+                    res.tokens_in * s.llm_price_in_per_m / 1e6
+                    + res.tokens_out * s.llm_price_out_per_m / 1e6,
+                    6,
+                ),
+                latency_ms=res.latency_ms,
+            )
+        )
+        await session.commit()
+    d = res.data
+    rules = cast(InsightState, {"avoid": avoid})
+    rivals = [rival]
+
+    def ours(text: str) -> bool:  # no word we never use, no competitor's name
+        return not _avoided(text, rules) and not _mentions_rival(text, rivals)
+
+    tip = _sentence(d.get("tip"), 30)[:240]
+    got = d.get("fun_ideas")
+    fun = (
+        [_sentence(x, 18)[:140] for x in got if isinstance(x, str) and x.strip()]
+        if isinstance(got, list)
+        else []
+    )
+    return {
+        "their_post": their_post,
+        "your_post": your_post,
+        "product": _sentence(d.get("product"), 4)[:40],
+        "same_product": bool(d.get("same_product")),
+        "their_shows": _sentence(d.get("their_shows"), 20)[:160],
+        "your_shows": _sentence(d.get("your_shows"), 20)[:160],
+        "difference": _sentence(d.get("difference"), 30)[:240],
+        "tip": tip if ours(tip) else "",
+        "why_it_works": _sentence(d.get("why_it_works"), 45)[:320],
+        "fun_ideas": [x for x in fun if ours(x)][:3],
+    }
 
 
 async def describe_posts(state: InsightState) -> Out:

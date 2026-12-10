@@ -405,6 +405,31 @@ export const competitorHandlers = [
     }),
   ),
 
+  // A pair picked on the Compare page, read by the "AI": the same words for any pair.
+  http.post(
+    `${API}/brands/:id/competitors/:cid/compare`,
+    guarded<{ id: string; cid: string }>(async ({ request, params, ctx }) => {
+      if (ctx.role === 'reviewer') return noRole()
+      if (!ctx.brandIds.has(params.id)) return notFound('Brand')
+      const { their_post, your_post } = (await request.json()) as {
+        their_post: number
+        your_post: number
+      }
+      return HttpResponse.json({
+        their_post,
+        your_post,
+        product: 'plush toys',
+        same_product: true,
+        their_shows: 'One sleepy fox toy, up close.',
+        your_shows: 'A shelf full of your toys.',
+        difference: 'Theirs shows one toy up close; yours shows many toys, far away.',
+        tip: 'In your next post, show one toy up close so its stitches show.',
+        why_it_works: 'It feels like meeting one new friend instead of a crowd.',
+        fun_ideas: [],
+      })
+    }),
+  ),
+
   http.patch(
     `${API}/brands/:id/competitors/ideas/:iid`,
     guarded<IdeaParams>(async ({ request, params, ctx }) => {

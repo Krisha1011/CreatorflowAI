@@ -1524,6 +1524,27 @@ export interface paths {
         patch: operations["update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch"];
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Pair
+         * @description One of their photos or carousels next to one of yours, picked on the Compare page: what
+         *     each shows, the difference and your next step. Saved, so the same pair again is free.
+         */
+        post: operations["compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4303,6 +4324,17 @@ export interface components {
             traits: string[];
         };
         /**
+         * PairIn
+         * @description A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),
+         *     both photos or carousels.
+         */
+        PairIn: {
+            /** Their Post */
+            their_post: number;
+            /** Your Post */
+            your_post: number;
+        };
+        /**
          * VsYou
          * @description Their best photo or carousel (never a reel) that shows a product like ours, our photo
          *     or carousel that shows the same kind of product, a line on what each shows, in plain
@@ -4343,6 +4375,8 @@ export interface components {
              * @default []
              */
             fun_ideas: string[];
+            /** Same Product */
+            same_product?: boolean | null;
         };
         /** WorkspaceSummary */
         WorkspaceSummary: {
@@ -7565,6 +7599,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetitorRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VsYou"];
                 };
             };
             /** @description Validation Error */

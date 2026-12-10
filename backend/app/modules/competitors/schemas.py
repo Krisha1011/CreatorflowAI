@@ -135,6 +135,17 @@ class VsYou(BaseModel):
     why_it_works: str = ""
     # Two or three fun things to add to our picture (or a new one) so it feels as lively.
     fun_ideas: list[str] = []
+    # A pair the owner picked: False when the two show different kinds of product (the words
+    # then compare how each picture shows its own). None for the pair the analysis matched.
+    same_product: bool | None = None
+
+
+class PairIn(BaseModel):
+    """A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),
+    both photos or carousels."""
+
+    their_post: int = Field(ge=1)
+    your_post: int = Field(ge=1)
 
 
 class PostNote(BaseModel):

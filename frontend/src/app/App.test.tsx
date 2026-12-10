@@ -34,7 +34,7 @@ describe('auth + shell', () => {
     signInAsDemo()
     renderRoute('/settings')
     const nav = await screen.findByRole('navigation', { name: 'Main navigation' })
-    expect(nav).toHaveTextContent('Create')
+    expect(nav).toHaveTextContent('AI create')
     expect(await screen.findByRole('button', { name: 'Switch workspace' })).toHaveTextContent(
       'Violet Atelier',
     )

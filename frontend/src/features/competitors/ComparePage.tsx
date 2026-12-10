@@ -18,12 +18,9 @@ import {
   MessageCircle,
   Newspaper,
   Package,
-  Palette,
   PartyPopper,
   Play,
-  Quote,
   RefreshCw,
-  Shapes,
   Sparkles,
   Swords,
   TrendingUp,
@@ -50,6 +47,7 @@ import { can } from '@/lib/permissions'
 import {
   useActiveBrand,
   useAnalyseCompetitors,
+  useComparePair,
   useCompetitorInsights,
   useGuidelines,
   useInstagramAccount,
@@ -62,11 +60,13 @@ import type {
 } from '@/lib/types'
 import {
   FORMAT_ICON,
+  KIND_EMOJI,
   KINDS,
   METRICS,
   METRIC_ICON,
   ahead,
   bestKind,
+  bestOfKind,
   capFirst,
   firstWords,
   fromLine,
@@ -78,10 +78,12 @@ import {
   lowerFirst,
   isStill,
   matchStills,
+  topicEmoji,
   outOfTen,
   yourMix,
   per100,
   postRate,
+  postedAgo,
   postedOn,
   postsOf,
   score,
@@ -320,10 +322,11 @@ function Matchup({
           connected={connected}
           canCreate={canCreate}
           plan={plan}
+          analysedAt={data.analysed_at}
         />
       </Section>
       <Section id="works">
-        <WhatWorks them={them} c={c} />
+        <WhatWorks them={them} c={c} notes={notes} />
       </Section>
       <Section id="best">
         <BestContent them={them} c={c} notes={notes} tab={tab} onTab={setTab} skip={paired} />
@@ -645,8 +648,9 @@ function GetFunIdeas() {
  * way), what works for your brand, and one way to try the idea your way, ready as a draft.
  * Photos and carousels only, never reels: the pair is their best that shows a product like
  * yours, as the analysis matched it (lipstick with lipstick), or else one of the same kind (a
- * photo with a photo); two pickers change either post. Under it, your next step: what to do
- * in your next post, and why. */
+ * photo with a photo); two pickers change either post, and a pair you pick gets its own AI
+ * reading (asked for once, then saved). Under it, your next step: what to do in your next
+ * post, and why. */
 function PostVsPost({
   them,
   you,
@@ -656,6 +660,7 @@ function PostVsPost({
   connected,
   canCreate,
   plan,
+  analysedAt,
 }: {
   them: Account
   you: Account
@@ -665,6 +670,7 @@ function PostVsPost({
   connected: boolean
   canCreate: boolean
   plan: Plan
+  analysedAt: string | null | undefined
 }) {
   const theirs = postsOf(c.stats).filter(isStill)
   const mine = y ? postsOf(y).filter(isStill) : []
@@ -674,6 +680,31 @@ function PostVsPost({
   const [pick, setPick] = useState<{ t?: number; m?: number }>({})
   const [dt, dm] = aiT && aiM ? [aiT, aiM] : matchStills(theirs, mine, aiT)
   const t = theirs.find((p) => p.n === pick.t) ?? dt
+  // Yours: the one picked; else, once theirs is changed, one of the same kind.
+  const m = !t
+    ? undefined
+    : pick.m != null
+      ? mine.find((p) => p.n === pick.m)
+      : pick.t != null
+        ? t === aiT && aiM
+          ? aiM
+          : matchStills([t], mine)[1]
+        : dm
+  // The analysis's reading of the pair: shown for the pair it matched only (with none of
+  // yours matched, until you pick one of yours).
+  const lively = !!vs && !!t && t === aiT && (aiM ? m === aiM : pick.m == null)
+  // A pair you picked: the AI reads that one (once; the server saves it). Never just for
+  // opening the page.
+  const chosen = pick.t != null || pick.m != null
+  const { brand } = useActiveBrand()
+  const picked = useComparePair(
+    brand?.id,
+    c.competitor_id,
+    t?.n ?? 0,
+    m?.n,
+    analysedAt,
+    !!t && !!m && !lively && chosen,
+  )
   if (!t) {
     return (
       <Later>
@@ -683,26 +714,22 @@ function PostVsPost({
       </Later>
     )
   }
-  // Yours: the one picked; else, once theirs is changed, one of the same kind.
-  const m =
-    pick.m != null
-      ? mine.find((p) => p.n === pick.m)
-      : pick.t != null
-        ? t === aiT && aiM
-          ? aiM
-          : matchStills([t], mine)[1]
-        : dm
   const ai = !!vs && !!aiM && t === aiT && m === aiM
-  // The analysis's reading of the pair: shown for the pair it matched only.
-  const lively = !!vs && t === aiT && (aiM ? m === aiM : true)
+  // The words for the pair on show: the analysis's, or the AI's reading of the pair picked.
+  const read = lively ? vs : picked.data
+  const readM = lively ? aiM : m
   const kt = kindOf(t.format)
   const reason = !m
     ? ''
     : ai && vs.product
       ? `Both show ${vs.product}`
-      : kindGroup(t.format)?.id === kindGroup(m.format)?.id
-        ? `Both are ${kindGroup(t.format)!.label.toLowerCase()}`
-        : `A ${kt.label.toLowerCase()} next to a ${kindOf(m.format).label.toLowerCase()}`
+      : !lively && picked.data?.product
+        ? picked.data.same_product === false
+          ? 'Different products'
+          : `Both show ${picked.data.product}`
+        : kindGroup(t.format)?.id === kindGroup(m.format)?.id
+          ? `Both are ${kindGroup(t.format)!.label.toLowerCase()}`
+          : `A ${kt.label.toLowerCase()} next to a ${kindOf(m.format).label.toLowerCase()}`
   const rt = postRate(t, c.stats.followers)
   const rm = m ? postRate(m, y?.followers) : null
   const lead: Side = rm ? ahead(rt.value, rm.value) : null
@@ -824,26 +851,50 @@ function PostVsPost({
           {m && rm && <HowTheyDid them={them} t={t} m={m} rt={rt} rm={rm} lead={lead} />}
         </div>
         <div className="grid content-start gap-3">
-          {lively && (vs.why_it_works || vs.their_shows) && (
+          {read && (read.why_it_works || read.their_shows) && (
             <Learn who="them" title="What they did">
-              {vs.why_it_works || vs.their_shows}
+              {read.why_it_works || read.their_shows}
             </Learn>
           )}
-          {lively && aiM && vs.your_shows && (
+          {read && readM && read.your_shows && (
             <Learn who="you" title="Your post">
-              {vs.your_shows}
+              {read.your_shows}
             </Learn>
           )}
-          {lively && vs.tip && (
+          {read?.tip && (
             <Learn who="next" title="Your next step">
-              {vs.tip}
-              {aiM && vs.difference && (
+              {read.tip}
+              {readM && read.difference && (
                 <span className="mt-1 block text-[12.5px] font-normal text-ink-soft">
                   <b className="font-semibold">Why: </b>
-                  {vs.difference}
+                  {read.difference}
                 </span>
               )}
             </Learn>
+          )}
+          {!lively && m && picked.isFetching && !picked.data && (
+            <p
+              role="status"
+              className="m-0 flex items-center gap-2 rounded-[14px] bg-subtle/70 px-3.5 py-3 text-[13px] text-ink-soft"
+            >
+              <Sparkles aria-hidden className="size-4 shrink-0 animate-pulse text-primary" />
+              Comparing these two posts…
+            </p>
+          )}
+          {!lively && m && picked.error && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-red-soft/60 px-3.5 py-3 text-[13px] text-red-ink"
+            >
+              {picked.error.message}
+              <button
+                type="button"
+                onClick={() => void picked.refetch()}
+                className="cursor-pointer font-semibold underline-offset-2 hover:underline"
+              >
+                Try again
+              </button>
+            </div>
           )}
           <YourBrand plan={plan} y={y} />
           {/* Read before the lively read came in: update it right here. */}
@@ -859,9 +910,11 @@ function PostVsPost({
                 <ArrowRight aria-hidden className="size-3.5" />
               </button>
             ) : (
-              <p className="m-0 text-[12.5px] text-muted">
-                What they did shows after the next analysis.
-              </p>
+              !(m && chosen) && (
+                <p className="m-0 text-[12.5px] text-muted">
+                  What they did shows after the next analysis.
+                </p>
+              )
             ))}
         </div>
       </div>
@@ -1054,96 +1107,380 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 // ---------------- 2. what works for them ----------------
-/** One thing we know about them, in a few words, with where it comes from. */
-interface Fact {
-  icon: LucideIcon
-  label: string
-  text: string | string[]
-  evidence: string
+type Tint = 'amber' | 'primary' | 'rose'
+const BADGE: Record<Tint, string> = {
+  amber: 'bg-amber-soft',
+  primary: 'bg-primary-soft',
+  rose: 'bg-rose-soft',
+}
+const GRADIENT_TEXT = 'bg-linear-to-r from-primary to-rose bg-clip-text text-transparent'
+
+/** A section's title on the board: its number, its emoji in a soft square, and a plain name. */
+function BoardTitle({
+  n,
+  emoji,
+  title,
+  tint,
+}: {
+  n: string
+  emoji: string
+  title: string
+  tint: Tint
+}) {
+  return (
+    <h4 className="m-0 flex items-center gap-2.5">
+      <span aria-hidden className="font-display text-[12px] font-bold text-muted tabular-nums">
+        {n}
+      </span>
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-7 shrink-0 place-items-center rounded-[9px] text-[15px]',
+          BADGE[tint],
+        )}
+      >
+        {emoji}
+      </span>
+      <span className="text-[14px] font-semibold text-ink">{title}</span>
+    </h4>
+  )
 }
 
-/** What works for them across their posts, as a few short tiles, each with where it comes
- * from. What works for you, and what to try, sit with the side by side above, so nothing
- * here repeats them. Only what the analysis says: nothing is guessed. */
-function WhatWorks({ them, c }: { them: Account; c: CompetitorInsight }) {
-  const t = c.stats
+/** One cell of the board, split from the others by a hairline. */
+function BoardCell({
+  n,
+  emoji,
+  title,
+  tint,
+  children,
+}: {
+  n: string
+  emoji: string
+  title: string
+  tint: Tint
+  children: ReactNode
+}) {
+  return (
+    <section aria-label={title} className="min-w-0 p-4 @2xl:p-5">
+      <BoardTitle n={n} emoji={emoji} title={title} tint={tint} />
+      <div className="mt-3 text-[13.5px] leading-snug text-ink">{children}</div>
+    </section>
+  )
+}
+
+const posts = (n: number) => `${n} post${n === 1 ? '' : 's'}`
+
+/** 01 on the board: the kind of post that wins, as a big number and a podium of every kind
+ * they post. Tap a bar to see their best recent post of that kind under it (the winner's at
+ * first). */
+function BestKindHero({
+  t,
+  them,
+  notes,
+}: {
+  t: AccountStats
+  them: Account
+  notes: Map<number, Note>
+}) {
   const best = bestKind(t)
-  const T = best.row
-  const themes = (c.themes ?? []).filter((x) => x.text).slice(0, 3)
-  const hook = (c.hooks ?? []).find((x) => x.text)
-  const facts: Fact[] = [
-    {
-      icon: Crown,
-      label: 'Best kind of post',
-      text: T ? `${T.label}: ${likesVs(T.relative).short} likes` : 'None stands out yet',
-      evidence: T ? `${T.count} ${T.label.toLowerCase()} of ${t.posts} posts` : best.why,
-    },
-  ]
-  if (themes.length) {
-    facts.push({
-      icon: Shapes,
-      label: 'They post about',
-      text: themes.map((x) => `${capFirst(x.text)} · ${x.posts.length} posts`),
-      evidence: 'AI read of their posts',
-    })
-  }
-  if (c.visual_style) {
-    facts.push({
-      icon: Palette,
-      label: 'Their look',
-      text: c.visual_style,
-      evidence: 'AI look at their pictures',
-    })
-  }
-  if (hook) {
-    facts.push({
-      icon: Quote,
-      label: 'What grabs attention',
-      text: capFirst(hook.text),
-      evidence: 'Their strongest openers',
-    })
-  }
+  const T = best.flat ? null : best.row
+  const rows = best.flat ? [] : kindRows(t)
+  const most = Math.max(...rows.map((r) => r.relative), 0.01)
+  const [picked, setPicked] = useState<KindId | null>(null)
+  const shown = rows.find((r) => r.id === picked) ?? rows.find((r) => r.id === T?.id) ?? rows[0]
+  const p = shown ? bestOfKind(t, shown.id) : undefined
+  const big = T ? likesVs(T.relative).short : ''
+  return (
+    <section
+      aria-label="Best kind of post"
+      className="relative min-w-0 overflow-hidden bg-linear-to-br from-primary-wash via-paper to-amber-soft/60 p-4 @2xl:p-5"
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -top-20 -right-16 size-56 rounded-full bg-glow-1/25 blur-3xl"
+      />
+      <div className="relative">
+        <BoardTitle n="01" emoji="🏆" title="Best kind of post" tint="amber" />
+        {T ? (
+          <p className="m-0 mt-3 text-[13.5px] leading-snug text-ink-soft">
+            <b className="font-semibold text-ink">{T.label}</b> get{' '}
+            <span
+              className={cn(
+                'block py-0.5 font-display text-[38px] leading-none font-bold',
+                GRADIENT_TEXT,
+              )}
+            >
+              {big}
+            </span>{' '}
+            {big.endsWith('×')
+              ? 'the likes of their average post'
+              : 'likes than their average post'}
+          </p>
+        ) : (
+          <>
+            <p className="m-0 mt-3 font-display text-[20px] font-bold">None stands out yet</p>
+            <p className="m-0 mt-1 text-[12.5px] text-muted">{best.why}</p>
+          </>
+        )}
+
+        {shown && (
+          <>
+            <ul
+              aria-label="How each kind of post does"
+              className="m-0 mt-5 flex list-none items-end gap-3 p-0"
+            >
+              {rows.map((r) => {
+                const win = T?.id === r.id
+                const on = shown.id === r.id
+                const short = likesVs(r.relative).short
+                return (
+                  <li key={r.id} className="flex max-w-20 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={`${r.label}, ${short} likes${win ? ', works best' : ''}`}
+                      onClick={() => setPicked(r.id)}
+                      className="group flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-[10px] text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                    >
+                      {win && (
+                        <span aria-hidden className="text-[18px] leading-none">
+                          👑
+                        </span>
+                      )}
+                      <span
+                        className={cn(
+                          'text-[12px] leading-none tabular-nums',
+                          on ? 'font-bold text-primary-ink' : 'text-muted',
+                        )}
+                      >
+                        {short}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'block w-full rounded-t-[8px] transition-colors duration-200',
+                          on
+                            ? 'bg-linear-to-t from-primary to-rose shadow-card'
+                            : 'bg-primary-soft ring-1 ring-primary/10 group-hover:bg-primary/25',
+                        )}
+                        style={{ height: `${Math.round(24 + (r.relative / most) * 84)}px` }}
+                      />
+                      <span
+                        className={cn(
+                          'flex items-center gap-1 border-b-2 pb-0.5 text-[12px]',
+                          on
+                            ? 'border-primary font-semibold text-ink'
+                            : 'border-transparent text-ink-soft',
+                        )}
+                      >
+                        <span aria-hidden>{KIND_EMOJI[r.id]}</span>
+                        {r.label}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="m-0 mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-muted">
+              <span>
+                {shown.count} {shown.label.toLowerCase()} of their {posts(t.posts)}
+              </span>
+              <span>Tap a bar to see their best one</span>
+            </p>
+
+            <div aria-live="polite" className="mt-4">
+              {p ? (
+                <figure
+                  aria-label={`Their best ${shown.one}`}
+                  className="m-0 grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-[14px] border border-line bg-paper/90 p-2.5 shadow-card"
+                >
+                  <BestKindThumb p={p} label={`${them.name}’s best ${shown.one}`} />
+                  <figcaption className="min-w-0 self-center">
+                    <span className="block text-[11.5px] text-muted">
+                      Their best {shown.one}
+                      {postedAgo(p.timestamp) && ` · ${postedAgo(p.timestamp)}`}
+                    </span>
+                    <b className="mt-0.5 line-clamp-2 text-[13.5px] leading-snug font-semibold">
+                      {notes.get(p.n)?.summary || firstWords(p.caption) || kindOf(p.format).label}
+                    </b>
+                    <span className="mt-1 flex items-start gap-1 text-[12px] leading-snug font-semibold text-sage-ink">
+                      <TrendingUp aria-hidden className="mt-px size-3.5 shrink-0" />
+                      {capFirst(likesVs(p.relative).full)}
+                    </span>
+                    <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-ink-soft">
+                      <Reactions p={p} />
+                    </span>
+                  </figcaption>
+                </figure>
+              ) : (
+                <p className="m-0 rounded-[14px] border border-dashed border-line bg-paper/70 px-3 py-2.5 text-[12.5px] text-muted">
+                  We didn’t save a {shown.one} of theirs to show.
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/** A small square of their post, linked to Instagram; its kind's icon when no picture was
+ * saved, and a play sign on a reel. */
+function BestKindThumb({ p, label }: { p: TopPost; label: string }) {
+  const f = p.format as Format
+  const Icon = FORMAT_ICON[f] ?? FORMAT_ICON.photo
+  return (
+    <a
+      href={p.permalink}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Open ${label} on Instagram`}
+      className="group relative block aspect-square overflow-hidden rounded-[10px] bg-subtle"
+    >
+      {p.image_url ? (
+        <img
+          src={p.image_url}
+          alt=""
+          loading="lazy"
+          className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      ) : (
+        <span className="grid size-full place-items-center bg-linear-to-br from-primary/20 via-amber-soft to-sage/30">
+          <Icon aria-hidden className="size-7 opacity-60" />
+        </span>
+      )}
+      {(f === 'reel' || f === 'video') && (
+        <span
+          aria-hidden
+          className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-full bg-black/45 text-white"
+        >
+          <Play className="size-3 translate-x-px fill-current" />
+        </span>
+      )}
+    </a>
+  )
+}
+
+/** What works for them across their posts, as an insight board of its own, unlike the cards
+ * on the rest of the page: a hero for the kind of post that wins (a big number and a podium
+ * you can tap for their best post of each kind), next to what they post about (ranked, with
+ * bars) and their look (their best pictures), split by hairlines. What works for you, and
+ * what to try, sit with the side by side above, so nothing here repeats them. Only what the
+ * analysis says: nothing is guessed. */
+function WhatWorks({
+  them,
+  c,
+  notes,
+}: {
+  them: Account
+  c: CompetitorInsight
+  notes: Map<number, Note>
+}) {
+  const t = c.stats
+  const themes = [...(c.themes ?? [])]
+    .filter((x) => x.text)
+    .sort((a, b) => b.posts.length - a.posts.length)
+    .slice(0, 4)
+  const often = Math.max(1, ...themes.map((x) => x.posts.length))
+  const pictures = t.top.filter((p) => p.image_url).slice(0, 4)
+  const look = !!c.visual_style || pictures.length > 0
   return (
     <article
       aria-label={`What works for ${them.name}`}
-      className="overflow-hidden rounded-[20px] border border-primary/25 bg-paper shadow-card"
+      className="overflow-hidden rounded-[20px] border border-line bg-paper shadow-card"
     >
-      <header className={cn('flex items-center gap-2.5 px-4 py-2.5', SOFT.them)}>
-        <BrandPicture name={them.name} src={them.picture} small />
-        <h3 className="m-0 min-w-0 truncate text-[15px] font-semibold">
-          What works for {them.name}
-        </h3>
+      <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 @2xl:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <BrandPicture name={them.name} src={them.picture} small />
+          <h3 className="m-0 truncate font-display text-[17px] font-bold">
+            What works for {them.name}
+          </h3>
+        </div>
+        <span className="rounded-full bg-subtle px-2.5 py-1 text-[11.5px] text-muted">
+          From their last {posts(t.posts)}
+        </span>
       </header>
-      <dl className="m-0 grid gap-3 p-4 @2xl:grid-cols-2 @5xl:grid-cols-4">
-        {facts.map((f) => {
-          const Icon = f.icon
-          return (
-            <div key={f.label} className="min-w-0 rounded-[14px] bg-primary-soft/40 p-3">
-              <dt className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-primary-ink uppercase">
-                <Icon aria-hidden className="size-3.5" />
-                {f.label}
-              </dt>
-              <dd className="m-0 mt-1 text-[14px] leading-snug font-medium text-ink">
-                {Array.isArray(f.text) ? (
-                  <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                    {f.text.map((x) => (
-                      <li
-                        key={x}
-                        className="rounded-full bg-paper px-2 py-0.5 text-[12.5px] ring-1 ring-primary/20"
+
+      <div className="grid border-t border-line @5xl:grid-cols-2">
+        <BestKindHero t={t} them={them} notes={notes} />
+        {(themes.length > 0 || look) && (
+          <div className="grid content-start border-t border-line @2xl:grid-cols-2 @5xl:grid-cols-1 @5xl:border-t-0 @5xl:border-l [&>*+*]:border-t [&>*+*]:border-line @2xl:[&>*+*]:border-t-0 @2xl:[&>*+*]:border-l @5xl:[&>*+*]:border-t @5xl:[&>*+*]:border-l-0">
+            {themes.length > 0 && (
+              <BoardCell n="02" emoji="📌" title="They post about" tint="primary">
+                <ol aria-label="Topics" className="m-0 grid list-none gap-3 p-0">
+                  {themes.map((x) => (
+                    <li
+                      key={x.text}
+                      className="grid grid-cols-[20px_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-1.5"
+                    >
+                      <span aria-hidden className="text-center text-[16px] leading-5">
+                        {topicEmoji(x.text)}
+                      </span>
+                      <span className="line-clamp-2 leading-5 font-medium">{capFirst(x.text)}</span>
+                      <span className="text-[12px] leading-5 text-muted tabular-nums">
+                        {posts(x.posts.length)}
+                      </span>
+                      <span
+                        aria-hidden
+                        className="col-span-2 col-start-2 block h-1.5 overflow-hidden rounded-full bg-subtle"
                       >
-                        {x}
+                        <span
+                          className="block h-full rounded-full bg-linear-to-r from-primary to-rose"
+                          style={{
+                            width: `${Math.max(8, Math.round((x.posts.length / often) * 100))}%`,
+                          }}
+                        />
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </BoardCell>
+            )}
+            {look && (
+              <BoardCell
+                n={themes.length > 0 ? '03' : '02'}
+                emoji="📷"
+                title="Their look"
+                tint="rose"
+              >
+                {c.visual_style && (
+                  <p className="m-0 line-clamp-3 text-ink-soft">{c.visual_style}</p>
+                )}
+                {pictures.length > 0 && (
+                  <ul
+                    aria-label="Their best pictures"
+                    className={cn(
+                      'm-0 grid list-none grid-cols-4 gap-2 p-0',
+                      c.visual_style && 'mt-3',
+                    )}
+                  >
+                    {pictures.map((p) => (
+                      <li key={p.n}>
+                        <a
+                          href={p.permalink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group block aspect-square overflow-hidden rounded-[10px] bg-subtle"
+                        >
+                          <img
+                            src={p.image_url!}
+                            alt={
+                              notes.get(p.n)?.summary || firstWords(p.caption, 8) || 'Their post'
+                            }
+                            loading="lazy"
+                            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </a>
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <span className="line-clamp-3">{f.text}</span>
                 )}
-              </dd>
-              <dd className="m-0 mt-1 text-[11.5px] text-muted">{f.evidence}</dd>
-            </div>
-          )
-        })}
-      </dl>
+              </BoardCell>
+            )}
+          </div>
+        )}
+      </div>
     </article>
   )
 }

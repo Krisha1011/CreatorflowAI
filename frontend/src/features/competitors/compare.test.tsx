@@ -9,6 +9,7 @@ import {
   ahead,
   bestByFormat,
   bestKind,
+  bestOfKind,
   firstWords,
   fromLine,
   glance,
@@ -26,6 +27,7 @@ import {
   postsSpan,
   score,
   takeaway,
+  topicEmoji,
   yourMix,
   type TopPost,
 } from './compare'
@@ -81,6 +83,16 @@ describe('compare numbers', () => {
     expect(best.reel?.n).toBe(2)
     expect(best.photo?.n).toBe(3)
     expect(best.carousel).toBeUndefined()
+  })
+
+  it('finds their best post of a kind among all we read, the newest when two tie', () => {
+    const s = stats({
+      top: [post(1, 'reel', 1.2), post(2, 'video', 2.5), post(3, 'photo', 0.8)],
+      recent: [{ ...post(4, 'photo', 0.8), timestamp: '2026-12-09T10:00:00+0000' }],
+    })
+    expect(bestOfKind(s, 'video')?.n).toBe(2) // reels and videos together
+    expect(bestOfKind(s, 'photo')?.n).toBe(4)
+    expect(bestOfKind(s, 'carousel')).toBeUndefined()
   })
 
   it('says how a post or a kind of post does, in plain words', () => {
@@ -289,6 +301,15 @@ describe('compare numbers', () => {
     expect(bestKind(even).why).toBe('Every kind of post does about the same so far.')
     expect(bestKind(null, true).why).toBe('We haven’t read any posts of yours yet.')
     expect(bestKind(reels).row?.label).toBe('Reels')
+  })
+
+  it('gives each topic an emoji from its own words', () => {
+    expect(topicEmoji('Pink Friday sales')).toBe('🛍️')
+    expect(topicEmoji('Under-eye blush looks')).toBe('🌸')
+    expect(topicEmoji('Kajal and eyeliner close-ups')).toBe('👁️')
+    expect(topicEmoji('Lip liner swatches')).toBe('💄')
+    expect(topicEmoji('Behind-the-scenes making videos')).toBe('🎬')
+    expect(topicEmoji('Morning stretches')).toBe('✨')
   })
 
   it('sums up what works for each side and the next step, from the numbers only', () => {
@@ -507,11 +528,23 @@ describe('Compare page', () => {
         .getAllByRole('option')
         .map((o) => o.textContent?.split(' · ')[0]),
     ).toEqual(['Carousel', 'Carousel', 'Photo'])
-    // Another post of yours: the AI's reading of the matched pair goes, with a way back to it.
+    // Another post of yours: the AI reads that pair too, with a way back to the matched one.
     await userEvent.selectOptions(within(pair).getByRole('combobox', { name: 'Your post' }), '3')
-    expect(within(pair).getByText('Both are photos')).toBeInTheDocument()
-    expect(within(pair).queryByRole('region', { name: 'What they did' })).toBeNull()
-    expect(within(pair).queryByRole('region', { name: 'Your next step' })).toBeNull()
+    const nextStep = await within(pair).findByRole('region', { name: 'Your next step' })
+    expect(nextStep).toHaveTextContent(
+      'In your next post, show one toy up close so its stitches show.',
+    )
+    expect(nextStep).toHaveTextContent(
+      'Why: Theirs shows one toy up close; yours shows many toys, far away.',
+    )
+    expect(within(pair).getByText('Both show plush toys')).toBeInTheDocument()
+    expect(within(pair).getByRole('region', { name: 'What they did' })).toHaveTextContent(
+      'It feels like meeting one new friend instead of a crowd.',
+    )
+    expect(within(pair).getByRole('region', { name: 'Your post' })).toHaveTextContent(
+      'A shelf full of your toys.',
+    )
+    expect(within(pair).queryByRole('status')).toBeNull()
     expect(within(pair).getByRole('region', { name: 'What works for your brand' })).toBeVisible()
     await userEvent.click(within(pair).getByRole('button', { name: 'Show the pair we matched' }))
     expect(within(pair).getByText('Both show crochet toys')).toBeInTheDocument()
@@ -520,10 +553,49 @@ describe('Compare page', () => {
     // 2. What works for them: their side only, each fact with its evidence.
     const works = part('What works for them')
     const card = within(works).getByRole('article', { name: 'What works for Knotty Tales' })
-    expect(card).toHaveTextContent('Best kind of postReels: almost 2× likes10 reels of 25 posts')
-    expect(card).toHaveTextContent('They post aboutBehind-the-scenes making videos · 2 posts')
-    expect(card).toHaveTextContent('Their lookSoft pastel flat lays')
-    expect(card).toHaveTextContent('What grabs attentionEnds with a question to the reader')
+    const tile = (name: string) => within(card).getByRole('region', { name })
+    // A hero for the kind that wins, and a podium of every kind, best first, with a crown on
+    // the winner. Its best post shows under it; tap a bar for their best of another kind.
+    const hero = tile('Best kind of post')
+    expect(hero).toHaveTextContent('Reels get almost 2× the likes of their average post')
+    expect(
+      within(hero)
+        .getAllByRole('listitem')
+        .map((k) => k.textContent),
+    ).toEqual(['👑almost 2×🎬Reels', '10% more🗂️Carousels', '50% fewer📸Photos'])
+    expect(
+      within(hero).getByRole('button', { name: 'Reels, almost 2× likes, works best' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(hero).toHaveTextContent('10 reels of their 25 posts')
+    const bestReel = within(hero).getByRole('figure', { name: 'Their best reel' })
+    expect(bestReel).toHaveTextContent('A bunny plushie being stitched by hand.')
+    expect(bestReel).toHaveTextContent('2× the likes and comments of their average post')
+    expect(
+      within(bestReel).getByRole('link', { name: 'Open Knotty Tales’s best reel on Instagram' }),
+    ).toHaveAttribute('href', 'https://www.instagram.com/p/knotty.tales-1/')
+
+    await userEvent.click(within(hero).getByRole('button', { name: 'Photos, 50% fewer likes' }))
+    expect(within(hero).getByRole('button', { name: 'Photos, 50% fewer likes' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    const bestPhoto = within(hero).getByRole('figure', { name: 'Their best photo' })
+    expect(bestPhoto).toHaveTextContent('A sleepy fox toy, back in stock.')
+    expect(bestPhoto).toHaveTextContent('40% more likes and comments than their average post')
+    expect(hero).toHaveTextContent('10 photos of their 25 posts')
+    // No carousel among the posts we kept: it says so.
+    await userEvent.click(within(hero).getByRole('button', { name: 'Carousels, 10% more likes' }))
+    expect(hero).toHaveTextContent('We didn’t save a carousel of theirs to show.')
+    expect(within(hero).queryByRole('figure')).toBeNull()
+
+    expect(within(tile('They post about')).getByRole('listitem')).toHaveTextContent(
+      '🎬Behind-the-scenes making videos2 posts',
+    )
+    expect(tile('Their look')).toHaveTextContent('Soft pastel flat lays')
+    // Openers, offers and tone aren't shown here.
+    for (const gone of ['What grabs attention', 'What they promote', 'How they sound']) {
+      expect(within(card).queryByRole('region', { name: gone })).toBeNull()
+    }
     expect(within(works).queryByText('What works for you')).not.toBeInTheDocument()
 
     // 3. Their best content: the post already compared above isn't shown again.

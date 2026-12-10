@@ -244,7 +244,7 @@ export function StudioPage() {
 
   return (
     <>
-      <PageHeader title="Create" />
+      <PageHeader title="AI create" />
       <CreateTabs />
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
         <Card className="min-w-0">

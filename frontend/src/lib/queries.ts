@@ -18,6 +18,7 @@ import type {
   Competitor,
   CompetitorList,
   CompetitorInsights,
+  VsYou,
   ContentIdea,
   BrandSuggestion,
   DraftProfile,
@@ -929,6 +930,39 @@ export function useCompetitorInsights(brandId: string | undefined, enabled = tru
       const status = q.state.data?.run?.status
       return status === 'queued' || status === 'running' ? 3000 : false
     },
+  })
+}
+
+/** A pair picked on the Compare page (one of their photos or carousels, one of ours), read
+ * by the AI. The server saves it, so asking again is free; a new analysis numbers the posts
+ * afresh, hence `analysedAt` in the key. */
+export function useComparePair(
+  brandId: string | undefined,
+  competitorId: string,
+  theirPost: number,
+  yourPost: number | undefined,
+  analysedAt: string | null | undefined,
+  enabled = true,
+) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: [
+      'competitor-pair',
+      ws,
+      brandId,
+      competitorId,
+      analysedAt ?? '',
+      theirPost,
+      yourPost,
+    ] as const,
+    queryFn: () =>
+      api.post<VsYou>(`/brands/${brandId}/competitors/${competitorId}/compare`, {
+        their_post: theirPost,
+        your_post: yourPost,
+      }),
+    enabled: !!ws && !!brandId && yourPost != null && enabled,
+    staleTime: Infinity,
+    retry: false,
   })
 }
 

@@ -34,6 +34,7 @@ from app.modules.competitors.models import (
     CompetitorReport,
     ContentIdea,
 )
+from app.modules.content.models import LLMCall
 from app.modules.content.schemas import DraftPayload
 from app.modules.integrations import crypto, instagram
 from app.modules.integrations.models import SocialAccount
@@ -295,6 +296,18 @@ MOVES = {
     ]
 }
 SOURCES = [{"url": "https://news.example/asha-rao", "title": "news.example"}]
+# A pair the owner picked on the Compare page.
+PAIR = {
+    "product": "trail running shoes",
+    "same_product": True,
+    "their_shows": "A runner holds a shoe up close.",
+    "your_shows": "A shoe on a shelf, far away.",
+    "difference": "Theirs shows the shoe up close; yours shows it small, from far away.",
+    "tip": "In your next post, show your shoe up close so customers can see its sole.",
+    "why_it_works": "It feels like a friend showing you their new shoes.",
+    # One names a competitor: dropped.
+    "fun_ideas": ["Add one bold line with your shoe's name.", "Do what Rival One does."],
+}
 COMPARE = {
     "pairs": [
         {
@@ -468,6 +481,10 @@ class InsightLLM:
         if system == agent.COMPARE_SYSTEM:
             return LLMResult(
                 data=COMPARE, model=self.model_name, tokens_in=300, tokens_out=200, latency_ms=2
+            )
+        if system == agent.PAIR_SYSTEM:
+            return LLMResult(
+                data=PAIR, model=self.model_name, tokens_in=300, tokens_out=200, latency_ms=2
             )
         if system == agent.REWRITE_SYSTEM:
             data = REWRITE_ONE if "Lace up" in user else REWRITE_TWO
@@ -752,6 +769,7 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
             "Add a cheeky line across the top in your own words.",
             "Draw a playful arrow to the grippy sole.",
         ],
+        "same_product": None,  # only said for a pair the owner picks
     }
     # Our post numbers are checked: none of ours, so nothing to compare, but what theirs
     # shows and a tip for a post of our own still count.
@@ -1025,6 +1043,75 @@ async def test_ideas_follow_our_brand_voice_and_stay_our_own(
     assert one["rewrites"] == [
         {"n": 3, "tip": "Show the colour.", "caption": "New colour, same grip", "hashtags": []}
     ]
+
+
+async def test_a_picked_pair_is_compared_once_and_saved(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    ids = await setup(alice, Graph())
+    llm = InsightLLM()
+    provider.set_llm(llm)
+    assert await analyse(client, alice, fakes) == "completed"
+    data = await get_insights(client, alice)
+    one = next(c for c in data["competitors"] if c["username"] == "rival.one")
+    url = f"{API}/brands/{alice.brand_id}/competitors/{ids['rival.one']}/compare"
+
+    def ask(theirs: int, yours: int) -> Any:
+        return client.post(
+            url, json={"their_post": theirs, "your_post": yours}, headers=alice.headers
+        )
+
+    # The pair the analysis matched: its words, no new model call.
+    calls = len(llm.calls)
+    res = await ask(5, 1)
+    assert res.status_code == 200, res.text
+    assert res.json() == {**one["vs_you"], "same_product": None}
+    assert len(llm.calls) == calls
+
+    # Another pair: the model sees both pictures (ours first), never their caption.
+    res = await ask(3, 2)
+    assert res.status_code == 200, res.text
+    assert res.json() == {
+        "their_post": 3,
+        "your_post": 2,
+        "product": "trail running shoes",
+        "same_product": True,
+        "their_shows": PAIR["their_shows"],
+        "your_shows": PAIR["your_shows"],
+        "difference": PAIR["difference"],
+        "tip": PAIR["tip"],
+        "why_it_works": PAIR["why_it_works"],
+        "fun_ideas": ["Add one bold line with your shoe's name."],
+    }
+    call = llm.calls[-1]
+    assert call["system"] == agent.PAIR_SYSTEM and call["images"] == 2
+    assert call["user"].startswith("Image 1 = your post 2: ")
+    assert "Image 2 = @rival.one post 3\n" in call["user"]
+    their_three = next(p for p in one["stats"]["top"] if p["n"] == 3)
+    assert their_three["caption"][:20] not in call["user"]
+    async with get_sessionmaker()() as s:
+        logged = await s.scalar(
+            select(func.count()).select_from(LLMCall).where(LLMCall.purpose == "competitor_pair")
+        )
+    assert logged == 1
+
+    # The same pair again: saved, so no new call.
+    calls = len(llm.calls)
+    assert (await ask(3, 2)).json()["tip"] == PAIR["tip"]
+    assert len(llm.calls) == calls
+
+    # Reels can't be compared; unknown posts and other brands' competitors aren't found.
+    reel = next(p["n"] for p in one["stats"]["top"] if p["format"] == "reel")
+    res = await ask(reel, 2)
+    assert res.status_code == 422 and res.json()["error"]["code"] == "not_a_picture"
+    assert (await ask(99, 2)).status_code == 404
+    res = await client.post(
+        f"{API}/brands/{alice.brand_id}/competitors/{uuid.uuid4()}/compare",
+        json={"their_post": 3, "your_post": 2},
+        headers=alice.headers,
+    )
+    assert res.status_code == 404
+    assert len(llm.calls) == calls
 
 
 async def test_analyse_rules_and_ideas_kept_across_runs(

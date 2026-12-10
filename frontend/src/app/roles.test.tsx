@@ -17,7 +17,7 @@ describe('Role-based workspace', () => {
     expect(await navLinks()).toEqual([
       'Home',
       'Brand',
-      'Create',
+      'AI create',
       'Content',
       'Calendar',
       'Competitors',
@@ -31,7 +31,7 @@ describe('Role-based workspace', () => {
     renderRoute('/')
     expect(await navLinks()).toEqual([
       'Home',
-      'Create',
+      'AI create',
       'Content',
       'Calendar',
       'Competitors',

@@ -116,7 +116,7 @@ export function CampaignsPage() {
   return (
     <>
       <PageHeader
-        title="Create"
+        title="AI create"
         action={
           <Button onClick={() => setWizard({ open: true })}>
             <Plus aria-hidden />

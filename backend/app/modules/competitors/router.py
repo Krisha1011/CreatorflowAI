@@ -14,6 +14,8 @@ from app.modules.competitors.schemas import (
     IdeaRead,
     IdeaUpdate,
     InsightsRead,
+    PairIn,
+    VsYou,
 )
 from app.modules.workspaces.models import CAN_EDIT, OWNER_ONLY
 
@@ -71,6 +73,17 @@ async def update_idea(
         session, ctx.workspace_id, brand_id, idea_id, data.status
     )
     return insight_service.read_idea(i)
+
+
+@router.post("/{competitor_id}/compare", response_model=VsYou)
+async def compare_pair(
+    brand_id: uuid.UUID, competitor_id: uuid.UUID, data: PairIn, session: SessionDep, ctx: Viewer
+) -> VsYou:
+    """One of their photos or carousels next to one of yours, picked on the Compare page: what
+    each shows, the difference and your next step. Saved, so the same pair again is free."""
+    return await insight_service.compare_pair(
+        session, ctx.workspace_id, brand_id, competitor_id, data.their_post, data.your_post
+    )
 
 
 @router.post("", response_model=CompetitorRead, status_code=201)

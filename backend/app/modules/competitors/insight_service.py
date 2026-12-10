@@ -2,6 +2,7 @@
 results, and act on post ideas (use a ready-made post, dismiss an idea). The analysis itself
 is the competitor_insights agent (ai/agents/insights.py)."""
 
+import asyncio
 import logging
 import re
 import uuid
@@ -9,14 +10,17 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.guardrails.originality import Originals
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError
+from app.core.ratelimit import get_limiter
 from app.core.signing import signed_url
-from app.modules.brands.service import get_brand
+from app.core.storage import get_store
+from app.modules.brands.service import get_brand, latest_guidelines
+from app.modules.competitors.insights import STILL_FORMATS
 from app.modules.competitors.models import (
     Competitor,
     CompetitorPost,
@@ -61,6 +65,8 @@ POST_DAYS = 30  # competitor captions are kept (and checked against) this long
 ORPHAN_AFTER = timedelta(hours=6)  # a stored picture no post uses, older than this, goes
 API = "/api/v1"
 _THUMB = re.compile(r"^competitors/([0-9a-f-]{36})/([A-Za-z0-9_-]{1,40})\.jpg$")
+PAIR_LIMIT = 30  # pairs picked on the Compare page and read by the model, per workspace an hour
+MAX_PAIRS = 40  # pairs kept on a competitor's report
 
 
 async def _followed(session: AsyncSession, brand_id: uuid.UUID) -> list[Competitor]:
@@ -428,6 +434,108 @@ async def insights(
         ideas=[read_idea(i) for i in ideas],
         auto_every_days=AUTO_EVERY.days,
     )
+
+
+def _find_post(stats: dict[str, Any] | None, n: int) -> dict[str, Any] | None:
+    s = stats or {}
+    return next(
+        (p for p in [*(s.get("top") or []), *(s.get("recent") or [])] if p.get("n") == n), None
+    )
+
+
+async def compare_pair(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    brand_id: uuid.UUID,
+    competitor_id: uuid.UUID,
+    their_post: int,
+    your_post: int,
+) -> VsYou:
+    """One of their photos or carousels next to one of ours, picked on the Compare page,
+    read with the same words as the pair the analysis matched. Saved on their report, so the
+    same pair again is free; a new analysis starts afresh (post numbers change)."""
+    from app.ai.agents import insights as agent
+    from app.ai.llm.provider import LLMError
+
+    await get_brand(session, workspace_id, brand_id)  # 404 for another workspace's brand
+    rival = await session.get(Competitor, competitor_id)
+    if rival is None or rival.workspace_id != workspace_id or rival.brand_id != brand_id:
+        raise AppError(404, "not_found", "Competitor not found")
+    reports = (
+        await session.scalars(
+            select(CompetitorReport).where(
+                CompetitorReport.workspace_id == workspace_id,
+                CompetitorReport.brand_id == brand_id,
+                or_(
+                    CompetitorReport.competitor_id == competitor_id,
+                    CompetitorReport.competitor_id.is_(None),
+                ),
+            )
+        )
+    ).all()
+    theirs = next((r for r in reports if r.competitor_id == competitor_id), None)
+    own = next((r for r in reports if r.competitor_id is None), None)
+    t = _find_post(theirs.stats if theirs else None, their_post)
+    m = _find_post(own.stats if own else None, your_post)
+    if theirs is None or t is None or m is None:
+        raise AppError(404, "not_found", "Post not found. Update the analysis and try again.")
+    if t.get("format") not in STILL_FORMATS or m.get("format") not in STILL_FORMATS:
+        raise AppError(422, "not_a_picture", "Only photos and carousels can be compared.")
+
+    # The pair the analysis matched, or one compared before: no new model call.
+    vs = theirs.insights.get("vs_you") or {}
+    if vs.get("their_post") == their_post and vs.get("your_post") == your_post:
+        if (matched := _vs_you(vs)) is not None and matched.difference:
+            return matched
+    key = f"{their_post}:{your_post}"
+    if (saved := _vs_you((theirs.insights.get("pairs") or {}).get(key))) is not None:
+        return saved
+
+    no_picture = AppError(
+        422,
+        "no_picture",
+        "We didn't keep both pictures, so we can't compare these two. Try another pair.",
+    )
+    if not t.get("thumb") or not m.get("thumb"):
+        raise no_picture
+    if not await get_limiter().hit(f"compare_pair:{workspace_id}", PAIR_LIMIT, 3600):
+        raise AppError(
+            429, "rate_limited", "That's a lot of comparisons for one hour. Try again later."
+        )
+    store = get_store()
+    try:
+        their_jpeg, your_jpeg = await asyncio.gather(store.get(t["thumb"]), store.get(m["thumb"]))
+    except Exception as exc:  # deleted after 30 days, or storage trouble
+        raise no_picture from exc
+    g = await latest_guidelines(session, workspace_id, brand_id)
+    report_id = theirs.id
+    await session.commit()  # no transaction held open while the model looks
+
+    try:
+        out = await agent.compare_pair(
+            workspace_id=workspace_id,
+            rival={"username": str(rival.username or ""), "name": rival.name or ""},
+            their_post=their_post,
+            your_post=your_post,
+            their_jpeg=their_jpeg,
+            your_jpeg=your_jpeg,
+            your_caption=str(m.get("caption") or ""),
+            brand_voice=agent.voice_rules(g),
+            avoid=list(g.words_to_avoid),
+        )
+    except LLMError as exc:
+        raise AppError(
+            503, "llm_unavailable", "The AI couldn't compare these two right now. Try again."
+        ) from exc
+
+    # Saved on their report (unless a new analysis replaced it meanwhile); the newest few only.
+    r = await session.get(CompetitorReport, report_id, with_for_update=True, populate_existing=True)
+    if r is not None:
+        pairs = {k: v for k, v in (r.insights.get("pairs") or {}).items() if k != key}
+        pairs[key] = out
+        r.insights = {**r.insights, "pairs": dict(list(pairs.items())[-MAX_PAIRS:])}
+        await session.commit()
+    return VsYou.model_validate(out)
 
 
 async def _idea(
