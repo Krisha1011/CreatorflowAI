@@ -14,6 +14,7 @@ import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { CampaignDetailPage } from '@/features/campaigns/CampaignDetailPage'
 import { CampaignsPage } from '@/features/campaigns/CampaignsPage'
+import { ComparePage } from '@/features/competitors/ComparePage'
 import { CompetitorsPage } from '@/features/competitors/CompetitorsPage'
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
@@ -182,6 +183,15 @@ export const routes = [
           </RoleGate>
         ),
         handle: h('Competitors'),
+      },
+      {
+        path: 'competitors/compare',
+        element: (
+          <RoleGate area="competitors">
+            <ComparePage />
+          </RoleGate>
+        ),
+        handle: h('Compare'),
       },
       {
         path: 'analytics',

@@ -1,7 +1,7 @@
 import type { ContentIdea } from '@/lib/types'
 
-/** What "Create post" hands the Studio: the brief form's starting values, and the idea to
- * mark used once a post is started from it. */
+/** What "Create draft" hands the Studio: the brief form's starting values, and the idea to
+ * mark used once a post is started from it ('' for a draft that isn't from a saved idea). */
 export interface StudioIdea {
   id: string
   title: string
@@ -10,12 +10,16 @@ export interface StudioIdea {
   product_id?: string
 }
 
-export function ideaToStudio(idea: ContentIdea): StudioIdea {
+/** `caption`: the words to start from, as the user edited them on the Compare page; `look`:
+ * how the picture looks (words on it, stickers, colours), in words. */
+export function ideaToStudio(idea: ContentIdea, caption?: string, look?: string): StudioIdea {
   const hook = idea.hook ? `\n\nOpen with something like: “${idea.hook}”` : ''
+  const words = caption?.trim() ? `\n\nCaption to start from: “${caption.trim()}”` : ''
+  const style = look?.trim() ? `\n\n${look.trim()}` : ''
   return {
     id: idea.id,
     title: idea.title,
-    brief: `${idea.title}. ${idea.brief}${hook}`.slice(0, 2000),
+    brief: `${idea.title}. ${idea.brief}${hook}${words}${style}`.slice(0, 2000),
     format: idea.format,
     ...(idea.product_id ? { product_id: idea.product_id } : {}),
   }

@@ -60,6 +60,7 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "describe_posts": frozenset({"fetch_image", "save_thumbnail"}),
     "find_moves": frozenset({"resolve_links"}),
     "save_insights": frozenset({"store_insights"}),
+    "picture_ideas": frozenset({"draw_idea_pictures"}),
 }
 
 

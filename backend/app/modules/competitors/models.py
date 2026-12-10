@@ -138,12 +138,23 @@ class ContentIdea(UUIDPk, Timestamps, WorkspaceScoped, Base):
     hook: Mapped[str] = mapped_column(String(300), default="")
     brief: Mapped[str] = mapped_column(Text, default="")
     why: Mapped[str] = mapped_column(Text, default="")
+    # How the idea suits our brand's voice and customers ('' on older ideas).
+    fits_brand: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Ready to post: what to photograph or film (steps), the words and the hashtags.
+    shots: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
+    caption: Mapped[str] = mapped_column(Text, default="", server_default="")
+    hashtags: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
     # [{text, username, permalink}]: the competitor posts behind the idea.
     evidence: Mapped[list[Any]] = mapped_column(JSONB, default=list, server_default="[]")
     product_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("brand_assets.id", ondelete="SET NULL"), nullable=True
     )
     product_name: Mapped[str] = mapped_column(String(200), default="")
+    # How the post looks: {style, words, stickers, scene}; the page draws the words and
+    # stickers on the picture ({} on older ideas).
+    look: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
+    # The picture the image model drew for the idea (no words on it).
+    picture_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     status: Mapped[str] = mapped_column(String(12), default="new")
     rank: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # best first
     # A ready-made post for the best ideas: {payload, validation, request, model,

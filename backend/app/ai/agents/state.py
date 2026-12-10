@@ -157,6 +157,9 @@ class InsightState(TypedDict, total=False):
     request: dict[str, Any]
     profile: str  # our brand in a few lines
     voice: str  # how we sound
+    brand_voice: str  # our voice rules, for every word written for our customers
+    avoid: list[str]  # words our brand never uses
+    emoji: str  # our emoji rule: none, light or expressive
     own: str  # our Instagram username
     competitors: list[dict[str, Any]]  # followed: {id, username, name}
     products: list[dict[str, Any]]  # ours: {id, name}
@@ -171,3 +174,4 @@ class InsightState(TypedDict, total=False):
     search_html: str  # Google's search suggestions, shown when a move came from its news
     ideas: list[dict[str, Any]]  # the best ones carry a ready-made post ("draft")
     theme_gaps: list[dict[str, Any]]  # from the model: {text, usernames}
+    rewrites: dict[str, Any]  # username -> a better way to write ours, per newest post

@@ -1,46 +1,30 @@
-/** The Competitors page's insights, made to be scanned rather than read: the two charts
- * first, then headline numbers, what competitors are doing (signings, launches...), each
- * competitor at a glance, their best posts, and last the posts we suggest for you.
- * Long text stays short: chips and tiles instead of paragraphs. */
+/** The Competitors page's overview: a few lines on what we found, each with something to
+ * try, and every number behind a button; then the posts we suggest for you. */
 import {
-  ArrowDown,
-  Clock,
-  Users,
+  ArrowRight,
   Bookmark,
-  Send,
-  Camera,
-  ChevronDown,
-  GalleryHorizontal,
   CalendarDays,
-  CircleCheck,
-  CircleDashed,
-  Clapperboard,
-  ExternalLink,
-  Handshake,
+  ChevronDown,
+  Crown,
   Heart,
-  Images,
   Lightbulb,
-  Megaphone,
   MessageCircle,
   RefreshCw,
-  Rocket,
+  Send,
   ShoppingBag,
-  Star,
-  Store,
-  Tag as TagIcon,
+  Swords,
   TrendingUp,
-  TriangleAlert,
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
-import { Button, Card, CardTitle, SkeletonCard, Tag, toast } from '@/components/ui'
+import { Button, Card, SkeletonCard, Tag, buttonClass, toast } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { formatCompact, formatDateTime, formatRelative } from '@/lib/format'
+import { formatDateTime, formatRelative } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import {
   useActiveBrand,
@@ -48,16 +32,20 @@ import {
   useCompetitorInsights,
   useUpdateIdea,
 } from '@/lib/queries'
-import type {
-  AccountStats,
-  CompetitorInsights,
-  CompetitorMove,
-  ContentIdea,
-  InsightPoint,
-} from '@/lib/types'
+import type { CompetitorInsights, ContentIdea } from '@/lib/types'
+import {
+  FORMAT_ICON,
+  KINDS,
+  METRICS,
+  METRIC_ICON,
+  formatName,
+  glance,
+  type Format,
+  type Glance,
+} from './compare'
+import { FitsBrand, VoiceChip } from './BrandVoice'
 import { ideaToStudio } from './ideas'
-import { FormatChart, PostingChart } from './InsightCharts'
-import { FORMAT_NAME, MIN_OWN_POSTS, reach, takeaways, type Takeaway } from './takeaways'
+import { useUntil } from './useUntil'
 
 const IDEA_FORMAT: Record<ContentIdea['format'], string> = {
   social_caption: 'Post',
@@ -68,8 +56,8 @@ function errorText(e: unknown, fallback: string) {
   return e instanceof ApiError ? e.message : fallback
 }
 
-/** "Analyse their posts" / "Analyse again", with when it last ran; the page puts it under
- * "Looking in". */
+/** "Analyse their posts" / "Update the analysis", with when it last ran; the page puts it at the
+ * top right, beside its title. */
 export function AnalyseBar({
   brandId,
   owner,
@@ -92,18 +80,11 @@ export function InsightsSection({ brandId }: { brandId: string }) {
   const [open, setOpen] = useState<string | null>(null)
   if (isPending) return <SkeletonCard lines={3} />
   if (!data) return null
+  const summary = !!data.competitors.length && !!data.analysed_at
+  if (!summary && !data.ideas.length) return null
   return (
-    <div className="mt-2 grid gap-8 border-t border-line pt-8">
-      {!!data.competitors.length && (
-        <div className="grid gap-5 min-[900px]:grid-cols-2">
-          <FormatChart data={data} />
-          <PostingChart data={data} />
-        </div>
-      )}
-      {data.analysed_at && <Takeaways data={data} />}
-      {!!data.competitors.length && <CompetitorCards data={data} />}
-      {!!data.competitors.length && <BestPosts data={data} />}
-      {/* Last, so the page reads "what they do" before "what you could post". */}
+    <div className="grid gap-6">
+      {summary && <Overview data={data} />}
       {!!data.ideas.length && (
         <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
       )}
@@ -112,16 +93,434 @@ export function InsightsSection({ brandId }: { brandId: string }) {
   )
 }
 
-/** The time given, until it has passed; then null (the component re-renders then). */
-function useUntil(at: string | null | undefined) {
-  const [passed, setPassed] = useState<string | null>(null)
+const GLANCE_ICON: Record<Glance['id'], LucideIcon> = {
+  kind: FORMAT_ICON.reel,
+  rhythm: CalendarDays,
+  reactions: Heart,
+}
+
+/** The overview: a few lines on what we found across the brands you follow, each with
+ * something to try, and a way into Compare. Every number sits behind "See all the numbers". */
+function Overview({ data }: { data: CompetitorInsights }) {
+  const [open, setOpen] = useState(false)
+  const rows = glance(
+    data.competitors.map((c) => ({ name: c.name || `@${c.username}`, s: c.stats })),
+    data.own?.stats ?? null,
+  )
+  const counts = [...new Set(data.competitors.map((c) => c.stats.posts))]
+  const from =
+    counts.length === 1
+      ? `each brand’s last ${counts[0]} posts`
+      : `each brand’s latest posts (up to ${Math.max(...counts)})`
+  // The kind line shows that kind's icon.
+  const kind = KINDS.find((k) => rows[0]?.id === 'kind' && rows[0].fact.startsWith(k.label))
+  return (
+    <section aria-label="At a glance">
+      <Card className="overflow-hidden p-0">
+        <div className="flex flex-wrap items-center gap-3 px-5 pt-5">
+          <span
+            aria-hidden
+            className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-amber-soft text-amber-ink"
+          >
+            <Crown className="size-5" />
+          </span>
+          <div className="min-w-[200px] flex-1">
+            <h2 className="m-0 text-[17px] leading-tight font-semibold">At a glance</h2>
+            <p className="m-0 mt-0.5 text-[12.5px] text-muted">
+              From {from} · Updated {formatRelative(data.analysed_at!)}
+            </p>
+          </div>
+          <Link to="/competitors/compare" className={buttonClass('primary', 'sm')}>
+            <Swords aria-hidden />
+            Compare one by one
+          </Link>
+        </div>
+        {rows.length > 0 && (
+          <ul
+            aria-label="What we found"
+            className="m-0 grid list-none gap-3 px-5 pt-4 pb-5 md:grid-cols-3"
+          >
+            {rows.map((r) => {
+              const Icon =
+                r.id === 'kind' && kind ? FORMAT_ICON[kind.formats[0]!] : GLANCE_ICON[r.id]
+              return (
+                <li key={r.id} className="flex gap-3 rounded-[14px] bg-subtle/60 p-3.5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper text-amber-ink ring-1 ring-line">
+                    <Icon aria-hidden className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="m-0 text-[13.5px] leading-snug font-semibold">{r.fact}</p>
+                    {r.tip && (
+                      <p className="m-0 mt-1 text-[12.5px] leading-snug text-sage-ink">{r.tip}</p>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        <div className="border-t border-line">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="all-numbers"
+            onClick={() => setOpen(!open)}
+            className="flex w-full cursor-pointer items-center gap-2 bg-transparent px-5 py-3 text-left text-[13px] font-semibold text-ink hover:bg-subtle/50"
+          >
+            See all the numbers
+            <span className="hidden font-normal text-muted sm:inline">
+              · followers, posts a week and fans who react, for every brand
+            </span>
+            <ChevronDown
+              aria-hidden
+              className={cn('ml-auto size-4 text-muted transition-transform', open && 'rotate-180')}
+            />
+          </button>
+          {open && (
+            <div id="all-numbers" className="animate-fade">
+              <NumbersTable data={data} />
+            </div>
+          )}
+        </div>
+      </Card>
+    </section>
+  )
+}
+
+type MetricId = (typeof METRICS)[number]['id']
+type Stats = CompetitorInsights['competitors'][number]['stats']
+type Row = {
+  key: string
+  name: string
+  username: string
+  picture: string | null
+  s: Stats
+  you: boolean
+}
+
+/** Each number's own tint, for its card's icon only (the bars keep one colour). */
+const METRIC_TINT: Record<MetricId, string> = {
+  followers: 'bg-primary-soft text-primary-ink',
+  rhythm: 'bg-amber-soft text-amber-ink',
+  engagement: 'bg-teal-soft text-teal-ink',
+}
+
+/** 1st, 2nd, 3rd, 4th… */
+function ordinal(n: number) {
+  const end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+  return `${n}${end}`
+}
+
+/** Who leads on a number, in one plain sentence. */
+function leadLine(id: MetricId, lead: Row, shown: string) {
+  const low = shown.replace(/^Under/, 'under')
+  if (id === 'followers') {
+    return lead.you
+      ? `You have the most followers: ${low}.`
+      : `${lead.name} has the most followers: ${low}.`
+  }
+  if (id === 'rhythm') {
+    const often = low === 'under 1' ? 'under once' : `about ${low} times`
+    return lead.you
+      ? `You post the most often: ${often} a week.`
+      : `${lead.name} posts the most often: ${often} a week.`
+  }
+  return lead.you
+    ? `Your followers react the most: ${low} like or comment on a post.`
+    : `${lead.name}’s followers react the most: ${low} like or comment on a post.`
+}
+
+/** Why a number isn't shown: never a zero in its place. */
+function missingWhy(id: MetricId, s: Stats) {
+  if (id === 'engagement' && s.followers === 0) return 'No followers yet, so nothing to count from'
+  if (id === 'rhythm') return 'Not enough posts yet to count'
+  return 'Not available yet'
+}
+
+/** Every brand you follow and you, ranked on one number at a time (followers, posts a week,
+ * fans who react), with a medal for the top three and a crown on the leader; then the kind
+ * of post that works best for each. Each brand opens its own Compare tab. */
+function NumbersTable({ data }: { data: CompetitorInsights }) {
+  const { brand } = useActiveBrand()
+  const [by, setBy] = useState<MetricId>('followers')
+  // The bars grow in once, when the numbers open.
+  const [grown, setGrown] = useState(false)
   useEffect(() => {
-    if (!at) return
-    const ms = Math.min(new Date(at).getTime() - Date.now(), 2 ** 31 - 1)
-    const t = setTimeout(() => setPassed(at), Math.max(ms, 0))
-    return () => clearTimeout(t)
-  }, [at])
-  return at && passed !== at ? at : null
+    const id = requestAnimationFrame(() => setGrown(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  const ids = useId()
+  const rows: Row[] = [
+    ...data.competitors.map((c) => ({
+      key: c.competitor_id,
+      name: c.name || `@${c.username}`,
+      username: c.username,
+      picture: c.picture_url ?? null,
+      s: c.stats,
+      you: false,
+    })),
+    ...(data.own
+      ? [
+          {
+            key: 'you',
+            name: brand?.name ?? `@${data.own.username}`,
+            username: data.own.username,
+            picture: null,
+            s: data.own.stats,
+            you: true,
+          },
+        ]
+      : []),
+  ]
+  const leaders = METRICS.map((m) => {
+    const values = rows.map((r) => m.get(r.s)).filter((v): v is number => v != null)
+    const top = values.length ? Math.max(...values) : null
+    const lead = top != null && top > 0 ? rows.find((r) => m.get(r.s) === top) : undefined
+    return { m, top, lead }
+  })
+  const { m, top, lead } = leaders.find((l) => l.m.id === by)!
+  const counted = rows.filter((r) => m.get(r.s) != null).sort((a, b) => m.get(b.s)! - m.get(a.s)!)
+  const missing = rows.filter((r) => m.get(r.s) == null)
+  // Equal numbers share a place.
+  const place = (v: number) => counted.findIndex((r) => m.get(r.s) === v) + 1
+  const you = rows.find((r) => r.you)
+  const yours = you ? m.get(you.s) : null
+  return (
+    <div className="grid gap-5 px-5 pt-4 pb-5">
+      <div role="tablist" aria-label="Rank brands by" className="grid gap-2.5 sm:grid-cols-3">
+        {leaders.map(({ m: x, top: best, lead: first }) => {
+          const Icon = METRIC_ICON[x.id]
+          const sel = x.id === by
+          return (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              id={`${ids}-${x.id}`}
+              aria-label={x.label}
+              aria-selected={sel}
+              aria-controls={`${ids}-panel`}
+              onClick={() => setBy(x.id)}
+              className={cn(
+                'flex cursor-pointer items-start gap-3 rounded-[16px] border p-3.5 text-left transition-[background-color,border-color,box-shadow]',
+                sel
+                  ? 'border-ink bg-paper shadow-card ring-1 ring-ink'
+                  : 'border-line bg-subtle/50 hover:border-ink/30 hover:bg-paper',
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-10 shrink-0 place-items-center rounded-[12px]',
+                  METRIC_TINT[x.id],
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-[14px] font-semibold text-ink">{x.label}</span>
+                <span className="block text-[11.5px] leading-snug text-muted">{x.meaning}</span>
+                {first && best != null && (
+                  <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 text-[11.5px] font-semibold text-amber-ink">
+                    <Crown aria-hidden className="size-3 shrink-0" />
+                    <span className="truncate">
+                      {first.you ? 'You' : first.name} · {x.show(best)}
+                    </span>
+                  </span>
+                )}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`${ids}-panel`}
+        aria-labelledby={`${ids}-${by}`}
+        className="grid gap-3"
+      >
+        {lead && top != null ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <p className="m-0 text-[15px] leading-snug font-semibold">
+              {leadLine(m.id, lead, m.show(top))}
+            </p>
+            {you && yours != null && !lead.you && (
+              <Tag tone="sage">
+                You’re {ordinal(place(yours))} of {counted.length}
+              </Tag>
+            )}
+          </div>
+        ) : (
+          <p className="m-0 text-[13.5px] text-muted">No numbers to rank yet.</p>
+        )}
+        <ol
+          aria-label={`Ranked by ${m.label.toLowerCase()}`}
+          className="m-0 grid list-none gap-1 p-0"
+        >
+          {[...counted, ...missing].map((r) => {
+            const v = m.get(r.s)
+            const rank = v != null ? place(v) : null
+            const leads = v != null && v === top && top > 0 && rows.length > 1
+            const width = v != null && top ? Math.max((v / top) * 100, v > 0 ? 3 : 0) : 0
+            return (
+              <li
+                key={r.key}
+                className={cn(
+                  'flex items-center gap-3 rounded-[14px] px-2.5 py-2 transition-colors',
+                  r.you ? 'bg-sage-soft/60 ring-1 ring-sage/50' : 'hover:bg-subtle/60',
+                )}
+              >
+                <RankBadge n={rank} />
+                <BrandPicture name={r.name} src={r.picture} size="size-9 text-[13px]" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 truncate text-[13.5px] font-semibold">{r.name}</span>
+                    {r.you ? (
+                      <Tag tone="sage">You</Tag>
+                    ) : (
+                      <Link
+                        to={`/competitors/compare?with=${encodeURIComponent(r.username)}`}
+                        aria-label={`Compare ${r.name} with you`}
+                        className="group inline-flex shrink-0 items-center gap-0.5 text-[11.5px] font-semibold text-primary-ink no-underline hover:underline"
+                      >
+                        Compare
+                        <ArrowRight
+                          aria-hidden
+                          className="size-3 transition-transform group-hover:translate-x-0.5"
+                        />
+                      </Link>
+                    )}
+                    <span
+                      className={cn(
+                        'ml-auto inline-flex shrink-0 items-center gap-1 tabular-nums',
+                        v != null ? 'text-[15px] font-bold' : 'text-[12.5px] text-muted',
+                      )}
+                    >
+                      {v != null ? m.show(v) : 'Not counted yet'}
+                      {leads && (
+                        <>
+                          <span className="grid size-5 place-items-center rounded-full bg-amber-soft">
+                            <Crown aria-hidden className="size-3 text-amber-ink" />
+                          </span>
+                          <span className="sr-only">(leads)</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  {v != null ? (
+                    <span aria-hidden className="mt-1.5 block h-2.5 rounded-full bg-subtle">
+                      <span
+                        className={cn(
+                          'block h-full rounded-full bg-linear-to-r transition-[width] duration-700 ease-out motion-reduce:transition-none',
+                          r.you ? 'from-sage/60 to-sage' : 'from-primary/45 to-primary',
+                        )}
+                        style={{ width: grown ? `${width}%` : '0%' }}
+                      />
+                    </span>
+                  ) : (
+                    <span className="mt-0.5 block text-[12px] text-muted">
+                      {missingWhy(m.id, r.s)}
+                    </span>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+
+      <WorksBest rows={rows} />
+      {!data.own && (
+        <p className="m-0 text-[12.5px] text-muted">
+          Your own numbers aren’t available yet: they show after the next analysis.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** A place on the scoreboard: gold, silver and bronze for the top three. */
+function RankBadge({ n }: { n: number | null }) {
+  const look =
+    n === 1
+      ? 'bg-amber-soft text-amber-ink ring-amber-ink/30'
+      : n === 2
+        ? 'bg-subtle text-ink-soft ring-ink/15'
+        : n === 3
+          ? 'bg-rose-soft text-rose-ink ring-rose-ink/25'
+          : 'text-muted ring-transparent'
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'grid size-7 shrink-0 place-items-center rounded-full text-[12.5px] font-bold tabular-nums ring-1',
+        look,
+      )}
+    >
+      {n ?? '–'}
+    </span>
+  )
+}
+
+/** The kind of post that works best for each brand, grouped: "Reels: adidas, PUMA…". */
+function WorksBest({ rows }: { rows: Row[] }) {
+  const groups = new Map<string, Row[]>()
+  for (const r of rows) {
+    const f = r.s.best_format
+    if (f) groups.set(f, [...(groups.get(f) ?? []), r])
+  }
+  if (!groups.size) return null
+  const brands = (rs: Row[]) => rs.filter((r) => !r.you).length
+  const list = [...groups.entries()].sort((a, b) => brands(b[1]) - brands(a[1]))
+  const [topKind, topRows] = list[0]!
+  const most = brands(topRows)
+  const all = brands(rows)
+  return (
+    <section aria-label="What works best" className="grid gap-2.5 border-t border-line pt-4">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <h3 className="m-0 flex items-center gap-1.5 text-[14px] font-semibold">
+          <Trophy aria-hidden className="size-4 text-amber-ink" />
+          What works best
+        </h3>
+        <span className="text-[12.5px] text-muted">
+          The kind of post each brand’s followers like most
+          {most > 1 && ` · ${formatName(topKind)} win for ${most} of ${all} brands`}
+        </span>
+      </div>
+      <ul className="m-0 grid list-none gap-2.5 p-0 sm:grid-cols-2 lg:grid-cols-3">
+        {list.map(([kind, rs]) => {
+          const Icon = FORMAT_ICON[kind as Format] ?? Trophy
+          return (
+            <li key={kind} className="flex items-center gap-3 rounded-[14px] bg-subtle/60 p-3">
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary-soft text-primary-ink"
+              >
+                <Icon className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <b className="block text-[13.5px]">{formatName(kind)}</b>
+                <span className="line-clamp-2 text-[12px] leading-snug text-muted">
+                  {rs.map((r) => (r.you ? 'You' : r.name)).join(', ')}
+                </span>
+              </div>
+              <span aria-hidden className="flex shrink-0 -space-x-2">
+                {rs.slice(0, 4).map((r) => (
+                  <span
+                    key={r.key}
+                    className={cn('rounded-full ring-2', r.you ? 'ring-sage' : 'ring-paper')}
+                  >
+                    <BrandPicture name={r.name} src={r.picture} size="size-7 text-[11px]" />
+                  </span>
+                ))}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
 }
 
 function AnalyseCard({
@@ -147,112 +546,50 @@ function AnalyseCard({
     })
   }
 
-  let line: string
+  // A line under the buttons only when there's something to do or wait for.
+  let line = ''
   if (running) line = 'Reading their latest posts and news. This takes a minute or two.'
   else if (!data.analysed_at)
     line = owner
       ? 'See what works for your competitors and get post ideas for your brand.'
       : 'The owner can analyse the competitors you follow to get post ideas.'
   else if (data.stale)
-    line = `You follow different competitors now. Analyse again to update (last time ${formatRelative(data.analysed_at)}).`
-  else
-    line = `Last checked ${formatRelative(data.analysed_at)}. We check again by itself every ${data.auto_every_days} days.`
+    line = `You follow different competitors now. Update the analysis to include them (last time ${formatRelative(data.analysed_at)}).`
 
+  // Sits at the top right of the page, beside the title.
   return (
-    <Card>
-      <div className="flex flex-wrap items-center gap-3">
-        <p role={running ? 'status' : undefined} className="m-0 min-w-[220px] flex-1 text-[13px]">
+    <div className="grid max-w-[340px] gap-1.5 sm:justify-items-end sm:text-right">
+      {(extra || owner) && (
+        <div className="flex flex-wrap gap-2 sm:justify-end">
+          {extra}
+          {owner && (
+            <Button
+              size="sm"
+              disabled={running || analyse.isPending || !!wait}
+              title={wait ? `You can analyse again at ${formatDateTime(wait)}` : undefined}
+              onClick={start}
+            >
+              <RefreshCw aria-hidden className={running ? 'animate-spin' : ''} />
+              {running
+                ? 'Analysing…'
+                : data.analysed_at
+                  ? 'Update the analysis'
+                  : 'Analyse their posts'}
+            </Button>
+          )}
+        </div>
+      )}
+      {line && (
+        <p
+          role={running ? 'status' : undefined}
+          className="m-0 text-[12px] leading-snug text-muted"
+        >
           {line}
         </p>
-        {extra}
-        {owner && (
-          <Button
-            size="sm"
-            disabled={running || analyse.isPending || !!wait}
-            title={wait ? `You can analyse again at ${formatDateTime(wait)}` : undefined}
-            onClick={start}
-          >
-            <RefreshCw aria-hidden className={running ? 'animate-spin' : ''} />
-            {running ? 'Analysing…' : data.analysed_at ? 'Analyse again' : 'Analyse their posts'}
-          </Button>
-        )}
-      </div>
-      {failed && !running && (
-        <p role="alert" className="m-0 mt-3 text-[13px] text-red-ink">
-          The last analysis stopped: {failed}
-        </p>
       )}
-    </Card>
-  )
-}
-
-const TAKEAWAY_ICON: Record<Takeaway['id'], LucideIcon> = {
-  format: Trophy,
-  rhythm: CalendarDays,
-  engagement: Heart,
-  moves: Rocket,
-}
-const YOU: Record<NonNullable<Takeaway['you']>['tone'], { icon: LucideIcon; className: string }> = {
-  good: { icon: CircleCheck, className: 'text-sage-ink' },
-  behind: { icon: TriangleAlert, className: 'text-amber-ink' },
-}
-
-/** The headline boxes: each asks a question, answers it big, says what that means in one
- * sentence, and how you compare. */
-function Takeaways({ data }: { data: CompetitorInsights }) {
-  const tiles = takeaways(data)
-  if (!tiles.length) return null
-  const early = !!data.own && data.own.stats.posts < MIN_OWN_POSTS
-  return (
-    <div>
-      <ul
-        aria-label="Takeaways"
-        className="cf-stagger m-0 grid list-none gap-3 p-0 min-[560px]:grid-cols-2 min-[1000px]:grid-cols-4"
-      >
-        {tiles.map((t) => {
-          const Icon = TAKEAWAY_ICON[t.id]
-          const you = t.you && YOU[t.you.tone]
-          return (
-            <li
-              key={t.id}
-              aria-label={t.question}
-              className="flex flex-col rounded-[14px] border border-line bg-paper p-3.5"
-            >
-              <span className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
-                <Icon aria-hidden className="size-3.5 text-primary-ink" />
-                {t.question}
-              </span>
-              <b className="mt-1 font-display text-[22px] leading-tight font-semibold">{t.value}</b>
-              <p className="m-0 mt-1 text-[12.5px] leading-snug text-ink-soft">{t.text}</p>
-              <div className="mt-auto pt-2.5">
-                {t.you && you && (
-                  <p
-                    className={cn(
-                      'm-0 flex items-start gap-1.5 text-[12px] font-medium',
-                      you.className,
-                    )}
-                  >
-                    <you.icon aria-hidden className="mt-px size-3.5 shrink-0" />
-                    {t.you.text}
-                  </p>
-                )}
-                {t.id === 'moves' && (
-                  <a
-                    href="#moves"
-                    className="inline-flex items-center gap-1 text-[12px] font-medium text-primary-ink"
-                  >
-                    See them below <ArrowDown aria-hidden className="size-3.5" />
-                  </a>
-                )}
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-      {early && (
-        <p className="m-0 mt-2 flex items-center gap-1.5 text-[12.5px] text-muted">
-          <CircleDashed aria-hidden className="size-3.5 shrink-0" />
-          Once you have {MIN_OWN_POSTS} or more posts on Instagram, each box shows how you compare.
+      {failed && !running && (
+        <p role="alert" className="m-0 text-[12px] leading-snug text-red-ink">
+          The last analysis stopped: {failed}
         </p>
       )}
     </div>
@@ -405,9 +742,10 @@ function SuggestedPosts({
         <div className="min-w-[180px] flex-1">
           <h2 className="m-0 text-[14px] font-semibold">Suggested posts for you</h2>
           <p className="m-0 text-[12.5px] text-muted">
-            {n} post idea{n === 1 ? '' : 's'} from what works for your competitors, each with a
-            preview.
+            {n} post idea{n === 1 ? '' : 's'} of your own, learned from what works for your
+            competitors, each with a preview.
           </p>
+          <VoiceChip className="mt-1.5" />
         </div>
         {!open && (
           <span aria-hidden className="flex -space-x-3">
@@ -456,10 +794,11 @@ function SuggestedPosts({
                   </div>
                   <b className="text-[14px] leading-snug">{i.title}</b>
                   {i.why && <p className="m-0 mt-1 text-[12.5px] text-muted">{i.why}</p>}
+                  <FitsBrand text={i.fits_brand} className="mt-1.5" />
                   {!!i.evidence.length && (
                     <div className="mt-2.5">
                       <div className="mb-1 text-[11.5px] font-semibold text-ink-soft">
-                        Inspired by
+                        Learned from
                       </div>
                       <ul
                         aria-label="Based on"
@@ -536,42 +875,21 @@ function SuggestedPosts({
   )
 }
 
-// ---------------- moves ----------------
-const MOVE: Record<CompetitorMove['kind'], { icon: LucideIcon; label: string }> = {
-  ambassador: { icon: Star, label: 'Ambassador' },
-  sponsorship: { icon: Trophy, label: 'Sponsorship' },
-  collaboration: { icon: Handshake, label: 'Collaboration' },
-  launch: { icon: Rocket, label: 'Launch' },
-  campaign: { icon: Megaphone, label: 'Campaign' },
-  event: { icon: CalendarDays, label: 'Event' },
-  store: { icon: Store, label: 'Store' },
-  offer: { icon: TagIcon, label: 'Offer' },
-  other: { icon: ShoppingBag, label: 'Move' },
-}
-
-function moveDate(d: string) {
-  if (!d) return ''
-  const [y, m, day] = d.split('-').map(Number)
-  const date = new Date(y!, (m ?? 1) - 1, day ?? 1)
-  return date.toLocaleDateString('en-IN', {
-    month: 'short',
-    year: 'numeric',
-    ...(day ? { day: 'numeric' } : {}),
-  })
-}
-
 /** A competitor's picture, or its first letter when there's none (or it won't load). */
-function BrandPicture({
+export function BrandPicture({
   name,
   src,
   small = false,
+  size: sized,
 }: {
   name: string
   src?: string | null
   small?: boolean
+  /** Size and text classes, in place of the two built-in sizes. */
+  size?: string
 }) {
   const [broken, setBroken] = useState(false)
-  const size = small ? 'size-6 text-[11px]' : 'size-10 text-[14px]'
+  const size = sized ?? (small ? 'size-6 text-[11px]' : 'size-10 text-[14px]')
   if (src && !broken) {
     return (
       <img
@@ -592,396 +910,5 @@ function BrandPicture({
     >
       {name.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
     </span>
-  )
-}
-
-/** A brand's moves, newest first, on a small timeline: what they did, what you could do
- * about it, and where it comes from. */
-function MoveTimeline({ moves }: { moves: CompetitorMove[] }) {
-  return (
-    <ol aria-label="What they did lately" className="m-0 list-none p-0">
-      {moves.map((m, i) => {
-        const { icon: Icon, label } = MOVE[m.kind]
-        return (
-          <li
-            key={`${m.headline}-${i}`}
-            aria-label={m.headline}
-            className="relative flex gap-3 pb-3.5 last:pb-0"
-          >
-            {i < moves.length - 1 && (
-              <span aria-hidden className="absolute top-8 bottom-0 left-[13.5px] w-px bg-line" />
-            )}
-            <span className="z-[1] grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-primary-ink">
-              <Icon aria-hidden className="size-3.5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="text-[11.5px] font-medium text-muted uppercase">
-                {label}
-                {m.date && ` · ${moveDate(m.date)}`}
-              </div>
-              <b className="text-[13.5px] leading-snug">{m.headline}</b>
-              {m.for_you && m.for_you !== '-' && (
-                <p className="m-0 mt-1.5 rounded-[10px] bg-sage-soft px-2.5 py-1.5 text-[12.5px] text-sage-ink">
-                  <span className="font-semibold">Your move:</span> {m.for_you}
-                </p>
-              )}
-              {(!!m.sources.length || m.post) && (
-                <p className="m-0 mt-1 flex flex-wrap gap-x-3 text-[12px]">
-                  {m.sources.map((s) => (
-                    <a
-                      key={s.url}
-                      href={s.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-muted underline"
-                    >
-                      <ExternalLink aria-hidden className="size-3" />
-                      {s.title || 'Source'}
-                    </a>
-                  ))}
-                  {m.post && (
-                    <a
-                      href={m.post.permalink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-muted underline"
-                    >
-                      <ExternalLink aria-hidden className="size-3" />
-                      Their post
-                    </a>
-                  )}
-                </p>
-              )}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
-  )
-}
-
-// ---------------- their best posts ----------------
-const POST_ICON: Record<string, LucideIcon> = {
-  reel: Clapperboard,
-  video: Clapperboard,
-  carousel: GalleryHorizontal,
-  photo: Camera,
-}
-// #1, #2, #3: gold, silver, bronze-ish, from the theme.
-const RANK = [
-  'bg-amber-soft text-amber-ink',
-  'bg-paper text-ink-soft',
-  'bg-primary-soft text-primary-ink',
-]
-
-/** Each competitor's top posts as big picture cards, one brand at a time: its rank, how
- * much better it did than their average post, likes and comments. */
-function BestPosts({ data }: { data: CompetitorInsights }) {
-  const rows = data.competitors.filter((c) => c.stats.top.length)
-  const [pick, setPick] = useState<string | null>(null)
-  if (!rows.length) return null
-  const c = rows.find((r) => r.competitor_id === pick) ?? rows[0]!
-  return (
-    <Card>
-      <CardTitle
-        icon={<Images />}
-        title="Their best recent posts"
-        subtitle="The posts that did best, with their likes and comments"
-      />
-      {rows.length > 1 && (
-        <div role="group" aria-label="Brand" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
-          {rows.map((r) => {
-            const on = r === c
-            return (
-              <button
-                key={r.competitor_id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setPick(r.competitor_id)}
-                className={cn(
-                  'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-[12.5px] font-medium transition-colors',
-                  on
-                    ? 'border-primary/40 bg-primary-soft text-primary-ink'
-                    : 'border-line bg-paper text-ink-soft hover:bg-subtle',
-                )}
-              >
-                <BrandPicture name={r.name || r.username} src={r.picture_url} small />@{r.username}
-              </button>
-            )
-          })}
-        </div>
-      )}
-      <ul
-        key={c.competitor_id}
-        aria-label={`@${c.username} best posts`}
-        className="cf-stagger m-0 mt-3 flex snap-x list-none gap-3 overflow-x-auto overflow-y-hidden p-0 pt-1.5 pb-2"
-      >
-        {c.stats.top.map((p, i) => {
-          const Icon = POST_ICON[p.format] ?? Camera
-          const kind = FORMAT_NAME[p.format]?.replace(/s$/, '') ?? 'Post'
-          return (
-            <li key={p.permalink} className="w-40 shrink-0 snap-start min-[560px]:w-44">
-              <a
-                href={p.permalink}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`#${i + 1}: ${kind}, ${p.likes === null ? 'likes hidden' : `${formatCompact(p.likes)} likes`}, ${formatCompact(p.comments)} comments`}
-                className="group relative block aspect-[4/5] overflow-hidden rounded-[14px] bg-subtle ring-1 ring-line transition-transform hover:-translate-y-0.5"
-              >
-                {p.image_url ? (
-                  <img
-                    src={p.image_url}
-                    alt=""
-                    loading="lazy"
-                    className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                ) : (
-                  <span className="grid size-full place-items-center bg-linear-to-br from-primary/35 via-amber-soft to-sage/40 p-3 pb-16 text-center text-[12.5px] font-medium text-ink italic">
-                    <span className="line-clamp-5">“{p.caption || kind}”</span>
-                  </span>
-                )}
-                <span
-                  aria-hidden
-                  className="absolute inset-0 bg-linear-to-t from-black/75 via-black/5 to-transparent"
-                />
-                <span
-                  className={cn(
-                    'absolute top-2 left-2 grid size-7 place-items-center rounded-full text-[12px] font-bold shadow-sm',
-                    RANK[i] ?? RANK[2],
-                  )}
-                >
-                  {i + 1}
-                </span>
-                <span className="absolute inset-x-0 bottom-0 p-2.5 text-white">
-                  <span className="flex items-center gap-1 text-[11px] opacity-90">
-                    <Icon aria-hidden className="size-3" />
-                    {kind}
-                    {p.timestamp && ` · ${formatRelative(p.timestamp)}`}
-                  </span>
-                  {p.image_url && p.caption && (
-                    <span className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug">
-                      {p.caption}
-                    </span>
-                  )}
-                  <span className="mt-1 flex items-center gap-2.5 text-[12px] font-semibold">
-                    <span className="inline-flex items-center gap-1">
-                      <Heart aria-hidden className="size-3.5 fill-current" />
-                      {p.likes === null ? 'Hidden' : formatCompact(p.likes)}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MessageCircle aria-hidden className="size-3.5" />
-                      {formatCompact(p.comments)}
-                    </span>
-                  </span>
-                </span>
-              </a>
-            </li>
-          )
-        })}
-      </ul>
-    </Card>
-  )
-}
-
-// ---------------- each competitor at a glance ----------------
-function GlanceStats({ s }: { s: AccountStats }) {
-  const items: [LucideIcon, string, string][] = [
-    [CalendarDays, s.posts_per_week === null ? '—' : String(s.posts_per_week), 'posts a week'],
-    [Trophy, s.best_format ? (FORMAT_NAME[s.best_format] ?? s.best_format) : '—', 'work best'],
-    [Heart, s.engagement_rate == null ? '—' : reach(s.engagement_rate), 'followers react'],
-    [Clock, s.top_days[0] ?? '—', 'busiest day'],
-  ]
-  return (
-    <dl className="m-0 grid grid-cols-2 gap-1.5">
-      {items.map(([Icon, value, label]) => (
-        <div key={label} className="flex flex-col-reverse rounded-[10px] bg-subtle px-2.5 py-1.5">
-          <dt className="text-[11px] text-muted">{label}</dt>
-          <dd className="m-0 flex items-center gap-1 text-[13.5px] font-semibold">
-            <Icon aria-hidden className="size-3.5 shrink-0 text-primary-ink" />
-            <span className="min-w-0">{value}</span>
-          </dd>
-        </div>
-      ))}
-    </dl>
-  )
-}
-
-/** Short words as chips that wrap onto more lines when long. */
-function Chips({
-  label,
-  items,
-  tone = 'gray',
-}: {
-  label: string
-  items: string[]
-  tone?: 'gray' | 'teal' | 'primary' | 'amber'
-}) {
-  if (!items.length) return null
-  return (
-    <div>
-      <div className="mb-1 text-[12px] font-semibold text-ink-soft">{label}</div>
-      <div className="flex flex-wrap gap-1.5">
-        {items.map((t) => (
-          <Tag key={t} tone={tone} className="max-w-full py-1 leading-snug whitespace-normal">
-            {t}
-          </Tag>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const texts = (ps: InsightPoint[]) => ps.map((p) => p.text)
-
-/** A profile card, folded to the picture, name and a one-line summary. Opening it shows
- * the four numbers and everything we read about them. */
-function ProfileCard({
-  name,
-  handle,
-  picture,
-  followers,
-  you = false,
-  s,
-  note = '',
-  children,
-}: {
-  name: string
-  handle: string
-  picture?: string | null
-  followers: number
-  you?: boolean
-  s: AccountStats
-  /** Added to the summary line, like "2 moves". */
-  note?: string
-  children?: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const id = `profile-${handle.replace(/[^a-z0-9]/gi, '-')}`
-  const summary = [
-    s.posts_per_week !== null && `${s.posts_per_week} posts a week`,
-    s.best_format && `${FORMAT_NAME[s.best_format] ?? s.best_format} work best`,
-    note,
-  ].filter(Boolean)
-  return (
-    <article
-      aria-label={`${handle} profile`}
-      className={cn(
-        'min-w-0 overflow-hidden rounded-[16px] border bg-paper transition-colors',
-        you
-          ? 'border-primary/40'
-          : open
-            ? 'border-primary/30'
-            : 'border-line hover:border-primary/20',
-      )}
-    >
-      <div
-        aria-hidden
-        className={cn(
-          'h-9 bg-linear-to-r',
-          you
-            ? 'from-primary/30 via-primary-soft to-amber-soft'
-            : 'from-primary-soft via-amber-soft to-sage-soft',
-        )}
-      />
-      <h3 className="m-0 -mt-5">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen(!open)}
-          className="flex w-full cursor-pointer items-end gap-2.5 bg-transparent px-3.5 pb-3 text-left font-normal text-ink"
-        >
-          <span className="shrink-0 rounded-full bg-paper p-[3px]">
-            <BrandPicture name={name} src={picture} />
-          </span>
-          <span className="min-w-0 flex-1 pb-0.5">
-            <span className="flex items-center gap-1.5">
-              <b className="truncate text-[14px]">{name}</b>
-              {you && <Tag tone="primary">You</Tag>}
-            </span>
-            <span className="block truncate text-[12px] text-muted">
-              {handle} · {formatCompact(followers)} followers
-            </span>
-            {!open && !!summary.length && (
-              <span className="block truncate text-[12px] text-ink-soft">
-                {summary.join(' · ')}
-              </span>
-            )}
-          </span>
-          <span className="mb-1 inline-flex shrink-0 items-center gap-1 text-[12px] text-muted">
-            {open ? 'Close' : 'Open'}
-            <ChevronDown
-              aria-hidden
-              className={cn('size-4 transition-transform', open && 'rotate-180')}
-            />
-          </span>
-        </button>
-      </h3>
-      {open && (
-        <div id={id} className="grid animate-fade gap-3 px-3.5 pb-3.5">
-          <GlanceStats s={s} />
-          {children}
-        </div>
-      )}
-    </article>
-  )
-}
-
-/** Your competitors, one card each: folded to the picture, name and a summary line; open
- * for the four numbers, what they post about and what they did lately. You come last. */
-function CompetitorCards({ data }: { data: CompetitorInsights }) {
-  const movesOf = (username: string) =>
-    data.moves
-      .filter((m) => m.username === username)
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-  return (
-    <section id="moves" aria-label="Your competitors">
-      <h2 className="m-0 mb-1 flex items-center gap-2 text-[14px] font-semibold">
-        <Users aria-hidden className="size-4 text-primary-ink" />
-        Your competitors
-      </h2>
-      <p className="m-0 mb-4 text-[12.5px] text-muted">
-        Open a brand for its numbers, what it posts about and what it did lately.
-      </p>
-      <div className="grid grid-cols-1 items-start gap-4 min-[760px]:grid-cols-2">
-        {data.competitors.map((c) => {
-          const moves = movesOf(c.username)
-          return (
-            <ProfileCard
-              key={c.competitor_id}
-              name={c.name || `@${c.username}`}
-              handle={`@${c.username}`}
-              picture={c.picture_url}
-              followers={c.stats.followers}
-              s={c.stats}
-              note={moves.length ? `${moves.length} move${moves.length === 1 ? '' : 's'}` : ''}
-            >
-              <Chips
-                label="What they post about"
-                items={texts(c.themes).slice(0, 4)}
-                tone="primary"
-              />
-              {!!moves.length && (
-                <div>
-                  <div className="mb-1.5 text-[12px] font-semibold text-ink-soft">
-                    What they did lately
-                  </div>
-                  <MoveTimeline moves={moves} />
-                </div>
-              )}
-            </ProfileCard>
-          )
-        })}
-        {data.own && (
-          <ProfileCard
-            name={data.own.username}
-            handle={`@${data.own.username}`}
-            followers={data.own.stats.followers}
-            you
-            s={data.own.stats}
-          />
-        )}
-      </div>
-    </section>
   )
 }
