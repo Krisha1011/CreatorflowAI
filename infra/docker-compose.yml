@@ -44,8 +44,11 @@ x-backend-env: &backend-env
   APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
 
 services:
+  # restart: unless-stopped on every service: after a PC or Docker restart the whole app
+  # (web included) comes back by itself, so the ngrok tunnel never points at nothing.
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-creatorflow}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-creatorflow}
@@ -60,6 +63,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     ports: ['6379:6379']
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
@@ -72,6 +76,7 @@ services:
   # S3 store (R2, AWS S3) works in deployment. Keys must match infra/seaweedfs/s3.json.
   storage:
     image: chrislusf/seaweedfs:4.50
+    restart: unless-stopped
     command: server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     ports: ['9000:8333']
     volumes:
@@ -86,6 +91,7 @@ services:
   # Catches every email the app sends in development. Inbox: http://localhost:8025
   mailpit:
     image: axllent/mailpit:v1.27
+    restart: unless-stopped
     ports: ['8025:8025', '1025:1025']
     environment:
       MP_MAX_MESSAGES: 500
@@ -93,6 +99,7 @@ services:
   backend:
     build: ../backend
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    restart: unless-stopped
     environment: *backend-env
     ports: ['8000:8000']
     volumes: ['../backend/app:/app/app', '../backend/alembic:/app/alembic']
@@ -126,6 +133,7 @@ services:
 
   frontend:
     build: ../frontend
+    restart: unless-stopped
     environment:
       VITE_API_BASE_URL: http://localhost:8000
       VITE_USE_MOCKS: 'false'
@@ -146,6 +154,7 @@ services:
   # goes through the tunnel: the database, Redis, storage and Mailpit stay private.
   web:
     profiles: [tunnel]
+    restart: unless-stopped
     build:
       context: ../frontend
       dockerfile: Dockerfile.web
