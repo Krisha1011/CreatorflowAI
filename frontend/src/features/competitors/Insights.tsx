@@ -20,11 +20,11 @@ import {
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
-import { Button, Card, SkeletonCard, Tag, buttonClass, toast } from '@/components/ui'
+import { Button, SkeletonCard, Tag, buttonClass, toast } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { formatDateTime, formatRelative } from '@/lib/format'
+import { formatCompact, formatDateTime, formatRelative } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import {
   useActiveBrand,
@@ -38,8 +38,10 @@ import {
   KINDS,
   METRICS,
   METRIC_ICON,
+  bestKind,
   formatName,
   glance,
+  postsOf,
   type Format,
   type Glance,
 } from './compare'
@@ -114,31 +116,142 @@ function Overview({ data }: { data: CompetitorInsights }) {
       : `each brand’s latest posts (up to ${Math.max(...counts)})`
   // The kind line shows that kind's icon.
   const kind = KINDS.find((k) => rows[0]?.id === 'kind' && rows[0].fact.startsWith(k.label))
+  // Likes on a post, on average, for every brand and you; the kind of post that wins for each.
+  const likes = [
+    ...data.competitors.map((c) => ({
+      key: c.competitor_id,
+      name: c.name || `@${c.username}`,
+      picture: c.picture_url ?? null,
+      you: false,
+      avg: avgLikes(c.stats),
+    })),
+    ...(data.own
+      ? [{ key: 'you', name: 'You', picture: null, you: true, avg: avgLikes(data.own.stats) }]
+      : []),
+  ]
+    .filter((r): r is typeof r & { avg: number } => r.avg != null)
+    .sort((x, y) => y.avg - x.avg)
+  const most = Math.max(1, ...likes.map((r) => r.avg))
+  const read = data.competitors.reduce((n, c) => n + c.stats.posts, 0)
+  const wins = KINDS.map((k) => ({
+    ...k,
+    n: data.competitors.filter((c) => bestKind(c.stats).row?.id === k.id).length,
+  }))
+  const won = wins.reduce((n, w) => n + w.n, 0)
   return (
-    <section aria-label="At a glance">
-      <Card className="overflow-hidden p-0">
-        <div className="flex flex-wrap items-center gap-3 px-5 pt-5">
-          <span
-            aria-hidden
-            className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-amber-soft text-amber-ink"
-          >
-            <Crown className="size-5" />
-          </span>
-          <div className="min-w-[200px] flex-1">
-            <h2 className="m-0 text-[17px] leading-tight font-semibold">At a glance</h2>
-            <p className="m-0 mt-0.5 text-[12.5px] text-muted">
-              From {from} · Updated {formatRelative(data.analysed_at!)}
-            </p>
-          </div>
-          <Link to="/competitors/compare" className={buttonClass('primary', 'sm')}>
-            <Swords aria-hidden />
-            Compare one by one
-          </Link>
+    <section aria-label="At a glance" className="@container grid gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-[200px] flex-1">
+          <h2 className="m-0 font-display text-[20px] leading-tight font-bold tracking-[-0.01em]">
+            At a glance
+          </h2>
+          <p className="m-0 mt-0.5 text-[12.5px] text-muted">
+            From {from} · Updated {formatRelative(data.analysed_at!)}
+          </p>
         </div>
-        {rows.length > 0 && (
+        <Link to="/competitors/compare" className={buttonClass('primary', 'sm')}>
+          <Swords aria-hidden />
+          Compare one by one
+        </Link>
+      </div>
+
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Tile icon={Heart} title="Likes on a post" hint="On average, from the posts we read">
+          {likes.length ? (
+            <ul aria-label="Likes on a post" className="m-0 grid list-none gap-3 p-0">
+              {likes.map((r) => (
+                <li
+                  key={r.key}
+                  className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3"
+                >
+                  <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
+                    {r.you ? (
+                      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-sage-soft text-[10px] font-bold text-sage-ink">
+                        You
+                      </span>
+                    ) : (
+                      <BrandPicture name={r.name} src={r.picture} small />
+                    )}
+                    <span className="truncate">{r.you ? 'Your posts' : r.name}</span>
+                  </span>
+                  <span aria-hidden className="h-2.5 overflow-hidden rounded-full bg-subtle">
+                    <span
+                      className={cn('block h-full rounded-full', r.you ? 'bg-sage' : 'bg-primary')}
+                      style={{ width: `${Math.max(3, (r.avg / most) * 100)}%` }}
+                    />
+                  </span>
+                  <span className="text-right text-[13px] font-semibold tabular-nums">
+                    {formatCompact(r.avg)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-0 text-[13px] text-muted">
+              Their likes are hidden, so there’s nothing to show.
+            </p>
+          )}
+        </Tile>
+
+        <div className="grid content-start gap-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Figure label="Brands you follow" value={String(data.competitors.length)} />
+            <Figure label="Posts we read" value={formatCompact(read)} />
+          </div>
+          <Tile
+            icon={Crown}
+            title="What wins for them"
+            hint="The kind of post that gets each brand the most"
+          >
+            {won ? (
+              <>
+                <div
+                  aria-hidden
+                  className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-subtle"
+                >
+                  {wins
+                    .filter((w) => w.n)
+                    .map((w) => (
+                      <span
+                        key={w.id}
+                        className={cn(
+                          'h-full first:rounded-l-full last:rounded-r-full',
+                          KIND_TINT[w.id],
+                        )}
+                        style={{ width: `${(w.n / won) * 100}%` }}
+                      />
+                    ))}
+                </div>
+                <ul aria-label="What wins for them" className="m-0 grid list-none gap-1.5 p-0">
+                  {wins.map((w) => (
+                    <li key={w.id} className="flex items-center gap-2 text-[13px]">
+                      <span aria-hidden className={cn('size-2.5 rounded-full', KIND_TINT[w.id])} />
+                      <span className="flex-1">{w.label}</span>
+                      <span className="text-muted tabular-nums">
+                        {w.n} of {won}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="m-0 text-[13px] text-muted">
+                No clear winner yet: too few likes to tell.
+              </p>
+            )}
+          </Tile>
+        </div>
+      </div>
+
+      {rows.length > 0 && (
+        <Tile icon={Lightbulb} title="What we found" hint="Each with something to try">
           <ul
             aria-label="What we found"
-            className="m-0 grid list-none gap-3 px-5 pt-4 pb-5 md:grid-cols-3"
+            className={cn(
+              'm-0 grid list-none gap-3',
+              rows.length === 2 && '@3xl:grid-cols-2',
+              rows.length >= 3 && '@3xl:grid-cols-3',
+            )}
           >
             {rows.map((r) => {
               const Icon =
@@ -158,32 +271,87 @@ function Overview({ data }: { data: CompetitorInsights }) {
               )
             })}
           </ul>
+        </Tile>
+      )}
+
+      <div className="overflow-hidden rounded-[20px] border border-line bg-paper shadow-card">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="all-numbers"
+          onClick={() => setOpen(!open)}
+          className="flex w-full cursor-pointer items-center gap-2 bg-transparent px-5 py-3.5 text-left text-[13px] font-semibold text-ink hover:bg-subtle/50"
+        >
+          See all the numbers
+          <span className="hidden font-normal text-muted sm:inline">
+            · followers, posts a week and fans who react, for every brand
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={cn('ml-auto size-4 text-muted transition-transform', open && 'rotate-180')}
+          />
+        </button>
+        {open && (
+          <div id="all-numbers" className="animate-fade border-t border-line">
+            <NumbersTable data={data} />
+          </div>
         )}
-        <div className="border-t border-line">
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls="all-numbers"
-            onClick={() => setOpen(!open)}
-            className="flex w-full cursor-pointer items-center gap-2 bg-transparent px-5 py-3 text-left text-[13px] font-semibold text-ink hover:bg-subtle/50"
-          >
-            See all the numbers
-            <span className="hidden font-normal text-muted sm:inline">
-              · followers, posts a week and fans who react, for every brand
-            </span>
-            <ChevronDown
-              aria-hidden
-              className={cn('ml-auto size-4 text-muted transition-transform', open && 'rotate-180')}
-            />
-          </button>
-          {open && (
-            <div id="all-numbers" className="animate-fade">
-              <NumbersTable data={data} />
-            </div>
-          )}
-        </div>
-      </Card>
+      </div>
     </section>
+  )
+}
+
+/** Each kind of post's own colour in "What wins for them", with its name beside it. */
+const KIND_TINT: Record<(typeof KINDS)[number]['id'], string> = {
+  video: 'bg-primary',
+  photo: 'bg-glow-1',
+  carousel: 'bg-sage',
+}
+
+/** Likes on a post, on average, over the posts whose likes show; null when none show. */
+function avgLikes(s: Stats) {
+  const shown = postsOf(s).filter((p) => p.likes != null)
+  if (!shown.length) return null
+  return Math.round(shown.reduce((n, p) => n + (p.likes ?? 0), 0) / shown.length)
+}
+
+/** One dashboard card: an icon, a name and a short line, then what's inside. */
+function Tile({
+  icon: Icon,
+  title,
+  hint,
+  children,
+}: {
+  icon: LucideIcon
+  title: string
+  hint: string
+  children: ReactNode
+}) {
+  return (
+    <div className="grid min-w-0 content-start gap-4 rounded-[20px] border border-line bg-paper p-4 shadow-card sm:p-5">
+      <div className="flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle text-ink-soft">
+          <Icon aria-hidden className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <h3 className="m-0 text-[15px] leading-tight font-semibold">{title}</h3>
+          <p className="m-0 text-[12px] text-muted">{hint}</p>
+        </div>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** A big number with its name, in a small card. */
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[20px] border border-line bg-paper p-4 shadow-card">
+      <p className="m-0 text-[12px] text-muted">{label}</p>
+      <p className="m-0 mt-1 font-display text-[28px] leading-none font-bold tabular-nums">
+        {value}
+      </p>
+    </div>
   )
 }
 
@@ -321,9 +489,9 @@ function NumbersTable({ data }: { data: CompetitorInsights }) {
                 <span className="block text-[14px] font-semibold text-ink">{x.label}</span>
                 <span className="block text-[11.5px] leading-snug text-muted">{x.meaning}</span>
                 {first && best != null && (
-                  <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-amber-soft px-2 py-0.5 text-[11.5px] font-semibold text-amber-ink">
-                    <Crown aria-hidden className="size-3 shrink-0" />
-                    <span className="truncate">
+                  <span className="mt-1.5 inline-flex max-w-full items-start gap-1 rounded-[10px] bg-amber-soft px-2 py-0.5 text-[11.5px] leading-snug font-semibold text-amber-ink">
+                    <Crown aria-hidden className="mt-0.5 size-3 shrink-0" />
+                    <span className="min-w-0">
                       {first.you ? 'You' : first.name} · {x.show(best)}
                     </span>
                   </span>

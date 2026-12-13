@@ -31,7 +31,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
   Button,
-  Card,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -215,7 +214,7 @@ export function ComparePage() {
               role="tabpanel"
               id="compare-panel"
               aria-labelledby={`tab-${c.competitor_id}`}
-              className="cf-stagger @container grid gap-10"
+              className="cf-stagger @container grid gap-4"
             >
               <Matchup c={c} data={data} you={you} connected={!!ig} />
             </div>
@@ -281,7 +280,7 @@ function Matchup({
 
   return (
     <>
-      <div className="grid gap-3">
+      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Disclosure
           id="numbers"
           icon={Crown}
@@ -291,43 +290,47 @@ function Matchup({
           onToggle={() => toggle('numbers')}
         >
           <Header them={them} you={you} t={c.stats} y={y} analysedAt={data.analysed_at} />
-          <div className="grid gap-4 @3xl:grid-cols-2">
+          <div className="grid gap-4 @xl:grid-cols-2">
             <PostMix who="them" name={them.name} s={c.stats} />
             <PostMix who="you" name="you" s={y} />
           </div>
         </Disclosure>
-        <Disclosure
-          id="news"
-          icon={Newspaper}
-          title="Their news and your move"
-          hint={
-            moves.length
-              ? `${moves.length} recent ${moves.length === 1 ? 'move' : 'moves'}`
-              : `No news lately`
-          }
-          open={open.includes('news')}
-          onToggle={() => toggle('news')}
-        >
-          <Moves them={them} moves={moves} />
-        </Disclosure>
+        <div className="grid content-start gap-4">
+          <Disclosure
+            id="news"
+            icon={Newspaper}
+            title="Their news and your move"
+            hint={
+              moves.length
+                ? `${moves.length} recent ${moves.length === 1 ? 'move' : 'moves'}`
+                : `No news lately`
+            }
+            open={open.includes('news')}
+            onToggle={() => toggle('news')}
+          >
+            <Moves them={them} moves={moves} />
+          </Disclosure>
+          <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
+        </div>
       </div>
-      <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
-      <Section id="pair">
-        <PostVsPost
-          them={them}
-          you={you}
-          c={c}
-          y={y}
-          hasOwn={!!data.own}
-          connected={connected}
-          canCreate={canCreate}
-          plan={plan}
-          analysedAt={data.analysed_at}
-        />
-      </Section>
-      <Section id="works">
-        <WhatWorks them={them} c={c} notes={notes} />
-      </Section>
+      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Section id="pair">
+          <PostVsPost
+            them={them}
+            you={you}
+            c={c}
+            y={y}
+            hasOwn={!!data.own}
+            connected={connected}
+            canCreate={canCreate}
+            plan={plan}
+            analysedAt={data.analysed_at}
+          />
+        </Section>
+        <Section id="works">
+          <WhatWorks them={them} c={c} notes={notes} />
+        </Section>
+      </div>
       <Section id="best">
         <BestContent them={them} c={c} notes={notes} tab={tab} onTab={setTab} skip={paired} />
       </Section>
@@ -363,38 +366,45 @@ function Takeaway({
   return (
     <section
       aria-label="Key takeaway"
-      className="overflow-hidden rounded-[22px] border border-line bg-paper shadow-card"
+      className="overflow-hidden rounded-[20px] bg-[#2a2421] text-[#fbf8f2] shadow-card"
     >
-      <div className="relative overflow-hidden bg-linear-to-br from-primary-soft via-paper to-sage-soft px-5 pt-5 pb-5">
+      <div className="relative overflow-hidden p-5">
         <span
           aria-hidden
-          className="absolute -top-12 -right-10 size-40 rounded-full bg-primary/10 blur-2xl"
+          className="absolute -top-14 -right-12 size-44 rounded-full bg-glow-1/25 blur-2xl"
         />
-        <h2 className="relative m-0 flex items-center gap-1.5 text-[11.5px] font-semibold tracking-[0.06em] text-primary-ink uppercase">
+        <h2 className="relative m-0 flex items-center gap-1.5 text-[11.5px] font-semibold tracking-[0.06em] text-glow-3 uppercase">
           <Sparkles aria-hidden className="size-3.5" />
           Key takeaway
         </h2>
-        <p className="relative m-0 mt-2 max-w-[62ch] text-[20px] leading-snug font-semibold tracking-[-0.01em] sm:text-[22px]">
+        <p className="relative m-0 mt-2 font-display text-[20px] leading-snug font-bold tracking-[-0.01em]">
           {plan.headline}
         </p>
         {plan.next && (
-          <p className="relative m-0 mt-3 inline-flex max-w-[72ch] items-start gap-2 rounded-[14px] bg-paper/85 px-3.5 py-2.5 text-[15px] leading-snug font-semibold text-sage-ink shadow-card ring-1 ring-sage/40">
-            <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <p className="relative m-0 mt-3 flex items-start gap-2 rounded-[14px] bg-[#fbf8f2]/10 px-3.5 py-2.5 text-[14.5px] leading-snug font-semibold ring-1 ring-[#fbf8f2]/15">
+            <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-glow-3" />
             {plan.next}
           </p>
         )}
         {plan.why && (
-          <p className="relative m-0 mt-3 max-w-[80ch] text-[13.5px] leading-snug text-ink-soft">
-            <b className="font-semibold text-ink">Why this matters: </b>
+          <p className="relative m-0 mt-3 text-[13px] leading-snug text-[#fbf8f2]/75">
+            <b className="font-semibold text-[#fbf8f2]">Why this matters: </b>
             {plan.why}
           </p>
         )}
         <div className="relative mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button type="button" onClick={() => go('ideas')} className={buttonClass('light', 'sm')}>
+          <button
+            type="button"
+            onClick={() => go('ideas')}
+            className={cn(
+              buttonClass('light', 'sm'),
+              'border-0 bg-[#fbf8f2] text-[#2a2421] hover:bg-[#f3eee5]',
+            )}
+          >
             See your next posts
             <ArrowDown aria-hidden />
           </button>
-          <span className="flex items-center gap-1.5 text-[12px] text-muted">
+          <span className="flex items-center gap-1.5 text-[12px] text-[#fbf8f2]/60">
             <Clock aria-hidden className="size-3.5 shrink-0" />
             {from}
           </span>
@@ -404,28 +414,39 @@ function Takeaway({
   )
 }
 
-/** A numbered main part of the tab, so the page reads in order. */
+/** Each main part's icon, in its card's corner. */
+const PART_ICON: Record<PartId, LucideIcon> = {
+  pair: Swords,
+  works: Crown,
+  best: TrendingUp,
+  ideas: Lightbulb,
+}
+
+/** A main part of the tab: one dashboard card with its name at the top. */
 function Section({ id, children }: { id: PartId; children: ReactNode }) {
-  const n = PARTS.findIndex((p) => p.id === id) + 1
-  const title = PARTS[n - 1]!.title
+  const title = PARTS.find((p) => p.id === id)!.title
+  const Icon = PART_ICON[id]
   return (
-    <section id={`part-${id}`} aria-label={title} className="grid scroll-mt-4 gap-4">
-      <div className="flex items-center gap-3">
+    <section
+      id={`part-${id}`}
+      aria-label={title}
+      className="@container min-w-0 scroll-mt-4 overflow-hidden rounded-[20px] border border-line bg-paper shadow-card"
+    >
+      <div className="flex items-center gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
         <span
           aria-hidden
           className={cn(
-            'grid size-9 shrink-0 place-items-center rounded-[12px] text-[15px] font-bold text-paper shadow-btn',
-            id === 'ideas' ? 'bg-sage-ink' : 'bg-ink',
+            'grid size-9 shrink-0 place-items-center rounded-full',
+            id === 'ideas' ? 'bg-sage-soft text-sage-ink' : 'bg-subtle text-ink-soft',
           )}
         >
-          {n}
+          <Icon className="size-4" />
         </span>
-        <h2 className="m-0 min-w-0 text-[19px] leading-tight font-semibold tracking-[-0.01em]">
+        <h2 className="m-0 min-w-0 font-display text-[18px] leading-tight font-bold tracking-[-0.01em]">
           {title}
         </h2>
-        <span aria-hidden className="ml-2 hidden h-px flex-1 bg-line sm:block" />
       </div>
-      {children}
+      <div className="grid gap-4 p-4 sm:p-5">{children}</div>
     </section>
   )
 }
@@ -452,7 +473,7 @@ function Disclosure({
     <section
       id={`part-${id}`}
       aria-label={title}
-      className="scroll-mt-4 rounded-[18px] border border-line bg-paper"
+      className="@container min-w-0 scroll-mt-4 rounded-[20px] border border-line bg-paper shadow-card"
     >
       <h3 className="m-0">
         <button
@@ -460,7 +481,7 @@ function Disclosure({
           aria-expanded={open}
           aria-controls={`${id}-body`}
           onClick={onToggle}
-          className="flex w-full cursor-pointer items-center gap-3 rounded-[18px] bg-transparent px-4 py-3.5 text-left text-ink hover:bg-subtle/40"
+          className="flex w-full cursor-pointer items-center gap-3 rounded-[20px] bg-transparent px-4 py-3.5 text-left text-ink hover:bg-subtle/40"
         >
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle text-ink-soft">
             <Icon aria-hidden className="size-4" />
@@ -768,7 +789,7 @@ function PostVsPost({
         }
 
   return (
-    <Card className="@container p-4 sm:p-5">
+    <div className="@container">
       {(reason || (vs?.product && !aiM)) && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {reason && (
@@ -918,7 +939,7 @@ function PostVsPost({
             ))}
         </div>
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -1388,7 +1409,7 @@ function WhatWorks({
   return (
     <article
       aria-label={`What works for ${them.name}`}
-      className="overflow-hidden rounded-[20px] border border-line bg-paper shadow-card"
+      className="-mx-4 -my-4 overflow-hidden sm:-mx-5 sm:-my-5"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 @2xl:px-5">
         <div className="flex min-w-0 items-center gap-3">
@@ -1694,7 +1715,7 @@ function NextPostCard({
   return (
     <li
       aria-label={i.title}
-      className="@container overflow-hidden rounded-[22px] border border-line bg-paper shadow-card"
+      className="@container overflow-hidden rounded-[18px] border border-line bg-paper"
     >
       <div className="grid gap-5 p-4 sm:p-5 @3xl:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
         <figure aria-label="Post preview" className="m-0 w-full max-w-[330px] justify-self-center">
