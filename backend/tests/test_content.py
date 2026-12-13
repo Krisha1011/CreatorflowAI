@@ -139,6 +139,30 @@ async def test_prompt_keeps_documents_out_of_the_system_instruction(
     assert "Brief: Launch post for our Jasmine Courtyard candle" in call["user"]
 
 
+async def test_brand_documents_can_be_switched_off_for_one_post(
+    client: AsyncClient, alice: Account
+) -> None:
+    doc = (await upload(client, alice)).json()
+    await ingest(doc["id"])
+    llm = SeqLLM(GOOD)
+    item = await generate(client, alice, llm, use_documents=False)
+    # Written from the brand profile only: no document text, no sources.
+    [call] = llm.calls
+    assert "<retrieved_context>" not in call["user"]
+    assert "Alice Studio" in call["system"]
+    assert item["sources"] == []
+    run = (await client.get(f"{API}/workflows/runs/{item['job_id']}", headers=alice.headers)).json()
+    assert run["request"]["use_documents"] is False
+    [step] = [s for s in run["steps"] if s["node"] == "brand_intelligence"]
+    assert step["output_summary"].startswith("Brand documents switched off for this post")
+
+    # The next post reads them again.
+    llm = SeqLLM(GOOD)
+    item = await generate(client, alice, llm)
+    assert llm.calls[0]["user"].startswith("<retrieved_context>")
+    assert item["sources"]
+
+
 async def test_banned_claim_triggers_one_revision(client: AsyncClient, alice: Account) -> None:
     llm = SeqLLM(BAD, GOOD)
     item = await generate(client, alice, llm)

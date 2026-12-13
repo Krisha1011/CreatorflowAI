@@ -30,7 +30,22 @@ describe('BriefForm', () => {
       platform: 'instagram',
       tone: 'Educational',
       goal: 'Brand awareness',
+      use_documents: true,
     })
+  })
+
+  it('can leave the brand documents out of one post', async () => {
+    const onSubmit = vi.fn()
+    render(<BriefForm onSubmit={onSubmit} />)
+    const docs = screen.getByRole('switch', { name: 'Use my brand documents' })
+    expect(docs).toBeChecked()
+    expect(docs).toHaveAccessibleDescription(/reads the files you uploaded/)
+    await userEvent.click(docs)
+    expect(docs).not.toBeChecked()
+    expect(docs).toHaveAccessibleDescription(/written fresh from your brand profile only/)
+    await userEvent.click(screen.getByRole('button', { name: /Generate content/ }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ use_documents: false })
   })
 
   it('disables formats outside the MVP', () => {
