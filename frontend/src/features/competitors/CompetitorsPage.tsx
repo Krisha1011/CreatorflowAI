@@ -103,7 +103,7 @@ export function CompetitorsPage() {
         subtitle="See what brands like yours post on Instagram, compare their results with yours, and find ideas to try."
         action={actions || undefined}
       />
-      <div className="grid gap-6">
+      <div className="@container grid gap-6">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
@@ -173,22 +173,25 @@ export function CompetitorsPage() {
               </p>
             )}
 
-            {connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
-            <Following
-              title={`Your competitors (${tracked.length} of ${max})`}
-              empty={
-                suggested.length
-                  ? 'Follow the ones you want to compare with from the suggestions below.'
-                  : null
-              }
-              items={tracked}
-              brandId={brand.id}
-              owner={owner}
-              full={full}
-              max={max}
-              open={listOpen}
-              onOpenChange={setListOpen}
-            />
+            {/* Every card runs the full width: the overview, then the brands you follow. */}
+            <div className="grid gap-4">
+              {connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
+              <Following
+                title={`Your competitors (${tracked.length} of ${max})`}
+                empty={
+                  suggested.length
+                    ? 'Follow the ones you want to compare with from the suggestions below.'
+                    : null
+                }
+                items={tracked}
+                brandId={brand.id}
+                owner={owner}
+                full={full}
+                max={max}
+                open={listOpen}
+                onOpenChange={setListOpen}
+              />
+            </div>
             {/* Once some are followed, the rest live in "Add competitors". */}
             {!tracked.length && (
               <Section
@@ -421,7 +424,7 @@ function Section({
     <section aria-label={title}>
       <h2 className="m-0 mb-2 text-[14px] font-semibold">{title}</h2>
       {items.length ? (
-        <ul className="m-0 grid list-none gap-2.5 p-0">
+        <ul className="@container m-0 grid list-none gap-2.5 p-0">
           {items.map((c) => (
             <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={full} />
           ))}
@@ -469,7 +472,7 @@ function Following({
     <section
       id={LIST_ID}
       aria-label={title}
-      className="scroll-mt-4 rounded-[16px] border border-line bg-paper"
+      className="scroll-mt-4 rounded-[20px] border border-line bg-paper shadow-card"
     >
       <h2 className="m-0">
         <button
@@ -477,7 +480,7 @@ function Following({
           aria-expanded={open}
           aria-controls="following-list"
           onClick={() => onOpenChange(!open)}
-          className="flex w-full cursor-pointer items-center gap-3 rounded-[16px] bg-transparent px-3.5 py-3 text-left text-[14px] font-semibold text-ink"
+          className="flex w-full cursor-pointer items-center gap-3 rounded-[20px] bg-transparent px-3.5 py-3 text-left text-[14px] font-semibold text-ink"
         >
           <span className="flex -space-x-2" aria-hidden>
             {items.slice(0, 5).map((c) => (
@@ -509,7 +512,7 @@ function Following({
                 : `You can follow ${max - items.length} more. Stop following one to make room for another.`}
             </p>
           )}
-          <ul className="m-0 grid list-none gap-2.5 p-0">
+          <ul className="@container m-0 grid list-none gap-2.5 p-0">
             {items.map((c) => (
               <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={false} />
             ))}
@@ -625,7 +628,7 @@ function CompetitorCard({
   const label = LABEL[c.label]
   const handle = c.username ? `@${c.username}` : c.website
   return (
-    <li className="flex flex-col gap-3 rounded-[14px] border border-line bg-paper p-3.5 sm:flex-row">
+    <li className="flex flex-col gap-3 rounded-[14px] border border-line bg-paper p-3.5 @lg:flex-row">
       <Avatar c={c} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -655,7 +658,7 @@ function CompetitorCard({
         )}
       </div>
       {owner && (
-        <div className="flex shrink-0 gap-2 sm:flex-col sm:items-stretch">
+        <div className="flex shrink-0 gap-2 @lg:flex-col @lg:items-stretch">
           {c.status === 'tracked' ? (
             <Button
               size="sm"
