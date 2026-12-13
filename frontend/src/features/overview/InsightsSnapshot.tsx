@@ -78,7 +78,7 @@ export function InsightsSnapshot() {
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 @xl:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-[78px] rounded-md" />
             ))}
@@ -86,7 +86,7 @@ export function InsightsSnapshot() {
         ) : (
           data && (
             <>
-              <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <dl className="m-0 grid grid-cols-2 gap-3 @xl:grid-cols-4">
                 {data.kpis.map((k) => (
                   <Tile key={k.key} k={k} />
                 ))}

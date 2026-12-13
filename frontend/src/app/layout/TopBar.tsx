@@ -1,6 +1,7 @@
 import * as DM from '@radix-ui/react-dropdown-menu'
 import { Bell, Check, ChevronDown, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link, useMatches, useNavigate } from 'react-router'
 import { useActiveWorkspace, useAuth } from '@/app/auth'
 import { useWorkspaceStore } from '@/app/workspace'
@@ -255,9 +256,36 @@ function ThemeSwitch() {
   )
 }
 
+/** True while the page scrolls down (past the top), false as soon as it scrolls back up. */
+function useHiddenOnScroll() {
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      // Small wobbles (a trackpad settling) change nothing.
+      if (Math.abs(y - last) < 8) return
+      setHidden(y > last && y > 80)
+      last = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  return [hidden, setHidden] as const
+}
+
 export function TopBar() {
+  // Out of the way while you scroll down; back when you scroll up.
+  const [hidden, setHidden] = useHiddenOnScroll()
   return (
-    <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-line bg-paper/70 px-4 backdrop-blur-xl backdrop-saturate-150 min-[650px]:top-3 min-[650px]:mx-6 min-[650px]:mt-3 min-[650px]:rounded-[18px] min-[650px]:border min-[650px]:px-5 min-[650px]:shadow-card min-[950px]:mx-8">
+    <header
+      // Tabbing into it brings it back.
+      onFocus={() => setHidden(false)}
+      className={cn(
+        'sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-line bg-paper/70 px-4 backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out-soft min-[650px]:top-3 min-[650px]:mx-6 min-[650px]:mt-3 min-[650px]:rounded-[18px] min-[650px]:border min-[650px]:px-5 min-[650px]:shadow-card min-[950px]:mx-8',
+        hidden && '-translate-y-[calc(100%+1rem)]',
+      )}
+    >
       <Breadcrumb />
       <div className="flex items-center gap-2 min-[650px]:gap-2.5">
         <ApiPill />
