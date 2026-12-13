@@ -10001,6 +10001,11 @@
               }
             ],
             "title": "Product Id"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           }
         },
         "type": "object",
@@ -13080,6 +13085,11 @@
               }
             ],
             "title": "Product Id"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           },
           "intent": {
             "type": "string",

@@ -2882,6 +2882,11 @@ export interface components {
             goal: string;
             /** Product Id */
             product_id?: string | null;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
         };
         /** GenerateOutlineIn */
         GenerateOutlineIn: {
@@ -4089,6 +4094,11 @@ export interface components {
             goal: string;
             /** Product Id */
             product_id?: string | null;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}

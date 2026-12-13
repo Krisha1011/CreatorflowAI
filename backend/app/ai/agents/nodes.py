@@ -204,7 +204,13 @@ async def brand_intelligence(state: WorkflowState) -> Out:
     topic = req.get("brief") or req.get("objective", "")
     formats = ", ".join(sorted({FORMAT_LABEL[f] for f in state["constraints"]["formats"]}))
     query = f"{topic}\n{formats}. Goal: {state['constraints']['goal']}"
-    found = await tools.retrieve_knowledge("brand_intelligence", ws, brand_id, query, k=6)
+    # The brand's documents can be switched off for one post: then none are read.
+    use_documents = req.get("use_documents", True) is not False
+    found = (
+        await tools.retrieve_knowledge("brand_intelligence", ws, brand_id, query, k=6)
+        if use_documents
+        else []
+    )
     passages = [
         {
             "chunk_id": str(p.chunk_id),
@@ -220,7 +226,9 @@ async def brand_intelligence(state: WorkflowState) -> Out:
     ]
     n = len(passages)
     summary = (
-        f"Brand context retrieved · {_plural(n, 'source')}"
+        "Brand documents switched off for this post: writing from the brand profile only"
+        if not use_documents
+        else f"Brand context retrieved · {_plural(n, 'source')}"
         if n
         else "No brand documents yet: writing from the brand profile only"
     )

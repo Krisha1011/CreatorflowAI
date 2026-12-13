@@ -27,6 +27,8 @@ export const briefSchema = z.object({
   goal: z.string().min(1),
   // '' = let the app pick the product named in the brief (or the brand's only one).
   product_id: z.string().optional(),
+  // Off: this one post is written from the brand profile only, without the uploaded documents.
+  use_documents: z.boolean(),
 })
 
 export type BriefValues = z.infer<typeof briefSchema>
@@ -37,6 +39,7 @@ export const DEFAULT_BRIEF: BriefValues = {
   platform: 'instagram',
   tone: TONES[0],
   goal: GOALS[0],
+  use_documents: true,
 }
 
 export interface BriefFormProps {
@@ -67,6 +70,7 @@ export function BriefForm({
   })
 
   const format = watch('format')
+  const useDocuments = watch('use_documents')
   // Big catalogs: type to narrow the list; the chosen product always stays in it.
   const [productQuery, setProductQuery] = useState('')
   const chosen = watch('product_id')
@@ -153,6 +157,30 @@ export function BriefForm({
           </div>
         )}
       </FormGrid>
+      <label className="mb-5 flex cursor-pointer items-start gap-3 rounded-[14px] border border-line bg-subtle/50 p-3.5">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-labelledby="use-documents-label"
+          aria-describedby="use-documents-hint"
+          className="peer sr-only"
+          {...register('use_documents')}
+        />
+        <span
+          aria-hidden
+          className="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-field transition-colors peer-checked:bg-sage peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-paper after:shadow-card after:transition-transform peer-checked:after:translate-x-4"
+        />
+        <span className="min-w-0">
+          <span id="use-documents-label" className="block text-[13.5px] font-semibold text-ink">
+            Use my brand documents
+          </span>
+          <span id="use-documents-hint" className="block text-[12.5px] text-muted">
+            {useDocuments
+              ? 'The AI reads the files you uploaded for facts about your brand.'
+              : 'Off for this post: written fresh from your brand profile only.'}
+          </span>
+        </span>
+      </label>
       <Button type="submit" loading={submitting} disabled={disabled}>
         <Spark />
         Generate content

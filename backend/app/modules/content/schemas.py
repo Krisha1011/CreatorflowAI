@@ -146,6 +146,8 @@ class GenerateIn(BaseModel):
     goal: str = Field(default="Engagement", max_length=60)
     # Phase 7: the product photo to build the image around (else matched by name).
     product_id: uuid.UUID | None = None
+    # Off: this post is written from the brand profile only, without the uploaded documents.
+    use_documents: bool = True
 
 
 class JobRef(BaseModel):
