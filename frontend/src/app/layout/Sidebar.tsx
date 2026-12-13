@@ -4,8 +4,6 @@ import {
   ChartLine,
   House,
   Library,
-  PanelLeftClose,
-  PanelLeftOpen,
   Palette,
   Radar,
   Settings,
@@ -200,7 +198,6 @@ export function Sidebar() {
     setTip(null)
     setClosed(!closed)
   }
-  const ToggleIcon = closed ? PanelLeftOpen : PanelLeftClose
   const toggleLabel = closed ? 'Open sidebar' : 'Close sidebar'
   const workspace = `${ws?.name ?? '—'} · ${brand ? brand.name : 'No brand yet'}`
 
@@ -217,7 +214,25 @@ export function Sidebar() {
       <div
         className={cn('flex items-center gap-2.5 pb-5', iconsOnly ? 'flex-col px-0' : 'px-2 pt-1')}
       >
-        <LogoMark />
+        {/* The logo opens and closes the sidebar (small screens always show icons). */}
+        {narrow ? (
+          <LogoMark />
+        ) : (
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={toggleLabel}
+            aria-expanded={!closed}
+            title={toggleLabel}
+            onMouseEnter={(e) => closed && setTip(tipFor(e.currentTarget, toggleLabel))}
+            onMouseLeave={() => setTip(null)}
+            onFocus={(e) => closed && setTip(tipFor(e.currentTarget, toggleLabel))}
+            onBlur={() => setTip(null)}
+            className="shrink-0 cursor-pointer rounded-[11px] border-0 bg-transparent p-0 transition-transform hover:scale-105 active:scale-95"
+          >
+            <LogoMark />
+          </button>
+        )}
         {!iconsOnly && (
           <div className="min-w-0 flex-1">
             <div className="font-display text-[17px] leading-tight font-semibold tracking-[-0.02em]">
@@ -225,21 +240,6 @@ export function Sidebar() {
             </div>
             <small className="block truncate text-[11px] text-muted">Content command center</small>
           </div>
-        )}
-        {!narrow && (
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={toggleLabel}
-            aria-expanded={!closed}
-            onMouseEnter={(e) => closed && setTip(tipFor(e.currentTarget, toggleLabel))}
-            onMouseLeave={() => setTip(null)}
-            onFocus={(e) => closed && setTip(tipFor(e.currentTarget, toggleLabel))}
-            onBlur={() => setTip(null)}
-            className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-[10px] text-muted transition-colors hover:bg-subtle hover:text-ink"
-          >
-            <ToggleIcon aria-hidden className="size-[18px]" strokeWidth={1.8} />
-          </button>
         )}
       </div>
 

@@ -48,7 +48,7 @@ export function AppLayout() {
         <TopBar />
         <main
           id="main"
-          className="mx-auto max-w-[1320px] px-4 pt-5 pb-16 min-[650px]:px-6 min-[650px]:pt-7 min-[950px]:px-8"
+          className="px-4 pt-5 pb-16 min-[650px]:px-6 min-[650px]:pt-7 min-[950px]:px-8"
         >
           <div key={location.pathname} className="animate-rise">
             <Outlet />

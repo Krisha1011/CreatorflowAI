@@ -65,70 +65,76 @@ export function OverviewPage() {
         }
       />
 
-      <div className="grid max-w-[860px] gap-4">
-        {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}
-        {can(ws?.role, 'brand.edit') && <SetupCard />}
-        {can(ws?.role, 'competitors.manage') && <CompetitorsCard />}
-        <NeedsAttention />
+      {/* Wide screens: your week and setup on the left, what needs you and what's next on
+          the right. */}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <div className="@container grid min-w-0 content-start gap-4">
+          {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}
+          {can(ws?.role, 'brand.edit') && <SetupCard />}
+          {can(ws?.role, 'competitors.manage') && <CompetitorsCard />}
+        </div>
+        <div className="grid min-w-0 content-start gap-4">
+          <NeedsAttention />
 
-        {error ? (
-          <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : isPending ? (
-          <SkeletonCard lines={4} />
-        ) : (
-          data && (
-            <Card>
-              <CardTitle
-                title="Coming up"
-                icon={<CalendarClock />}
-                action={
-                  <Link to="/calendar" className={buttonClass('outline', 'sm')}>
-                    Open calendar <Arrow />
-                  </Link>
-                }
-              />
-              {data.upcoming.length ? (
-                data.upcoming.map((c) => {
-                  // Its time has passed but nobody tapped "I posted it" yet.
-                  const due = isDue(c)
-                  return (
-                    <RowItem
-                      key={c.id}
-                      icon={<FormatIcon format={c.format} />}
-                      title={
-                        <Link
-                          to={`/content?tab=scheduled&open=${c.id}`}
-                          className="text-ink no-underline hover:underline"
-                        >
-                          {c.title}
-                        </Link>
-                      }
-                      subtitle={`${PLATFORM_LABEL[c.platform]} · ${
-                        c.scheduled_at
-                          ? formatDateTime(c.scheduled_at, ws?.timezone)
-                          : 'Unscheduled'
-                      }${due ? ' · not marked as posted yet' : ''}`}
-                      trailing={
-                        due ? (
-                          <span className="flex flex-wrap items-center justify-end gap-2">
-                            <Tag tone="amber">Due</Tag>
-                            {can(ws?.role, 'content.post') && (
-                              <MarkPostedButton id={c.id} title={c.title} />
-                            )}
-                          </span>
-                        ) : (
-                          <StatusBadge status={c.status} />
-                        )
-                      }
-                    />
-                  )
-                })
-              ) : (
-                <EmptyState icon={<CalendarDays />} title="Nothing scheduled yet" />
-              )}
-            </Card>
-          )
-        )}
+          {error ? (
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          ) : isPending ? (
+            <SkeletonCard lines={4} />
+          ) : (
+            data && (
+              <Card>
+                <CardTitle
+                  title="Coming up"
+                  icon={<CalendarClock />}
+                  action={
+                    <Link to="/calendar" className={buttonClass('outline', 'sm')}>
+                      Open calendar <Arrow />
+                    </Link>
+                  }
+                />
+                {data.upcoming.length ? (
+                  data.upcoming.map((c) => {
+                    // Its time has passed but nobody tapped "I posted it" yet.
+                    const due = isDue(c)
+                    return (
+                      <RowItem
+                        key={c.id}
+                        icon={<FormatIcon format={c.format} />}
+                        title={
+                          <Link
+                            to={`/content?tab=scheduled&open=${c.id}`}
+                            className="text-ink no-underline hover:underline"
+                          >
+                            {c.title}
+                          </Link>
+                        }
+                        subtitle={`${PLATFORM_LABEL[c.platform]} · ${
+                          c.scheduled_at
+                            ? formatDateTime(c.scheduled_at, ws?.timezone)
+                            : 'Unscheduled'
+                        }${due ? ' · not marked as posted yet' : ''}`}
+                        trailing={
+                          due ? (
+                            <span className="flex flex-wrap items-center justify-end gap-2">
+                              <Tag tone="amber">Due</Tag>
+                              {can(ws?.role, 'content.post') && (
+                                <MarkPostedButton id={c.id} title={c.title} />
+                              )}
+                            </span>
+                          ) : (
+                            <StatusBadge status={c.status} />
+                          )
+                        }
+                      />
+                    )
+                  })
+                ) : (
+                  <EmptyState icon={<CalendarDays />} title="Nothing scheduled yet" />
+                )}
+              </Card>
+            )
+          )}
+        </div>
       </div>
     </>
   )
