@@ -38,7 +38,7 @@ import {
   KINDS,
   METRICS,
   METRIC_ICON,
-  bestKind,
+  kindRows,
   formatName,
   glance,
   postsOf,
@@ -133,10 +133,19 @@ function Overview({ data }: { data: CompetitorInsights }) {
     .sort((x, y) => y.avg - x.avg)
   const most = Math.max(1, ...likes.map((r) => r.avg))
   const read = data.competitors.reduce((n, c) => n + c.stats.posts, 0)
-  const wins = KINDS.map((k) => ({
-    ...k,
-    n: data.competitors.filter((c) => bestKind(c.stats).row?.id === k.id).length,
-  }))
+  // Each brand's best kind of post, by name: the one with the most likes for them, even
+  // when it only wins by a little, so every brand gets a plain answer.
+  const named = data.competitors.map((c) => {
+    const rows = c.stats.posts ? kindRows(c.stats) : []
+    return {
+      name: c.name || `@${c.username}`,
+      kind: (rows.find((r) => r.count >= 2) ?? rows[0])?.id,
+    }
+  })
+  const wins = KINDS.map((k) => {
+    const brands = named.filter((b) => b.kind === k.id).map((b) => b.name)
+    return { ...k, brands, n: brands.length }
+  })
   const won = wins.reduce((n, w) => n + w.n, 0)
   return (
     <section aria-label="At a glance" className="@container grid gap-6">
@@ -223,15 +232,20 @@ function Overview({ data }: { data: CompetitorInsights }) {
                     ))}
                 </div>
                 <ul aria-label="What wins for them" className="m-0 grid list-none gap-1.5 p-0">
-                  {wins.map((w) => (
-                    <li key={w.id} className="flex items-center gap-2 text-[13px]">
-                      <span aria-hidden className={cn('size-2.5 rounded-full', KIND_TINT[w.id])} />
-                      <span className="flex-1">{w.label}</span>
-                      <span className="text-muted tabular-nums">
-                        {w.n} of {won}
-                      </span>
-                    </li>
-                  ))}
+                  {wins
+                    .filter((w) => w.n)
+                    .map((w) => (
+                      <li key={w.id} className="flex items-center gap-2 text-[13px]">
+                        <span
+                          aria-hidden
+                          className={cn('size-2.5 shrink-0 rounded-full', KIND_TINT[w.id])}
+                        />
+                        <span className="shrink-0 font-medium">{w.label}</span>
+                        <span className="min-w-0 flex-1 truncate text-right text-muted">
+                          {w.brands.join(', ')}
+                        </span>
+                      </li>
+                    ))}
                 </ul>
               </>
             ) : (
