@@ -103,7 +103,7 @@ export function CompetitorsPage() {
         subtitle="See what brands like yours post on Instagram, compare their results with yours, and find ideas to try."
         action={actions || undefined}
       />
-      <div className="@container grid gap-6">
+      <div className="@container grid gap-8">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
@@ -174,7 +174,7 @@ export function CompetitorsPage() {
             )}
 
             {/* Every card runs the full width: the overview, then the brands you follow. */}
-            <div className="grid gap-4">
+            <div className="grid gap-6">
               {connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
               <Following
                 title={`Your competitors (${tracked.length} of ${max})`}
@@ -297,7 +297,7 @@ function FirstSteps({
   ]
   const now = steps.findIndex((s) => !s.done)
   return (
-    <ol aria-label="Getting started" className="m-0 grid list-none gap-2.5 p-0 md:grid-cols-3">
+    <ol aria-label="Getting started" className="m-0 grid list-none gap-2.5 p-0 @3xl:grid-cols-3">
       {steps.map((s, i) => (
         <li
           key={s.title}
@@ -424,7 +424,7 @@ function Section({
     <section aria-label={title}>
       <h2 className="m-0 mb-2 text-[14px] font-semibold">{title}</h2>
       {items.length ? (
-        <ul className="@container m-0 grid list-none gap-2.5 p-0">
+        <ul className="@container m-0 grid list-none gap-3.5 p-0">
           {items.map((c) => (
             <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={full} />
           ))}
@@ -504,7 +504,7 @@ function Following({
         </button>
       </h2>
       {open && (
-        <div id="following-list" className="grid gap-2.5 px-3.5 pb-3.5">
+        <div id="following-list" className="grid gap-3.5 px-5 pb-5">
           {owner && (
             <p className="m-0 text-[12.5px] text-muted">
               {full
@@ -512,7 +512,7 @@ function Following({
                 : `You can follow ${max - items.length} more. Stop following one to make room for another.`}
             </p>
           )}
-          <ul className="@container m-0 grid list-none gap-2.5 p-0">
+          <ul className="@container m-0 grid list-none gap-3.5 p-0">
             {items.map((c) => (
               <CompetitorCard key={c.id} c={c} brandId={brandId} owner={owner} full={false} />
             ))}
@@ -628,7 +628,7 @@ function CompetitorCard({
   const label = LABEL[c.label]
   const handle = c.username ? `@${c.username}` : c.website
   return (
-    <li className="flex flex-col gap-3 rounded-[14px] border border-line bg-paper p-3.5 @lg:flex-row">
+    <li className="flex flex-col gap-4 rounded-[14px] border border-line bg-paper p-4 @lg:flex-row">
       <Avatar c={c} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -778,7 +778,7 @@ function AddCompetitors({
               </p>
             )}
             {!!suggested.length && (
-              <ul aria-label="Found for you" className="m-0 mt-4 grid list-none gap-2.5 p-0">
+              <ul aria-label="Found for you" className="m-0 mt-4 grid list-none gap-3.5 p-0">
                 {suggested.map((c) => (
                   <CompetitorCard key={c.id} c={c} brandId={brandId} owner full={full} />
                 ))}
