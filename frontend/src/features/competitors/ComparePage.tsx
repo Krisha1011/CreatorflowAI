@@ -160,7 +160,7 @@ export function ComparePage() {
           </Link>
         }
       />
-      <div className="grid gap-5">
+      <div className="grid gap-6">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
@@ -214,7 +214,7 @@ export function ComparePage() {
               role="tabpanel"
               id="compare-panel"
               aria-labelledby={`tab-${c.competitor_id}`}
-              className="cf-stagger @container grid gap-4"
+              className="cf-stagger @container grid gap-6"
             >
               <Matchup c={c} data={data} you={you} connected={!!ig} />
             </div>
@@ -280,7 +280,7 @@ function Matchup({
 
   return (
     <>
-      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Disclosure
           id="numbers"
           icon={Crown}
@@ -290,12 +290,12 @@ function Matchup({
           onToggle={() => toggle('numbers')}
         >
           <Header them={them} you={you} t={c.stats} y={y} analysedAt={data.analysed_at} />
-          <div className="grid gap-4 @xl:grid-cols-2">
+          <div className="grid gap-5 @xl:grid-cols-2">
             <PostMix who="them" name={them.name} s={c.stats} />
             <PostMix who="you" name="you" s={y} />
           </div>
         </Disclosure>
-        <div className="grid content-start gap-4">
+        <div className="grid content-start gap-6">
           <Disclosure
             id="news"
             icon={Newspaper}
@@ -313,7 +313,7 @@ function Matchup({
           <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
         </div>
       </div>
-      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Section id="pair">
           <PostVsPost
             them={them}
@@ -368,7 +368,7 @@ function Takeaway({
       aria-label="Key takeaway"
       className="overflow-hidden rounded-[20px] bg-[#2a2421] text-[#fbf8f2] shadow-card"
     >
-      <div className="relative overflow-hidden p-5">
+      <div className="relative overflow-hidden p-6">
         <span
           aria-hidden
           className="absolute -top-14 -right-12 size-44 rounded-full bg-glow-1/25 blur-2xl"
@@ -432,7 +432,7 @@ function Section({ id, children }: { id: PartId; children: ReactNode }) {
       aria-label={title}
       className="@container min-w-0 scroll-mt-4 overflow-hidden rounded-[20px] border border-line bg-paper shadow-card"
     >
-      <div className="flex items-center gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
+      <div className="flex items-center gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
         <span
           aria-hidden
           className={cn(
@@ -446,7 +446,7 @@ function Section({ id, children }: { id: PartId; children: ReactNode }) {
           {title}
         </h2>
       </div>
-      <div className="grid gap-4 p-4 sm:p-5">{children}</div>
+      <div className="grid gap-5 p-5 sm:p-6">{children}</div>
     </section>
   )
 }
@@ -500,7 +500,7 @@ function Disclosure({
         </button>
       </h3>
       {open && (
-        <div id={`${id}-body`} className="grid animate-fade gap-4 border-t border-line p-4">
+        <div id={`${id}-body`} className="grid animate-fade gap-5 border-t border-line p-5">
           {children}
         </div>
       )}
@@ -1409,7 +1409,7 @@ function WhatWorks({
   return (
     <article
       aria-label={`What works for ${them.name}`}
-      className="-mx-4 -my-4 overflow-hidden sm:-mx-5 sm:-my-5"
+      className="-mx-5 -my-5 overflow-hidden sm:-mx-6 sm:-my-6"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 @2xl:px-5">
         <div className="flex min-w-0 items-center gap-3">
@@ -1674,7 +1674,7 @@ function NextPosts({
   return (
     <div className="grid gap-4">
       <VoiceChip className="justify-self-start" />
-      <ul aria-label="Post ideas" className="m-0 grid list-none gap-5 p-0">
+      <ul aria-label="Post ideas" className="m-0 grid list-none gap-6 p-0">
         {ideas.map((i, n) => (
           <NextPostCard key={i.id} i={i} n={n} them={them} onCreate={onCreate} />
         ))}
