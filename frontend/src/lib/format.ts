@@ -23,6 +23,7 @@ export const FORMAT_LABEL: Record<ContentFormat, string> = {
   video_script: 'Short-form video script',
   blog_outline: 'Blog article outline',
   campaign_ideas: 'Content campaign ideas',
+  reel: 'Reel',
 }
 
 export const STATUS_LABEL: Record<ContentStatus, string> = {

@@ -64,6 +64,12 @@ class ContentAsset(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
         return bool((self.brief or {}).get("image_pending"))
 
     @property
+    def reel(self) -> dict[str, Any] | None:
+        """Reels: the finished video's project and version (kept in `brief`)."""
+        value = (self.brief or {}).get("reel")
+        return value if isinstance(value, dict) else None
+
+    @property
     def ai_revision(self) -> dict[str, Any] | None:
         """The last AI rewrite made from a reviewer's request (kept in `brief`)."""
         value = (self.brief or {}).get("ai_revision")

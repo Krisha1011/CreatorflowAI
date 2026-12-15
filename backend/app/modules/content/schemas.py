@@ -2,8 +2,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
+from app.core.signing import signed_url
 from app.modules.brands.schemas import Platform
 from app.modules.media.schemas import PostImage
 
@@ -14,6 +15,7 @@ ContentFormat = Literal[
     "video_script",
     "blog_outline",
     "campaign_ideas",
+    "reel",
 ]
 # ADR 0001: the MVP generates these three; the rest are Stretch.
 MVP_FORMATS: tuple[str, ...] = ("social_caption", "carousel_outline", "linkedin_post")
@@ -101,6 +103,24 @@ class AIRevision(BaseModel):
     at: datetime
 
 
+class ReelMedia(BaseModel):
+    """A reel's finished video and cover (made in the Reel editor)."""
+
+    project_id: uuid.UUID
+    version: int = 1
+    duration: float | None = None
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def video_url(self) -> str:
+        return signed_url(f"/api/v1/media/reels/{self.project_id}/output-{self.version}")
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cover_url(self) -> str:
+        return signed_url(f"/api/v1/media/reels/{self.project_id}/cover-{self.version}")
+
+
 class ContentRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -124,6 +144,8 @@ class ContentRead(BaseModel):
     images: list[PostImage] = Field(default_factory=list)
     image_error: str | None = None
     image_pending: bool = False
+    # Reels: the finished video (None for other formats, or before it is made).
+    reel: ReelMedia | None = None
     updated_at: datetime
     created_at: datetime
 

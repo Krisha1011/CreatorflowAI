@@ -59,7 +59,10 @@ async def generate_outline(
 ) -> CampaignRead:
     """Create (another) AI campaign outline: strategy + drafts for this campaign."""
     c = await service.get_campaign(session, ctx.workspace_id, campaign_id)
-    await service.start_outline(session, c, ctx.user.id, (data or GenerateOutlineIn()).posts)
+    body = data or GenerateOutlineIn()
+    await service.start_outline(
+        session, c, ctx.user.id, body.posts, use_documents=body.use_documents
+    )
     await session.refresh(c)
     return await service.to_read(session, c)
 

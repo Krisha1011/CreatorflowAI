@@ -479,3 +479,46 @@ button {
   --viz-2: #e76624;
   --viz-3: #00a888;
 }
+
+/* Reel hook fonts (Google Fonts, OFL / Apache; licences in src/assets/fonts/reel). The server
+   draws the finished reel with the same files. */
+@font-face {
+  font-family: 'Reel Marker';
+  src: url('./assets/fonts/reel/PermanentMarker-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Brush';
+  src: url('./assets/fonts/reel/CaveatBrush-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Scribble';
+  src: url('./assets/fonts/reel/GloriaHallelujah.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Doodle';
+  src: url('./assets/fonts/reel/RubikDoodleShadow-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Comic';
+  src: url('./assets/fonts/reel/Bangers-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Bold';
+  src: url('./assets/fonts/reel/Anton-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Tall';
+  src: url('./assets/fonts/reel/BebasNeue-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Reel Script';
+  src: url('./assets/fonts/reel/Pacifico-Regular.ttf') format('truetype');
+  font-display: swap;
+}

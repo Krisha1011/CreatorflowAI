@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Button, Field, FormGrid, Input, Select, Textarea } from '@/components/ui'
+import { Button, DocumentsSwitch, Field, FormGrid, Input, Select, Textarea } from '@/components/ui'
 import { FORMAT_LABEL, PLATFORM_LABEL } from '@/lib/format'
 import {
   FORMATS,
@@ -157,30 +157,12 @@ export function BriefForm({
           </div>
         )}
       </FormGrid>
-      <label className="mb-5 flex cursor-pointer items-start gap-3 rounded-[14px] border border-line bg-subtle/50 p-3.5">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-labelledby="use-documents-label"
-          aria-describedby="use-documents-hint"
-          className="peer sr-only"
-          {...register('use_documents')}
-        />
-        <span
-          aria-hidden
-          className="relative mt-0.5 h-6 w-10 shrink-0 rounded-full bg-field transition-colors peer-checked:bg-sage peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40 after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-paper after:shadow-card after:transition-transform peer-checked:after:translate-x-4"
-        />
-        <span className="min-w-0">
-          <span id="use-documents-label" className="block text-[13.5px] font-semibold text-ink">
-            Use my brand documents
-          </span>
-          <span id="use-documents-hint" className="block text-[12.5px] text-muted">
-            {useDocuments
-              ? 'The AI reads the files you uploaded for facts about your brand.'
-              : 'Off for this post: written fresh from your brand profile only.'}
-          </span>
-        </span>
-      </label>
+      <DocumentsSwitch
+        className="mb-5"
+        on={useDocuments}
+        what="post"
+        {...register('use_documents')}
+      />
       <Button type="submit" loading={submitting} disabled={disabled}>
         <Spark />
         Generate content

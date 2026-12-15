@@ -111,6 +111,58 @@ export const api = {
   delete: <T = void>(path: string) => apiFetch<T>(path, { method: 'DELETE' }),
 }
 
+function xhrUpload(
+  path: string,
+  form: FormData,
+  onProgress: (fraction: number) => void,
+  token: string | null,
+  signal?: AbortSignal,
+): Promise<{ status: number; body: unknown }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_ROOT}${path}`)
+    // FormData sets its own Content-Type (with the boundary).
+    buildHeaders({ body: form }, token).forEach((v, k) => xhr.setRequestHeader(k, v))
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total)
+    }
+    xhr.onload = () => {
+      let body: unknown = null
+      try {
+        body = JSON.parse(xhr.responseText)
+      } catch {
+        body = null
+      }
+      resolve({ status: xhr.status, body })
+    }
+    xhr.onerror = () => reject(new ApiError(0, null))
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
+    signal?.addEventListener('abort', () => xhr.abort())
+    xhr.send(form)
+  })
+}
+
+/**
+ * Upload a file with progress (fetch can't report upload progress). Same auth, workspace
+ * header, 401 refresh and error shape as apiFetch.
+ */
+export async function uploadWithProgress<T>(
+  path: string,
+  form: FormData,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  let res = await xhrUpload(path, form, onProgress, null, signal)
+  if (res.status === 401) {
+    const fresh = await session.refresh()
+    if (fresh) res = await xhrUpload(path, form, onProgress, fresh, signal)
+  }
+  if (res.status < 200 || res.status >= 300) {
+    throw new ApiError(res.status, res.body as ApiErrorBody | null)
+  }
+  return withMediaUrls(res.body) as T
+}
+
 /** Build a query string, skipping empty values. */
 export function qs(params: Record<string, string | number | null | undefined>): string {
   const entries = Object.entries(params).filter(

@@ -154,7 +154,7 @@ async def test_brand_documents_can_be_switched_off_for_one_post(
     run = (await client.get(f"{API}/workflows/runs/{item['job_id']}", headers=alice.headers)).json()
     assert run["request"]["use_documents"] is False
     [step] = [s for s in run["steps"] if s["node"] == "brand_intelligence"]
-    assert step["output_summary"].startswith("Brand documents switched off for this post")
+    assert step["output_summary"].startswith("Brand documents switched off")
 
     # The next post reads them again.
     llm = SeqLLM(GOOD)

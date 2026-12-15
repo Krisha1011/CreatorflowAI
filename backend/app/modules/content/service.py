@@ -37,7 +37,11 @@ MAX_SLIDES = 10
 
 
 def media_problem(asset: ContentAsset) -> str | None:
-    """Why the post's images aren't ready for publishing, if they aren't."""
+    """Why the post's images (or a reel's video) aren't ready for publishing, if they aren't."""
+    if asset.format == "reel":
+        if not asset.reel:
+            return "This reel has no video yet. Open it in the Reel editor and press Create reel."
+        return None
     name = NEEDS_IMAGE.get(asset.platform)
     if not name:
         return None
@@ -355,6 +359,8 @@ async def transition(
 
 
 def _check_images_changeable(asset: ContentAsset) -> None:
+    if asset.format == "reel":
+        raise AppError(409, "is_reel", "Reels use their video. Change it in the Reel editor.")
     if asset.status not in ("draft", "in_review", "approved"):
         raise AppError(
             409, "invalid_transition", f"Images can't be changed on a post that is {asset.status}"

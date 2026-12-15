@@ -1,6 +1,7 @@
 import { History, MessageSquareText, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { Button, Modal, Tag, toast } from '@/components/ui'
+import { Link } from 'react-router'
+import { Button, Modal, Tag, buttonClass, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { useRestoreImage } from '@/lib/queries'
 import type { ContentItem, PostImage } from '@/lib/types'
@@ -99,7 +100,42 @@ function EarlierVersions({
  * (being made / failed), Regenerate with the team's notes for the whole post or one
  * carousel slide, and earlier versions to bring back.
  */
+/** A reel has a video instead of images: it is changed in the Reel editor. */
+function ReelVideo({ item, canChange }: { item: ContentItem; canChange: boolean }) {
+  const project = item.reel?.project_id
+  return (
+    <section aria-label="Video" className="mb-3 rounded-md border border-line p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <b className="text-[13px]">Video</b>
+        {item.reel?.duration != null && <Tag tone="gray">{Math.round(item.reel.duration)} s</Tag>}
+        <span className="ml-auto flex gap-2">
+          {item.reel && (
+            <a href={item.reel.video_url} download className={buttonClass('ghost', 'sm')}>
+              Download video
+            </a>
+          )}
+          {canChange && project && item.status !== 'published' && (
+            <Link to={`/studio/reel/${project}`} className={buttonClass('light', 'sm')}>
+              Edit the video
+            </Link>
+          )}
+        </span>
+      </div>
+      {!item.reel && (
+        <p className="mt-1.5 mb-0 text-[12.5px] text-amber-ink">
+          No video yet. Open it in the Reel editor and press Create reel.
+        </p>
+      )}
+    </section>
+  )
+}
+
 export function PostImages({ item, canChange }: { item: ContentItem; canChange: boolean }) {
+  if (item.format === 'reel') return <ReelVideo item={item} canChange={canChange} />
+  return <ImagesCard item={item} canChange={canChange} />
+}
+
+function ImagesCard({ item, canChange }: { item: ContentItem; canChange: boolean }) {
   // null = closed; `slot` undefined = every image of the post.
   const [regen, setRegen] = useState<{ slot?: number } | null>(null)
   const [history, setHistory] = useState<PostImage | null>(null)

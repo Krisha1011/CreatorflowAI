@@ -37,6 +37,8 @@ class CampaignRunIn(BaseModel):
     posts: int = Field(default=3, ge=2, le=5)
     tone: str = Field(default="Friendly and engaging", max_length=60)
     goal: str = Field(default="Brand awareness", max_length=60)
+    # Off: the posts are written from the brand profile only, no uploaded files read.
+    use_documents: bool = True
 
     @field_validator("channels")
     @classmethod

@@ -226,7 +226,7 @@ async def brand_intelligence(state: WorkflowState) -> Out:
     ]
     n = len(passages)
     summary = (
-        "Brand documents switched off for this post: writing from the brand profile only"
+        "Brand documents switched off: writing from the brand profile only"
         if not use_documents
         else f"Brand context retrieved · {_plural(n, 'source')}"
         if n

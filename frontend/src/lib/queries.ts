@@ -448,8 +448,15 @@ export function useGenerateOutline() {
   const ws = useWs()
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, posts = 5 }: { id: string; posts?: number }) =>
-      api.post<Campaign>(`/campaigns/${id}/generate`, { posts }),
+    mutationFn: ({
+      id,
+      posts = 5,
+      useDocuments = true,
+    }: {
+      id: string
+      posts?: number
+      useDocuments?: boolean
+    }) => api.post<Campaign>(`/campaigns/${id}/generate`, { posts, use_documents: useDocuments }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.campaigns(ws) })
       void qc.invalidateQueries({ queryKey: keys.runs(ws) })
@@ -779,6 +786,15 @@ export function useSetImageLimit() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (limit: number) => api.put<Usage>('/usage/image-limit', { limit }),
+    onSuccess: (u) => qc.setQueryData(keys.usage(ws), u),
+  })
+}
+
+export function useSetReelLimit() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (limit: number) => api.put<Usage>('/usage/reel-limit', { limit }),
     onSuccess: (u) => qc.setQueryData(keys.usage(ws), u),
   })
 }

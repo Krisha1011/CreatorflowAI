@@ -40,6 +40,30 @@ async def test_a_new_campaign_drafts_its_posts_in_the_chosen_tone(
         run = await s.get(WorkflowRun, uuid.UUID(c["run_id"]))
         assert run is not None
         assert run.request["tone"] == "Storytelling" and run.request["campaign_id"] == c["id"]
+        assert run.request["use_documents"] is True
+
+
+async def test_a_campaign_can_skip_the_brand_documents(client: AsyncClient, alice: Account) -> None:
+    """Switched off, the agents write from the brand profile only (no files read)."""
+    body = {**campaign_body(alice, posts=2), "use_documents": False}
+    c = (await client.post(f"{API}/campaigns", json=body, headers=alice.headers)).json()
+    async with get_sessionmaker()() as s:
+        run = await s.get(WorkflowRun, uuid.UUID(c["run_id"]))
+        assert run is not None and run.request["use_documents"] is False
+    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    assert await run_workflow(uuid.UUID(c["run_id"])) == "awaiting_approval"
+    steps = (await client.get(f"{API}/workflows/runs/{c['run_id']}", headers=alice.headers)).json()[
+        "steps"
+    ]
+    brand = next(st for st in steps if st["node"] == "brand_intelligence")
+    assert brand["output_summary"].startswith("Brand documents switched off")
+    # Another outline for the same campaign can choose again.
+    res = await client.post(
+        f"{API}/campaigns/{c['id']}/generate", json={"use_documents": False}, headers=alice.headers
+    )
+    async with get_sessionmaker()() as s:
+        run = await s.get(WorkflowRun, uuid.UUID(res.json()["run_id"]))
+        assert run is not None and run.request["use_documents"] is False
 
 
 async def posts(client: AsyncClient, acct: Account, cid: str) -> list[dict[str, Any]]:

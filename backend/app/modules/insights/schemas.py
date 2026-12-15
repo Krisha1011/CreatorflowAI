@@ -120,7 +120,13 @@ class UsageRead(BaseModel):
     budget_usd: float
     images_generated: int
     image_limit: int  # per month; the owner can change it
+    reels_made: int = 0  # reels made this month (each counts once)
+    reel_limit: int = 20  # per month; the owner can change it
 
 
 class ImageLimitIn(BaseModel):
     limit: int = Field(ge=0, le=1000)
+
+
+class ReelLimitIn(BaseModel):
+    limit: int = Field(ge=0, le=500)
