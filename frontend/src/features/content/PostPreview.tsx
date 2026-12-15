@@ -6,13 +6,16 @@ import {
   Heart,
   MessageCircle,
   MoreHorizontal,
+  Play,
   Repeat2,
   Send,
   Share2,
   ThumbsUp,
+  Volume2,
+  VolumeX,
   type LucideIcon,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { useBrandAssets, useBrands } from '@/lib/queries'
 import type { ContentItem, PostImage } from '@/lib/types'
@@ -74,17 +77,71 @@ function ReelMedia({ item }: { item: ContentItem }) {
     )
   }
   return (
-    <video
+    <ReelVideo
       key={item.reel.video_url}
       src={item.reel.video_url}
       poster={item.reel.cover_url}
-      controls
-      playsInline
-      preload="metadata"
-      aria-label={item.current.alt_text || item.title}
-      style={{ aspectRatio: '9 / 16' }}
-      className="block w-full bg-black object-contain"
+      label={item.current.alt_text || item.title}
     />
+  )
+}
+
+/**
+ * Plays like a reel on Instagram: starts by itself without sound and loops, with no play
+ * bar or timeline. Tap to pause or play; the small button turns the sound on or off.
+ */
+function ReelVideo({ src, poster, label }: { src: string; poster: string; label: string }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [paused, setPaused] = useState(false)
+  const [muted, setMuted] = useState(true)
+
+  function toggle() {
+    const v = video.current
+    if (!v) return
+    if (v.paused) void v.play().catch(() => setPaused(true))
+    else v.pause()
+  }
+
+  return (
+    <div style={{ aspectRatio: '9 / 16' }} className="relative w-full overflow-hidden bg-black">
+      <video
+        ref={video}
+        src={src}
+        poster={poster}
+        autoPlay
+        muted={muted}
+        loop
+        playsInline
+        preload="metadata"
+        aria-label={label}
+        onPlay={() => setPaused(false)}
+        onPause={() => setPaused(true)}
+        onClick={toggle}
+        className="block size-full cursor-pointer object-contain"
+      />
+      {paused && (
+        <button
+          type="button"
+          aria-label="Play"
+          onClick={toggle}
+          className="absolute inset-0 m-auto grid size-16 place-items-center rounded-full bg-black/40 text-white backdrop-blur-sm"
+        >
+          <Play aria-hidden className="ml-1 size-7 fill-white" />
+        </button>
+      )}
+      <button
+        type="button"
+        aria-label={muted ? 'Sound on' : 'Sound off'}
+        onClick={() => setMuted((m) => !m)}
+        className="absolute right-3 bottom-3 grid size-7 place-items-center rounded-full bg-black/55 text-white"
+      >
+        {muted ? (
+          <VolumeX aria-hidden className="size-3.5" />
+        ) : (
+          <Volume2 aria-hidden className="size-3.5" />
+        )}
+      </button>
+    </div>
   )
 }
 
