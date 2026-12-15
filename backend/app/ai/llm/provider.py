@@ -7,6 +7,7 @@ adapter without touching callers.
 """
 
 import asyncio
+import base64
 import json
 import logging
 import time
@@ -37,6 +38,8 @@ class LLMResult:
 
 
 class LLM(Protocol):
+    """`images` (bytes, mime type) go to the model next to the text, as data to look at."""
+
     model_name: str
 
     async def generate_json(
@@ -47,6 +50,7 @@ class LLM(Protocol):
         schema: dict[str, Any],
         temperature: float = 0.2,
         max_tokens: int = 1024,
+        images: list[tuple[bytes, str]] | None = None,
     ) -> LLMResult: ...
 
 
@@ -66,12 +70,13 @@ class GeminiLLM:
         schema: dict[str, Any],
         temperature: float = 0.2,
         max_tokens: int = 1024,
+        images: list[tuple[bytes, str]] | None = None,
     ) -> LLMResult:
         body = {
             # The system instruction is separate from user content: retrieved text
             # never lands in it.
             "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "contents": [{"role": "user", "parts": [*_image_parts(images), {"text": user}]}],
             "generationConfig": {
                 "temperature": temperature,
                 "maxOutputTokens": max_tokens,
@@ -140,6 +145,14 @@ async def post_with_retry(
     raise LLMError("LLM request failed")
 
 
+def _image_parts(images: list[tuple[bytes, str]] | None) -> list[dict[str, Any]]:
+    """Images as inline_data parts (the same way the image model gets a reference)."""
+    return [
+        {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}
+        for data, mime in images or []
+    ]
+
+
 class FakeLLM:
     """Deterministic stand-in for tests: records prompts, returns a fixed payload."""
 
@@ -157,8 +170,11 @@ class FakeLLM:
         schema: dict[str, Any],
         temperature: float = 0.2,
         max_tokens: int = 1024,
+        images: list[tuple[bytes, str]] | None = None,
     ) -> LLMResult:
-        self.calls.append({"system": system, "user": user, "schema": schema})
+        self.calls.append(
+            {"system": system, "user": user, "schema": schema, "images": len(images or [])}
+        )
         if self.error:
             raise LLMError(self.error)
         return LLMResult(

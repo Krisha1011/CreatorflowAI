@@ -100,7 +100,7 @@ function generatePayload(req: GenerateRequest): DraftPayload {
   return base
 }
 
-function sse(events: AsyncIterable<JobEvent>) {
+export function sse(events: AsyncIterable<JobEvent>) {
   const enc = new TextEncoder()
   const stream = new ReadableStream({
     async start(controller) {

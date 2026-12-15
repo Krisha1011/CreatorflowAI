@@ -1,7 +1,7 @@
 import logging
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -49,6 +49,8 @@ class Integrations(BaseModel):
 class ConnectIn(BaseModel):
     # Where to come back to: the app's own address (localhost or the ngrok domain).
     back_to: str = Field(default="", max_length=200)
+    # Which page to land on afterwards: Settings, or the onboarding wizard.
+    return_to: Literal["settings", "onboarding"] = "settings"
 
 
 class ConnectOut(BaseModel):
@@ -84,7 +86,8 @@ async def connect(ctx: Owner, data: ConnectIn | None = None) -> ConnectOut:
     origins = service.allowed_origins()
     back = (data.back_to if data else "").rstrip("/")
     back_to = back if back in origins else origins[0]
-    state = service.make_state(ctx.workspace_id, ctx.user.id, back_to)
+    page = data.return_to if data else "settings"
+    state = service.make_state(ctx.workspace_id, ctx.user.id, back_to, page)
     return ConnectOut(url=instagram.login_url(state))
 
 
@@ -99,8 +102,11 @@ async def callback(
     says which workspace and person started it (and only they can finish it)."""
     read = service.read_state(state)
     if not read:
-        return _back(service.allowed_origins()[0], "error", "The link expired. Try again.")
-    ws_id, user_id, back_to = read
+        return _back(
+            f"{service.allowed_origins()[0]}/settings", "error", "The link expired. Try again."
+        )
+    ws_id, user_id, origin, page = read
+    back_to = f"{origin}/{page}"
     if error or not code:
         return _back(back_to, "cancelled", None)
     role = await session.scalar(
@@ -117,9 +123,9 @@ async def callback(
     return _back(back_to, "connected", None)
 
 
-def _back(origin: str, result: str, reason: str | None) -> RedirectResponse:
+def _back(page_url: str, result: str, reason: str | None) -> RedirectResponse:
     q = {"instagram": result, **({"reason": reason[:200]} if reason else {})}
-    return RedirectResponse(f"{origin}/settings?{urlencode(q)}", status_code=303)
+    return RedirectResponse(f"{page_url}?{urlencode(q)}", status_code=303)
 
 
 @router.delete("/instagram", status_code=204)

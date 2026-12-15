@@ -7,6 +7,7 @@ supervisor -> brand_intelligence -> [content_strategy] -> content_creation
 """
 
 import asyncio
+import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -20,12 +21,14 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import select
 
-from app.ai.agents import nodes
+from app.ai.agents import brand_update, nodes, onboarding
 from app.ai.agents.context import RunFailed, current
-from app.ai.agents.state import WorkflowState
+from app.ai.agents.state import BrandUpdateState, OnboardingState, WorkflowState
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
+
+log = logging.getLogger(__name__)
 
 NODE_TIMEOUT_S = 180  # one node, including LLM retries
 # Images take longer: a campaign of carousels can mean dozens of them.
@@ -41,6 +44,26 @@ STARTED = {
     "creative_asset": "Making the images",
     "human_approval": "Waiting for a reviewer to approve",
     "calendar": "Proposing posting slots",
+    # onboarding
+    "collect_answers": "Reading your answers",
+    "read_instagram": "Reading your Instagram bio and recent posts",
+    "read_website": "Reading your website",
+    "look_at_photos": "Looking at your photos",
+    "assess_gaps": "Checking what's still missing",
+    "draft_profile": "Drafting your brand profile",
+    "check_draft": "Checking every field against your posts",
+    "human_confirm": "Waiting for you to check the profile",
+    "sample_posts": "Writing sample posts",
+    "sample_feedback": "Waiting for your thoughts on the samples",
+    "adjust_profile": "Adjusting the voice",
+    "brand_update": "Comparing the new material with your brand",
+}
+
+# What a paused step is waiting for (shown in the Activity log and the live steps).
+WAITING = {
+    "assess_gaps": "Waiting for your answers",
+    "human_confirm": "Waiting for you to check the profile",
+    "sample_feedback": "Waiting for your thoughts on the samples",
 }
 
 
@@ -62,13 +85,13 @@ def _input_summary(node: str, state: WorkflowState) -> str:
     return ""
 
 
-NodeFn = Callable[[WorkflowState], Awaitable[tuple[dict[str, Any], str]]]
+NodeFn = Callable[[Any], Awaitable[tuple[dict[str, Any], str]]]
 
 
-def recorded(name: str, fn: NodeFn) -> Callable[[WorkflowState], Awaitable[dict[str, Any]]]:
+def recorded(name: str, fn: NodeFn) -> Callable[[Any], Awaitable[dict[str, Any]]]:
     """Wrap a node: workflow_steps row, start/finish events, timeout, token accounting."""
 
-    async def run(state: WorkflowState) -> dict[str, Any]:
+    async def run(state: Any) -> dict[str, Any]:
         ctx = current()
         ctx.step_tokens_in = ctx.step_tokens_out = 0
         t0 = time.monotonic()
@@ -117,8 +140,9 @@ def recorded(name: str, fn: NodeFn) -> Callable[[WorkflowState], Awaitable[dict[
             limit = TIMEOUTS.get(name, NODE_TIMEOUT_S)
             update, summary = await asyncio.wait_for(fn(state), limit)
         except GraphInterrupt:
-            await finish("running", "Waiting for approval")
-            await ctx.emit(name, "waiting", "Waiting for a reviewer to approve")
+            waiting = WAITING.get(name, "Waiting for a reviewer to approve")
+            await finish("running", WAITING.get(name, "Waiting for approval"))
+            await ctx.emit(name, "waiting", waiting)
             raise
         except TimeoutError:
             msg = f"This step took longer than {limit} s and was stopped."
@@ -168,16 +192,82 @@ def build_graph(checkpointer: BaseCheckpointSaver[Any]) -> CompiledStateGraph[An
     return g.compile(checkpointer=checkpointer)
 
 
+def build_onboarding_graph(
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """The onboarding agent (see ai/agents/onboarding.py for the flow)."""
+    o = onboarding
+    g: StateGraph[Any, Any, Any, Any] = StateGraph(OnboardingState)
+    for name, fn in (
+        ("collect_answers", o.collect_answers),
+        ("read_instagram", o.read_instagram),
+        ("read_website", o.read_website),
+        ("look_at_photos", o.look_at_photos),
+        ("assess_gaps", o.assess_gaps),
+        ("draft_profile", o.draft_profile),
+        ("check_draft", o.check_draft),
+        ("human_confirm", o.human_confirm),
+        ("sample_posts", o.sample_posts),
+        ("sample_feedback", o.sample_feedback),
+        ("adjust_profile", o.adjust_profile),
+    ):
+        g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
+    g.add_edge(START, "collect_answers")
+    g.add_conditional_edges(
+        "collect_answers", o.route_after_answers, ["read_instagram", "read_website", "assess_gaps"]
+    )
+    g.add_conditional_edges(
+        "read_instagram",
+        o.route_after_instagram,
+        ["read_website", "look_at_photos", "assess_gaps"],
+    )
+    g.add_conditional_edges(
+        "read_website", o.route_after_website, ["look_at_photos", "assess_gaps"]
+    )
+    g.add_edge("look_at_photos", "assess_gaps")
+    g.add_edge("assess_gaps", "draft_profile")
+    g.add_edge("draft_profile", "check_draft")
+    g.add_edge("check_draft", "human_confirm")
+    g.add_edge("human_confirm", "sample_posts")
+    g.add_edge("sample_posts", "sample_feedback")
+    g.add_conditional_edges("sample_feedback", o.route_after_feedback, ["adjust_profile", END])
+    g.add_edge("adjust_profile", "sample_posts")
+    return g.compile(checkpointer=checkpointer)
+
+
+def build_brand_update_graph(
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """One step, but a graph so it is recorded and shows in the Activity log."""
+    g: StateGraph[Any, Any, Any, Any] = StateGraph(BrandUpdateState)
+    g.add_node("brand_update", recorded("brand_update", brand_update.brand_update))  # type: ignore[call-overload]
+    g.add_edge(START, "brand_update")
+    g.add_edge("brand_update", END)
+    return g.compile(checkpointer=checkpointer)
+
+
+BUILDERS = {
+    "content": build_graph,
+    "onboarding": build_onboarding_graph,
+    "brand_update": build_brand_update_graph,
+}
+
+
+def graph_kind(intent: str) -> str:
+    return intent if intent in ("onboarding", "brand_update") else "content"
+
+
 # ---------- checkpointer ----------
 _saver: BaseCheckpointSaver[Any] | None = None
-_graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
+_graphs: dict[str, CompiledStateGraph[Any, Any, Any, Any]] = {}
 _lock = asyncio.Lock()
 
 
 def set_checkpointer(saver: BaseCheckpointSaver[Any] | None) -> None:
     """Test seam: an InMemorySaver; None = rebuild from settings."""
-    global _saver, _graph
-    _saver, _graph = saver, None
+    global _saver
+    _saver = saver
+    _graphs.clear()
 
 
 async def _postgres_saver() -> BaseCheckpointSaver[Any]:
@@ -198,14 +288,25 @@ async def _postgres_saver() -> BaseCheckpointSaver[Any]:
     return saver
 
 
-async def get_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
-    global _saver, _graph
+async def get_graph(kind: str = "content") -> CompiledStateGraph[Any, Any, Any, Any]:
+    """The compiled graph for a kind of run; all kinds share one checkpointer."""
+    global _saver
     async with _lock:
-        if _graph is None:
+        if kind not in _graphs:
             if _saver is None:
                 s = get_settings()
                 _saver = (
                     await _postgres_saver() if s.checkpointer == "postgres" else InMemorySaver()
                 )
-            _graph = build_graph(_saver)
-    return _graph
+            _graphs[kind] = BUILDERS[kind](_saver)
+    return _graphs[kind]
+
+
+async def forget(run_id: uuid.UUID) -> None:
+    """Delete a finished run's checkpoints (onboarding: don't keep the feed it read)."""
+    if _saver is None:
+        return
+    try:
+        await _saver.adelete_thread(str(run_id))
+    except Exception:  # best effort; the run itself is already finished
+        log.warning("couldn't delete the checkpoints of run %s", run_id)

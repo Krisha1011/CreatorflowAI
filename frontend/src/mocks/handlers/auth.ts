@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import type { LoginResponse, Me, WorkspaceSummary } from '@/lib/types'
 import { db, DEFAULT_VISUAL } from '../db'
+import { beginOnboarding } from './onboarding'
 import { joinWithInvite } from './team'
 import { API, accessTokenFor, apiError, guarded, mockConfig, newId, sleep } from '../utils'
 
@@ -68,8 +69,10 @@ export const authHandlers = [
       timezone: 'Asia/Kolkata',
       members: [{ user_id: id, role: 'owner', joined_at: new Date().toISOString() }],
     })
+    const brandId = newId('b')
+    beginOnboarding(wsId, brandId)
     db.brands.push({
-      id: newId('b'),
+      id: brandId,
       workspace_id: wsId,
       name: workspaceName,
       description: '',

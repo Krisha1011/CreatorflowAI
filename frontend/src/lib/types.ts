@@ -95,7 +95,15 @@ export interface JobEvent {
   run_id: ID
   node: string
   /** progress = a step's message changed; waiting = paused for human approval. */
-  status: 'started' | 'progress' | 'completed' | 'failed' | 'waiting' | 'done' | 'awaiting_approval'
+  status:
+    | 'started'
+    | 'progress'
+    | 'completed'
+    | 'failed'
+    | 'waiting'
+    | 'done'
+    | 'awaiting_approval'
+    | 'awaiting_input'
   message: string
   ts: ISODate
   content_id?: ID
@@ -157,3 +165,14 @@ export interface Page<T> {
   items: T[]
   next_cursor: string | null
 }
+
+// ---------- onboarding ----------
+export type Onboarding = Schemas['OnboardingRead']
+export type OnboardingStatus = Onboarding['status']
+export type OnboardingAnswers = Schemas['OnboardingAnswers']
+export type DraftProfile = Schemas['DraftProfile-Output']
+export type OnboardingQuestion = Schemas['Question']
+export type OnboardingPhoto = Schemas['Photo']
+export type SamplePost = Schemas['SamplePost']
+export type ProductPick = Schemas['ProductPick']
+export type BrandProposal = Schemas['ProposalRead']

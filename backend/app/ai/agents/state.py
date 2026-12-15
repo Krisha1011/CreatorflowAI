@@ -6,7 +6,7 @@ from workspace_id / brand_id.
 
 from typing import Any, Literal, TypedDict
 
-Intent = Literal["single_post", "campaign", "revise"]
+Intent = Literal["single_post", "campaign", "revise", "onboarding", "brand_update"]
 ApprovalStatus = Literal["none", "pending", "approved", "changes_requested"]
 
 
@@ -61,3 +61,56 @@ class WorkflowState(TypedDict, total=False):
     # revise intent: what the reviewer (and editor) asked to change, applied once.
     feedback: str | None
     feedback_done: bool
+
+
+class Post(TypedDict):
+    """One recent Instagram post, read for onboarding (never stored after the run)."""
+
+    n: int  # "caption 3" in the evidence means n == 3
+    caption: str
+    media_type: str
+    image_url: str | None
+    timestamp: str | None
+
+
+class OnboardingState(TypedDict, total=False):
+    """The onboarding agent's state. JSON only, no tokens: the Instagram token is read
+    server-side by the tool that needs it. The checkpoint is deleted when the run ends,
+    so the feed it read isn't kept."""
+
+    run_id: str
+    trace_id: str
+    workspace_id: str
+    user_id: str
+    brand_id: str
+    intent: Intent
+    answers: dict[str, Any]  # kind, about, goal, website (any may be empty)
+    has_instagram: bool
+    instagram: dict[str, Any] | None  # username, name, bio, website, picture_url, colors
+    posts: list[Post]
+    website: dict[str, Any] | None  # url, text, name_hint, logo_url, colors
+    flagged: list[dict[str, str]]  # text left out as possible prompt injection
+    photos: dict[str, Any] | None  # style, subjects, colors, products [{n, label}]
+    questions: list[dict[str, Any]]
+    followups: dict[str, str]  # question id -> the owner's answer
+    product_posts: list[dict[str, Any]]  # [{n, name}] photos the owner sells
+    draft: dict[str, Any]
+    evidence: dict[str, str]  # field -> where it came from
+    dropped: list[dict[str, str]]  # fields check_draft removed, and why
+    saved: bool
+    samples: list[dict[str, Any]]
+    sample_round: int
+    sample_fits: bool | None
+    sample_comment: str | None
+
+
+class BrandUpdateState(TypedDict, total=False):
+    """A brand_update run: compare new material with the guidelines, store proposals."""
+
+    run_id: str
+    trace_id: str
+    workspace_id: str
+    user_id: str
+    brand_id: str
+    intent: Intent
+    request: dict[str, Any]  # source, source_ref, document_id / asset_id / changes

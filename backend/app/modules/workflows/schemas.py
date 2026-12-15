@@ -6,9 +6,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.modules.content.schemas import ContentRead, GenerateIn
 
-RunStatus = Literal["queued", "running", "awaiting_approval", "completed", "failed"]
+RunStatus = Literal[
+    "queued", "running", "awaiting_approval", "awaiting_input", "completed", "failed"
+]
 StepStatus = Literal["running", "completed", "failed", "skipped"]
-Intent = Literal["single_post", "campaign", "revise"]
+Intent = Literal["single_post", "campaign", "revise", "onboarding", "brand_update"]
 Channel = Literal["instagram", "linkedin", "facebook"]
 
 _REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)

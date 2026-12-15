@@ -16,8 +16,8 @@ from langgraph.errors import NodeCancelledError
 from langgraph.types import Command
 
 from app.ai.agents.context import RunContext, RunFailed, activate, deactivate
-from app.ai.agents.graph import get_graph
-from app.ai.agents.state import WorkflowState
+from app.ai.agents.graph import forget, get_graph, graph_kind
+from app.ai.agents.state import BrandUpdateState, OnboardingState, WorkflowState
 from app.ai.llm.provider import LLMError
 from app.ai.rag.embeddings import EmbeddingError
 from app.core.db import get_sessionmaker
@@ -31,7 +31,28 @@ log = logging.getLogger(__name__)
 RECURSION_LIMIT = 40  # graph supersteps; revisions are bounded well below this
 
 
-def initial_state(run: WorkflowRun) -> WorkflowState:
+def initial_state(run: WorkflowRun) -> WorkflowState | OnboardingState | BrandUpdateState:
+    user = str(run.created_by) if run.created_by else ""
+    if run.intent == "onboarding":
+        return OnboardingState(
+            run_id=str(run.id),
+            trace_id=run.trace_id,
+            workspace_id=str(run.workspace_id),
+            user_id=user,
+            brand_id=str(run.brand_id),
+            intent="onboarding",
+            answers=(run.request or {}).get("answers") or {},
+        )
+    if run.intent == "brand_update":
+        return BrandUpdateState(
+            run_id=str(run.id),
+            trace_id=run.trace_id,
+            workspace_id=str(run.workspace_id),
+            user_id=user,
+            brand_id=str(run.brand_id),
+            intent="brand_update",
+            request=run.request or {},
+        )
     return WorkflowState(
         run_id=str(run.id),
         trace_id=run.trace_id,
@@ -95,8 +116,8 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
         run = await s.get(WorkflowRun, run_id)
         if run is None or run.status in ("completed", "failed"):
             return run.status if run else "missing"
-        if run.status == "awaiting_approval" and resume is None:
-            return run.status  # a stray retry; only an approval decision resumes it
+        if run.status in ("awaiting_approval", "awaiting_input") and resume is None:
+            return run.status  # a stray retry; only a decision or an answer resumes it
         ctx = RunContext(
             run_id=run.id,
             workspace_id=run.workspace_id,
@@ -118,10 +139,14 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
     }
     message: str
     try:
-        graph = await get_graph()
+        kind = graph_kind(intent)
+        graph = await get_graph(kind)
         snapshot = await graph.aget_state(cfg)
         if resume is not None:
             inp: Any = Command(resume=resume)
+        elif kind == "onboarding" and snapshot.next and _waiting(snapshot):
+            # Paused for the owner (e.g. the worker restarted): only their answer continues.
+            return await _onboarding_paused(run_id, _waiting(snapshot))
         elif "human_approval" in snapshot.next:
             # Paused for approval: only a reviewer's decision may continue it.
             await _update(run_id, status="awaiting_approval", approval_status="pending")
@@ -133,6 +158,8 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
             inp = start
         await graph.ainvoke(inp, cfg)
         snapshot = await graph.aget_state(cfg)
+        if snapshot.next and kind == "onboarding":
+            return await _onboarding_paused(run_id, _waiting(snapshot))
         if snapshot.next:  # paused at an interrupt
             await _update(run_id, status="awaiting_approval", approval_status="pending")
             async with get_sessionmaker()() as s:
@@ -156,6 +183,15 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
             finished_at=datetime.now(UTC),
             approval_status=values.get("approval_status", "none"),
         )
+        if kind != "content":
+            if kind == "onboarding":
+                from app.modules.onboarding import service as onboarding
+
+                await onboarding.finished(run_id)
+            await forget(run_id)  # the feed it read (or the document) isn't kept
+            done_msg = "You're all set" if kind == "onboarding" else "Brand check finished"
+            await bus.publish(key, event(key, "end", "done", done_msg))
+            return "completed"
         extra: dict[str, Any] = {}
         if drafts and drafts[0].get("content_id"):
             extra["content_id"] = drafts[0]["content_id"]
@@ -180,5 +216,37 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
     finally:
         deactivate(token)
     await _update(run_id, status="failed", error=message[:500], finished_at=datetime.now(UTC))
+    if intent == "onboarding":
+        from app.modules.onboarding import service as onboarding
+
+        await onboarding.failed(run_id, message)
     await bus.publish(key, event(key, "end", "failed", message))
     return "failed"
+
+
+def _waiting(snapshot: Any) -> dict[str, Any]:
+    """What a paused graph is waiting for: the payload its interrupt() was given."""
+    for task in snapshot.tasks:
+        for it in task.interrupts:
+            value: dict[str, Any] = it.value
+            return value
+    return {}
+
+
+ASKS = {
+    "questions": "A couple of quick questions",
+    "draft": "Your brand profile is ready to check",
+    "samples": "Three sample posts are ready",
+}
+
+
+async def _onboarding_paused(run_id: uuid.UUID, payload: dict[str, Any]) -> str:
+    """Onboarding waits on the owner: store what to show them, and tell the wizard."""
+    from app.modules.onboarding import service as onboarding
+
+    await _update(run_id, status="awaiting_input")
+    await onboarding.paused(run_id, payload)
+    key = str(run_id)
+    msg = ASKS.get(str(payload.get("kind")), "Waiting for you")
+    await get_bus().publish(key, event(key, "end", "awaiting_input", msg))
+    return "awaiting_input"

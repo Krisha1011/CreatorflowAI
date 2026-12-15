@@ -133,7 +133,32 @@ async def exchange_code(code: str) -> tuple[str, int | None]:
     if not token:
         raise GraphError("Meta didn't return an access token. Try connecting again.")
     exp = data.get("expires_in")
-    return str(token), int(exp) if exp else None
+    return await long_lived(str(token), int(exp) if exp else None)
+
+
+async def long_lived(token: str, expires_in: int | None) -> tuple[str, int | None]:
+    """Swap a short-lived login token (about an hour) for a long-lived one (about 60
+    days), so posting and onboarding keep working. If Meta refuses, keep the short one."""
+    s = get_settings()
+    try:
+        async with _client() as c:
+            data = await _call(
+                c,
+                "GET",
+                "/oauth/access_token",
+                grant_type="fb_exchange_token",
+                client_id=s.meta_app_id,
+                client_secret=s.meta_app_secret,
+                fb_exchange_token=token,
+            )
+    except GraphError:
+        log.warning("long-lived token exchange failed; keeping the short-lived token")
+        return token, expires_in
+    new = data.get("access_token")
+    if not new:
+        return token, expires_in
+    exp = data.get("expires_in")
+    return str(new), int(exp) if exp else None
 
 
 async def first_account(token: str) -> Account:
@@ -158,17 +183,40 @@ async def first_account(token: str) -> Account:
     )
 
 
+RECENT_POSTS = 15
+MEDIA_FIELDS = "caption,media_type,media_url,thumbnail_url,timestamp,permalink"
+
+
 async def profile_for_brand(ig_id: str, token: str) -> dict[str, Any]:
-    """Bio, profile picture and recent captions: what the brand auto-fill reads."""
+    """Bio, profile picture and the last 15 posts: what auto-fill and onboarding read.
+
+    `media` holds {caption, media_type, image_url, timestamp} per post; image_url is the
+    photo (or a video's cover) on Instagram's CDN, for looking at, never stored.
+    """
     async with _client(token) as c:
         prof = await _call(
             c, "GET", f"/{ig_id}", fields="username,name,biography,website,profile_picture_url"
         )
         try:
-            media = await _call(c, "GET", f"/{ig_id}/media", fields="caption", limit=15)
+            media = await _call(
+                c, "GET", f"/{ig_id}/media", fields=MEDIA_FIELDS, limit=RECENT_POSTS
+            )
         except GraphError:
             media = {}
-    prof["captions"] = [m.get("caption") for m in media.get("data") or []]
+    posts = (media.get("data") or [])[:RECENT_POSTS]
+    prof["captions"] = [m.get("caption") for m in posts]
+    prof["media"] = [
+        {
+            "caption": m.get("caption") or "",
+            "media_type": m.get("media_type") or "IMAGE",
+            # A video's cover is its thumbnail; a carousel's media_url is its first photo.
+            "image_url": (
+                m.get("thumbnail_url") if m.get("media_type") == "VIDEO" else m.get("media_url")
+            ),
+            "timestamp": m.get("timestamp"),
+        }
+        for m in posts
+    ]
     return prof
 
 

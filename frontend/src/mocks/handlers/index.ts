@@ -4,6 +4,7 @@ import { authHandlers } from './auth'
 import { brandHandlers } from './brands'
 import { contentHandlers } from './content'
 import { insightHandlers } from './insights'
+import { onboardingHandlers } from './onboarding'
 import { planningHandlers } from './planning'
 import { settingsHandlers } from './settings'
 import { teamHandlers } from './team'
@@ -49,6 +50,11 @@ const REAL_ROUTES = [
   `${API}/workflows/runs`,
   `${API}/workflows/runs/:id`,
   `${API}/workflows/runs/:id/:action`,
+  // The onboarding agent and brand change proposals
+  `${API}/onboarding`,
+  `${API}/onboarding/*`,
+  `${API}/brands/:id/proposals`,
+  `${API}/brands/:id/proposals/:pid/:action`,
 ]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -89,6 +95,8 @@ export const handlers = [
   ),
   ...authHandlers,
   ...brandHandlers,
+  // before content: the onboarding run's events are answered here
+  ...onboardingHandlers,
   // planning before content so /calendar isn't shadowed; content's /content/:id/:action is last-resort
   ...planningHandlers,
   ...contentHandlers,

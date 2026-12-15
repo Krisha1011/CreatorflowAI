@@ -17,16 +17,19 @@ import type {
   ContentItem,
   ContentVersion,
   DraftPayload,
+  DraftProfile,
   Invitation,
   KnowledgeDocument,
   Member,
   Notification,
+  ProductPick,
   Role,
   User,
   ValidationReport,
   WorkflowRunDetail,
   WorkspaceSummary,
 } from '@/lib/types'
+import type { MockOnboarding, MockProposal } from './handlers/onboarding'
 
 export const DEMO_EMAIL = 'demo@creatorflow.ai'
 export const DEMO_PASSWORD = 'creatorflow-demo'
@@ -606,6 +609,23 @@ function seed() {
 
   const brandAssets: BrandAsset[] = []
 
+  // One suggestion for the demo brand: shows Brand → Suggested changes.
+  const proposals: MockProposal[] = [
+    {
+      id: 'prop_1',
+      brand_id: 'b_violet',
+      source: 'document',
+      source_ref: 'faq.md',
+      field: 'words_to_use',
+      field_label: 'Words to use',
+      current_value: ['thoughtful design', 'creative process', 'practical ideas'],
+      proposed_value: ['thoughtful design', 'creative process', 'practical ideas', 'made by hand'],
+      evidence: 'Your FAQ says every piece is made by hand.',
+      status: 'pending',
+      created_at: '2026-12-01T10:00:00Z',
+    },
+  ]
+
   return {
     imageLimit: 50,
     /** The last Studio brief sent (tests check what the form posted). */
@@ -629,6 +649,15 @@ function seed() {
     /** refresh token -> user id */
     refreshTokens: new Map<string, string>(),
     invitations: [] as MockInvite[],
+    /** Onboarding per workspace (none: not started). */
+    onboarding: {} as Record<string, MockOnboarding>,
+    proposals,
+    /** What the wizard sent last (tests check the edits and picked photos). */
+    lastOnboardingAnswers: null as {
+      answers: Record<string, string>
+      products: ProductPick[]
+    } | null,
+    lastOnboardingConfirm: null as { draft: DraftProfile; products: ProductPick[] } | null,
   }
 }
 
