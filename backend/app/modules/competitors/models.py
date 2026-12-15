@@ -51,6 +51,8 @@ class Competitor(UUIDPk, Timestamps, WorkspaceScoped, Base):
     biography: Mapped[str] = mapped_column(Text, default="")
     website: Mapped[str | None] = mapped_column(String(300), nullable=True)
     picture_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Our copy of the profile picture (Instagram's link expires after a few days).
+    picture_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
     followers: Mapped[int | None] = mapped_column(Integer, nullable=True)
     media_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     engagement_rate: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -20,6 +20,7 @@ from app.core.db import get_sessionmaker
 from app.core.storage import get_store
 from app.modules.brands import autofill
 from app.modules.brands.models import BrandAsset
+from app.modules.competitors import pictures
 from app.modules.competitors.insight_service import originals
 from app.modules.competitors.models import (
     Competitor,
@@ -90,6 +91,12 @@ async def account_posts(node: str, workspace_id: uuid.UUID, username: str) -> di
         )
     except instagram.GraphError as exc:
         raise RunFailed(str(exc)) from exc
+
+
+async def keep_pictures(node: str, brand_id: uuid.UUID, urls: dict[str, str | None]) -> None:
+    """Copy the competitors' fresh profile pictures into our storage (links expire)."""
+    check(node, "keep_pictures")
+    await pictures.keep_pictures_quietly(brand_id, urls)
 
 
 # Google's grounding links point at a redirect that stops working after a few days.

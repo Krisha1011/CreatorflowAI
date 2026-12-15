@@ -675,3 +675,54 @@ def scoring_account(username: str, followers: int, website: str, bio: str = "") 
         "followers": followers,
         "posts": [],
     }
+
+
+async def test_a_competitors_profile_picture_is_kept_in_our_storage(
+    client: AsyncClient, alice: Account, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Instagram's picture links expire after a few days: the page shows our copy."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    from app.core.storage import get_store
+    from app.modules.competitors.pictures import keep_pictures
+
+    png = BytesIO()
+    Image.new("RGB", (320, 320), "red").save(png, "PNG")
+
+    async def fake_get(url: str, **_: Any) -> tuple[bytes, str, str]:
+        assert url == "https://cdn.example/rival.one.png"
+        return png.getvalue(), "image/png", url
+
+    monkeypatch.setattr(autofill, "safe_get", fake_get)
+    brand = uuid.UUID(alice.brand_id)
+    async with get_sessionmaker()() as s:
+        s.add(
+            Competitor(
+                workspace_id=uuid.UUID(alice.workspace_id),
+                brand_id=brand,
+                key="rival.one",
+                username="rival.one",
+                picture_url="https://cdn.example/old.png",
+                status="tracked",
+            )
+        )
+        await s.commit()
+    assert await keep_pictures(brand, {"rival.one": "https://cdn.example/rival.one.png"}) == 1
+
+    item = (await listing(client, alice))["items"][0]
+    link = item["picture_url"]
+    assert link.startswith(f"{API}/media/competitor-pictures/{brand}/rival.one?") and "sig=" in link
+    res = await client.get(link)
+    assert res.status_code == 200 and res.headers["content-type"] == "image/jpeg"
+    assert max(Image.open(BytesIO(res.content)).size) == 160  # made small
+    # A tampered link is refused.
+    assert (await client.get(link.replace("rival.one", "rival.two"))).status_code == 403
+
+    # Removing the competitor removes our copy too.
+    res = await client.delete(
+        f"{API}/brands/{alice.brand_id}/competitors/{item['id']}", headers=alice.headers
+    )
+    assert res.status_code == 204
+    assert f"competitor-pictures/{brand}/rival.one.jpg" not in get_store().objects  # type: ignore[attr-defined]

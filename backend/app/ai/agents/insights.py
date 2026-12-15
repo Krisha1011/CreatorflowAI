@@ -567,7 +567,7 @@ async def load_insights(state: InsightState) -> Out:
 
 # ---------------- 2. read the posts ----------------
 async def read_posts(state: InsightState) -> Out:
-    ws, _ = _ids(state)
+    ws, brand_id = _ids(state)
     names = [state["own"], *(c["username"] for c in state.get("competitors") or [])]
     found = await asyncio.gather(*(tools.account_posts("read_posts", ws, u) for u in names))
     accounts: dict[str, Any] = {}
@@ -593,6 +593,11 @@ async def read_posts(state: InsightState) -> Out:
     ]
     if not rivals:
         raise RunFailed("None of the competitors you follow could be read on Instagram.")
+    await tools.keep_pictures(
+        "read_posts",
+        brand_id,
+        {c["username"]: accounts[c["username"]].get("picture_url") for c in rivals},
+    )
     posts = sum(len(a["posts"]) for a in accounts.values())
     note = f" · {_plural(dropped, 'caption')} left out" if dropped else ""
     return {"accounts": accounts, "competitors": rivals}, (

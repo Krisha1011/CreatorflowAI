@@ -20,6 +20,7 @@ from app.modules.brands.schemas import GuidelinesRead
 from app.modules.brands.service import get_brand, latest_guidelines
 from app.modules.competitors import scoring
 from app.modules.competitors.models import Competitor
+from app.modules.competitors.pictures import drop_picture, keep_pictures_quietly, picture_link
 from app.modules.competitors.schemas import (
     CompetitorIn,
     CompetitorList,
@@ -101,7 +102,7 @@ def read(c: Competitor) -> CompetitorRead:
         name=c.name,
         biography=c.biography,
         website=c.website,
-        picture_url=c.picture_url,
+        picture_url=picture_link(c),
         followers=c.followers,
         engagement_rate=c.engagement_rate,
         last_post_at=c.last_post_at,
@@ -220,8 +221,10 @@ async def remove(
     session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID, cid: uuid.UUID
 ) -> None:
     c = await _get(session, workspace_id, brand_id, cid)
+    key = c.picture_key
     await session.delete(c)
     await session.commit()
+    await drop_picture(key)
 
 
 # ---------------- adding one by hand ----------------
@@ -262,6 +265,7 @@ async def _upsert(
         room = await _tracked_count(session, brand_id) < MAX_TRACKED
         c.status = "tracked" if room else "suggested"
     await session.commit()
+    await keep_pictures_quietly(brand_id, {key: fields.get("picture_url")})
     await session.refresh(c)
     return c
 

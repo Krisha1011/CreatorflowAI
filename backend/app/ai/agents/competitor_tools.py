@@ -15,6 +15,7 @@ from app.ai.agents.context import RunFailed
 from app.ai.agents.tools import check
 from app.core.db import get_sessionmaker
 from app.modules.competitors.models import Competitor
+from app.modules.competitors.pictures import keep_pictures_quietly
 from app.modules.competitors.service import MAX_TRACKED, product_names
 from app.modules.integrations import crypto, instagram
 from app.modules.integrations.service import get_account
@@ -158,4 +159,12 @@ async def store_competitors(
             if c.status == "suggested" and key not in kept:
                 await s.delete(c)
         await s.commit()
+    await keep_pictures_quietly(
+        brand_id,
+        {
+            str(it["fields"]["username"]): it["fields"].get("picture_url")
+            for it in items
+            if str(it["fields"]["username"]) in kept
+        },
+    )
     return len(kept)
