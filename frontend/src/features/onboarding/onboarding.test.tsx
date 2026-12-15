@@ -8,15 +8,13 @@ const ANSWERING = {
   status: 'answering' as const,
   run_id: null,
   brand_id: 'b_violet',
-  answers: { kind: null, about: '', goal: null, website: '' },
-  instagram: { available: false, username: null },
+  answers: { kind: null, about: '', goal: null, website: '', rivals: '' },
+  instagram: { available: false, username: null, posts: null, enough_posts: 5 },
   questions: [],
   draft: null,
   evidence: {},
   dropped: [],
   products: [],
-  samples: [],
-  sample_round: 0,
   error: null,
   next: null,
 }
@@ -24,14 +22,28 @@ const ANSWERING = {
 const latest = (brandId: string) => db.guidelines.filter((g) => g.brand_id === brandId).at(-1)!
 
 describe('Onboarding wizard', () => {
-  it('without Instagram: questions, follow-ups, an edited draft, a retry, then Studio', async () => {
+  it('without Instagram: questions, follow-ups, an edited draft, then Studio', async () => {
     signInAsDemo()
     const { router } = renderRoute('/onboarding')
     // No Meta app keys on this server: straight to the questions.
-    await userEvent.type(await screen.findByLabelText('What do you post about?'), 'Crochet toys')
+    // Topics are picked like on LinkedIn: suggestions, or your own.
+    const topics = await screen.findByRole('group', { name: 'What do you post about?' })
+    expect(topics).toHaveTextContent('0/5 picked')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Handmade & crafts' }))
+    await userEvent.type(screen.getByLabelText('Add your own topic'), 'Crochet toys{Enter}')
+    expect(screen.getByRole('checkbox', { name: 'Crochet toys' })).toBeChecked()
+    expect(topics).toHaveTextContent('2/5 picked')
     await userEvent.click(screen.getByRole('radio', { name: 'Buy something' }))
+    await userEvent.type(
+      screen.getByLabelText('Who do your customers compare you with?'),
+      '@knotty.tales, loopy.com',
+    )
     await userEvent.click(screen.getByRole('button', { name: 'Find my brand' }))
-    expect(db.onboarding.ws_violet!.answers).toMatchObject({ about: 'Crochet toys', goal: 'buy' })
+    expect(db.onboarding.ws_violet!.answers).toMatchObject({
+      about: 'Handmade & crafts, Crochet toys',
+      goal: 'buy',
+      rivals: '@knotty.tales, loopy.com',
+    })
 
     // Little to go on: the agent asks (at most two questions).
     expect(await screen.findByRole('heading', { name: 'Two quick questions' })).toBeInTheDocument()
@@ -62,20 +74,51 @@ describe('Onboarding wizard', () => {
     expect(db.lastOnboardingConfirm?.products).toEqual([{ n: 1, name: 'Bunny plushie' }])
     expect(latest('b_violet').version).toBe(before + 1)
 
-    // Sample posts are labelled and never saved. "Not quite" retries once.
-    expect(await screen.findAllByText('Sample, not saved')).toHaveLength(3)
-    const content = db.content.length
-    await userEvent.click(screen.getByRole('button', { name: 'Not quite' }))
-    const retry = screen.getByRole('button', { name: 'Try again' })
-    expect(retry).toBeDisabled() // say what's off first
-    await userEvent.type(screen.getByLabelText("What's off?"), 'Too formal')
-    await userEvent.click(retry)
-    expect(await screen.findByRole('heading', { name: 'Second try' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Not quite' })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Sounds like me' }))
+    // Saved: setup is done (no sample posts), on to Create.
     await waitFor(() => expect(router.state.location.pathname).toBe('/studio'))
     expect(db.onboarding.ws_violet!.status).toBe('done')
-    expect(db.content).toHaveLength(content)
+    expect(screen.queryByText('Sample, not saved')).not.toBeInTheDocument()
+  })
+
+  it('Instagram with more than 5 posts: no questions, straight to the draft', async () => {
+    db.integrations.instagram = { available: true, account: CONNECTED }
+    db.instagramPosts = 12
+    signInAsDemo()
+    const { router } = renderRoute('/onboarding?instagram=connected')
+    // Back from Meta: the profile is built from the posts right away.
+    expect(await screen.findByRole('heading', { name: 'We found your brand' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'What do you post about?' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/quick question/)).not.toBeInTheDocument()
+    expect(db.onboarding.ws_violet!.answers.about).toBe('')
+    const steps = screen.getByRole('list', { name: 'Setup steps' })
+    expect(steps).not.toHaveTextContent('About you')
+    // Photos that look like products are offered, unticked.
+    const boxes = screen.getAllByRole('checkbox', { name: /I sell this/ })
+    expect(boxes.every((b) => !(b as HTMLInputElement).checked)).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Looks right, save it' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/studio'))
+    expect(db.lastOnboardingConfirm?.products).toEqual([])
+  })
+
+  it('already connected with enough posts: one click builds the profile', async () => {
+    db.integrations.instagram = { available: true, account: CONNECTED }
+    db.instagramPosts = 8
+    signInAsDemo()
+    renderRoute('/onboarding')
+    expect(await screen.findByText(/You have 8 posts/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Build my brand profile' }))
+    expect(await screen.findByRole('heading', { name: 'We found your brand' })).toBeInTheDocument()
+  })
+
+  it('Instagram with 5 posts or fewer still asks the questions', async () => {
+    db.integrations.instagram = { available: true, account: CONNECTED }
+    db.instagramPosts = 3
+    signInAsDemo()
+    renderRoute('/onboarding?instagram=connected')
+    expect(await screen.findByText(/With only 3 posts yet/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(screen.getByRole('group', { name: 'What do you post about?' })).toBeInTheDocument()
   })
 
   it('with Instagram connected and enough answers, goes straight to the draft', async () => {
@@ -85,13 +128,24 @@ describe('Onboarding wizard', () => {
     expect(await screen.findByText('Instagram connected')).toBeInTheDocument() // the toast
     expect(screen.getByText(/Connected as/)).toHaveTextContent('@violet.studio')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
-    await userEvent.type(
-      screen.getByLabelText('What do you post about?'),
-      'Handmade crochet toys for babies and toddlers, made to order in Pune',
-    )
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Handmade & crafts' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Kids & parenting' }))
+    await userEvent.type(screen.getByLabelText('Website'), 'https://violet.studio')
     await userEvent.click(screen.getByRole('button', { name: 'Find my brand' }))
     expect(await screen.findByRole('heading', { name: 'We found your brand' })).toBeInTheDocument()
     expect(screen.queryByText(/quick question/)).not.toBeInTheDocument()
+  })
+
+  it('stops at 5 topics', async () => {
+    signInAsDemo()
+    renderRoute('/onboarding')
+    await screen.findByRole('group', { name: 'What do you post about?' })
+    for (const name of ['Fashion', 'Fitness', 'Travel', 'Pets', 'Music'])
+      await userEvent.click(screen.getByRole('checkbox', { name }))
+    expect(screen.getByRole('checkbox', { name: 'Sports' })).toBeDisabled()
+    expect(screen.getByLabelText('Add your own topic')).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Pets' }))
+    expect(screen.getByRole('checkbox', { name: 'Sports' })).toBeEnabled()
   })
 
   it('offers Connect or Skip when the server can connect Instagram', async () => {

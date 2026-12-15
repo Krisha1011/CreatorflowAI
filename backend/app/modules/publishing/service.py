@@ -71,22 +71,22 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
     publisher = get_publisher()
     handoff = getattr(publisher, "handoff", False)
     done = failed = 0
-    async with get_sessionmaker()() as s:
-        query = select(ContentAsset).where(
-            ContentAsset.status == "scheduled",
-            ContentAsset.scheduled_at <= now,
-            ContentAsset.deleted_at.is_(None),
-        )
-        if handoff:
-            query = query.where(_auto_clause())
-        due = (
-            await s.scalars(
-                query.order_by(ContentAsset.scheduled_at)
-                .limit(BATCH)
-                .with_for_update(skip_locked=True)
+    query = select(ContentAsset).where(
+        ContentAsset.status == "scheduled",
+        ContentAsset.scheduled_at <= now,
+        ContentAsset.deleted_at.is_(None),
+    )
+    if handoff:
+        query = query.where(_auto_clause())
+    # One post per transaction: each is saved (with the platform's id) as soon as it's out,
+    # so a crash later in the batch can never post an earlier one a second time.
+    for _ in range(BATCH):
+        async with get_sessionmaker()() as s:
+            item = await s.scalar(
+                query.order_by(ContentAsset.scheduled_at).limit(1).with_for_update(skip_locked=True)
             )
-        ).all()
-        for item in due:
+            if item is None:
+                break
             item.publish_attempts = (item.publish_attempts or 0) + 1
             account = await integrations.auto_publisher(s, item)
             name = "instagram" if account else publisher.name
@@ -142,7 +142,7 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
                 entity_id=item.id,
                 diff={"external_id": item.external_id, "error": error, "publisher": name},
             )
-        await s.commit()
+            await s.commit()
     if done or failed:
         log.info("publisher tick", extra={"published": done, "failed": failed})
     if handoff:
@@ -154,8 +154,26 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
 async def publish_now(
     session: AsyncSession, workspace_id: uuid.UUID, user: User, content_id: uuid.UUID
 ) -> ContentAsset:
-    """Post an approved/scheduled post to the connected Instagram account right away."""
+    """Post an approved/scheduled post to the connected Instagram account right away.
+
+    The row is locked first, like the publisher tick does, so "Post now" and a scheduled
+    time arriving at the same moment never post it twice."""
     item = await get_content(session, workspace_id, content_id)
+    locked = await session.scalar(
+        select(ContentAsset)
+        .where(ContentAsset.id == item.id)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    if locked is None:
+        raise AppError(
+            409,
+            "publishing",
+            "This post is being posted or changed right now. Try again in a minute.",
+        )
+    item = locked
+    if item.status == "published":
+        return item  # already posted (by its scheduled time): never post again
     if item.status not in POSTABLE:
         raise AppError(409, "invalid_transition", f"Can't post content that is {item.status}")
     account = await integrations.auto_publisher(session, item)

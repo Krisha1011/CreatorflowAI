@@ -67,13 +67,15 @@ async def call_llm(
     prompt_version: str,
     system: str,
     user: str,
-    schema: dict[str, Any],
+    schema: dict[str, Any] | None,
     temperature: float = 0.7,
     max_tokens: int = 2048,
     images: list[tuple[bytes, str]] | None = None,
+    web_search: bool = False,
 ) -> LLMResult:
     """The only way nodes reach the model: budget check, call, llm_calls row, counters.
-    `images` are shown to the text model as data (e.g. a brand's recent post photos)."""
+    `images` are shown to the text model as data (e.g. a brand's recent post photos).
+    `web_search` lets the model search Google first (competitor discovery)."""
     ctx = current()
     if ctx.llm_calls >= MAX_LLM_CALLS:
         raise RunFailed(f"This run hit its limit of {MAX_LLM_CALLS} model calls.")
@@ -85,6 +87,8 @@ async def call_llm(
     try:
         # Only pass images when there are some, so text-only adapters keep working.
         extra: dict[str, Any] = {"images": images} if images else {}
+        if web_search:
+            extra["web_search"] = True
         res = await llm.generate_json(
             system=system,
             user=user,

@@ -1,7 +1,8 @@
 # crafty_k — demo brand files
 
 A made-up craft-kit brand used to test CreatorFlow end to end. The step-by-step
-checklist is the "crafty_k — Manual Test Set" doc.
+checklist is the "crafty_k — Manual Test Set" doc. Questions and inputs for a live demo, with
+expected answers, are in `demo-test-questions.md`.
 
 | File | Upload it in | What it tests |
 |---|---|---|

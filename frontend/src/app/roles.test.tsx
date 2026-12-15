@@ -7,32 +7,34 @@ async function navLinks() {
   const nav = await screen.findByRole('navigation', { name: 'Main navigation' })
   return within(nav)
     .getAllByRole('link')
-    .map((a) => a.getAttribute('title'))
+    .map((a) => a.querySelector('span')?.textContent) // the label, without a badge
 }
 
 describe('Role-based workspace', () => {
-  it('owner sees the whole loop in seven places', async () => {
+  it('owner sees the whole loop in eight places', async () => {
     signInAsDemo()
     renderRoute('/')
     expect(await navLinks()).toEqual([
       'Home',
       'Brand',
-      'Create',
+      'AI create',
       'Content',
       'Calendar',
+      'Competitors',
       'Insights',
       'Settings',
     ])
   })
 
-  it('editor creates and revises, and sees Insights: no review or brand', async () => {
+  it('editor creates and revises, and sees Insights and competitors: no review or brand', async () => {
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/')
     expect(await navLinks()).toEqual([
       'Home',
-      'Create',
+      'AI create',
       'Content',
       'Calendar',
+      'Competitors',
       'Insights',
       'Settings',
     ])

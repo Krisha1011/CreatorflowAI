@@ -2,12 +2,12 @@ import { useActiveWorkspace } from '@/app/auth'
 import { PageTabs } from '@/components/ui'
 import { canSee } from '@/lib/permissions'
 
-/** Create = one post (Studio) or a whole campaign, as two tabs of one place. */
+/** AI create = one post (Studio) or a whole campaign, as two tabs of one place. */
 export function CreateTabs() {
   const ws = useActiveWorkspace()
   return (
     <PageTabs
-      label="Create"
+      label="AI create"
       tabs={[
         { to: '/studio', label: 'Post' },
         ...(canSee(ws?.role, 'campaigns') ? [{ to: '/campaigns', label: 'Campaign' }] : []),

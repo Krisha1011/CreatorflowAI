@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.modules.content.models import ContentAsset
 from app.modules.integrations import instagram
 from app.modules.integrations.models import SocialAccount
 from app.modules.publishing.publisher import HandoffPublisher, set_publisher
@@ -57,6 +58,7 @@ class FakeGraph:
                     "username": "violet.studio",
                     "name": "Violet",
                     "profile_picture_url": "https://x/p.jpg",
+                    "media_count": 42,
                 },
             )
         if path == "/1784/media":
@@ -136,6 +138,7 @@ async def test_connects_and_keeps_the_token_secret(
         row = await s.scalar(select(SocialAccount))
         assert row is not None and "SUAT" not in row.token_enc  # encrypted at rest
         assert row.token_expires_at is not None  # the long-lived token's ~60 days
+        assert row.media_count == 42  # onboarding asks nothing when there are enough posts
 
     assert (
         await client.delete(f"{API}/integrations/instagram", headers=alice.headers)
@@ -205,6 +208,34 @@ async def test_post_now_and_a_refusal(
     assert res.status_code == 200
     assert res.json()["status"] == "published"
     assert res.json()["published_url"] == "https://www.instagram.com/p/ABC/"
+
+
+async def test_post_now_never_posts_twice_with_its_scheduled_time(
+    client: AsyncClient, alice: Account, graph: FakeGraph
+) -> None:
+    """Scheduled for now, then "Post now" pressed: it goes to Instagram once."""
+    await connect(client, alice)
+    post = await approved_post(client, alice)
+    url = f"{API}/content/{post['id']}"
+    await slot(client, alice, post["id"], NOW + timedelta(days=1))
+    await client.post(f"{url}/schedule", headers=alice.headers)
+    await make_due(post["id"])
+    now_url = f"{API}/integrations/instagram/posts/{post['id']}"
+
+    # While the scheduler is posting it (row locked), "Post now" waits its turn.
+    async with get_sessionmaker()() as s:
+        await s.execute(
+            select(ContentAsset).where(ContentAsset.id == uuid.UUID(post["id"])).with_for_update()
+        )
+        res = await client.post(now_url, headers=alice.headers)
+        assert res.status_code == 409 and res.json()["error"]["code"] == "publishing"
+        await s.rollback()
+
+    # The scheduler posts it; pressing "Post now" afterwards changes nothing.
+    assert (await publish_due())["published"] == 1
+    res = await client.post(now_url, headers=alice.headers)
+    assert res.status_code == 200 and res.json()["status"] == "published"
+    assert len([c for c in graph.calls if c[1] == "/1784/media_publish"]) == 1
 
 
 async def test_reminders_still_go_out_without_a_connection(

@@ -31,7 +31,7 @@ describe('Invite link', () => {
     expect(screen.getByDisplayValue('newbie@example.com')).toBeDisabled()
 
     await userEvent.type(screen.getByLabelText('Your name'), 'Nia')
-    await userEvent.type(screen.getByLabelText('Password'), 'password123')
+    await userEvent.type(screen.getByLabelText('Password'), 'Password123!')
     await userEvent.click(screen.getByRole('button', { name: 'Create account & join' }))
 
     expect(await screen.findByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()

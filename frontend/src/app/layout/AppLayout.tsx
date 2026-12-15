@@ -1,6 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/app/auth'
 import { AmbientBackground, LogoMark } from '@/components/ui'
+import { cn } from '@/lib/cn'
+import { useSidebarClosed } from '@/lib/sidebar'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
@@ -20,6 +22,7 @@ function FullPageSpinner() {
 export function AppLayout() {
   const { status } = useAuth()
   const location = useLocation()
+  const [closed] = useSidebarClosed()
 
   if (status === 'loading') return <FullPageSpinner />
   if (status === 'anonymous') {
@@ -36,11 +39,16 @@ export function AppLayout() {
         Skip to content
       </a>
       <Sidebar />
-      <div className="relative z-[1] ml-16 min-[650px]:ml-[239px] min-[950px]:ml-[264px]">
+      <div
+        className={cn(
+          'relative z-[1] ml-16 transition-[margin] duration-300 ease-out-soft',
+          closed ? 'min-[650px]:ml-[96px]' : 'min-[650px]:ml-[239px] min-[950px]:ml-[264px]',
+        )}
+      >
         <TopBar />
         <main
           id="main"
-          className="mx-auto max-w-[1320px] px-4 pt-5 pb-16 min-[650px]:px-6 min-[650px]:pt-7 min-[950px]:px-8"
+          className="px-4 pt-5 pb-16 min-[650px]:px-6 min-[650px]:pt-7 min-[950px]:px-8"
         >
           <div key={location.pathname} className="animate-rise">
             <Outlet />

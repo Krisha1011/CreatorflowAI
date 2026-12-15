@@ -26,11 +26,6 @@ const SAY: Partial<Record<OnboardingStatus, { title: string; text: string; cta: 
     text: 'Nothing is saved until you confirm it.',
     cta: 'Check the draft',
   },
-  samples: {
-    title: 'Does this sound like you?',
-    text: 'Three sample posts are waiting for your thumbs up.',
-    cta: 'See the posts',
-  },
   failed: {
     title: 'Brand setup stopped',
     text: 'Something went wrong while reading your brand. You can start again.',

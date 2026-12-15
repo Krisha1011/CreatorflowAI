@@ -209,6 +209,40 @@ async def test_a_retry_never_posts_twice(client: AsyncClient, alice: Account) ->
     assert done["status"] == "published" and done["published_url"] == "https://example.test/already"
 
 
+class CrashesOnSecond(Counting):
+    async def publish(self, item: ContentAsset, *, idempotency_key: str) -> PublishResult:
+        if self.calls == 1:
+            raise SystemExit("worker killed")  # not an error the tick handles
+        return await super().publish(item, idempotency_key=idempotency_key)
+
+
+async def test_a_crash_mid_batch_keeps_the_posts_already_out(
+    client: AsyncClient, alice: Account
+) -> None:
+    """Each post is saved as soon as it's out: a crash on the next one can't undo that,
+    so the first is never posted twice."""
+    ids = []
+    for _ in range(2):
+        post = await approved_post(client, alice)
+        await slot(client, alice, post["id"], NOW + timedelta(days=1))
+        await client.post(f"{API}/content/{post['id']}/schedule", headers=alice.headers)
+        await make_due(post["id"])
+        ids.append(post["id"])
+    pub = CrashesOnSecond()
+    set_publisher(pub)
+    with pytest.raises(SystemExit):
+        await publish_due()
+    statuses = [
+        (await client.get(f"{API}/content/{i}", headers=alice.headers)).json()["status"]
+        for i in ids
+    ]
+    assert sorted(statuses) == ["published", "scheduled"]
+    again = Counting()
+    set_publisher(again)
+    assert await publish_due() == {"published": 1, "failed": 0}
+    assert again.calls == 1  # only the one that hadn't gone out
+
+
 async def test_publisher_checklist_blocks_invalid_posts(
     client: AsyncClient, alice: Account
 ) -> None:

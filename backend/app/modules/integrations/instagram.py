@@ -7,6 +7,7 @@ container from a public image URL, wait until it's ready, then publish it.
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
@@ -39,6 +40,10 @@ def set_transport(t: httpx.AsyncBaseTransport | None) -> None:
 
 class GraphError(RuntimeError):
     """Meta refused a call; `str()` is a message we can show the person."""
+
+    def __init__(self, message: str, code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code  # Meta's error code (190 = the login expired)
 
 
 def configured() -> bool:
@@ -90,7 +95,7 @@ def _error(res: httpx.Response) -> GraphError:
     )
     if err.get("code") == 190:
         msg = "Instagram access expired or was removed. Reconnect Instagram in Settings."
-    return GraphError(msg)
+    return GraphError(msg, err.get("code"))
 
 
 async def _call(c: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
@@ -114,6 +119,7 @@ class Account:
     username: str
     name: str | None
     picture_url: str | None
+    media_count: int | None = None
 
 
 async def exchange_code(code: str) -> tuple[str, int | None]:
@@ -172,7 +178,9 @@ async def first_account(token: str) -> Account:
             )
         ig = accounts[0]
         try:
-            prof = await _call(c, "GET", f"/{ig['id']}", fields="username,name,profile_picture_url")
+            prof = await _call(
+                c, "GET", f"/{ig['id']}", fields="username,name,profile_picture_url,media_count"
+            )
         except GraphError:
             prof = {}
     return Account(
@@ -180,7 +188,16 @@ async def first_account(token: str) -> Account:
         username=str(prof.get("username") or ig.get("username") or ""),
         name=prof.get("name"),
         picture_url=prof.get("profile_picture_url"),
+        media_count=int(prof["media_count"]) if prof.get("media_count") is not None else None,
     )
+
+
+async def media_count(ig_id: str, token: str) -> int | None:
+    """How many posts the account has (None if Instagram doesn't say)."""
+    async with _client(token) as c:
+        data = await _call(c, "GET", f"/{ig_id}", fields="media_count")
+    n = data.get("media_count")
+    return int(n) if n is not None else None
 
 
 RECENT_POSTS = 15
@@ -218,6 +235,115 @@ async def profile_for_brand(ig_id: str, token: str) -> dict[str, Any]:
         for m in posts
     ]
     return prof
+
+
+# ---------------- other accounts (competitors) ----------------
+DISCOVERY_POSTS = 12  # enough to judge an account when finding competitors
+ANALYSIS_POSTS = 25  # what the insights agent reads per account
+_PROFILE_FIELDS = "username,name,biography,website,followers_count,media_count,profile_picture_url"
+# media_product_type says which videos are Reels; a Reel has no media_url, only its cover
+# (thumbnail_url).
+_POST_FIELDS = (
+    "id,caption,timestamp,like_count,comments_count,media_type,media_product_type,"
+    "permalink,media_url,thumbnail_url"
+)
+
+
+def _discovery_fields(posts: int) -> str:
+    return f"{_PROFILE_FIELDS},media.limit({posts}){{{_POST_FIELDS}}}"
+
+
+def _picture(m: dict[str, Any]) -> str | None:
+    """A post's picture: its cover (thumbnail_url) for videos and reels, else media_url."""
+    if m.get("media_type") == "VIDEO" or m.get("media_product_type") == "REELS":
+        return m.get("thumbnail_url") or None
+    return m.get("media_url") or m.get("thumbnail_url") or None
+
+
+def post_format(media_type: str | None, product_type: str | None) -> str:
+    """'reel', 'carousel', 'video' or 'photo', from Meta's two type fields."""
+    if product_type == "REELS":
+        return "reel"
+    return {"CAROUSEL_ALBUM": "carousel", "VIDEO": "video"}.get(media_type or "", "photo")
+
+
+_USERNAME = re.compile(r"^[a-z0-9._]{1,30}$")
+
+
+def clean_username(text: str) -> str | None:
+    """'@Puma', 'instagram.com/puma/' or 'puma' -> 'puma'; None if it can't be one."""
+    t = text.strip().lower()
+    t = re.sub(r"^(https?://)?(www\.)?instagram\.com/", "", t).split("/")[0].split("?")[0]
+    t = t.removeprefix("@")
+    return t if _USERNAME.match(t) and not t.startswith(".") else None
+
+
+# Meta refuses every account the same way when the login lacks a permission
+# (Business Discovery needs instagram_basic, instagram_manage_insights and
+# pages_read_engagement).
+_NO_PERMISSION = (3, 10, 200)
+NO_DISCOVERY_PERMISSION = (
+    "Instagram didn't allow CreatorFlow to read other accounts. Add instagram_manage_insights and "
+    "pages_read_engagement to the app's Facebook Login configuration in Meta, then reconnect "
+    "Instagram in Settings."
+)
+
+
+async def business_discovery(
+    ig_id: str, token: str, username: str, *, posts: int = DISCOVERY_POSTS
+) -> dict[str, Any] | None:
+    """Another Business or Creator account's public profile and its last `posts` posts, read
+    with Meta's Business Discovery (the connected account's own token, read-only).
+
+    None when the account doesn't exist, is personal, or can't be read. Raises GraphError
+    only when the connected account itself can't call Meta (e.g. its login expired)."""
+    name = clean_username(username)
+    if not name:
+        return None
+    async with _client(token) as c:
+        try:
+            data = await _call(
+                c,
+                "GET",
+                f"/{ig_id}",
+                fields=f"business_discovery.username({name}){{{_discovery_fields(posts)}}}",
+            )
+        except GraphError as exc:
+            if exc.code in _NO_PERMISSION:
+                raise GraphError(NO_DISCOVERY_PERMISSION, exc.code) from exc
+            if exc.code in (190, 4, 17, 32, 613):  # login expired, or rate limited
+                raise
+            return None  # not found, or a personal account
+    bd = data.get("business_discovery") or {}
+    if not bd.get("username"):
+        return None
+    media = (bd.get("media") or {}).get("data") or []
+    return {
+        "username": str(bd["username"]).lower(),
+        "name": bd.get("name") or "",
+        "biography": bd.get("biography") or "",
+        "website": bd.get("website") or "",
+        "followers": int(bd.get("followers_count") or 0),
+        "media_count": int(bd.get("media_count") or 0),
+        "picture_url": bd.get("profile_picture_url"),
+        "posts": [
+            {
+                "caption": m.get("caption") or "",
+                "timestamp": m.get("timestamp"),
+                # Hidden like counts are left out by Meta: None, not 0.
+                "likes": m.get("like_count"),
+                "comments": int(m.get("comments_count") or 0),
+                "media_type": m.get("media_type") or "IMAGE",
+                "format": post_format(m.get("media_type"), m.get("media_product_type")),
+                "id": str(m.get("id") or ""),
+                "permalink": m.get("permalink") or "",
+                # A picture on Instagram's CDN, looked at, not kept: a photo or a carousel's
+                # first photo, or a video's cover. For videos media_url is the MP4 itself.
+                "image_url": _picture(m),
+            }
+            for m in media[:posts]
+        ],
+    }
 
 
 # ---------------- posting ----------------

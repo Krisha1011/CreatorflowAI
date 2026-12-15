@@ -12,7 +12,7 @@ import {
   ThumbsUp,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { useBrandAssets, useBrands } from '@/lib/queries'
 import type { ContentItem, PostImage } from '@/lib/types'
@@ -149,7 +149,18 @@ function captionOf(item: ContentItem) {
     .join('\n\n')
 }
 
-function Instagram({ item, who }: { item: ContentItem; who: Identity }) {
+/** Instagram's post frame: the brand's picture and handle, the media, the action icons and
+ * the caption. Studio's preview uses it, and so do the post ideas on Compare. */
+export function InstagramFrame({
+  brandId,
+  media,
+  caption,
+}: {
+  brandId: string
+  media: ReactNode
+  caption: string
+}) {
+  const who = useIdentity(brandId)
   return (
     <div className="overflow-hidden rounded-[14px] border border-line bg-white text-[13px] text-[#111] shadow-card">
       <div className="flex items-center gap-2 px-3 py-2">
@@ -157,7 +168,7 @@ function Instagram({ item, who }: { item: ContentItem; who: Identity }) {
         <b className="flex-1">{who.handle}</b>
         <MoreHorizontal aria-hidden className="size-5" />
       </div>
-      <Media item={item} ratio="4 / 5" />
+      {media}
       <div aria-hidden className="flex items-center gap-3.5 px-3 pt-2.5 [&_svg]:size-[22px]">
         <Heart strokeWidth={1.8} />
         <MessageCircle strokeWidth={1.8} />
@@ -165,7 +176,7 @@ function Instagram({ item, who }: { item: ContentItem; who: Identity }) {
         <Bookmark strokeWidth={1.8} className="ml-auto" />
       </div>
       <p className="m-0 px-3 pt-1 pb-3 leading-snug">
-        <b>{who.handle}</b> <Caption text={captionOf(item)} limit={125} more="more" />
+        <b>{who.handle}</b> <Caption text={caption} limit={125} more="more" />
       </p>
     </div>
   )
@@ -250,7 +261,11 @@ export function PostPreview({ item, className }: { item: ContentItem; className?
           ]}
         />
       ) : (
-        <Instagram item={item} who={who} />
+        <InstagramFrame
+          brandId={item.brand_id}
+          media={<Media item={item} ratio="4 / 5" />}
+          caption={captionOf(item)}
+        />
       )}
       <p className="mt-2 mb-0 text-center text-[11.5px] text-muted">
         A preview of how it will look on {platform}; the real app may differ slightly.

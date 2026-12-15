@@ -17,7 +17,13 @@ from langgraph.types import Command
 
 from app.ai.agents.context import RunContext, RunFailed, activate, deactivate
 from app.ai.agents.graph import forget, get_graph, graph_kind
-from app.ai.agents.state import BrandUpdateState, OnboardingState, WorkflowState
+from app.ai.agents.state import (
+    BrandUpdateState,
+    CompetitorState,
+    InsightState,
+    OnboardingState,
+    WorkflowState,
+)
 from app.ai.llm.provider import LLMError
 from app.ai.rag.embeddings import EmbeddingError
 from app.core.db import get_sessionmaker
@@ -31,7 +37,9 @@ log = logging.getLogger(__name__)
 RECURSION_LIMIT = 40  # graph supersteps; revisions are bounded well below this
 
 
-def initial_state(run: WorkflowRun) -> WorkflowState | OnboardingState | BrandUpdateState:
+def initial_state(
+    run: WorkflowRun,
+) -> WorkflowState | OnboardingState | BrandUpdateState | CompetitorState | InsightState:
     user = str(run.created_by) if run.created_by else ""
     if run.intent == "onboarding":
         return OnboardingState(
@@ -42,6 +50,26 @@ def initial_state(run: WorkflowRun) -> WorkflowState | OnboardingState | BrandUp
             brand_id=str(run.brand_id),
             intent="onboarding",
             answers=(run.request or {}).get("answers") or {},
+        )
+    if run.intent == "competitor_discovery":
+        return CompetitorState(
+            run_id=str(run.id),
+            trace_id=run.trace_id,
+            workspace_id=str(run.workspace_id),
+            user_id=user,
+            brand_id=str(run.brand_id),
+            intent="competitor_discovery",
+            request=run.request or {},
+        )
+    if run.intent == "competitor_insights":
+        return InsightState(
+            run_id=str(run.id),
+            trace_id=run.trace_id,
+            workspace_id=str(run.workspace_id),
+            user_id=user,
+            brand_id=str(run.brand_id),
+            intent="competitor_insights",
+            request=run.request or {},
         )
     if run.intent == "brand_update":
         return BrandUpdateState(
@@ -188,8 +216,8 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
                 from app.modules.onboarding import service as onboarding
 
                 await onboarding.finished(run_id)
-            await forget(run_id)  # the feed it read (or the document) isn't kept
-            done_msg = "You're all set" if kind == "onboarding" else "Brand check finished"
+            await forget(run_id)  # the feed or the posts it read (or the document) aren't kept
+            done_msg = DONE.get(kind, "Finished")
             await bus.publish(key, event(key, "end", "done", done_msg))
             return "completed"
         extra: dict[str, Any] = {}
@@ -216,6 +244,10 @@ async def run_workflow(run_id: uuid.UUID, resume: dict[str, Any] | None = None) 
     finally:
         deactivate(token)
     await _update(run_id, status="failed", error=message[:500], finished_at=datetime.now(UTC))
+    if graph_kind(intent) != "content":
+        # A failed run isn't resumed (only paused content runs are), so its checkpoint (the
+        # feed or competitor captions it read) isn't kept either.
+        await forget(run_id)
     if intent == "onboarding":
         from app.modules.onboarding import service as onboarding
 
@@ -233,10 +265,15 @@ def _waiting(snapshot: Any) -> dict[str, Any]:
     return {}
 
 
+DONE = {
+    "onboarding": "You're all set",
+    "brand_update": "Brand check finished",
+    "competitor_discovery": "Competitors found",
+    "competitor_insights": "Insights and post ideas ready",
+}
 ASKS = {
     "questions": "A couple of quick questions",
     "draft": "Your brand profile is ready to check",
-    "samples": "Three sample posts are ready",
 }
 
 

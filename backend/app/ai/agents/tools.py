@@ -34,7 +34,7 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "brand_intelligence": frozenset({"get_brand_profile", "retrieve_knowledge"}),
     "content_strategy": frozenset({"get_brand_profile"}),
     "content_creation": frozenset({"get_brand_profile"}),
-    "validation": frozenset({"get_brand_profile"}),
+    "validation": frozenset({"get_brand_profile", "competitor_texts"}),
     "supervisor": frozenset({"load_content"}),
     "save_drafts": frozenset({"save_draft", "save_revision"}),
     "creative_asset": frozenset({"generate_post_images"}),
@@ -46,10 +46,21 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "read_website": frozenset({"read_website", "fetch_image"}),
     "look_at_photos": frozenset({"fetch_image"}),
     "human_confirm": frozenset({"save_brand_profile"}),
-    "sample_posts": frozenset({"get_brand_profile"}),
-    "adjust_profile": frozenset({"get_brand_profile", "save_guidelines_version"}),
     # After onboarding: proposals only, never a direct change.
     "brand_update": frozenset({"get_brand_profile", "brand_material", "store_proposals"}),
+    # Competitor discovery: reads public accounts through Meta; only the last step writes.
+    "load_profile": frozenset({"get_brand_profile", "competitor_context"}),
+    "find_candidates": frozenset({"business_discovery"}),
+    "read_websites": frozenset({"read_website"}),
+    "verify_accounts": frozenset({"business_discovery"}),
+    "score_and_save": frozenset({"store_competitors"}),
+    # Competitor insights: reads public posts through Meta; only the last step writes.
+    "load_insights": frozenset({"get_brand_profile", "insight_context"}),
+    "read_posts": frozenset({"account_posts", "keep_pictures"}),
+    "describe_posts": frozenset({"fetch_image", "save_thumbnail"}),
+    "find_moves": frozenset({"resolve_links"}),
+    "save_insights": frozenset({"store_insights"}),
+    "picture_ideas": frozenset({"draw_idea_pictures"}),
 }
 
 

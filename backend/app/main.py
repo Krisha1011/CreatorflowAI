@@ -10,6 +10,7 @@ from app.core.middleware import RequestIdMiddleware
 from app.modules.auth.router import router as auth_router
 from app.modules.brands.router import router as brands_router
 from app.modules.campaigns.router import router as campaigns_router
+from app.modules.competitors.router import router as competitors_router
 from app.modules.content.calendar import router as calendar_router
 from app.modules.content.router import router as content_router
 from app.modules.insights.router import router as insights_router
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
         integrations_router,
         onboarding_router,
         proposals_router,
+        competitors_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

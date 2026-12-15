@@ -7,6 +7,7 @@ supervisor -> brand_intelligence -> [content_strategy] -> content_creation
 """
 
 import asyncio
+import itertools
 import logging
 import time
 import uuid
@@ -21,9 +22,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import select
 
-from app.ai.agents import brand_update, nodes, onboarding
+from app.ai.agents import brand_update, competitors, insights, nodes, onboarding
 from app.ai.agents.context import RunFailed, current
-from app.ai.agents.state import BrandUpdateState, OnboardingState, WorkflowState
+from app.ai.agents.state import (
+    BrandUpdateState,
+    CompetitorState,
+    InsightState,
+    OnboardingState,
+    WorkflowState,
+)
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.modules.workflows.models import WorkflowRun, WorkflowStep
@@ -53,17 +60,29 @@ STARTED = {
     "draft_profile": "Drafting your brand profile",
     "check_draft": "Checking every field against your posts",
     "human_confirm": "Waiting for you to check the profile",
-    "sample_posts": "Writing sample posts",
-    "sample_feedback": "Waiting for your thoughts on the samples",
-    "adjust_profile": "Adjusting the voice",
     "brand_update": "Comparing the new material with your brand",
+    # competitor discovery
+    "load_profile": "Reading your brand and Instagram",
+    "find_candidates": "Searching for brands like yours",
+    "read_websites": "Reading their websites",
+    "verify_accounts": "Checking each account with Instagram",
+    "pick_official": "Picking each brand's official account",
+    "score_and_save": "Scoring and saving the closest competitors",
+    # competitor insights
+    "load_insights": "Getting the competitors you follow",
+    "read_posts": "Reading their last 25 posts and yours",
+    "measure_posts": "Counting formats, rhythm and engagement",
+    "describe_posts": "Reading captions and looking at their best posts",
+    "find_moves": "Looking up their signings, launches and campaigns",
+    "suggest_ideas": "Finding gaps and post ideas for your brand",
+    "save_insights": "Saving the insights and ideas",
+    "picture_ideas": "Drawing a picture for each post idea",
 }
 
 # What a paused step is waiting for (shown in the Activity log and the live steps).
 WAITING = {
     "assess_gaps": "Waiting for your answers",
     "human_confirm": "Waiting for you to check the profile",
-    "sample_feedback": "Waiting for your thoughts on the samples",
 }
 
 
@@ -207,9 +226,6 @@ def build_onboarding_graph(
         ("draft_profile", o.draft_profile),
         ("check_draft", o.check_draft),
         ("human_confirm", o.human_confirm),
-        ("sample_posts", o.sample_posts),
-        ("sample_feedback", o.sample_feedback),
-        ("adjust_profile", o.adjust_profile),
     ):
         g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
     g.add_edge(START, "collect_answers")
@@ -228,10 +244,7 @@ def build_onboarding_graph(
     g.add_edge("assess_gaps", "draft_profile")
     g.add_edge("draft_profile", "check_draft")
     g.add_edge("check_draft", "human_confirm")
-    g.add_edge("human_confirm", "sample_posts")
-    g.add_edge("sample_posts", "sample_feedback")
-    g.add_conditional_edges("sample_feedback", o.route_after_feedback, ["adjust_profile", END])
-    g.add_edge("adjust_profile", "sample_posts")
+    g.add_edge("human_confirm", END)
     return g.compile(checkpointer=checkpointer)
 
 
@@ -246,15 +259,65 @@ def build_brand_update_graph(
     return g.compile(checkpointer=checkpointer)
 
 
+def build_competitor_graph(
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """Competitor discovery (see ai/agents/competitors.py)."""
+    c = competitors
+    g: StateGraph[Any, Any, Any, Any] = StateGraph(CompetitorState)
+    steps = (
+        ("load_profile", c.load_profile),
+        ("find_candidates", c.find_candidates),
+        ("read_websites", c.read_websites),
+        ("verify_accounts", c.verify_accounts),
+        ("pick_official", c.pick_official),
+        ("score_and_save", c.score_and_save),
+    )
+    for name, fn in steps:
+        g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
+    g.add_edge(START, steps[0][0])
+    for (a, _), (b, _) in itertools.pairwise(steps):
+        g.add_edge(a, b)
+    g.add_edge(steps[-1][0], END)
+    return g.compile(checkpointer=checkpointer)
+
+
+def build_insight_graph(
+    checkpointer: BaseCheckpointSaver[Any],
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    """Competitor insights (see ai/agents/insights.py)."""
+    i = insights
+    g: StateGraph[Any, Any, Any, Any] = StateGraph(InsightState)
+    steps = (
+        ("load_insights", i.load_insights),
+        ("read_posts", i.read_posts),
+        ("measure_posts", i.measure_posts),
+        ("describe_posts", i.describe_posts),
+        ("find_moves", i.find_moves),
+        ("suggest_ideas", i.suggest_ideas),
+        ("save_insights", i.save_insights),
+        ("picture_ideas", i.picture_ideas),
+    )
+    for name, fn in steps:
+        g.add_node(name, recorded(name, fn))  # type: ignore[call-overload]
+    g.add_edge(START, steps[0][0])
+    for (a, _), (b, _) in itertools.pairwise(steps):
+        g.add_edge(a, b)
+    g.add_edge(steps[-1][0], END)
+    return g.compile(checkpointer=checkpointer)
+
+
 BUILDERS = {
     "content": build_graph,
     "onboarding": build_onboarding_graph,
     "brand_update": build_brand_update_graph,
+    "competitor_discovery": build_competitor_graph,
+    "competitor_insights": build_insight_graph,
 }
 
 
 def graph_kind(intent: str) -> str:
-    return intent if intent in ("onboarding", "brand_update") else "content"
+    return intent if intent in BUILDERS else "content"
 
 
 # ---------- checkpointer ----------

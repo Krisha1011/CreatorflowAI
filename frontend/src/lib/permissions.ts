@@ -22,6 +22,7 @@ export type Permission =
   | 'content.copy'
   | 'content.post'
   | 'costs.view'
+  | 'competitors.manage'
 
 const RULES: Record<Permission, readonly Role[]> = {
   'brand.edit': ['owner'],
@@ -38,6 +39,8 @@ const RULES: Record<Permission, readonly Role[]> = {
   'content.post': ['owner'],
   // What the AI cost is money, so it's the owner's (the API leaves it blank for others).
   'costs.view': ['owner'],
+  // Editors look at competitors when they write; the owner picks who to follow.
+  'competitors.manage': ['owner'],
 }
 
 export function can(role: Role | undefined | null, permission: Permission): boolean {
@@ -54,6 +57,7 @@ export type Area =
   | 'campaigns'
   | 'approvals'
   | 'analytics'
+  | 'competitors'
   | 'agents'
   | 'settings'
 
@@ -64,7 +68,7 @@ const HIDDEN: Record<Role, readonly Area[]> = {
   editor: ['approvals', 'brand'],
   // Reviewers review: no creating (Studio, agents, campaigns) and no brand.
   // They still see posts (To review, Content) and the schedule (Calendar).
-  reviewer: ['brand', 'studio', 'campaigns', 'agents', 'analytics'],
+  reviewer: ['brand', 'studio', 'campaigns', 'agents', 'analytics', 'competitors'],
 }
 
 export function canSee(role: Role | undefined | null, area: Area): boolean {

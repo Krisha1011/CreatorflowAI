@@ -4,6 +4,12 @@ from app.core.audit import AuditLog
 from app.modules.auth.models import RefreshToken, User
 from app.modules.brands.models import Brand, BrandGuidelines
 from app.modules.campaigns.models import Campaign
+from app.modules.competitors.models import (
+    Competitor,
+    CompetitorPost,
+    CompetitorReport,
+    ContentIdea,
+)
 from app.modules.content.models import (
     ContentAsset,
     ContentStatusHistory,
@@ -24,7 +30,11 @@ __all__ = [
     "BrandGuidelines",
     "BrandProposal",
     "Campaign",
+    "Competitor",
+    "CompetitorPost",
+    "CompetitorReport",
     "ContentAsset",
+    "ContentIdea",
     "ContentStatusHistory",
     "ContentVersion",
     "Job",

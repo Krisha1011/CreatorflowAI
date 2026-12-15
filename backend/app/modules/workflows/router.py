@@ -31,6 +31,21 @@ Reviewer = Annotated[
 ]
 
 
+# Competitor runs name the competitors followed: only those who see Competitors see them.
+COMPETITOR_INTENTS = frozenset({"competitor_discovery", "competitor_insights"})
+
+
+def _hidden(ctx: WorkspaceCtx, intent: str) -> bool:
+    return intent in COMPETITOR_INTENTS and ctx.role not in CAN_EDIT
+
+
+async def _visible_run(session: Any, ctx: WorkspaceCtx, run_id: uuid.UUID) -> WorkflowRun:
+    run = await service.get_run(session, ctx.workspace_id, run_id)
+    if _hidden(ctx, run.intent):
+        raise AppError(404, "not_found", "Run not found")
+    return run
+
+
 def _for(ctx: WorkspaceCtx, d: RunDetail) -> RunDetail:
     """Only the owner sees what a run cost."""
     return d if ctx.role in SEES_COST else d.model_copy(update=NO_COST)
@@ -57,6 +72,7 @@ async def list_runs(
     if unknown:
         raise AppError(422, "validation_error", f"Unknown status: {', '.join(sorted(unknown))}")
     items = await service.list_runs(session, ctx.workspace_id, statuses, limit)
+    items = [r for r in items if not _hidden(ctx, r.intent)]
     if ctx.role not in SEES_COST:
         items = [r.model_copy(update=NO_COST) for r in items]
     return RunList(items=items)
@@ -64,14 +80,14 @@ async def list_runs(
 
 @router.get("/runs/{run_id}", response_model=RunDetail)
 async def get_run(run_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> RunDetail:
-    run = await service.get_run(session, ctx.workspace_id, run_id)
+    run = await _visible_run(session, ctx, run_id)
     return _for(ctx, await service.detail(session, run))
 
 
 @router.get("/runs/{run_id}/events")
 async def run_events(run_id: uuid.UUID, session: SessionDep, ctx: Ctx) -> StreamingResponse:
     """SSE: `{run_id, node, status, message, ts}` per step; ends with an `end` event."""
-    await service.get_run(session, ctx.workspace_id, run_id)
+    await _visible_run(session, ctx, run_id)
     key = str(run_id)
 
     async def fallback() -> dict[str, Any] | None:

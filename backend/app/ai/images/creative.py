@@ -23,12 +23,16 @@ from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.storage import get_store
 from app.modules.brands.models import Brand, BrandAsset, BrandGuidelines
+from app.modules.competitors.models import ContentIdea
 from app.modules.content.models import ContentAsset, LLMCall
 from app.modules.workspaces.models import Workspace
 
 log = logging.getLogger(__name__)
 
 PROMPT_VERSION = "image_scene/v3"
+IDEA_PROMPT_VERSION = "idea_picture/v1"
+# Where each look of a post idea puts its words, kept calm in the picture.
+IDEA_SPACE = {"bold": "the lower third", "doodle": "the top third", "clean": "the lower third"}
 MAX_SLIDES = 10
 # Earlier versions kept per image so the team can bring one back.
 MAX_PREVIOUS = 2
@@ -320,7 +324,7 @@ async def illustrate(
                     prompt=prompt, aspect=aspect, reference=ref, reference_mime=ref_mime
                 )
             except ImageError as exc:
-                await _log(asset, run_id, node, model.model_name, 0, 0, 0, str(exc))
+                await _log(asset.workspace_id, run_id, node, model.model_name, 0, 0, 0, str(exc))
                 raise
         img = compose.fit(compose.load(res.data), size)
         image_id = uuid.uuid4().hex
@@ -342,7 +346,15 @@ async def illustrate(
             )
         key = f"content/{asset.workspace_id}/{asset.id}/{image_id}.jpg"
         await store.put(key, compose.to_jpeg(img), "image/jpeg")
-        await _log(asset, run_id, node, res.model, res.tokens_in, res.tokens_out, res.latency_ms)
+        await _log(
+            asset.workspace_id,
+            run_id,
+            node,
+            res.model,
+            res.tokens_in,
+            res.tokens_out,
+            res.latency_ms,
+        )
         return {
             "id": image_id,
             "content_id": str(asset.id),
@@ -414,7 +426,7 @@ async def illustrate(
 
 
 async def _log(
-    asset: ContentAsset,
+    workspace_id: uuid.UUID,
     run_id: uuid.UUID | None,
     node: str,
     model: str,
@@ -422,16 +434,17 @@ async def _log(
     tokens_out: int,
     latency_ms: int,
     error: str | None = None,
+    version: str = PROMPT_VERSION,
 ) -> None:
     async with get_sessionmaker()() as s:
         s.add(
             LLMCall(
-                workspace_id=asset.workspace_id,
+                workspace_id=workspace_id,
                 run_id=run_id,
                 node=node,
                 purpose="image_generate",
                 model=model,
-                prompt_version=PROMPT_VERSION,
+                prompt_version=version,
                 tokens_in=tokens_in,
                 tokens_out=tokens_out,
                 cost_usd=0 if error else get_settings().image_price_usd,
@@ -441,3 +454,146 @@ async def _log(
             )
         )
         await s.commit()
+
+
+# ---------------- pictures for post ideas ----------------
+def _idea_prompt(
+    *, brand: Brand, tone: str, colors: list[str], idea: ContentIdea, product: BrandAsset | None
+) -> str:
+    look = idea.look or {}
+    scene = str(look.get("scene") or "").strip() or idea.brief.split(". ")[0]
+    if product:
+        subject = (
+            f"Keep the product in the attached photo exactly as it is ({product.name}: same "
+            "shape, colours and packaging) and place it naturally as the hero of the scene."
+        )
+    else:
+        subject = (
+            f"The post is about: “{idea.title[:200]}”. Show what it is about "
+            "realistically and clearly as the hero of the image, without brand names on it."
+        )
+    hues = f" Brand colours to echo in props and light: {', '.join(colors)}." if colors else ""
+    mood = f" Mood: {tone}." if tone else ""
+    space = IDEA_SPACE.get(str(look.get("style") or ""), "the lower third")
+    return (
+        f"A portrait Instagram photo for {brand.name}. {subject} Scene: {scene[:400]}.{hues}"
+        f"{mood} Keep {space} simple and uncluttered: words will be placed there. {SAFETY}"
+    )
+
+
+async def illustrate_ideas(
+    *, workspace_id: uuid.UUID, brand_id: uuid.UUID, run_id: uuid.UUID, node: str
+) -> tuple[int, str | None]:
+    """Draw a picture for each of this run's post ideas, best first, within the monthly
+    image limit: the product photo as reference, no words in it (the page puts the idea's
+    words and stickers on top). Returns how many were drawn and, if some weren't, why.
+    Never raises for image problems: the ideas work without a picture."""
+    async with get_sessionmaker()() as s:
+        ideas = (
+            await s.scalars(
+                select(ContentIdea)
+                .where(
+                    ContentIdea.brand_id == brand_id,
+                    ContentIdea.run_id == run_id,
+                    ContentIdea.status == "new",
+                    ContentIdea.picture_key.is_(None),
+                )
+                .order_by(ContentIdea.rank)
+            )
+        ).all()
+        if not ideas:
+            return 0, None
+        brand = await s.get(Brand, brand_id)
+        ws = await s.get(Workspace, workspace_id)
+        products = {
+            a.id: a
+            for a in (
+                await s.scalars(
+                    select(BrandAsset).where(
+                        BrandAsset.brand_id == brand_id, BrandAsset.kind == "product"
+                    )
+                )
+            ).all()
+        }
+        guide = await s.scalar(
+            select(BrandGuidelines)
+            .where(BrandGuidelines.brand_id == brand_id)
+            .order_by(BrandGuidelines.version.desc())
+            .limit(1)
+        )
+        used = await _month_count(s, workspace_id, ws.timezone if ws else "UTC")
+        limit = image_limit(ws)
+    if brand is None:
+        return 0, None
+    colors = list((brand.visual or {}).get("colors") or [])
+    tone = ((guide.voice or {}).get("tone") if guide else "") or ""
+    allowed = [
+        i for i in ideas if not blocked_reason(f"{i.title} {(i.look or {}).get('scene', '')}")
+    ]
+    todo = allowed[: max(0, limit - used)]
+    store = get_store()
+    model = get_image_model()
+    gate = asyncio.Semaphore(CONCURRENCY)
+    photos: dict[uuid.UUID, bytes] = {}
+    size = compose.SIZES["4:5"]
+
+    async def one(idea: ContentIdea) -> tuple[uuid.UUID, str]:
+        product = products.get(idea.product_id) if idea.product_id else None
+        if product and product.id not in photos:
+            photos[product.id] = await store.get(product.storage_key)
+        prompt = _idea_prompt(brand=brand, tone=tone, colors=colors, idea=idea, product=product)
+        async with gate:
+            try:
+                res = await model.generate(
+                    prompt=prompt,
+                    aspect="4:5",
+                    reference=photos[product.id] if product else None,
+                    reference_mime=product.mime_type if product else None,
+                )
+            except ImageError as exc:
+                await _log(
+                    workspace_id,
+                    run_id,
+                    node,
+                    model.model_name,
+                    0,
+                    0,
+                    0,
+                    str(exc),
+                    version=IDEA_PROMPT_VERSION,
+                )
+                raise
+        img = compose.fit(compose.load(res.data), size)
+        key = f"ideas/{workspace_id}/{idea.id}.jpg"
+        await store.put(key, compose.to_jpeg(img), "image/jpeg")
+        await _log(
+            workspace_id,
+            run_id,
+            node,
+            res.model,
+            res.tokens_in,
+            res.tokens_out,
+            res.latency_ms,
+            version=IDEA_PROMPT_VERSION,
+        )
+        return idea.id, key
+
+    results = await asyncio.gather(*(one(i) for i in todo), return_exceptions=True)
+    made = dict(r for r in results if isinstance(r, tuple))
+    failed = [r for r in results if isinstance(r, BaseException)]
+    for exc in failed:
+        if not isinstance(exc, ImageError):
+            log.exception("idea picture failed", exc_info=exc)
+    if made:
+        async with get_sessionmaker()() as s:
+            for idea in (
+                await s.scalars(select(ContentIdea).where(ContentIdea.id.in_(list(made))))
+            ).all():
+                idea.picture_key = made[idea.id]
+            await s.commit()
+    why: list[str] = []
+    if failed:
+        why.append(f"{len(failed)} couldn't be drawn ({_why(failed[0])})")
+    if len(todo) < len(allowed):
+        why.append(f"the monthly image limit ({limit}) was reached")
+    return len(made), "; ".join(why) or None

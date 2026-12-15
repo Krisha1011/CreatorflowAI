@@ -20,6 +20,7 @@ from app.core.audit import audit
 from app.core.errors import AppError
 from app.modules.auth.models import User
 from app.modules.brands.service import latest_guidelines
+from app.modules.competitors import insight_service
 from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion
 from app.modules.content.schemas import (
     ContentPatch,
@@ -175,6 +176,7 @@ async def edit(
             fmt=asset.format,
             platform=asset.platform,
             rules=BrandRules(g.words_to_avoid, g.claims_to_avoid, g.hashtag_policy),
+            originals=await insight_service.originals(session, workspace_id, asset.brand_id),
         )
         latest = await session.scalar(
             select(func.max(ContentVersion.version)).where(ContentVersion.content_id == asset.id)

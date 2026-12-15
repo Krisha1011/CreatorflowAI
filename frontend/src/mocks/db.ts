@@ -11,6 +11,7 @@ import type {
   Brand,
   BrandGuidelines,
   Campaign,
+  CompetitorList,
   Integrations,
   AutofillInput,
   SocialAccount,
@@ -29,6 +30,7 @@ import type {
   WorkflowRunDetail,
   WorkspaceSummary,
 } from '@/lib/types'
+import type { MockAnalysis, MockCompetitor, MockIdea } from './handlers/competitors'
 import type { MockOnboarding, MockProposal } from './handlers/onboarding'
 
 export const DEMO_EMAIL = 'demo@creatorflow.ai'
@@ -651,6 +653,8 @@ function seed() {
     invitations: [] as MockInvite[],
     /** Onboarding per workspace (none: not started). */
     onboarding: {} as Record<string, MockOnboarding>,
+    /** Posts on the connected Instagram account (null: not known). */
+    instagramPosts: null as number | null,
     proposals,
     /** What the wizard sent last (tests check the edits and picked photos). */
     lastOnboardingAnswers: null as {
@@ -658,6 +662,15 @@ function seed() {
       products: ProductPick[]
     } | null,
     lastOnboardingConfirm: null as { draft: DraftProfile; products: ProductPick[] } | null,
+    /** Competitors per brand (none until "Find again" or an add). */
+    competitors: [] as MockCompetitor[],
+    competitorRuns: {} as Record<string, NonNullable<CompetitorList['run']>>,
+    competitorMarket: {} as Record<string, string>,
+    lastCompetitorAdd: null as { username?: string; website?: string } | null,
+    /** Competitor analyses and post ideas per brand (none until "Analyse"). */
+    competitorAnalyses: {} as Record<string, MockAnalysis>,
+    contentIdeas: [] as MockIdea[],
+    lastIdeaUpdate: null as { id: string; status: string } | null,
   }
 }
 

@@ -6,7 +6,15 @@ from workspace_id / brand_id.
 
 from typing import Any, Literal, TypedDict
 
-Intent = Literal["single_post", "campaign", "revise", "onboarding", "brand_update"]
+Intent = Literal[
+    "single_post",
+    "campaign",
+    "revise",
+    "onboarding",
+    "brand_update",
+    "competitor_discovery",
+    "competitor_insights",
+]
 ApprovalStatus = Literal["none", "pending", "approved", "changes_requested"]
 
 
@@ -98,10 +106,6 @@ class OnboardingState(TypedDict, total=False):
     evidence: dict[str, str]  # field -> where it came from
     dropped: list[dict[str, str]]  # fields check_draft removed, and why
     saved: bool
-    samples: list[dict[str, Any]]
-    sample_round: int
-    sample_fits: bool | None
-    sample_comment: str | None
 
 
 class BrandUpdateState(TypedDict, total=False):
@@ -114,3 +118,60 @@ class BrandUpdateState(TypedDict, total=False):
     brand_id: str
     intent: Intent
     request: dict[str, Any]  # source, source_ref, document_id / asset_id / changes
+
+
+class CompetitorState(TypedDict, total=False):
+    """A competitor_discovery run. Accounts hold their last posts while the run is going;
+    the checkpoint is deleted when it ends, so only the stored numbers remain."""
+
+    run_id: str
+    trace_id: str
+    workspace_id: str
+    user_id: str
+    brand_id: str
+    intent: Intent
+    request: dict[str, Any]  # market
+    market: str
+    profile: str  # our brand in a few lines (what posts are compared with)
+    own: dict[str, Any]  # username, followers, mentions
+    owner_names: list[dict[str, str]]  # [{username} or {website}] the owner gave
+    tracked: list[str]  # usernames already followed (for the snowball)
+    skip: list[str]  # keys never to suggest again (dismissed) and our own account
+    groups: list[dict[str, Any]]  # one per brand: name, website, usernames, why, source
+    search: str  # "google", "model" or "" (how candidates were found)
+    accounts: dict[str, Any]  # username -> account read from Meta (or None)
+    picked: list[dict[str, Any]]  # one account per brand: {username, why, source}
+
+
+class InsightState(TypedDict, total=False):
+    """A competitor_insights run. Accounts hold their last 25 posts while the run is going;
+    the checkpoint is deleted when it ends, so only the stored report, top posts and ideas
+    remain."""
+
+    run_id: str
+    trace_id: str
+    workspace_id: str
+    user_id: str
+    brand_id: str
+    intent: Intent
+    request: dict[str, Any]
+    profile: str  # our brand in a few lines
+    voice: str  # how we sound
+    brand_voice: str  # our voice rules, for every word written for our customers
+    avoid: list[str]  # words our brand never uses
+    emoji: str  # our emoji rule: none, light or expressive
+    own: str  # our Instagram username
+    competitors: list[dict[str, Any]]  # followed: {id, username, name}
+    products: list[dict[str, Any]]  # ours: {id, name}
+    timezone: str
+    market: str  # where we compare ("India"; "" = the whole world)
+    accounts: dict[str, Any]  # username -> profile and last 25 posts (ours included)
+    stats: dict[str, Any]  # username -> measured numbers
+    gaps: list[dict[str, Any]]  # from the numbers: {text, usernames}
+    insights: dict[str, Any]  # username -> themes, hooks, tone, offers, visual style
+    thumbs: dict[str, str]  # media id -> our stored copy of the post's picture
+    moves: list[dict[str, Any]]  # signings, sponsorships, launches... with sources
+    search_html: str  # Google's search suggestions, shown when a move came from its news
+    ideas: list[dict[str, Any]]  # the best ones carry a ready-made post ("draft")
+    theme_gaps: list[dict[str, Any]]  # from the model: {text, usernames}
+    rewrites: dict[str, Any]  # username -> a better way to write ours, per newest post

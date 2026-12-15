@@ -5135,7 +5135,7 @@
           "onboarding"
         ],
         "summary": "Get Onboarding",
-        "description": "Where onboarding is and what it waits on: questions, the draft or sample posts.",
+        "description": "Where onboarding is and what it waits on: questions or the draft.",
         "operationId": "get_onboarding_api_v1_onboarding_get",
         "security": [
           {
@@ -5351,71 +5351,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConfirmIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OnboardingRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/onboarding/samples/feedback": {
-      "post": {
-        "tags": [
-          "onboarding"
-        ],
-        "summary": "Sample Feedback",
-        "description": "\"Sounds like me\", or \"Not quite\" with what's off (the posts are rewritten once).",
-        "operationId": "sample_feedback_api_v1_onboarding_samples_feedback_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "x-workspace-id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Workspace-Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FeedbackIn"
               }
             }
           }
@@ -5711,6 +5646,669 @@
           }
         }
       }
+    },
+    "/api/v1/brands/{brand_id}/competitors": {
+      "get": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "List Competitors",
+        "description": "Followed and suggested competitors, the market searched and the latest run.",
+        "operationId": "list_competitors_api_v1_brands__brand_id__competitors_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Add Competitor",
+        "description": "Add one by Instagram username or website: it's checked now.",
+        "operationId": "add_competitor_api_v1_brands__brand_id__competitors_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitorIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/competitors/discover": {
+      "post": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Discover",
+        "description": "Find competitors again. Follow the run on /workflows/runs/{run_id}/events.",
+        "operationId": "discover_api_v1_brands__brand_id__competitors_discover_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoverIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/competitors/insights": {
+      "get": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Get Insights",
+        "description": "What the followed competitors post, the gaps with our account, and post ideas.",
+        "operationId": "get_insights_api_v1_brands__brand_id__competitors_insights_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/competitors/analyse": {
+      "post": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Analyse",
+        "description": "Analyse the followed competitors' posts. Follow the run on /workflows/runs/{id}/events.",
+        "operationId": "analyse_api_v1_brands__brand_id__competitors_analyse_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/competitors/ideas/{idea_id}": {
+      "patch": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Update Idea",
+        "description": "Mark an idea used (a post was started from it), dismiss it, or bring it back.",
+        "operationId": "update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "idea_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idea Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdeaUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}/compare": {
+      "post": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Compare Pair",
+        "description": "One of their photos or carousels next to one of yours, picked on the Compare page: what\neach shows, the difference and your next step. Saved, so the same pair again is free.",
+        "operationId": "compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "competitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Competitor Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VsYou"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
+      "patch": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Update Competitor",
+        "description": "Follow (\"tracked\"), dismiss, or move back to suggestions.",
+        "operationId": "update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "competitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Competitor Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitorUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "competitors"
+        ],
+        "summary": "Delete Competitor",
+        "operationId": "delete_competitor_api_v1_brands__brand_id__competitors__competitor_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "competitor_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Competitor Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5806,6 +6404,152 @@
           "token_expires_at"
         ],
         "title": "AccountRead"
+      },
+      "AccountStats": {
+        "properties": {
+          "posts": {
+            "type": "integer",
+            "title": "Posts",
+            "default": 0
+          },
+          "followers": {
+            "type": "integer",
+            "title": "Followers",
+            "default": 0
+          },
+          "posts_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posts Per Week"
+          },
+          "top_days": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Top Days"
+          },
+          "week": {
+            "items": {
+              "$ref": "#/components/schemas/DayStat"
+            },
+            "type": "array",
+            "title": "Week"
+          },
+          "formats": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FormatStat"
+            },
+            "type": "object",
+            "title": "Formats"
+          },
+          "best_format": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reel",
+                  "carousel",
+                  "photo",
+                  "video"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Format"
+          },
+          "engagement_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engagement Rate"
+          },
+          "hashtags_per_post": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hashtags Per Post"
+          },
+          "top_hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Top Hashtags"
+          },
+          "caption_words": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption Words"
+          },
+          "question_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Share"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/TopPost"
+            },
+            "type": "array",
+            "title": "Top"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/TopPost"
+            },
+            "type": "array",
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "followers",
+          "posts_per_week",
+          "top_days",
+          "week",
+          "formats",
+          "best_format",
+          "engagement_rate",
+          "hashtags_per_post",
+          "top_hashtags",
+          "caption_words",
+          "question_share",
+          "top",
+          "recent"
+        ],
+        "title": "AccountStats"
       },
       "AiUsage": {
         "properties": {
@@ -7418,6 +8162,348 @@
         ],
         "title": "ChannelActivity"
       },
+      "CompetitorIn": {
+        "properties": {
+          "username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          }
+        },
+        "type": "object",
+        "title": "CompetitorIn",
+        "description": "Add one by hand: an Instagram username (or link), or a website."
+      },
+      "CompetitorInsight": {
+        "properties": {
+          "competitor_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Competitor Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AccountStats"
+          },
+          "themes": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Themes"
+          },
+          "hooks": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Hooks"
+          },
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/Point"
+            },
+            "type": "array",
+            "title": "Offers"
+          },
+          "tone": {
+            "type": "string",
+            "title": "Tone"
+          },
+          "visual_style": {
+            "type": "string",
+            "title": "Visual Style"
+          },
+          "vs_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VsYou"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/PostNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "rewrites": {
+            "items": {
+              "$ref": "#/components/schemas/Rewrite"
+            },
+            "type": "array",
+            "title": "Rewrites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "competitor_id",
+          "username",
+          "name",
+          "picture_url",
+          "stats",
+          "themes",
+          "hooks",
+          "offers",
+          "tone",
+          "visual_style"
+        ],
+        "title": "CompetitorInsight"
+      },
+      "CompetitorList": {
+        "properties": {
+          "market": {
+            "type": "string",
+            "title": "Market"
+          },
+          "max_tracked": {
+            "type": "integer",
+            "title": "Max Tracked"
+          },
+          "instagram_connected": {
+            "type": "boolean",
+            "title": "Instagram Connected"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "dismissed": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorRead"
+            },
+            "type": "array",
+            "title": "Dismissed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "market",
+          "max_tracked",
+          "instagram_connected",
+          "run",
+          "items",
+          "dismissed"
+        ],
+        "title": "CompetitorList"
+      },
+      "CompetitorRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "biography": {
+            "type": "string",
+            "title": "Biography"
+          },
+          "website": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Website"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          },
+          "followers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Followers"
+          },
+          "engagement_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engagement Rate"
+          },
+          "last_post_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Post At"
+          },
+          "market": {
+            "type": "string",
+            "title": "Market"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "direct_rival",
+              "leader"
+            ],
+            "title": "Label"
+          },
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "suggested",
+              "tracked",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "name",
+          "biography",
+          "website",
+          "picture_url",
+          "followers",
+          "engagement_rate",
+          "last_post_at",
+          "market",
+          "label",
+          "score",
+          "reasons",
+          "source",
+          "status",
+          "created_at"
+        ],
+        "title": "CompetitorRead"
+      },
+      "CompetitorUpdate": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "suggested",
+              "tracked",
+              "dismissed"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "CompetitorUpdate"
+      },
       "ConfirmIn": {
         "properties": {
           "draft": {
@@ -8114,6 +9200,86 @@
         ],
         "title": "DayActivity"
       },
+      "DayStat": {
+        "properties": {
+          "posts": {
+            "type": "integer",
+            "title": "Posts"
+          },
+          "relative": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative"
+          }
+        },
+        "type": "object",
+        "required": [
+          "posts",
+          "relative"
+        ],
+        "title": "DayStat"
+      },
+      "DiscoverIn": {
+        "properties": {
+          "market": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market"
+          }
+        },
+        "type": "object",
+        "title": "DiscoverIn"
+      },
+      "DiscoveryRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "error",
+          "created_at"
+        ],
+        "title": "DiscoveryRun"
+      },
       "DraftPayload-Input": {
         "properties": {
           "hook": {
@@ -8647,24 +9813,28 @@
         ],
         "title": "Dropped"
       },
-      "FeedbackIn": {
+      "Evidence": {
         "properties": {
-          "fits": {
-            "type": "boolean",
-            "title": "Fits"
-          },
-          "comment": {
+          "username": {
             "type": "string",
-            "maxLength": 500,
-            "title": "Comment",
-            "default": ""
+            "title": "Username"
+          },
+          "permalink": {
+            "type": "string",
+            "title": "Permalink"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
           }
         },
         "type": "object",
         "required": [
-          "fits"
+          "username",
+          "permalink",
+          "text"
         ],
-        "title": "FeedbackIn"
+        "title": "Evidence"
       },
       "FormatActivity": {
         "properties": {
@@ -8688,6 +9858,90 @@
           "published"
         ],
         "title": "FormatActivity"
+      },
+      "FormatStat": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          },
+          "relative": {
+            "type": "number",
+            "title": "Relative"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "share",
+          "relative"
+        ],
+        "title": "FormatStat"
+      },
+      "Gap": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "usernames": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Usernames"
+          },
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GapExample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "usernames"
+        ],
+        "title": "Gap"
+      },
+      "GapExample": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "permalink": {
+            "type": "string",
+            "title": "Permalink"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "permalink",
+          "image_url"
+        ],
+        "title": "GapExample"
       },
       "GenerateIn": {
         "properties": {
@@ -8747,6 +10001,11 @@
               }
             ],
             "title": "Product Id"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           }
         },
         "type": "object",
@@ -9002,6 +10261,205 @@
         ],
         "title": "Health"
       },
+      "IdeaLook": {
+        "properties": {
+          "style": {
+            "type": "string",
+            "enum": [
+              "bold",
+              "doodle",
+              "clean"
+            ],
+            "title": "Style",
+            "default": "bold"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words",
+            "default": ""
+          },
+          "stickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stickers"
+          },
+          "scene": {
+            "type": "string",
+            "title": "Scene",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "IdeaLook",
+        "description": "How a post idea looks: the page draws the words and stickers on its picture."
+      },
+      "IdeaRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "social_caption",
+              "carousel_outline"
+            ],
+            "title": "Format"
+          },
+          "hook": {
+            "type": "string",
+            "title": "Hook"
+          },
+          "brief": {
+            "type": "string",
+            "title": "Brief"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "fits_brand": {
+            "type": "string",
+            "title": "Fits Brand",
+            "default": ""
+          },
+          "shots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shots"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption",
+            "default": ""
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "product_name": {
+            "type": "string",
+            "title": "Product Name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "used",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank",
+            "default": 0
+          },
+          "content_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Id"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdeaLook"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "format",
+          "hook",
+          "brief",
+          "why",
+          "evidence",
+          "product_id",
+          "product_name",
+          "status",
+          "created_at"
+        ],
+        "title": "IdeaRead"
+      },
+      "IdeaUpdate": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "used",
+              "dismissed"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "IdeaUpdate"
+      },
       "ImageLimitIn": {
         "properties": {
           "limit": {
@@ -9016,6 +10474,109 @@
           "limit"
         ],
         "title": "ImageLimitIn"
+      },
+      "InsightsRead": {
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "analysed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysed At"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          },
+          "next_analysis_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Analysis At"
+          },
+          "own": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnInsight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "competitors": {
+            "items": {
+              "$ref": "#/components/schemas/CompetitorInsight"
+            },
+            "type": "array",
+            "title": "Competitors"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "type": "array",
+            "title": "Gaps"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/Move"
+            },
+            "type": "array",
+            "title": "Moves"
+          },
+          "search_suggestions": {
+            "type": "string",
+            "title": "Search Suggestions",
+            "default": ""
+          },
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/IdeaRead"
+            },
+            "type": "array",
+            "title": "Ideas"
+          },
+          "auto_every_days": {
+            "type": "integer",
+            "title": "Auto Every Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run",
+          "analysed_at",
+          "stale",
+          "next_analysis_at",
+          "own",
+          "competitors",
+          "gaps",
+          "moves",
+          "ideas",
+          "auto_every_days"
+        ],
+        "title": "InsightsRead"
       },
       "InstagramInfo": {
         "properties": {
@@ -9033,6 +10594,22 @@
               }
             ],
             "title": "Username"
+          },
+          "posts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posts"
+          },
+          "enough_posts": {
+            "type": "integer",
+            "title": "Enough Posts",
+            "default": 5
           }
         },
         "type": "object",
@@ -9737,6 +11314,116 @@
         ],
         "title": "MemberUser"
       },
+      "Move": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ambassador",
+              "sponsorship",
+              "collaboration",
+              "launch",
+              "campaign",
+              "event",
+              "store",
+              "offer",
+              "other"
+            ],
+            "title": "Kind"
+          },
+          "headline": {
+            "type": "string",
+            "title": "Headline"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "for_you": {
+            "type": "string",
+            "title": "For You"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/MoveSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "post": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MovePost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name",
+          "kind",
+          "headline",
+          "detail",
+          "date",
+          "for_you",
+          "sources",
+          "post"
+        ],
+        "title": "Move",
+        "description": "Something a competitor did beyond its posts: a signing, a sponsorship, a launch."
+      },
+      "MovePost": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "permalink": {
+            "type": "string",
+            "title": "Permalink"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "permalink"
+        ],
+        "title": "MovePost"
+      },
+      "MoveSource": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "title"
+        ],
+        "title": "MoveSource"
+      },
       "NotificationList": {
         "properties": {
           "items": {
@@ -9852,6 +11539,12 @@
             "maxLength": 300,
             "title": "Website",
             "default": ""
+          },
+          "rivals": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Rivals",
+            "default": ""
           }
         },
         "type": "object",
@@ -9868,7 +11561,6 @@
               "running",
               "needs_input",
               "draft_ready",
-              "samples",
               "done",
               "skipped",
               "failed"
@@ -9936,17 +11628,6 @@
             "type": "array",
             "title": "Products"
           },
-          "samples": {
-            "items": {
-              "$ref": "#/components/schemas/SamplePost"
-            },
-            "type": "array",
-            "title": "Samples"
-          },
-          "sample_round": {
-            "type": "integer",
-            "title": "Sample Round"
-          },
           "error": {
             "anyOf": [
               {
@@ -9971,12 +11652,27 @@
           "evidence",
           "dropped",
           "products",
-          "samples",
-          "sample_round",
           "error"
         ],
         "title": "OnboardingRead",
         "description": "Where onboarding is, and what it is waiting on (if anything)."
+      },
+      "OwnInsight": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AccountStats"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "stats"
+        ],
+        "title": "OwnInsight"
       },
       "Page_BrandRead_": {
         "properties": {
@@ -10006,6 +11702,27 @@
         ],
         "title": "Page[BrandRead]"
       },
+      "PairIn": {
+        "properties": {
+          "their_post": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Their Post"
+          },
+          "your_post": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Your Post"
+          }
+        },
+        "type": "object",
+        "required": [
+          "their_post",
+          "your_post"
+        ],
+        "title": "PairIn",
+        "description": "A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),\nboth photos or carousels."
+      },
       "Photo": {
         "properties": {
           "n": {
@@ -10019,13 +11736,19 @@
           "label": {
             "type": "string",
             "title": "Label"
+          },
+          "suggested": {
+            "type": "boolean",
+            "title": "Suggested",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "n",
           "image_url",
-          "label"
+          "label",
+          "suggested"
         ],
         "title": "Photo"
       },
@@ -10120,6 +11843,27 @@
           "published"
         ],
         "title": "PlatformActivity"
+      },
+      "Point": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "posts": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Posts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "posts"
+        ],
+        "title": "Point"
       },
       "PostImage": {
         "properties": {
@@ -10217,6 +11961,30 @@
         ],
         "title": "PostImage",
         "description": "One image of a post: slot 0 is the post image (or the first carousel slide)."
+      },
+      "PostNote": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "summary",
+          "why"
+        ],
+        "title": "PostNote",
+        "description": "What one of their posts shows, and for their best ones why people liked it."
       },
       "PreviousImage": {
         "properties": {
@@ -10724,6 +12492,38 @@
         "title": "ReviseIn",
         "description": "Optional extra instruction from the editor, added to the reviewer's request."
       },
+      "Rewrite": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "tip": {
+            "type": "string",
+            "title": "Tip"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "tip",
+          "caption",
+          "hashtags"
+        ],
+        "title": "Rewrite",
+        "description": "One of their newest posts (TopPost.n), with a better way to write ours."
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -10747,7 +12547,9 @@
               "campaign",
               "revise",
               "onboarding",
-              "brand_update"
+              "brand_update",
+              "competitor_discovery",
+              "competitor_insights"
             ],
             "title": "Intent"
           },
@@ -10982,7 +12784,9 @@
               "campaign",
               "revise",
               "onboarding",
-              "brand_update"
+              "brand_update",
+              "competitor_discovery",
+              "competitor_insights"
             ],
             "title": "Intent"
           },
@@ -11110,37 +12914,6 @@
         },
         "type": "object",
         "title": "RunReviewIn"
-      },
-      "SamplePost": {
-        "properties": {
-          "hook": {
-            "type": "string",
-            "title": "Hook"
-          },
-          "body": {
-            "type": "string",
-            "title": "Body"
-          },
-          "cta": {
-            "type": "string",
-            "title": "Cta"
-          },
-          "hashtags": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Hashtags"
-          }
-        },
-        "type": "object",
-        "required": [
-          "hook",
-          "body",
-          "cta",
-          "hashtags"
-        ],
-        "title": "SamplePost"
       },
       "SearchIn": {
         "properties": {
@@ -11312,6 +13085,11 @@
               }
             ],
             "title": "Product Id"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           },
           "intent": {
             "type": "string",
@@ -11552,6 +13330,92 @@
         "type": "object",
         "title": "Strategy"
       },
+      "TopPost": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "permalink": {
+            "type": "string",
+            "title": "Permalink"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "reel",
+              "carousel",
+              "photo",
+              "video"
+            ],
+            "title": "Format"
+          },
+          "relative": {
+            "type": "number",
+            "title": "Relative"
+          },
+          "likes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likes"
+          },
+          "comments": {
+            "type": "integer",
+            "title": "Comments"
+          },
+          "timestamp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp"
+          },
+          "caption": {
+            "type": "string",
+            "title": "Caption"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hashtags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n",
+          "permalink",
+          "format",
+          "relative",
+          "likes",
+          "comments",
+          "timestamp",
+          "caption"
+        ],
+        "title": "TopPost"
+      },
       "UsageRead": {
         "properties": {
           "period": {
@@ -11786,6 +13650,81 @@
           "traits"
         ],
         "title": "Voice"
+      },
+      "VsYou": {
+        "properties": {
+          "their_post": {
+            "type": "integer",
+            "title": "Their Post"
+          },
+          "your_post": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Your Post"
+          },
+          "product": {
+            "type": "string",
+            "title": "Product",
+            "default": ""
+          },
+          "their_shows": {
+            "type": "string",
+            "title": "Their Shows",
+            "default": ""
+          },
+          "your_shows": {
+            "type": "string",
+            "title": "Your Shows",
+            "default": ""
+          },
+          "difference": {
+            "type": "string",
+            "title": "Difference"
+          },
+          "tip": {
+            "type": "string",
+            "title": "Tip"
+          },
+          "why_it_works": {
+            "type": "string",
+            "title": "Why It Works",
+            "default": ""
+          },
+          "fun_ideas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fun Ideas",
+            "default": []
+          },
+          "same_product": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same Product"
+          }
+        },
+        "type": "object",
+        "required": [
+          "their_post",
+          "your_post",
+          "difference",
+          "tip"
+        ],
+        "title": "VsYou",
+        "description": "Their best photo or carousel (never a reel) that shows a product like ours, our photo\nor carousel that shows the same kind of product, a line on what each shows, in plain\nwords what theirs does that ours doesn't, and the tip: what to do in our next post\n(\"In your next post, \u2026\"). Post numbers are TopPost.n (theirs, ours)."
       },
       "WorkspaceSummary": {
         "properties": {

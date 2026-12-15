@@ -59,6 +59,7 @@
 
   --animate-rise: rise 0.55s var(--ease-out-soft) both;
   --animate-fade: rise 0.4s var(--ease-out-soft) both;
+  --animate-pop: pop 0.5s var(--ease-out-soft) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
   --animate-ping-soft: ping-soft 2s ease-out infinite;
 
@@ -66,6 +67,12 @@
     from {
       opacity: 0.35;
       transform: translateY(10px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.2);
     }
   }
   @keyframes shimmer {
@@ -459,4 +466,16 @@ button {
 }
 :is(a, button):hover > .cf-arrow-back {
   transform: translateX(-3px);
+}
+
+/* Chart series colours (validated for colour-blind separation on both surfaces). */
+:root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+}
+:root[data-theme='dark'] {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
 }

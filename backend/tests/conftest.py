@@ -163,7 +163,7 @@ async def make_account(
         json={
             "name": "Test User",
             "email": email,
-            "password": "password123",
+            "password": "Password123!",
             "workspace_name": workspace,
         },
     )

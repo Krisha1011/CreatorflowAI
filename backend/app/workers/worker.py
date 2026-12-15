@@ -101,6 +101,22 @@ async def publish_due_job(_ctx: dict[str, Any]) -> dict[str, int]:
     return counts
 
 
+async def weekly_competitor_check_job(_ctx: dict[str, Any]) -> dict[str, int]:
+    """Every day: analyse again the brands whose last competitor analysis is a week old."""
+    from app.modules.competitors.insight_service import start_due_analyses
+
+    return {"started": await start_due_analyses()}
+
+
+async def purge_competitor_posts_job(_ctx: dict[str, Any]) -> dict[str, int]:
+    """Daily: delete competitor captions older than 30 days (insights evidence and the
+    originality check only use recent ones)."""
+    from app.modules.competitors.insight_service import purge_old_posts
+
+    async with get_sessionmaker()() as s:
+        return {"deleted": await purge_old_posts(s)}
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     """Pick up runs that were mid-flight when the worker last stopped.
 
@@ -141,7 +157,11 @@ class WorkerSettings:
         run_workflow_job,
         illustrate_job,
     ]
-    cron_jobs: ClassVar[list[Any]] = [cron(publish_due_job, second=0, run_at_startup=True)]  # type: ignore[arg-type]
+    cron_jobs: ClassVar[list[Any]] = [
+        cron(publish_due_job, second=0, run_at_startup=True),  # type: ignore[arg-type]
+        cron(purge_competitor_posts_job, hour=3, minute=30, second=0),  # type: ignore[arg-type]
+        cron(weekly_competitor_check_job, hour=4, minute=0, second=0),  # type: ignore[arg-type]
+    ]
     on_startup = startup
     job_timeout = 1200  # a campaign run drafts several posts and makes their images
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

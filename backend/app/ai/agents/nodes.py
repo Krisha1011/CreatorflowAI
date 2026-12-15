@@ -13,7 +13,7 @@ from typing import Any
 
 from langgraph.types import interrupt
 
-from app.ai.agents import tools
+from app.ai.agents import insight_tools, tools
 from app.ai.agents.context import call_llm, current
 from app.ai.agents.state import Draft, Slot, WorkflowState
 from app.ai.guardrails.content_checks import BrandRules, validate_draft
@@ -204,7 +204,13 @@ async def brand_intelligence(state: WorkflowState) -> Out:
     topic = req.get("brief") or req.get("objective", "")
     formats = ", ".join(sorted({FORMAT_LABEL[f] for f in state["constraints"]["formats"]}))
     query = f"{topic}\n{formats}. Goal: {state['constraints']['goal']}"
-    found = await tools.retrieve_knowledge("brand_intelligence", ws, brand_id, query, k=6)
+    # The brand's documents can be switched off for one post: then none are read.
+    use_documents = req.get("use_documents", True) is not False
+    found = (
+        await tools.retrieve_knowledge("brand_intelligence", ws, brand_id, query, k=6)
+        if use_documents
+        else []
+    )
     passages = [
         {
             "chunk_id": str(p.chunk_id),
@@ -220,7 +226,9 @@ async def brand_intelligence(state: WorkflowState) -> Out:
     ]
     n = len(passages)
     summary = (
-        f"Brand context retrieved · {_plural(n, 'source')}"
+        "Brand documents switched off for this post: writing from the brand profile only"
+        if not use_documents
+        else f"Brand context retrieved · {_plural(n, 'source')}"
         if n
         else "No brand documents yet: writing from the brand profile only"
     )
@@ -434,6 +442,7 @@ async def validation(state: WorkflowState) -> Out:
     ws, brand_id = _ids(state)
     _, g = await tools.get_brand_profile("validation", ws, brand_id)
     rules = BrandRules(g.words_to_avoid, g.claims_to_avoid, g.hashtag_policy)
+    originals = await insight_tools.competitor_texts("validation", ws, brand_id)
     drafts: list[Draft] = []
     errors = warnings = 0
     for d in state["drafts"]:
@@ -442,6 +451,7 @@ async def validation(state: WorkflowState) -> Out:
             fmt=d["format"],
             platform=d["platform"],
             rules=rules,
+            originals=originals,
         )
         errors += len(report.errors)
         warnings += len(report.warnings)

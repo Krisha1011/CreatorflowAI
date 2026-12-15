@@ -15,6 +15,11 @@ import type {
   CampaignCreate,
   Integrations,
   BrandProposal,
+  Competitor,
+  CompetitorList,
+  CompetitorInsights,
+  VsYou,
+  ContentIdea,
   BrandSuggestion,
   DraftProfile,
   Onboarding,
@@ -818,8 +823,6 @@ export const useAnswerOnboarding = () =>
   useOnboardingStep<{ answers: Record<string, string>; products: ProductPick[] }>('answers')
 export const useConfirmOnboarding = () =>
   useOnboardingStep<{ draft: DraftProfile; products: ProductPick[] }>('confirm')
-export const useSampleFeedback = () =>
-  useOnboardingStep<{ fits: boolean; comment?: string }>('samples/feedback')
 export const useSkipOnboarding = () => useOnboardingStep<Record<string, never>>('skip')
 
 // ---------- brand change proposals ----------
@@ -844,5 +847,142 @@ export function useDecideProposal(brandId: string) {
     mutationFn: ({ id, action }: { id: string; action: 'accept' | 'dismiss' }) =>
       api.post<BrandProposal>(`/brands/${brandId}/proposals/${id}/${action}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['ws', ws, 'brands'] }),
+  })
+}
+
+// ---------- competitors ----------
+const competitorsKey = (ws: string | null, brandId: string) =>
+  ['ws', ws, 'brands', brandId, 'competitors'] as const
+
+/** Followed and suggested competitors. While a discovery run works, ask every 3 seconds. */
+export function useCompetitors(brandId: string | undefined, enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: competitorsKey(ws, brandId ?? ''),
+    queryFn: () => api.get<CompetitorList>(`/brands/${brandId}/competitors`),
+    enabled: !!ws && !!brandId && enabled,
+    refetchInterval: (q) => {
+      const status = q.state.data?.run?.status
+      return status === 'queued' || status === 'running' ? 3000 : false
+    },
+  })
+}
+
+function useCompetitorsRefresh(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return () => void qc.invalidateQueries({ queryKey: competitorsKey(ws, brandId) })
+}
+
+/** Find competitors again (optionally in another market). */
+export function useDiscoverCompetitors(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (market: string) =>
+      api.post<CompetitorList>(`/brands/${brandId}/competitors/discover`, { market }),
+    onSuccess: (data) => qc.setQueryData(competitorsKey(ws, brandId), data),
+  })
+}
+
+/** Add one by Instagram username or website; it's checked straight away. */
+export function useAddCompetitor(brandId: string) {
+  const refresh = useCompetitorsRefresh(brandId)
+  return useMutation({
+    mutationFn: (body: { username?: string; website?: string }) =>
+      api.post<Competitor>(`/brands/${brandId}/competitors`, body),
+    onSuccess: refresh,
+  })
+}
+
+/** Follow, dismiss or move back to suggestions. */
+export function useUpdateCompetitor(brandId: string) {
+  const refresh = useCompetitorsRefresh(brandId)
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: Competitor['status'] }) =>
+      api.patch<Competitor>(`/brands/${brandId}/competitors/${id}`, { status }),
+    onSuccess: refresh,
+  })
+}
+
+export function useRemoveCompetitor(brandId: string) {
+  const refresh = useCompetitorsRefresh(brandId)
+  return useMutation({
+    mutationFn: (id: string) => api.delete<void>(`/brands/${brandId}/competitors/${id}`),
+    onSuccess: refresh,
+  })
+}
+
+// ---------- competitor insights and post ideas ----------
+// Under the competitors key, so following or dropping one refreshes the insights too.
+const insightsKey = (ws: string | null, brandId: string) =>
+  [...competitorsKey(ws, brandId), 'insights'] as const
+
+/** What the followed competitors post, the gaps with our account, and post ideas. While an
+ * analysis runs, ask every 3 seconds. */
+export function useCompetitorInsights(brandId: string | undefined, enabled = true) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: insightsKey(ws, brandId ?? ''),
+    queryFn: () => api.get<CompetitorInsights>(`/brands/${brandId}/competitors/insights`),
+    enabled: !!ws && !!brandId && enabled,
+    refetchInterval: (q) => {
+      const status = q.state.data?.run?.status
+      return status === 'queued' || status === 'running' ? 3000 : false
+    },
+  })
+}
+
+/** A pair picked on the Compare page (one of their photos or carousels, one of ours), read
+ * by the AI. The server saves it, so asking again is free; a new analysis numbers the posts
+ * afresh, hence `analysedAt` in the key. */
+export function useComparePair(
+  brandId: string | undefined,
+  competitorId: string,
+  theirPost: number,
+  yourPost: number | undefined,
+  analysedAt: string | null | undefined,
+  enabled = true,
+) {
+  const ws = useWs()
+  return useQuery({
+    queryKey: [
+      'competitor-pair',
+      ws,
+      brandId,
+      competitorId,
+      analysedAt ?? '',
+      theirPost,
+      yourPost,
+    ] as const,
+    queryFn: () =>
+      api.post<VsYou>(`/brands/${brandId}/competitors/${competitorId}/compare`, {
+        their_post: theirPost,
+        your_post: yourPost,
+      }),
+    enabled: !!ws && !!brandId && yourPost != null && enabled,
+    staleTime: Infinity,
+    retry: false,
+  })
+}
+
+/** Read the followed competitors' latest posts and suggest ideas (owner). */
+export function useAnalyseCompetitors(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.post<CompetitorInsights>(`/brands/${brandId}/competitors/analyse`),
+    onSuccess: (data) => qc.setQueryData(insightsKey(ws, brandId), data),
+  })
+}
+
+/** Mark a post idea used (a post was started from it), hide it, or bring it back. */
+export function useUpdateIdea(brandId: string) {
+  const ws = useWs()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: string; status: ContentIdea['status'] }) =>
+      api.patch<ContentIdea>(`/brands/${brandId}/competitors/ideas/${id}`, { status }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: insightsKey(ws, brandId) }),
   })
 }

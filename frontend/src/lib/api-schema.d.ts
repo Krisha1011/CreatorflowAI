@@ -1254,7 +1254,7 @@ export interface paths {
         };
         /**
          * Get Onboarding
-         * @description Where onboarding is and what it waits on: questions, the draft or sample posts.
+         * @description Where onboarding is and what it waits on: questions or the draft.
          */
         get: operations["get_onboarding_api_v1_onboarding_get"];
         put?: never;
@@ -1319,26 +1319,6 @@ export interface paths {
          * @description Save the (edited) draft to the brand. Nothing is saved before this.
          */
         post: operations["confirm_api_v1_onboarding_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/onboarding/samples/feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Sample Feedback
-         * @description "Sounds like me", or "Not quite" with what's off (the posts are rewritten once).
-         */
-        post: operations["sample_feedback_api_v1_onboarding_samples_feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1419,6 +1399,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/competitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Competitors
+         * @description Followed and suggested competitors, the market searched and the latest run.
+         */
+        get: operations["list_competitors_api_v1_brands__brand_id__competitors_get"];
+        put?: never;
+        /**
+         * Add Competitor
+         * @description Add one by Instagram username or website: it's checked now.
+         */
+        post: operations["add_competitor_api_v1_brands__brand_id__competitors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discover
+         * @description Find competitors again. Follow the run on /workflows/runs/{run_id}/events.
+         */
+        post: operations["discover_api_v1_brands__brand_id__competitors_discover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Insights
+         * @description What the followed competitors post, the gaps with our account, and post ideas.
+         */
+        get: operations["get_insights_api_v1_brands__brand_id__competitors_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/analyse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyse
+         * @description Analyse the followed competitors' posts. Follow the run on /workflows/runs/{id}/events.
+         */
+        post: operations["analyse_api_v1_brands__brand_id__competitors_analyse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/ideas/{idea_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Idea
+         * @description Mark an idea used (a post was started from it), dismiss it, or bring it back.
+         */
+        patch: operations["update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Competitor */
+        delete: operations["delete_competitor_api_v1_brands__brand_id__competitors__competitor_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Competitor
+         * @description Follow ("tracked"), dismiss, or move back to suggestions.
+         */
+        patch: operations["update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Pair
+         * @description One of their photos or carousels next to one of yours, picked on the Compare page: what
+         *     each shows, the difference and your next step. Saved, so the same pair again is free.
+         */
+        post: operations["compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1460,6 +1586,45 @@ export interface components {
             connected_at: string;
             /** Token Expires At */
             token_expires_at: string | null;
+        };
+        /** AccountStats */
+        AccountStats: {
+            /**
+             * Posts
+             * @default 0
+             */
+            posts: number;
+            /**
+             * Followers
+             * @default 0
+             */
+            followers: number;
+            /** Posts Per Week */
+            posts_per_week: number | null;
+            /** Top Days */
+            top_days: string[];
+            /** Week */
+            week: components["schemas"]["DayStat"][];
+            /** Formats */
+            formats: {
+                [key: string]: components["schemas"]["FormatStat"];
+            };
+            /** Best Format */
+            best_format: ("reel" | "carousel" | "photo" | "video") | null;
+            /** Engagement Rate */
+            engagement_rate: number | null;
+            /** Hashtags Per Post */
+            hashtags_per_post: number | null;
+            /** Top Hashtags */
+            top_hashtags: string[];
+            /** Caption Words */
+            caption_words: number | null;
+            /** Question Share */
+            question_share: number | null;
+            /** Top */
+            top: components["schemas"]["TopPost"][];
+            /** Recent */
+            recent: components["schemas"]["TopPost"][];
         };
         /** AiUsage */
         AiUsage: {
@@ -2058,6 +2223,115 @@ export interface components {
             /** Published */
             published: number;
         };
+        /**
+         * CompetitorIn
+         * @description Add one by hand: an Instagram username (or link), or a website.
+         */
+        CompetitorIn: {
+            /** Username */
+            username?: string | null;
+            /** Website */
+            website?: string | null;
+        };
+        /** CompetitorInsight */
+        CompetitorInsight: {
+            /**
+             * Competitor Id
+             * Format: uuid
+             */
+            competitor_id: string;
+            /** Username */
+            username: string;
+            /** Name */
+            name: string;
+            /** Picture Url */
+            picture_url: string | null;
+            stats: components["schemas"]["AccountStats"];
+            /** Themes */
+            themes: components["schemas"]["Point"][];
+            /** Hooks */
+            hooks: components["schemas"]["Point"][];
+            /** Offers */
+            offers: components["schemas"]["Point"][];
+            /** Tone */
+            tone: string;
+            /** Visual Style */
+            visual_style: string;
+            vs_you?: components["schemas"]["VsYou"] | null;
+            /** Notes */
+            notes?: components["schemas"]["PostNote"][];
+            /** Rewrites */
+            rewrites?: components["schemas"]["Rewrite"][];
+        };
+        /** CompetitorList */
+        CompetitorList: {
+            /** Market */
+            market: string;
+            /** Max Tracked */
+            max_tracked: number;
+            /** Instagram Connected */
+            instagram_connected: boolean;
+            run: components["schemas"]["DiscoveryRun"] | null;
+            /** Items */
+            items: components["schemas"]["CompetitorRead"][];
+            /** Dismissed */
+            dismissed: components["schemas"]["CompetitorRead"][];
+        };
+        /** CompetitorRead */
+        CompetitorRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Username */
+            username: string | null;
+            /** Name */
+            name: string;
+            /** Biography */
+            biography: string;
+            /** Website */
+            website: string | null;
+            /** Picture Url */
+            picture_url: string | null;
+            /** Followers */
+            followers: number | null;
+            /** Engagement Rate */
+            engagement_rate: number | null;
+            /** Last Post At */
+            last_post_at: string | null;
+            /** Market */
+            market: string;
+            /**
+             * Label
+             * @enum {string}
+             */
+            label: "direct_rival" | "leader";
+            /** Score */
+            score: number;
+            /** Reasons */
+            reasons: string[];
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "tracked" | "dismissed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CompetitorUpdate */
+        CompetitorUpdate: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "tracked" | "dismissed";
+        };
         /** ConfirmIn */
         ConfirmIn: {
             draft: components["schemas"]["DraftProfile-Input"];
@@ -2293,6 +2567,35 @@ export interface components {
             /** Published */
             published: number;
         };
+        /** DayStat */
+        DayStat: {
+            /** Posts */
+            posts: number;
+            /** Relative */
+            relative: number | null;
+        };
+        /** DiscoverIn */
+        DiscoverIn: {
+            /** Market */
+            market?: string | null;
+        };
+        /** DiscoveryRun */
+        DiscoveryRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * DraftPayload
          * @description One shape for every MVP format; carousels add `slides`.
@@ -2504,15 +2807,14 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** FeedbackIn */
-        FeedbackIn: {
-            /** Fits */
-            fits: boolean;
-            /**
-             * Comment
-             * @default
-             */
-            comment: string;
+        /** Evidence */
+        Evidence: {
+            /** Username */
+            username: string;
+            /** Permalink */
+            permalink: string;
+            /** Text */
+            text: string;
         };
         /** FormatActivity */
         FormatActivity: {
@@ -2522,6 +2824,32 @@ export interface components {
             created: number;
             /** Published */
             published: number;
+        };
+        /** FormatStat */
+        FormatStat: {
+            /** Count */
+            count: number;
+            /** Share */
+            share: number;
+            /** Relative */
+            relative: number;
+        };
+        /** Gap */
+        Gap: {
+            /** Text */
+            text: string;
+            /** Usernames */
+            usernames: string[];
+            example?: components["schemas"]["GapExample"] | null;
+        };
+        /** GapExample */
+        GapExample: {
+            /** Username */
+            username: string;
+            /** Permalink */
+            permalink: string;
+            /** Image Url */
+            image_url: string | null;
         };
         /** GenerateIn */
         GenerateIn: {
@@ -2554,6 +2882,11 @@ export interface components {
             goal: string;
             /** Product Id */
             product_id?: string | null;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
         };
         /** GenerateOutlineIn */
         GenerateOutlineIn: {
@@ -2667,10 +3000,129 @@ export interface components {
             /** Env */
             env: string;
         };
+        /**
+         * IdeaLook
+         * @description How a post idea looks: the page draws the words and stickers on its picture.
+         */
+        IdeaLook: {
+            /**
+             * Style
+             * @default bold
+             * @enum {string}
+             */
+            style: "bold" | "doodle" | "clean";
+            /**
+             * Words
+             * @default
+             */
+            words: string;
+            /** Stickers */
+            stickers?: string[];
+            /**
+             * Scene
+             * @default
+             */
+            scene: string;
+        };
+        /** IdeaRead */
+        IdeaRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "social_caption" | "carousel_outline";
+            /** Hook */
+            hook: string;
+            /** Brief */
+            brief: string;
+            /** Why */
+            why: string;
+            /**
+             * Fits Brand
+             * @default
+             */
+            fits_brand: string;
+            /** Shots */
+            shots?: string[];
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Hashtags */
+            hashtags?: string[];
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
+            /** Product Id */
+            product_id: string | null;
+            /** Product Name */
+            product_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "used" | "dismissed";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Rank
+             * @default 0
+             */
+            rank: number;
+            /** Content Id */
+            content_id?: string | null;
+            look?: components["schemas"]["IdeaLook"] | null;
+            /** Picture Url */
+            picture_url?: string | null;
+        };
+        /** IdeaUpdate */
+        IdeaUpdate: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "new" | "used" | "dismissed";
+        };
         /** ImageLimitIn */
         ImageLimitIn: {
             /** Limit */
             limit: number;
+        };
+        /** InsightsRead */
+        InsightsRead: {
+            run: components["schemas"]["DiscoveryRun"] | null;
+            /** Analysed At */
+            analysed_at: string | null;
+            /** Stale */
+            stale: boolean;
+            /** Next Analysis At */
+            next_analysis_at: string | null;
+            own: components["schemas"]["OwnInsight"] | null;
+            /** Competitors */
+            competitors: components["schemas"]["CompetitorInsight"][];
+            /** Gaps */
+            gaps: components["schemas"]["Gap"][];
+            /** Moves */
+            moves: components["schemas"]["Move"][];
+            /**
+             * Search Suggestions
+             * @default
+             */
+            search_suggestions: string;
+            /** Ideas */
+            ideas: components["schemas"]["IdeaRead"][];
+            /** Auto Every Days */
+            auto_every_days: number;
         };
         /** InstagramInfo */
         InstagramInfo: {
@@ -2678,6 +3130,13 @@ export interface components {
             available: boolean;
             /** Username */
             username: string | null;
+            /** Posts */
+            posts?: number | null;
+            /**
+             * Enough Posts
+             * @default 5
+             */
+            enough_posts: number;
         };
         /** InstagramStatus */
         InstagramStatus: {
@@ -2968,6 +3427,46 @@ export interface components {
             /** Avatar Url */
             avatar_url: string | null;
         };
+        /**
+         * Move
+         * @description Something a competitor did beyond its posts: a signing, a sponsorship, a launch.
+         */
+        Move: {
+            /** Username */
+            username: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ambassador" | "sponsorship" | "collaboration" | "launch" | "campaign" | "event" | "store" | "offer" | "other";
+            /** Headline */
+            headline: string;
+            /** Detail */
+            detail: string;
+            /** Date */
+            date: string;
+            /** For You */
+            for_you: string;
+            /** Sources */
+            sources: components["schemas"]["MoveSource"][];
+            post: components["schemas"]["MovePost"] | null;
+        };
+        /** MovePost */
+        MovePost: {
+            /** N */
+            n: number;
+            /** Permalink */
+            permalink: string;
+        };
+        /** MoveSource */
+        MoveSource: {
+            /** Url */
+            url: string;
+            /** Title */
+            title: string;
+        };
         /** NotificationList */
         NotificationList: {
             /** Items */
@@ -3015,6 +3514,11 @@ export interface components {
              * @default
              */
             website: string;
+            /**
+             * Rivals
+             * @default
+             */
+            rivals: string;
         };
         /**
          * OnboardingRead
@@ -3025,7 +3529,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "not_started" | "answering" | "running" | "needs_input" | "draft_ready" | "samples" | "done" | "skipped" | "failed";
+            status: "not_started" | "answering" | "running" | "needs_input" | "draft_ready" | "done" | "skipped" | "failed";
             /** Run Id */
             run_id: string | null;
             /**
@@ -3046,12 +3550,14 @@ export interface components {
             dropped: components["schemas"]["Dropped"][];
             /** Products */
             products: components["schemas"]["Photo"][];
-            /** Samples */
-            samples: components["schemas"]["SamplePost"][];
-            /** Sample Round */
-            sample_round: number;
             /** Error */
             error: string | null;
+        };
+        /** OwnInsight */
+        OwnInsight: {
+            /** Username */
+            username: string;
+            stats: components["schemas"]["AccountStats"];
         };
         /** Page[BrandRead] */
         Page_BrandRead_: {
@@ -3068,6 +3574,11 @@ export interface components {
             image_url: string;
             /** Label */
             label: string;
+            /**
+             * Suggested
+             * @default false
+             */
+            suggested: boolean;
         };
         /** PlannedItemIn */
         PlannedItemIn: {
@@ -3107,6 +3618,13 @@ export interface components {
             created: number;
             /** Published */
             published: number;
+        };
+        /** Point */
+        Point: {
+            /** Text */
+            text: string;
+            /** Posts */
+            posts: number[];
         };
         /**
          * PostImage
@@ -3152,6 +3670,18 @@ export interface components {
             editable: boolean;
             /** Url */
             readonly url: string;
+        };
+        /**
+         * PostNote
+         * @description What one of their posts shows, and for their best ones why people liked it.
+         */
+        PostNote: {
+            /** N */
+            n: number;
+            /** Summary */
+            summary: string;
+            /** Why */
+            why: string;
         };
         /**
          * PreviousImage
@@ -3357,6 +3887,20 @@ export interface components {
             note?: string | null;
         };
         /**
+         * Rewrite
+         * @description One of their newest posts (TopPost.n), with a better way to write ours.
+         */
+        Rewrite: {
+            /** N */
+            n: number;
+            /** Tip */
+            tip: string;
+            /** Caption */
+            caption: string;
+            /** Hashtags */
+            hashtags: string[];
+        };
+        /**
          * Role
          * @enum {string}
          */
@@ -3372,7 +3916,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery" | "competitor_insights";
             /**
              * Status
              * @enum {string}
@@ -3445,7 +3989,7 @@ export interface components {
              * Intent
              * @enum {string}
              */
-            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update";
+            intent: "single_post" | "campaign" | "revise" | "onboarding" | "brand_update" | "competitor_discovery" | "competitor_insights";
             /**
              * Status
              * @enum {string}
@@ -3485,17 +4029,6 @@ export interface components {
         RunReviewIn: {
             /** Comment */
             comment?: string | null;
-        };
-        /** SamplePost */
-        SamplePost: {
-            /** Hook */
-            hook: string;
-            /** Body */
-            body: string;
-            /** Cta */
-            cta: string;
-            /** Hashtags */
-            hashtags: string[];
         };
         /** SearchIn */
         SearchIn: {
@@ -3561,6 +4094,11 @@ export interface components {
             goal: string;
             /** Product Id */
             product_id?: string | null;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -3682,6 +4220,32 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /** TopPost */
+        TopPost: {
+            /** N */
+            n: number;
+            /** Permalink */
+            permalink: string;
+            /**
+             * Format
+             * @enum {string}
+             */
+            format: "reel" | "carousel" | "photo" | "video";
+            /** Relative */
+            relative: number;
+            /** Likes */
+            likes: number | null;
+            /** Comments */
+            comments: number;
+            /** Timestamp */
+            timestamp: string | null;
+            /** Caption */
+            caption: string;
+            /** Image Url */
+            image_url?: string | null;
+            /** Hashtags */
+            hashtags?: string[];
+        };
         /** UsageRead */
         UsageRead: {
             /** Period */
@@ -3768,6 +4332,61 @@ export interface components {
             tone: string;
             /** Traits */
             traits: string[];
+        };
+        /**
+         * PairIn
+         * @description A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),
+         *     both photos or carousels.
+         */
+        PairIn: {
+            /** Their Post */
+            their_post: number;
+            /** Your Post */
+            your_post: number;
+        };
+        /**
+         * VsYou
+         * @description Their best photo or carousel (never a reel) that shows a product like ours, our photo
+         *     or carousel that shows the same kind of product, a line on what each shows, in plain
+         *     words what theirs does that ours doesn't, and the tip: what to do in our next post
+         *     ("In your next post, …"). Post numbers are TopPost.n (theirs, ours).
+         */
+        VsYou: {
+            /** Their Post */
+            their_post: number;
+            /** Your Post */
+            your_post: number | null;
+            /**
+             * Product
+             * @default
+             */
+            product: string;
+            /**
+             * Their Shows
+             * @default
+             */
+            their_shows: string;
+            /**
+             * Your Shows
+             * @default
+             */
+            your_shows: string;
+            /** Difference */
+            difference: string;
+            /** Tip */
+            tip: string;
+            /**
+             * Why It Works
+             * @default
+             */
+            why_it_works: string;
+            /**
+             * Fun Ideas
+             * @default []
+             */
+            fun_ideas: string[];
+            /** Same Product */
+            same_product?: boolean | null;
         };
         /** WorkspaceSummary */
         WorkspaceSummary: {
@@ -6590,41 +7209,6 @@ export interface operations {
             };
         };
     };
-    sample_feedback_api_v1_onboarding_samples_feedback_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-workspace-id"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FeedbackIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OnboardingRead"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     skip_api_v1_onboarding_skip_post: {
         parameters: {
             query?: never;
@@ -6744,6 +7328,325 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_competitors_api_v1_brands__brand_id__competitors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_competitor_api_v1_brands__brand_id__competitors_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompetitorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discover_api_v1_brands__brand_id__competitors_discover_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoverIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_insights_api_v1_brands__brand_id__competitors_insights_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyse_api_v1_brands__brand_id__competitors_analyse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                idea_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdeaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdeaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_competitor_api_v1_brands__brand_id__competitors__competitor_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompetitorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitorRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VsYou"];
                 };
             };
             /** @description Validation Error */

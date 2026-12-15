@@ -1,6 +1,6 @@
-import { Bot, CircleCheck, Eye, ImageIcon, PenLine } from 'lucide-react'
+import { Bot, CircleCheck, Eye, ImageIcon, Lightbulb, PenLine } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import {
   Button,
   Card,
@@ -29,6 +29,7 @@ import {
   useContentAction,
   useEditContent,
   useGenerate,
+  useUpdateIdea,
 } from '@/lib/queries'
 import type { ContentDetail, DraftPayload, JobRef } from '@/lib/types'
 import { useApproveNow, useApprovesOwnDrafts } from '@/lib/flow'
@@ -37,6 +38,7 @@ import { AgentTimeline } from './AgentTimeline'
 import { BriefForm, type BriefValues } from './BriefForm'
 import { CreateTabs } from './CreateTabs'
 import { Arrow } from '@/components/ui/Arrow'
+import { studioIdea } from '@/features/competitors/ideas'
 
 function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
   return (
@@ -210,6 +212,10 @@ export function StudioPage() {
   const [job, setJob] = useState<JobRef | null>(null)
   const stream = useJobEvents(job?.job_id ?? null)
   const { data: generated } = useContent(stream.done?.content_id)
+  // "Create draft" on a post idea (Competitors, Compare) opens the Studio with its brief filled in.
+  const idea = studioIdea(useLocation().state)
+  const updateIdea = useUpdateIdea(brand?.id ?? '')
+  const [ideaMarked, setIdeaMarked] = useState(false)
 
   async function start(values: BriefValues) {
     if (!brand) return
@@ -224,6 +230,11 @@ export function StudioPage() {
           ...(product_id ? { product_id } : {}),
         }),
       )
+      // A saved idea is marked used; a draft from the Compare page's "Try this" has no id.
+      if (idea?.id && !ideaMarked) {
+        setIdeaMarked(true)
+        updateIdea.mutate({ id: idea.id, status: 'used' })
+      }
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not start generation')
     }
@@ -233,7 +244,7 @@ export function StudioPage() {
 
   return (
     <>
-      <PageHeader title="Create" />
+      <PageHeader title="AI create" />
       <CreateTabs />
       <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
         <Card className="min-w-0">
@@ -263,7 +274,24 @@ export function StudioPage() {
                 </span>
                 Brand: <b className="font-semibold text-ink">{brand.name}</b>
               </p>
+              {idea && (
+                <p className="m-0 mt-2 flex items-center gap-1.5 text-[12.5px] text-muted">
+                  <Lightbulb aria-hidden className="size-3.5 text-amber-ink" />
+                  From a post idea: <b className="font-semibold text-ink">{idea.title}</b>
+                </p>
+              )}
               <BriefForm
+                key={idea ? idea.id || idea.title : 'blank'}
+                defaultValues={
+                  idea
+                    ? {
+                        brief: idea.brief,
+                        format: idea.format,
+                        platform: 'instagram',
+                        product_id: idea.product_id ?? '',
+                      }
+                    : undefined
+                }
                 onSubmit={start}
                 submitting={running}
                 products={products.map((p) => ({ id: p.id, name: p.name }))}

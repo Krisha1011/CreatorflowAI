@@ -15,7 +15,7 @@ import { db, DEFAULT_VISUAL, SAMPLE_IMAGE } from '../db'
 import { API, apiError, guarded, mockConfig, newId, notFound, sleep } from '../utils'
 import { sse } from './content'
 
-type Next = 'questions' | 'draft' | 'samples' | 'samples2' | 'done'
+type Next = 'questions' | 'draft' | 'done'
 
 export interface MockOnboarding extends Onboarding {
   /** Where the running agent goes next. */
@@ -39,34 +39,29 @@ const NODES: Record<Next, [string, string][]> = {
     ['draft_profile', 'Drafted your profile'],
     ['check_draft', 'Removed 1 item the sources don’t back up'],
   ],
-  samples: [
-    ['human_confirm', 'Saved the brand profile'],
-    ['sample_posts', 'Wrote 3 sample posts'],
-  ],
-  samples2: [
-    ['sample_feedback', 'Not quite'],
-    ['adjust_profile', 'Adjusted the voice'],
-    ['sample_posts', 'Wrote 3 sample posts'],
-  ],
-  done: [['sample_feedback', 'Sounds like them']],
+  done: [['human_confirm', 'Saved the brand profile']],
 }
 
-const ACTIVE: Onboarding['status'][] = ['running', 'needs_input', 'draft_ready', 'samples']
+const ACTIVE: Onboarding['status'][] = ['running', 'needs_input', 'draft_ready']
+const ENOUGH_POSTS = 5
 
 function blank(brandId: string, status: Onboarding['status'] = 'not_started'): MockOnboarding {
   return {
     status,
     run_id: null,
     brand_id: brandId,
-    answers: { kind: null, about: '', goal: null, website: '' },
-    instagram: { available: db.integrations.instagram.available, username: null },
+    answers: { kind: null, about: '', goal: null, website: '', rivals: '' },
+    instagram: {
+      available: db.integrations.instagram.available,
+      username: null,
+      posts: null,
+      enough_posts: ENOUGH_POSTS,
+    },
     questions: [],
     draft: null,
     evidence: {},
     dropped: [],
     products: [],
-    samples: [],
-    sample_round: 0,
     error: null,
     next: null,
   }
@@ -80,9 +75,12 @@ export function beginOnboarding(workspaceId: string, brandId: string) {
 function rowFor(workspaceId: string): MockOnboarding {
   const brand = db.brands.find((b) => b.workspace_id === workspaceId)!
   const row = db.onboarding[workspaceId] ?? blank(brand.id)
+  const account = db.integrations.instagram.account
   row.instagram = {
     available: db.integrations.instagram.available,
-    username: db.integrations.instagram.account?.username ?? null,
+    username: account?.username ?? null,
+    posts: account ? db.instagramPosts : null,
+    enough_posts: ENOUGH_POSTS,
   }
   return row
 }
@@ -92,7 +90,16 @@ function view(row: MockOnboarding): Onboarding {
   return out
 }
 
-const PHOTOS = [1, 2].map((n) => ({ n, image_url: SAMPLE_IMAGE, label: `Crochet toy ${n}` }))
+const PHOTOS = [1, 2].map((n) => ({
+  n,
+  image_url: SAMPLE_IMAGE,
+  label: `Crochet toy ${n}`,
+  suggested: false,
+}))
+
+/** Enough Instagram posts to build the profile from them, asking nothing. */
+const enough = (row: MockOnboarding) =>
+  !!row.instagram.username && (row.instagram.posts ?? 0) > ENOUGH_POSTS
 
 function draftFor(row: MockOnboarding): DraftProfile {
   const brand = db.brands.find((b) => b.id === row.brand_id)!
@@ -117,30 +124,6 @@ function draftFor(row: MockOnboarding): DraftProfile {
     hashtag_policy: '3 to 5 relevant hashtags',
     notes: '',
   }
-}
-
-function samples(round: number) {
-  const tag = round > 1 ? ' (warmer)' : ''
-  return [
-    {
-      hook: `Meet our makers${tag}`,
-      body: 'Every toy starts as a ball of yarn.',
-      cta: 'Say hi below',
-      hashtags: ['crochet'],
-    },
-    {
-      hook: `Why kids love Bunny${tag}`,
-      body: 'Soft, safe and made by hand.',
-      cta: 'Tell us your favourite',
-      hashtags: [],
-    },
-    {
-      hook: `Behind the scenes${tag}`,
-      body: 'A peek at the studio table.',
-      cta: 'Save this',
-      hashtags: ['handmade'],
-    },
-  ]
 }
 
 function saveProfile(row: MockOnboarding, draft: DraftProfile) {
@@ -208,20 +191,18 @@ function advance(row: MockOnboarding) {
     row.dropped = [
       { field: 'notes', reason: 'mentions a price (“₹499”) that isn’t in your posts, bio or site' },
     ]
-    // The photos ticked in the follow-up, under the names given.
-    row.products = (db.lastOnboardingAnswers?.products ?? []).flatMap((x) => {
-      const photo = PHOTOS.find((p) => p.n === x.n)
-      return photo ? [{ ...photo, label: x.name }] : []
-    })
-  } else if (next === 'samples' || next === 'samples2') {
-    row.status = 'samples'
-    row.draft = null
-    row.products = []
-    row.sample_round = next === 'samples' ? 1 : 2
-    row.samples = samples(row.sample_round)
+    // Nothing asked: the photos that look like products, unticked. Otherwise the photos
+    // ticked in the follow-up, under the names given.
+    row.products = enough(row)
+      ? PHOTOS.map((p) => ({ ...p, suggested: true }))
+      : (db.lastOnboardingAnswers?.products ?? []).flatMap((x) => {
+          const photo = PHOTOS.find((p) => p.n === x.n)
+          return photo ? [{ ...photo, label: x.name }] : []
+        })
   } else if (next === 'done') {
     row.status = 'done'
-    row.samples = []
+    row.draft = null
+    row.products = []
   }
 }
 
@@ -265,8 +246,10 @@ export const onboardingHandlers = [
       }
       db.onboarding[ctx.workspace.id] = row
       db.lastOnboardingAnswers = null
-      // Little to go on (no Instagram, a short answer): the agent asks first.
-      const thin = !row.instagram.username || answers.about.length < 60
+      // More than 5 posts: built from them. Otherwise, with little to go on (no
+      // Instagram, a short answer and no website), the agent asks first.
+      const thin =
+        !enough(row) && (!row.instagram.username || (!answers.website && answers.about.length < 60))
       return resume(row, thin ? 'questions' : 'draft')
     }),
   ),
@@ -292,20 +275,7 @@ export const onboardingHandlers = [
       const body = (await request.json()) as { draft: DraftProfile; products: ProductPick[] }
       db.lastOnboardingConfirm = body
       saveProfile(row, body.draft)
-      return resume(row, 'samples')
-    }),
-  ),
-
-  http.post(
-    `${API}/onboarding/samples/feedback`,
-    guarded(async ({ request, ctx }) => {
-      const row = rowFor(ctx.workspace.id)
-      if (row.status !== 'samples') return notWaiting()
-      const body = (await request.json()) as { fits: boolean; comment?: string }
-      if (!body.fits && (body.comment ?? '').trim().length < 3) {
-        return apiError(422, 'validation_error', 'Say what’s off, so the next posts fit better')
-      }
-      return resume(row, !body.fits && row.sample_round < 2 ? 'samples2' : 'done')
+      return resume(row, 'done')
     }),
   ),
 
@@ -316,7 +286,7 @@ export const onboardingHandlers = [
       if (row.status === 'running') {
         return apiError(409, 'already_running', 'Wait a moment: the agent is still working')
       }
-      row.status = row.status === 'samples' ? 'done' : 'skipped'
+      row.status = 'skipped'
       row.next = null
       db.onboarding[ctx.workspace.id] = row
       return HttpResponse.json(view(row))
