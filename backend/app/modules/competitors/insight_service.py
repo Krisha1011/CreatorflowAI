@@ -27,6 +27,7 @@ from app.modules.competitors.models import (
     CompetitorReport,
     ContentIdea,
 )
+from app.modules.competitors.pictures import drop_orphan_pictures, picture_link
 from app.modules.competitors.schemas import (
     AccountStats,
     CompetitorInsight,
@@ -376,7 +377,7 @@ async def insights(
             competitor_id=c.id,
             username=str(c.username),
             name=c.name or str(c.username),
-            picture_url=c.picture_url,
+            picture_url=picture_link(c),
             stats=_stats(r.stats),
             themes=_points(r.insights.get("themes")),
             hooks=_points(r.insights.get("hooks")),
@@ -626,6 +627,7 @@ async def purge_old_posts(session: AsyncSession) -> int:
     await session.commit()
     await drop_thumbnails([k for k in keys if k])
     await drop_orphan_thumbnails(session)
+    await drop_orphan_pictures(session)
     return int(res.rowcount or 0)  # type: ignore[attr-defined]
 
 

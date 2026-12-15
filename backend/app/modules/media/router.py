@@ -10,6 +10,7 @@ from app.core.errors import AppError
 from app.core.signing import verify
 from app.core.storage import get_store
 from app.modules.brands.models import BrandAsset
+from app.modules.competitors import pictures
 from app.modules.competitors.models import ContentIdea
 from app.modules.content.models import ContentAsset
 from app.modules.media import service
@@ -172,5 +173,23 @@ async def competitor_post_file(
     try:
         data = await get_store().get(f"competitors/{brand_id}/{name}.jpg")
     except Exception as exc:  # deleted after 30 days
+        raise NOT_FOUND from exc
+    return _file(data, "image/jpeg")
+
+
+@router.get("/media/competitor-pictures/{brand_id}/{username}", include_in_schema=False)
+async def competitor_picture_file(
+    brand_id: uuid.UUID,
+    username: str,
+    exp: Annotated[int, Query()],
+    sig: Annotated[str, Query(max_length=64)],
+) -> Response:
+    """Our copy of a competitor's profile picture (signed link, like the others)."""
+    _checked(f"{API}/media/competitor-pictures/{brand_id}/{username}", exp, sig)
+    if not pictures.NAME.match(username):
+        raise NOT_FOUND
+    try:
+        data = await get_store().get(pictures.picture_key(brand_id, username))
+    except Exception as exc:  # the competitor was removed
         raise NOT_FOUND from exc
     return _file(data, "image/jpeg")
