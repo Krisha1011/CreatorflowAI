@@ -89,11 +89,16 @@ describe('CampaignsPage', () => {
       'Gift buyers who want a hands-on present.',
     )
     await userEvent.selectOptions(within(dialog).getByLabelText('Tone'), 'Storytelling')
+    // Like a post: the brand documents can be left out of this campaign.
+    const docs = within(dialog).getByRole('switch', { name: 'Use my brand documents' })
+    expect(docs).toBeChecked()
+    await userEvent.click(docs)
+    expect(within(dialog).getByText(/Off for this campaign/)).toBeInTheDocument()
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Create AI campaign outline' }),
     )
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/campaigns\/cp_/))
-    expect(sent).toMatchObject({ generate: true, tone: 'Storytelling' })
+    expect(sent).toMatchObject({ generate: true, tone: 'Storytelling', use_documents: false })
   })
 
   it('prefills the wizard from the brief builder', async () => {

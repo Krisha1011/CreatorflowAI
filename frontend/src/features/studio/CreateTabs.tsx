@@ -9,7 +9,8 @@ export function CreateTabs() {
     <PageTabs
       label="AI create"
       tabs={[
-        { to: '/studio', label: 'Post' },
+        { to: '/studio', label: 'Post', end: true },
+        { to: '/studio/reel', label: 'Reel' },
         ...(canSee(ws?.role, 'campaigns') ? [{ to: '/campaigns', label: 'Campaign' }] : []),
       ]}
     />

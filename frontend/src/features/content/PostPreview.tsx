@@ -57,6 +57,38 @@ function Avatar({ who, size = 32 }: { who: Identity; size?: number }) {
 
 /** The image area: the finished image, a carousel, or what's happening instead. */
 function Media({ item, ratio }: { item: ContentItem; ratio: string }) {
+  if (item.format === 'reel') return <ReelMedia item={item} />
+  return <Images item={item} ratio={ratio} />
+}
+
+/** A reel: its finished video (9:16), with the cover as the poster. */
+function ReelMedia({ item }: { item: ContentItem }) {
+  if (!item.reel) {
+    return (
+      <div
+        style={{ aspectRatio: '9 / 16' }}
+        className="grid w-full place-items-center bg-[#f2efea] p-6 text-center text-[12.5px] text-[#65676b]"
+      >
+        No video yet. Open it in the Reel editor and press Create reel.
+      </div>
+    )
+  }
+  return (
+    <video
+      key={item.reel.video_url}
+      src={item.reel.video_url}
+      poster={item.reel.cover_url}
+      controls
+      playsInline
+      preload="metadata"
+      aria-label={item.current.alt_text || item.title}
+      style={{ aspectRatio: '9 / 16' }}
+      className="block w-full bg-black object-contain"
+    />
+  )
+}
+
+function Images({ item, ratio }: { item: ContentItem; ratio: string }) {
   const [index, setIndex] = useState(0)
   const images: PostImage[] = item.images ?? []
   const total = images.length

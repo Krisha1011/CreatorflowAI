@@ -1,0 +1,405 @@
+"""Reel editor business rules: projects, uploads (with their limits), saving the edit
+list, the monthly reel limit and asking the worker for previews, AI and the render."""
+
+import contextlib
+import os
+import tempfile
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from fastapi import UploadFile
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import audit
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.core.storage import get_store
+from app.modules.brands.models import Brand
+from app.modules.content.models import ContentAsset
+from app.modules.reels.models import VideoProject
+from app.modules.reels.schemas import ReelPatch
+from app.modules.workspaces.models import Workspace
+from app.video.edit import EditList, Segment
+from app.video.probe import VideoError, probe
+
+NOT_FOUND = AppError(404, "not_found", "Reel not found")
+VIDEO_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".m4v": "video/mp4"}
+MIN_REEL_SECONDS = 3.0
+CHUNK = 1024 * 1024
+
+
+def _mb(n: int) -> str:
+    return f"{n // (1024 * 1024)} MB"
+
+
+def _minutes(seconds: float) -> str:
+    m, s = divmod(round(seconds), 60)
+    return f"{m} min {s} s" if m else f"{s} s"
+
+
+def reel_limit(ws: Workspace | None) -> int:
+    value = (ws.settings_json or {}).get("monthly_reel_limit") if ws else None
+    return int(value) if value is not None else get_settings().default_monthly_reel_limit
+
+
+async def reels_this_month(session: AsyncSession, workspace_id: uuid.UUID, tz_name: str) -> int:
+    """Reels made this month (a reel counts once, when it's first made)."""
+    local = datetime.now(UTC).astimezone(ZoneInfo(tz_name))
+    start = datetime(local.year, local.month, 1, tzinfo=local.tzinfo).astimezone(UTC)
+    n = await session.scalar(
+        select(func.count())
+        .select_from(VideoProject)
+        .where(
+            VideoProject.workspace_id == workspace_id,
+            VideoProject.first_rendered_at.is_not(None),
+            VideoProject.first_rendered_at >= start,
+        )
+    )
+    return int(n or 0)
+
+
+async def get_project(
+    session: AsyncSession, workspace_id: uuid.UUID, project_id: uuid.UUID
+) -> VideoProject:
+    p = await session.scalar(
+        select(VideoProject).where(
+            VideoProject.id == project_id,
+            VideoProject.workspace_id == workspace_id,
+            VideoProject.deleted_at.is_(None),
+        )
+    )
+    if not p:
+        raise NOT_FOUND
+    return p
+
+
+async def list_projects(
+    session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID | None, limit: int = 20
+) -> list[VideoProject]:
+    stmt = select(VideoProject).where(
+        VideoProject.workspace_id == workspace_id, VideoProject.deleted_at.is_(None)
+    )
+    if brand_id:
+        stmt = stmt.where(VideoProject.brand_id == brand_id)
+    stmt = stmt.order_by(VideoProject.updated_at.desc()).limit(limit)
+    return list((await session.scalars(stmt)).all())
+
+
+async def create_project(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    brand_id: uuid.UUID,
+    title: str,
+    use_documents: bool = True,
+) -> VideoProject:
+    brand = await session.scalar(
+        select(Brand).where(Brand.id == brand_id, Brand.workspace_id == workspace_id)
+    )
+    if not brand:
+        raise AppError(404, "not_found", "Brand not found")
+    p = VideoProject(
+        workspace_id=workspace_id,
+        brand_id=brand_id,
+        created_by=user_id,
+        title=title.strip()[:200],
+        use_documents=use_documents,
+        clips=[],
+        edit=EditList().model_dump(mode="json"),
+        ai={},
+        output_meta={},
+    )
+    session.add(p)
+    await session.flush()
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="create",
+        entity="reel",
+        entity_id=p.id,
+        diff={"brand_id": str(brand_id)},
+    )
+    await session.commit()
+    await session.refresh(p)
+    return p
+
+
+async def add_clip(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    file: UploadFile,
+) -> VideoProject:
+    """Save one uploaded clip: checked for type, size (all clips together) and length,
+    streamed to storage in pieces (never held whole in memory)."""
+    s = get_settings()
+    p = await get_project(session, workspace_id, project_id)
+    if p.status != "uploading":
+        raise AppError(409, "not_uploading", "Clips can only be added before editing starts")
+    if len(p.clips) >= s.reel_max_clips:
+        raise AppError(422, "too_many_clips", f"A reel can use up to {s.reel_max_clips} clips")
+    name = os.path.basename(file.filename or "clip.mp4")[:120]
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in VIDEO_TYPES:
+        raise AppError(415, "unsupported_file", "Upload MP4 or MOV videos")
+    used = sum(int(c.get("size") or 0) for c in p.clips)
+    room = s.reel_max_upload_bytes - used
+    fd, path = tempfile.mkstemp(suffix=ext)
+    try:
+        size = 0
+        with os.fdopen(fd, "wb") as out:
+            while block := await file.read(CHUNK):
+                size += len(block)
+                if size > room:
+                    raise AppError(
+                        413,
+                        "file_too_large",
+                        f"All clips together must be {_mb(s.reel_max_upload_bytes)} or less",
+                    )
+                out.write(block)
+        if size == 0:
+            raise AppError(422, "empty_file", "This file is empty")
+        try:
+            info = await probe(path)
+        except VideoError as exc:
+            raise AppError(422, "bad_video", str(exc)) from exc
+        total = sum(float(c.get("duration") or 0) for c in p.clips) + info.duration
+        if total > s.reel_max_seconds + 0.5:
+            raise AppError(
+                422,
+                "too_long",
+                f"All clips together can be up to {_minutes(s.reel_max_seconds)} of video. "
+                f"These would be {_minutes(total)}: trim the clip on your phone or pick a "
+                "shorter one.",
+            )
+        clip_id = uuid.uuid4().hex[:12]
+        key = f"reels/{workspace_id}/{p.id}/raw-{clip_id}{ext}"
+        await get_store().put_file(key, path, VIDEO_TYPES[ext])
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
+    p.clips = [
+        *p.clips,
+        {"id": clip_id, "name": name, "key": key, "size": size, **info.as_dict(), "thumbs": 0},
+    ]
+    p.updated_at = datetime.now(UTC)
+    await session.commit()
+    await session.refresh(p)
+    return p
+
+
+async def remove_clip(
+    session: AsyncSession, workspace_id: uuid.UUID, project_id: uuid.UUID, clip_id: str
+) -> VideoProject:
+    p = await get_project(session, workspace_id, project_id)
+    if p.status != "uploading":
+        raise AppError(409, "not_uploading", "Clips can only be removed before editing starts")
+    clip = next((c for c in p.clips if c["id"] == clip_id), None)
+    if clip is None:
+        raise AppError(404, "not_found", "Clip not found")
+    p.clips = [c for c in p.clips if c["id"] != clip_id]
+    await session.commit()
+    try:
+        await get_store().delete(clip["key"])
+    except Exception:  # noqa: S110 - a missing file must not block removing the clip
+        pass
+    await session.refresh(p)
+    return p
+
+
+async def _enqueue(function: str, *args: Any) -> None:
+    from app.modules.jobs import service as jobs
+
+    try:
+        pool = await jobs.get_pool()  # module lookup: tests swap in a fake queue
+        await pool.enqueue_job(function, *args)
+    except Exception as exc:
+        raise AppError(503, "queue_unavailable", "Background queue is unavailable") from exc
+
+
+async def start_editing(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, project_id: uuid.UUID
+) -> VideoProject:
+    """Uploads are done: make the preview copies and thumbnails, then the AI looks."""
+    p = await get_project(session, workspace_id, project_id)
+    if p.status not in ("uploading", "failed"):
+        return p
+    if not p.clips:
+        raise AppError(422, "no_clips", "Upload at least one video first")
+    p.status, p.error, p.ai_status, p.ai_error = "preparing", None, "waiting", None
+    await session.commit()
+    await _enqueue("reel_prepare_job", str(p.id))
+    await session.refresh(p)
+    return p
+
+
+async def retry_ai(
+    session: AsyncSession, workspace_id: uuid.UUID, project_id: uuid.UUID
+) -> VideoProject:
+    p = await get_project(session, workspace_id, project_id)
+    if p.status != "ready":
+        raise AppError(409, "not_ready", "The videos are still being prepared")
+    if p.ai_status in ("waiting", "running"):
+        return p
+    p.ai_status, p.ai_error = "waiting", None
+    await session.commit()
+    await _enqueue("reel_ai_job", str(p.id))
+    await session.refresh(p)
+    return p
+
+
+def check_edit(edit: EditList, clips: list[dict[str, Any]]) -> EditList:
+    """Every piece points at an uploaded clip and stays inside it."""
+    by_id = {c["id"]: c for c in clips}
+    fixed: list[Segment] = []
+    for seg in edit.segments:
+        clip = by_id.get(seg.clip_id)
+        if clip is None:
+            raise AppError(422, "bad_edit", "A piece of the timeline points at a missing clip")
+        dur = float(clip.get("duration") or 0)
+        if seg.start >= dur:
+            raise AppError(422, "bad_edit", "A trimmed piece starts after its clip ends")
+        fixed.append(seg.model_copy(update={"end": min(seg.end, dur)}))
+    return edit.model_copy(update={"segments": fixed})
+
+
+async def save(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    data: ReelPatch,
+) -> VideoProject:
+    p = await get_project(session, workspace_id, project_id)
+    if p.raw_deleted_at is not None:
+        raise AppError(409, "raw_deleted", "This reel's original clips were cleared after posting")
+    if data.title is not None:
+        p.title = data.title.strip()[:200]
+    if data.use_documents is not None:
+        p.use_documents = data.use_documents
+    if data.edit is not None:
+        p.edit = check_edit(data.edit, p.clips).model_dump(mode="json")
+    if data.caption is not None:
+        p.ai = {**(p.ai or {}), "caption": data.caption.model_dump(mode="json")}
+    p.updated_at = datetime.now(UTC)
+    await session.commit()
+    await session.refresh(p)
+    return p
+
+
+async def request_render(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, project_id: uuid.UUID
+) -> VideoProject:
+    """Create reel: check it can be made (length, limit, the post's state), then queue it.
+    Only one reel is rendered at a time; the others wait their turn."""
+    s = get_settings()
+    p = await get_project(session, workspace_id, project_id)
+    if p.status != "ready":
+        raise AppError(409, "not_ready", "The videos are still being prepared")
+    if p.raw_deleted_at is not None:
+        raise AppError(409, "raw_deleted", "This reel's original clips were cleared after posting")
+    if p.render_status in ("queued", "rendering"):
+        raise AppError(409, "rendering", "This reel is already being made")
+    edit = EditList.model_validate(p.edit or {})
+    if not edit.segments:
+        raise AppError(422, "empty_reel", "Add at least one clip to the timeline")
+    if edit.length < MIN_REEL_SECONDS:
+        raise AppError(422, "too_short", "A reel must be at least 3 seconds long")
+    if edit.length > s.reel_max_seconds + 0.5:
+        raise AppError(
+            422,
+            "too_long",
+            f"A reel can be up to {_minutes(s.reel_max_seconds)}. Trim it a little.",
+        )
+    if p.content_id:
+        item = await session.get(ContentAsset, p.content_id)
+        if item and item.status == "published":
+            raise AppError(409, "published", "This reel is already posted, so it can't change")
+    if p.first_rendered_at is None:
+        ws = await session.get(Workspace, workspace_id)
+        limit = reel_limit(ws)
+        used = await reels_this_month(session, workspace_id, ws.timezone if ws else "UTC")
+        if used >= limit:
+            raise AppError(
+                409,
+                "reel_limit",
+                f"Monthly reel limit reached ({limit}). The owner can raise it in "
+                "Settings → Usage.",
+            )
+    p.render_status, p.render_progress, p.render_error = "queued", 0, None
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="render",
+        entity="reel",
+        entity_id=p.id,
+        diff={"seconds": round(edit.length, 1), "pieces": len(edit.segments)},
+    )
+    await session.commit()
+    try:
+        await _enqueue("reel_render_job", str(p.id), str(user_id))
+    except AppError:
+        p.render_status = "idle"
+        await session.commit()
+        raise
+    await session.refresh(p)
+    return p
+
+
+async def delete_project(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, project_id: uuid.UUID
+) -> None:
+    """Throw away an unfinished reel and its uploads. A made reel belongs to its post."""
+    p = await get_project(session, workspace_id, project_id)
+    if p.content_id:
+        raise AppError(409, "has_post", "This reel is already a post. Delete the post instead.")
+    if p.render_status in ("queued", "rendering") or p.status == "preparing":
+        raise AppError(409, "busy", "Wait until this reel has finished processing")
+    p.deleted_at = datetime.now(UTC)
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="delete",
+        entity="reel",
+        entity_id=p.id,
+        diff={},
+    )
+    await session.commit()
+    store = get_store()
+    for c in p.clips or []:
+        keys = [c.get("key"), c.get("preview_key")]
+        keys += [
+            f"reels/{workspace_id}/{p.id}/thumb-{c['id']}-{i}.jpg"
+            for i in range(int(c.get("thumbs") or 0))
+        ]
+        for k in keys:
+            if k:
+                try:
+                    await store.delete(k)
+                except Exception:  # noqa: S112 - a missing file must not stop the rest
+                    continue
+
+
+async def set_reel_limit(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, limit: int
+) -> None:
+    ws = await session.get(Workspace, workspace_id)
+    assert ws is not None
+    ws.settings_json = {**(ws.settings_json or {}), "monthly_reel_limit": limit}
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="update",
+        entity="workspace",
+        entity_id=workspace_id,
+        diff={"monthly_reel_limit": limit},
+    )
+    await session.commit()

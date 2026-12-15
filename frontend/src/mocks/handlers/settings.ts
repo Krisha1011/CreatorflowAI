@@ -87,6 +87,8 @@ export const settingsHandlers = [
         generations: db.runs.filter((r) => r.intent === 'single_post').length,
         images_generated: 4,
         image_limit: db.imageLimit,
+        reels_made: 0,
+        reel_limit: 20,
       }
       return HttpResponse.json(usage)
     }),
@@ -108,6 +110,8 @@ export const settingsHandlers = [
         generations: 0,
         images_generated: 4,
         image_limit: db.imageLimit,
+        reels_made: 0,
+        reel_limit: 20,
       })
     }),
   ),

@@ -8,9 +8,15 @@ import { copyText, postText } from '@/lib/postText'
 import { useMarkPosted } from '@/lib/queries'
 import type { ContentDetail } from '@/lib/types'
 
-/** The post's images as files, in slide order, for the phone's share menu. */
+/** The post's images (in slide order) or a reel's video, as files for the share menu. */
 async function imageFiles(item: ContentDetail): Promise<File[]> {
   const safe = item.title.replace(/[^\w-]+/g, '-').slice(0, 40) || 'post'
+  if (item.format === 'reel') {
+    if (!item.reel) return []
+    const res = await fetch(item.reel.video_url)
+    if (!res.ok) throw new Error('video download failed')
+    return [new File([await res.blob()], `${safe}.mp4`, { type: 'video/mp4' })]
+  }
   const images = [...(item.images ?? [])].sort((a, b) => a.slot - b.slot)
   return Promise.all(
     images.map(async (im) => {
@@ -40,7 +46,8 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
   const where = PLATFORM_LABEL[item.platform]
   const instagram = item.platform === 'instagram'
   const caption = postText(item.current)
-  const hasImages = (item.images?.length ?? 0) > 0
+  const reel = item.format === 'reel'
+  const hasImages = reel ? !!item.reel : (item.images?.length ?? 0) > 0
   // Fetched ahead of the tap: phones only open the share menu straight from a tap.
   const files = useQuery({
     queryKey: ['share-files', item.id, item.updated_at],
@@ -101,7 +108,7 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
         </li>
         <li>
           Choose {where}
-          {instagram ? ' → Feed' : ''}, paste the caption, then tap Share
+          {instagram ? (reel ? ' → Reels' : ' → Feed') : ''}, paste the caption, then tap Share
           {instagram ? ' (or Advanced settings → Schedule this post)' : ''}.
         </li>
         <li>
@@ -116,12 +123,14 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
       )}
       {!hasImages && (
         <p className="mt-0 mb-2 text-[12.5px] text-amber-ink">
-          This post has no image yet. Use Regenerate image first.
+          {reel
+            ? 'This reel has no video yet. Make it in the Reel editor first.'
+            : 'This post has no image yet. Use Regenerate image first.'}
         </p>
       )}
       {files.isError && (
         <p role="alert" className="mt-0 mb-2 text-[12.5px] text-red-ink">
-          The images could not be loaded. Reload the page and try again.
+          The {reel ? 'video' : 'images'} could not be loaded. Reload the page and try again.
         </p>
       )}
 
@@ -167,8 +176,8 @@ export function PostOnPhone({ item, dirty = false }: { item: ContentDetail; dirt
       </div>
       {hasImages && files.isSuccess && !shareable && (
         <p className="mt-2 mb-0 text-[12.5px] text-muted">
-          This browser can&apos;t hand images to other apps. Open this post on your phone to share
-          it straight to {where}, or use Copy caption and Download images.
+          This browser can&apos;t hand {reel ? 'videos' : 'images'} to other apps. Open this post on
+          your phone to share it straight to {where}, or use Copy caption and Download images.
         </p>
       )}
 

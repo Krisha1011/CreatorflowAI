@@ -47,6 +47,8 @@ class CampaignCreate(_Dates):
     posts: int = Field(default=5, ge=2, le=5)
     # How the drafted posts should sound (the brand voice still applies).
     tone: str = Field(default="Friendly and engaging", min_length=1, max_length=60)
+    # Off: written from the brand profile only, without reading the uploaded files.
+    use_documents: bool = True
 
 
 class CampaignUpdate(_Dates):
@@ -61,6 +63,7 @@ class CampaignUpdate(_Dates):
 
 class GenerateOutlineIn(BaseModel):
     posts: int = Field(default=5, ge=2, le=5)
+    use_documents: bool = True
 
 
 class CampaignDecisionIn(BaseModel):

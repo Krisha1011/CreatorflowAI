@@ -3,7 +3,7 @@
 import uuid
 from typing import Any, ClassVar
 
-from arq import cron
+from arq import cron, func
 from arq.connections import RedisSettings
 from sqlalchemy import select
 
@@ -92,6 +92,36 @@ async def illustrate_job(
     return outcome.error or f"made {outcome.made}"
 
 
+async def reel_prepare_job(_ctx: dict[str, Any], project_id: str) -> str:
+    """Reel editor: preview copies and thumbnails, then the AI suggestions."""
+    from app.modules.reels import jobs as reels
+
+    return await reels.prepare(uuid.UUID(project_id))
+
+
+async def reel_ai_job(_ctx: dict[str, Any], project_id: str) -> str:
+    """Reel editor: new AI suggestions (hooks, caption, best moments, cover)."""
+    from app.modules.reels import jobs as reels
+
+    return await reels.run_ai(uuid.UUID(project_id))
+
+
+async def reel_render_job(ctx: dict[str, Any], project_id: str, user_id: str | None = None) -> str:
+    """Reel editor: make the finished MP4, one reel at a time."""
+    from app.modules.reels import jobs as reels
+
+    return await reels.render(
+        uuid.UUID(project_id), uuid.UUID(user_id) if user_id else None, ctx.get("redis")
+    )
+
+
+async def purge_reel_uploads_job(_ctx: dict[str, Any]) -> dict[str, int]:
+    """Daily: clear raw uploads of reels published more than a week ago (the MP4 stays)."""
+    from app.modules.reels import jobs as reels
+
+    return {"cleared": await reels.purge_raw()}
+
+
 async def publish_due_job(_ctx: dict[str, Any]) -> dict[str, int]:
     """Every minute: posts whose time has come (published, or a "time to post" reminder
     in hand-off mode), the morning "posting today" reminder, then phone notifications."""
@@ -131,9 +161,16 @@ async def startup(ctx: dict[str, Any]) -> None:
                 select(WorkflowRun).where(WorkflowRun.status.in_(["queued", "running"]))
             )
         ).all()
+    from app.modules.reels.jobs import recover
+
+    preparing = await recover()  # renders cut off by the restart are marked failed
     redis = ctx.get("redis")
     if redis is None:
         return
+    for project_id in preparing:
+        await redis.enqueue_job(
+            "reel_prepare_job", str(project_id), _job_id=f"reel-prepare:{project_id}:restart"
+        )
     for run in stuck:
         if run.approval_status in ("approved", "changes_requested"):
             # A reviewer already decided: replay that decision.
@@ -156,8 +193,13 @@ class WorkerSettings:
         ingest_document_job,
         run_workflow_job,
         illustrate_job,
+        reel_prepare_job,
+        reel_ai_job,
+        # Waiting for another reel to finish counts toward the timeout, so it is long.
+        func(reel_render_job, timeout=3600, max_tries=1),
     ]
     cron_jobs: ClassVar[list[Any]] = [
+        cron(purge_reel_uploads_job, hour=3, minute=45, second=0),  # type: ignore[arg-type]
         cron(publish_due_job, second=0, run_at_startup=True),  # type: ignore[arg-type]
         cron(purge_competitor_posts_job, hour=3, minute=30, second=0),  # type: ignore[arg-type]
         cron(weekly_competitor_check_job, hour=4, minute=0, second=0),  # type: ignore[arg-type]

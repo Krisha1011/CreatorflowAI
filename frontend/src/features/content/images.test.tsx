@@ -214,8 +214,13 @@ describe('Settings → Usage', () => {
     const limit = screen.getByLabelText('Monthly image limit')
     await userEvent.clear(limit)
     await userEvent.type(limit, '120')
-    await userEvent.click(screen.getByRole('button', { name: 'Save limit' }))
+    await userEvent.click(
+      within(limit.closest('form')!).getByRole('button', { name: 'Save limit' }),
+    )
     await waitFor(() => expect(db.imageLimit).toBe(120))
+    // Reels have their own monthly limit, shown the same way.
+    expect(screen.getByText('Reels this month')).toBeInTheDocument()
+    expect(screen.getByLabelText('Monthly reel limit')).toHaveValue(20)
   })
 })
 

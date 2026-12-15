@@ -1,0 +1,328 @@
+"""ffmpeg commands for the Reel editor: preview copies, thumbnails and the final render.
+
+The final render runs in two steps so only one video is being decoded at a time (the
+laptop it runs on has little memory):
+1. each timeline piece is cut, sped up, rotated upright, turned from HDR to normal
+   colour, framed to 1080x1920 at a constant 30 fps (`segment_command`);
+2. the pieces are joined, coloured, given the hook text and the audio clean-up, and
+   written as H.264 High + AAC with faststart (`final_command`).
+The command builders are pure functions, so tests check them without running ffmpeg.
+"""
+
+import asyncio
+import logging
+import textwrap
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from app.video.edit import Crop, EditList, Hook, Segment, combined
+from app.video.probe import ClipInfo, VideoError
+
+log = logging.getLogger(__name__)
+
+W, H, FPS = 1080, 1920, 30
+PREVIEW_SHORT_SIDE = 540
+MAX_THUMBS = 12
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_DIR = Path(__file__).parent / "fonts"
+HOOK_FONT_SIZE = 72  # px on the 1080-wide frame, size "m"
+HOOK_LINE_CHARS = 22
+HOOK_SIZES = {"s": 0.8, "m": 1.0, "l": 1.25}
+# font -> (file, characters per line at scale 1, scale so every font looks about as big).
+# Google Fonts (OFL / Apache), licences in fonts/licenses; the frontend has the same files
+# and numbers (hookStyles.ts) for the live preview.
+HOOK_FONTS: dict[str, tuple[str, int, float]] = {
+    "clean": (FONT, 20, 1.0),
+    "marker": (str(FONT_DIR / "PermanentMarker-Regular.ttf"), 19, 1.0),
+    "brush": (str(FONT_DIR / "CaveatBrush-Regular.ttf"), 26, 1.35),
+    "scribble": (str(FONT_DIR / "GloriaHallelujah.ttf"), 19, 1.0),
+    "doodle": (str(FONT_DIR / "RubikDoodleShadow-Regular.ttf"), 17, 1.05),
+    "comic": (str(FONT_DIR / "Bangers-Regular.ttf"), 24, 1.3),
+    "bold": (str(FONT_DIR / "Anton-Regular.ttf"), 24, 1.15),
+    "tall": (str(FONT_DIR / "BebasNeue-Regular.ttf"), 30, 1.4),
+    "script": (str(FONT_DIR / "Pacifico-Regular.ttf"), 18, 1.05),
+}
+
+
+def hook_scale(hook: "Hook") -> float:
+    return HOOK_SIZES[hook.size] * HOOK_FONTS[hook.font][2]
+
+
+# Turns HDR (HLG / PQ) phone video into normal (SDR, BT.709) colour.
+TONEMAP = (
+    "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
+    "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+)
+
+
+def _num(x: float) -> str:
+    """A short, stable number for filter arguments (0.5 -> '0.5', 1.0 -> '1')."""
+    return f"{x:.4f}".rstrip("0").rstrip(".") or "0"
+
+
+def _even(x: float) -> int:
+    return round(x / 2) * 2
+
+
+def frame_filter(crop: Crop, w: int = W, h: int = H) -> str:
+    """Fit or fill the 9:16 frame, as the editor's Crop tab shows it."""
+    if crop.mode == "fit":
+        return (
+            f"scale={w}:{h}:force_original_aspect_ratio=decrease:flags=lanczos,"
+            f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black"
+        )
+    zw, zh = _even(w * crop.zoom), _even(h * crop.zoom)
+    return (
+        f"scale={zw}:{zh}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={w}:{h}:(iw-{w})*{_num(crop.x)}:(ih-{h})*{_num(crop.y)}"
+    )
+
+
+def is_small(info: ClipInfo) -> bool:
+    return min(info.width, info.height) < 1080
+
+
+@dataclass(frozen=True)
+class Piece:
+    """One timeline segment with its source file."""
+
+    segment: Segment
+    path: str
+    info: ClipInfo
+
+
+def segment_command(piece: Piece, edit: EditList, out: str, threads: int = 2) -> list[str]:
+    """Step 1 for one piece: cut, speed, upright, SDR, 1080x1920 at 30 fps."""
+    seg, info = piece.segment, piece.info
+    length = seg.end - seg.start
+    video = [f"setpts=(PTS-STARTPTS)/{_num(seg.speed)}"]
+    if info.hdr:
+        video.append(TONEMAP)
+    if edit.auto_enhance and is_small(info):
+        video.append("hqdn3d=2:1.5:4:3")  # clean noise before it is enlarged
+    video += [frame_filter(edit.crop), "setsar=1", f"fps={FPS}", "format=yuv420p"]
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
+    # -ss before -i seeks fast and stays frame-accurate when re-encoding. Phone rotation
+    # is applied automatically (ffmpeg's autorotate is on by default).
+    cmd += ["-ss", _num(seg.start), "-t", _num(length), "-i", piece.path]
+    audio = []
+    if seg.speed != 1:
+        audio.append(f"atempo={_num(seg.speed)}")
+    audio += ["aresample=48000", "aformat=sample_fmts=s16:channel_layouts=stereo"]
+    if not info.has_audio:
+        # Silent clips get silence, so every piece has sound and they join cleanly.
+        cmd += ["-f", "lavfi", "-t", _num(seg.length), "-i", "anullsrc=r=48000:cl=stereo"]
+        cmd += ["-map", "0:v:0", "-map", "1:a:0"]
+    else:
+        cmd += ["-map", "0:v:0", "-map", "0:a:0"]
+    cmd += ["-vf", ",".join(video), "-af", ",".join(audio)]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-threads", str(threads)]
+    cmd += ["-c:a", "pcm_s16le", "-shortest", out]
+    return cmd
+
+
+def color_filters(edit: EditList) -> list[str]:
+    """Adjust sliders + the chosen look (+ Auto-enhance) as ffmpeg filters."""
+    a = combined(edit)
+    out: list[str] = []
+    if edit.auto_enhance:
+        out.append("normalize=smoothing=24:independence=0:strength=0.6")  # auto levels
+    eq = []
+    if a.brightness:
+        eq.append(f"brightness={_num(a.brightness / 100 * 0.15)}")
+    if a.contrast:
+        eq.append(f"contrast={_num(1 + a.contrast / 100 * 0.5)}")
+    if a.saturation:
+        eq.append(f"saturation={_num(1 + a.saturation / 100)}")
+    if eq:
+        out.append("eq=" + ":".join(eq))
+    if a.warmth:
+        t = a.warmth / 100
+        out.append(
+            f"colorbalance=rs={_num(0.08 * t)}:rm={_num(0.1 * t)}:rh={_num(0.04 * t)}"
+            f":bs={_num(-0.08 * t)}:bm={_num(-0.1 * t)}:bh={_num(-0.04 * t)}"
+        )
+    sharp = a.sharpness / 100 * 1.2 + (0.5 if edit.auto_enhance else 0)
+    if sharp > 0:
+        out.append(f"unsharp=5:5:{_num(sharp)}:5:5:0")
+    return out
+
+
+def line_chars(hook: Hook) -> int:
+    """Characters per line for this font and size (wide fonts get fewer)."""
+    return max(8, round(HOOK_FONTS[hook.font][1] / hook_scale(hook)))
+
+
+def wrap_hook(text: str, hook: Hook | None = None) -> str:
+    """Up to 3 lines; the same word wrap as hookStyles.ts wrapHook, so the preview breaks
+    the lines where the finished reel does."""
+    width = line_chars(hook) if hook else HOOK_LINE_CHARS
+    return "\n".join(textwrap.wrap(text, width)[:3])
+
+
+def _ff_color(hex_color: str, alpha: float = 1.0) -> str:
+    return f"0x{hex_color.lstrip('#')}@{_num(alpha)}"
+
+
+def contrast_color(hex_color: str) -> str:
+    """Black or white, whichever reads better on this colour."""
+    n = int(hex_color.lstrip("#"), 16)
+    r, g, b = (n >> 16) & 255, (n >> 8) & 255, n & 255
+    return "#111111" if 0.299 * r + 0.587 * g + 0.114 * b > 150 else "#ffffff"
+
+
+def hook_motion(anim: str, seconds: float) -> tuple[str, str]:
+    """(alpha expression, y offset expression in px) for the entry animation; the same
+    curves as hookStyles.ts motionAt. Everything fades out in the last 0.3 s."""
+    out = f"({_num(seconds)}-t)/0.3"
+    if anim == "none":
+        return f"max(0,min(1,{out}))", "0"
+    fade_in = "t/0.35" if anim == "fade" else "t/0.2"
+    alpha = f"max(0,min(min(1,{fade_in}),{out}))"
+    if anim == "slide":
+        return alpha, "90*pow(max(0,1-t/0.45),2)"
+    if anim == "bounce":
+        return alpha, "-110*exp(-5*t)*cos(13*t)"
+    return alpha, "0"
+
+
+def hook_filter(edit: EditList, text_file: str) -> str | None:
+    """drawtext for the hook during the first seconds (text read from a file, so no
+    character in it can break the command). Some styles draw two layers (a glow)."""
+    hook = edit.hook
+    if not hook.on or not hook.text.strip():
+        return None
+    font = HOOK_FONTS[hook.font][0]
+    size = round(HOOK_FONT_SIZE * hook_scale(hook))
+    k = HOOK_SIZES[hook.size]  # boxes, outlines and shadows grow with the chosen size
+    alpha, dy = hook_motion(hook.anim, hook.seconds)
+    base = (
+        f"drawtext=fontfile={font}:textfile={text_file}:fontsize={size}"
+        f":line_spacing={round(14 * k)}:text_align=C"
+        f":x=(w-text_w)/2:y='h*{_num(hook.y)}-text_h/2+{dy}'"
+        f":alpha='{alpha}':enable='lt(t,{_num(hook.seconds)})'"
+    )
+    c, ink = hook.color, contrast_color(hook.color)
+    pad = round(28 * k)
+    if hook.style == "box":
+        return f"{base}:fontcolor={_ff_color(c)}:box=1:boxcolor=black@0.55:boxborderw={pad}"
+    if hook.style == "pop":
+        return f"{base}:fontcolor={_ff_color(ink)}:box=1:boxcolor={_ff_color(c)}:boxborderw={pad}"
+    if hook.style == "outline":
+        return (
+            f"{base}:fontcolor={_ff_color(c)}:borderw={round(6 * k)}:bordercolor={_ff_color(ink)}"
+        )
+    if hook.style == "shadow":
+        off = round(7 * k)
+        return f"{base}:fontcolor={_ff_color(c)}:shadowcolor=black@0.8:shadowx={off}:shadowy={off}"
+    if hook.style == "neon":
+        glow = f"{base}:fontcolor={_ff_color(c, 0.35)}:borderw={round(16 * k)}:bordercolor={_ff_color(c, 0.3)}"
+        top = f"{base}:fontcolor=0xffffff:borderw={round(3 * k)}:bordercolor={_ff_color(c)}"
+        return f"{glow},{top}"
+    # plain: just the words, with a soft drop shadow so they read on any picture
+    return (
+        f"{base}:fontcolor={_ff_color(c)}:shadowcolor=black@0.45:shadowx=0:shadowy={round(4 * k)}"
+    )
+
+
+def audio_filters(edit: EditList) -> list[str]:
+    out = []
+    if edit.audio.volume != 100:
+        out.append(f"volume={_num(edit.audio.volume / 100)}")
+    if edit.audio.clean_voice:
+        # Remove steady background noise, then even out loudness (Instagram's level).
+        out += ["highpass=f=80", "afftdn=nf=-25", "loudnorm=I=-16:TP=-1.5:LRA=11"]
+    out.append("aresample=48000")
+    return out
+
+
+def final_command(
+    list_file: str, edit: EditList, out: str, hook_file: str | None, threads: int = 2
+) -> list[str]:
+    """Step 2: join the pieces, colour, hook text, audio, H.264 High + AAC + faststart."""
+    video = color_filters(edit)
+    drawtext = hook_filter(edit, hook_file) if hook_file else None
+    if drawtext:
+        video.append(drawtext)
+    video.append("format=yuv420p")
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
+    cmd += ["-f", "concat", "-safe", "0", "-i", list_file]
+    cmd += ["-vf", ",".join(video), "-af", ",".join(audio_filters(edit))]
+    cmd += ["-c:v", "libx264", "-profile:v", "high", "-level:v", "4.1", "-preset", "veryfast"]
+    cmd += ["-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), "-g", str(FPS * 2)]
+    cmd += ["-threads", str(threads), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]
+    cmd += ["-movflags", "+faststart", out]
+    return cmd
+
+
+def concat_list(paths: list[str]) -> str:
+    """The concat demuxer's file list (paths are our own temp files)."""
+    return "".join(f"file '{p}'\n" for p in paths)
+
+
+def preview_command(src: str, info: ClipInfo, out: str) -> list[str]:
+    """A small H.264 copy the browser can play (phones often record HEVC or HDR)."""
+    video = [TONEMAP] if info.hdr else []
+    if info.width >= info.height:
+        video.append(f"scale=-2:{min(PREVIEW_SHORT_SIDE, _even(info.height))}")
+    else:
+        video.append(f"scale={min(PREVIEW_SHORT_SIDE, _even(info.width))}:-2")
+    video += [f"fps={FPS}", "format=yuv420p"]
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", src]
+    cmd += ["-vf", ",".join(video), "-c:v", "libx264", "-preset", "veryfast", "-crf", "27"]
+    cmd += ["-g", str(FPS), "-threads", "2"]
+    if info.has_audio:
+        cmd += ["-c:a", "aac", "-b:a", "96k", "-ac", "2"]
+    else:
+        cmd += ["-an"]
+    cmd += ["-movflags", "+faststart", out]
+    return cmd
+
+
+def thumb_count(duration: float) -> int:
+    return max(1, min(MAX_THUMBS, int(duration // 1.5) + 1))
+
+
+def thumbs_command(preview: str, duration: float, pattern: str) -> list[str]:
+    """Evenly spaced small pictures of a clip for the timeline (from the preview copy)."""
+    n = thumb_count(duration)
+    every = max(duration / n, 0.1)
+    return [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", preview,
+        "-vf", f"fps=1/{_num(every)},scale=-2:160", "-frames:v", str(n), "-q:v", "6", pattern,
+    ]  # fmt: skip
+
+
+def cover_command(video: str, at: float, out: str) -> list[str]:
+    return [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+        "-ss", _num(max(0.0, at)), "-i", video, "-frames:v", "1", "-q:v", "3", out,
+    ]  # fmt: skip
+
+
+Progress = Callable[[float], Awaitable[None]]
+
+
+async def run(cmd: list[str], *, seconds: float = 0, on_progress: Progress | None = None) -> None:
+    """Run ffmpeg; report how far it got (0..1) when `seconds` (output length) is known."""
+    if on_progress and seconds > 0:
+        cmd = [*cmd[:-1], "-progress", "pipe:1", "-nostats", cmd[-1]]
+    proc = await asyncio.create_subprocess_exec(
+        *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+    )
+    assert proc.stdout is not None and proc.stderr is not None
+    err_task = asyncio.create_task(proc.stderr.read())
+    async for raw in proc.stdout:
+        line = raw.decode(errors="ignore").strip()
+        if on_progress and seconds > 0 and line.startswith("out_time_us="):
+            try:
+                done = int(line.split("=", 1)[1]) / 1_000_000
+            except ValueError:
+                continue
+            await on_progress(max(0.0, min(1.0, done / seconds)))
+    code = await proc.wait()
+    err = (await err_task).decode(errors="ignore")
+    if code != 0:
+        log.warning("ffmpeg failed", extra={"code": code, "stderr": err[-1500:]})
+        raise VideoError("The video couldn't be processed. Try again, or try another clip.")

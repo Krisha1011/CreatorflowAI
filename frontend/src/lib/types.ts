@@ -60,7 +60,8 @@ export const FORMATS = [
   'blog_outline',
   'campaign_ideas',
 ] as const
-export type ContentFormat = (typeof FORMATS)[number]
+/** Reels are made in the Reel editor, not from a written brief, so they aren't in FORMATS. */
+export type ContentFormat = (typeof FORMATS)[number] | 'reel'
 export const MVP_FORMATS: ContentFormat[] = ['social_caption', 'carousel_outline', 'linkedin_post']
 
 export const TONES = [

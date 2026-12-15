@@ -371,6 +371,9 @@ async def usage(session: AsyncSession, workspace_id: uuid.UUID) -> UsageRead:
             ContentVersion.created_at >= month_start,
         )
     )
+    from app.modules.reels.service import reel_limit, reels_this_month
+
+    ws = await session.get(Workspace, workspace_id)
     return UsageRead(
         period=local.strftime("%B %Y"),
         generations=int(generations or 0),
@@ -379,7 +382,9 @@ async def usage(session: AsyncSession, workspace_id: uuid.UUID) -> UsageRead:
         cost_usd=ai.cost_usd or 0.0,
         budget_usd=get_settings().monthly_llm_budget_usd,
         images_generated=ai.images,
-        image_limit=image_limit(await session.get(Workspace, workspace_id)),
+        image_limit=image_limit(ws),
+        reels_made=await reels_this_month(session, workspace_id, ws.timezone if ws else "UTC"),
+        reel_limit=reel_limit(ws),
     )
 
 

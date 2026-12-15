@@ -2,6 +2,7 @@ import {
   Camera,
   Clapperboard,
   FileText,
+  Film,
   GalleryHorizontal,
   Lightbulb,
   PenLine,
@@ -16,6 +17,7 @@ const ICON: Record<ContentFormat, LucideIcon> = {
   video_script: Clapperboard,
   blog_outline: FileText,
   campaign_ideas: Lightbulb,
+  reel: Film,
 }
 
 /** Line icon for a content format. */

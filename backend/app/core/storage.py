@@ -6,6 +6,7 @@ boto3 is synchronous, so calls run in a worker thread.
 import asyncio
 from datetime import UTC, datetime
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Protocol
 
 import boto3
@@ -21,6 +22,14 @@ class ObjectStore(Protocol):
     async def delete(self, key: str) -> None: ...
     async def listing(self, prefix: str) -> list[tuple[str, datetime]]:
         """Keys under a prefix, with when each was last written."""
+        ...
+
+    # Big files (videos) go to and from disk in pieces, never whole in memory.
+    async def put_file(self, key: str, path: str, content_type: str) -> None: ...
+    async def download(self, key: str, path: str) -> None: ...
+    async def size(self, key: str) -> int: ...
+    async def get_range(self, key: str, start: int, end: int) -> bytes:
+        """Bytes start..end (inclusive), for video players that jump around."""
         ...
 
 
@@ -67,6 +76,20 @@ class S3Store:
             out += [(o["Key"], o["LastModified"]) for o in page.get("Contents", [])]
         return out
 
+    def _put_file(self, key: str, path: str, content_type: str) -> None:
+        self._ensure_bucket()
+        self._client.upload_file(path, self.bucket, key, ExtraArgs={"ContentType": content_type})
+
+    def _download(self, key: str, path: str) -> None:
+        self._client.download_file(self.bucket, key, path)
+
+    def _size(self, key: str) -> int:
+        return int(self._client.head_object(Bucket=self.bucket, Key=key)["ContentLength"])
+
+    def _get_range(self, key: str, start: int, end: int) -> bytes:
+        obj = self._client.get_object(Bucket=self.bucket, Key=key, Range=f"bytes={start}-{end}")
+        return bytes(obj["Body"].read())
+
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         await asyncio.to_thread(self._put, key, data, content_type)
 
@@ -78,6 +101,18 @@ class S3Store:
 
     async def listing(self, prefix: str) -> list[tuple[str, datetime]]:
         return await asyncio.to_thread(self._listing, prefix)
+
+    async def put_file(self, key: str, path: str, content_type: str) -> None:
+        await asyncio.to_thread(self._put_file, key, path, content_type)
+
+    async def download(self, key: str, path: str) -> None:
+        await asyncio.to_thread(self._download, key, path)
+
+    async def size(self, key: str) -> int:
+        return await asyncio.to_thread(self._size, key)
+
+    async def get_range(self, key: str, start: int, end: int) -> bytes:
+        return await asyncio.to_thread(self._get_range, key, start, end)
 
 
 class MemoryStore:
@@ -100,6 +135,18 @@ class MemoryStore:
 
     async def listing(self, prefix: str) -> list[tuple[str, datetime]]:
         return [(k, self.written[k]) for k in self.objects if k.startswith(prefix)]
+
+    async def put_file(self, key: str, path: str, content_type: str) -> None:
+        await self.put(key, await asyncio.to_thread(Path(path).read_bytes), content_type)
+
+    async def download(self, key: str, path: str) -> None:
+        await asyncio.to_thread(Path(path).write_bytes, self.objects[key])
+
+    async def size(self, key: str) -> int:
+        return len(self.objects[key])
+
+    async def get_range(self, key: str, start: int, end: int) -> bytes:
+        return self.objects[key][start : end + 1]
 
 
 _override: ObjectStore | None = None

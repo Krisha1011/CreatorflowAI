@@ -22,7 +22,13 @@ import {
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_TONE, can } from '@/lib/permissions'
-import { useRemoveMember, useSetImageLimit, useUpdateProfile, useUsage } from '@/lib/queries'
+import {
+  useRemoveMember,
+  useSetImageLimit,
+  useSetReelLimit,
+  useUpdateProfile,
+  useUsage,
+} from '@/lib/queries'
 import { ConnectedAccountsCard } from './ConnectedAccountsCard'
 import { PhoneNotificationsCard } from './PhoneNotificationsCard'
 import { TeamCard } from './TeamCard'
@@ -71,12 +77,21 @@ function ProfileCard() {
   )
 }
 
-/** Owner: how many images the workspace may make per month (0 = no images). */
-function ImageLimit({ current }: { current: number }) {
-  const set = useSetImageLimit()
+/** Owner: how many images (or reels) the workspace may make per month (0 = none). */
+function MonthlyLimit({
+  current,
+  what,
+  max,
+  set,
+}: {
+  current: number
+  what: 'image' | 'reel'
+  max: number
+  set: ReturnType<typeof useSetImageLimit>
+}) {
   const [value, setValue] = useState(String(current))
   const n = Number(value)
-  const valid = Number.isInteger(n) && n >= 0 && n <= 1000
+  const valid = Number.isInteger(n) && n >= 0 && n <= max
   return (
     <form
       className="mt-3 flex flex-wrap items-end gap-2"
@@ -84,17 +99,17 @@ function ImageLimit({ current }: { current: number }) {
         e.preventDefault()
         try {
           await set.mutateAsync(n)
-          toast.success(`Monthly image limit set to ${n}`)
+          toast.success(`Monthly ${what} limit set to ${n}`)
         } catch (err) {
           toast.error(err instanceof ApiError ? err.message : 'Could not save the limit')
         }
       }}
     >
-      <Field label="Monthly image limit" className="my-0 w-40">
+      <Field label={`Monthly ${what} limit`} className="my-0 w-40">
         <Input
           type="number"
           min={0}
-          max={1000}
+          max={max}
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
@@ -115,6 +130,8 @@ function ImageLimit({ current }: { current: number }) {
 function UsageCard() {
   const ws = useActiveWorkspace()
   const { data, isPending, error, refetch } = useUsage()
+  const setImageLimit = useSetImageLimit()
+  const setReelLimit = useSetReelLimit()
   return (
     <Card>
       <CardTitle
@@ -150,11 +167,35 @@ function UsageCard() {
             valueLabel={`${data.images_generated} of ${data.image_limit}`}
             className="mt-2"
           />
-          {ws?.role === 'owner' && <ImageLimit key={data.image_limit} current={data.image_limit} />}
+          {ws?.role === 'owner' && (
+            <MonthlyLimit
+              key={data.image_limit}
+              current={data.image_limit}
+              what="image"
+              max={1000}
+              set={setImageLimit}
+            />
+          )}
+          <ProgressBar
+            label="Reels this month"
+            value={data.reel_limit ? (data.reels_made / data.reel_limit) * 100 : 100}
+            valueLabel={`${data.reels_made} of ${data.reel_limit}`}
+            className="mt-2"
+          />
+          {ws?.role === 'owner' && (
+            <MonthlyLimit
+              key={`r${data.reel_limit}`}
+              current={data.reel_limit}
+              what="reel"
+              max={500}
+              set={setReelLimit}
+            />
+          )}
           <Note>
             Real AI calls this month in this workspace. Cost is estimated from the models&apos;
             prices (text per token, about $0.03 per image); the budget is a target, not a hard stop.
-            When the image limit is reached, posts are still written, without images.
+            When the image limit is reached, posts are still written, without images. A reel counts
+            once, the first time it is made.
           </Note>
         </>
       )}

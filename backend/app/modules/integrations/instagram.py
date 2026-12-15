@@ -361,20 +361,80 @@ def image_urls(item: ContentAsset) -> list[str]:
     return [base + signed_url(f"/api/v1/media/posts/{item.id}/{i['id']}") for i in images]
 
 
-async def _wait_ready(c: httpx.AsyncClient, container: str) -> None:
-    for _ in range(POLL_TRIES):
+async def _wait_ready(
+    c: httpx.AsyncClient, container: str, *, video: bool = False, tries: int = POLL_TRIES
+) -> None:
+    what = "video" if video else "image"
+    for _ in range(tries):
         status = (await _call(c, "GET", f"/{container}", fields="status_code")).get("status_code")
         if status in (None, "FINISHED", "PUBLISHED"):
             return
         if status in ("ERROR", "EXPIRED"):
             raise GraphError(
-                "Instagram couldn't use the image. Check it is a normal photo and try again."
+                "Instagram couldn't use the video. Make the reel again and retry."
+                if video
+                else "Instagram couldn't use the image. Check it is a normal photo and try again."
             )
-        await asyncio.sleep(POLL_S)
-    raise GraphError("Instagram took too long to take the image. Try again in a minute.")
+        await asyncio.sleep(REEL_POLL_S if video else POLL_S)
+    raise GraphError(f"Instagram took too long to take the {what}. Try again in a minute.")
+
+
+REEL_POLL_S = 5.0
+REEL_POLL_TRIES = 72  # Instagram can take a few minutes to process a video
+NO_PUBLIC_ADDRESS = (
+    "Posting reels needs CreatorFlow's public web address (PUBLIC_BASE_URL), so Instagram "
+    "can download the video. The reel stays scheduled; share it from your phone instead."
+)
+
+
+def reel_url(item: ContentAsset) -> str | None:
+    """The public, signed link Meta downloads a reel's MP4 from (None without one)."""
+    reel = item.reel
+    base = public_base()
+    if not reel or not base:
+        return None
+    return base + signed_url(
+        f"/api/v1/media/reels/{reel['project_id']}/output-{reel.get('version', 1)}"
+    )
+
+
+async def publish_reel(ig_id: str, token: str, item: ContentAsset) -> PublishResult:
+    """Reels: a REELS container from the public video link, wait until Instagram has
+    processed it (status_code FINISHED), then media_publish."""
+    if not item.reel:
+        raise PublishError("This reel has no video yet. Make it in the Reel editor first.")
+    url = reel_url(item)
+    if not url:
+        raise PublishError(NO_PUBLIC_ADDRESS)
+    params: dict[str, Any] = {
+        "media_type": "REELS",
+        "video_url": url,
+        "caption": caption_for(item),
+        "share_to_feed": "true",
+    }
+    cover_time = item.reel.get("cover_time")
+    if cover_time is not None:
+        params["thumb_offset"] = str(int(float(cover_time) * 1000))
+    try:
+        async with _client(token) as c:
+            made = await _call(c, "POST", f"/{ig_id}/media", **params)
+            container = str(made["id"])
+            await _wait_ready(c, container, video=True, tries=REEL_POLL_TRIES)
+            media_id = str(
+                (await _call(c, "POST", f"/{ig_id}/media_publish", creation_id=container))["id"]
+            )
+            try:
+                link = (await _call(c, "GET", f"/{media_id}", fields="permalink")).get("permalink")
+            except GraphError:
+                link = None
+    except GraphError as exc:
+        raise PublishError(str(exc)) from exc
+    return PublishResult(external_id=media_id, url=link or "https://www.instagram.com/")
 
 
 async def publish(ig_id: str, token: str, item: ContentAsset) -> PublishResult:
+    if item.format == "reel":
+        return await publish_reel(ig_id, token, item)
     urls = image_urls(item)
     if not urls:
         raise PublishError("Instagram posts need an image. Make one first.")

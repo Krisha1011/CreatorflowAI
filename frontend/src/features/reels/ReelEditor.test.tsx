@@ -1,0 +1,159 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { server } from '@/mocks/server'
+import { renderRoute, signInAsDemo } from '@/test/utils'
+import { makeReel, reelsApi } from './reels.fixtures'
+import type { EditList } from './types'
+
+// jsdom has no media playback.
+beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+})
+
+async function openEditor(reel = makeReel()) {
+  const api = reelsApi(reel)
+  server.use(...api.handlers)
+  signInAsDemo()
+  renderRoute(`/studio/reel/${reel.id}`)
+  const timeline = await screen.findByRole('list', { name: 'Timeline' })
+  /** The edit list the server got last (saving waits a moment after each change). */
+  const saved = async () => {
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument())
+    await waitFor(() => expect(api.state.patches.some((p) => p.edit)).toBe(true))
+    return [...api.state.patches].reverse().find((p) => p.edit)!.edit as EditList
+  }
+  return { api, timeline, saved }
+}
+
+describe('Reel editor', () => {
+  it('splits a piece at the playhead, reorders and deletes pieces, and saves the edit', async () => {
+    const { timeline, saved } = await openEditor()
+    const pieces = () => within(timeline).getAllByRole('listitem')
+    expect(pieces()).toHaveLength(2)
+
+    // 10 s of reel across the 640 px fallback width: x=159 is about 2.5 s into clip 1.
+    fireEvent.click(pieces()[0]!, { clientX: 159 })
+    expect(pieces()[0]).toHaveAttribute('aria-selected', 'true')
+    await userEvent.click(screen.getByRole('button', { name: /Split at playhead/ }))
+    expect(pieces()).toHaveLength(3)
+
+    let edit = await saved()
+    expect(edit.segments.map((s) => [s.clip_id, s.start, s.end])).toEqual([
+      ['c1', 0, 2.5],
+      ['c1', 2.5, 6],
+      ['c2', 0, 4],
+    ])
+
+    // The first piece is still picked: move it right, then delete it.
+    await userEvent.click(screen.getByRole('button', { name: 'Move right' }))
+    edit = await saved()
+    expect(edit.segments.map((s) => s.start)).toEqual([2.5, 0, 0])
+    await userEvent.click(screen.getByRole('button', { name: /Delete/ }))
+    await waitFor(() => expect(pieces()).toHaveLength(2))
+    // Wait for the save, so it can't land in the next test's server.
+    await waitFor(async () => expect((await saved()).segments).toHaveLength(2))
+  })
+
+  it('sets speed, a look and the AI hook from the panels', async () => {
+    const { saved } = await openEditor()
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Timeline' })).getAllByRole('listitem')[1]!,
+      {
+        clientX: 500,
+      },
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: '2×' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Vivid' }))
+    await userEvent.click(screen.getByRole('button', { name: /Our 5am secret/ }))
+    // The hook's font, look, colour, size and entry animation.
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Font' })).getByRole('button', { name: /Marker/ }),
+    )
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Look' })).getByRole('button', { name: /Neon/ }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Pink' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Large' }))
+    await userEvent.click(screen.getByRole('button', { name: /Bounce/ }))
+
+    const edit = await saved()
+    expect(edit.segments.map((s) => s.speed)).toEqual([1, 2])
+    expect(edit.look).toEqual({ name: 'vivid', strength: 100 })
+    expect(edit.hook.text).toBe('Our 5am secret')
+    expect(edit.hook).toMatchObject({
+      font: 'marker',
+      style: 'neon',
+      color: '#ff4d8d',
+      size: 'l',
+      anim: 'bounce',
+    })
+    expect(screen.getByLabelText('Hook text')).toHaveValue('Our 5am secret')
+    // Picking a look plays the start again; the hook shows for its first seconds only.
+    expect(await screen.findByTestId('hook-overlay')).toBeInTheDocument()
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Timeline' })).getAllByRole('listitem')[1]!,
+      { clientX: 500 },
+    )
+    await waitFor(() => expect(screen.queryByTestId('hook-overlay')).not.toBeInTheDocument())
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Timeline' })).getAllByRole('listitem')[0]!,
+      {
+        clientX: 10,
+      },
+    )
+    const overlay = await screen.findByTestId('hook-overlay')
+    expect(overlay).toHaveTextContent('Our 5am secret')
+    expect(overlay.firstElementChild).toHaveStyle({ fontFamily: '"Reel Marker", cursive' })
+    // Speed changes the length: 6 s + 4 s at 2× = 8 s.
+    expect(screen.getAllByText(/0:08\.0/).length).toBeGreaterThan(0)
+  })
+
+  it('switches off the brand documents and asks the AI to write the text again', async () => {
+    const { api } = await openEditor()
+    expect(screen.getByLabelText('First line')).toHaveValue('Fresh from the oven at Crumb & Co')
+    const docs = screen.getByRole('switch', { name: 'Use my brand documents' })
+    expect(docs).toBeChecked()
+    await userEvent.click(docs)
+    await userEvent.click(screen.getByRole('button', { name: /Write it again/ }))
+    // The switch is saved first, so the AI runs with it off.
+    await waitFor(() => expect(api.state.rewrites).toBe(1))
+    expect(api.state.patches).toContainEqual(expect.objectContaining({ use_documents: false }))
+    expect(api.state.reel.use_documents).toBe(false)
+  })
+
+  it('turns on auto-enhance and asks the server to make the reel', async () => {
+    const { api } = await openEditor()
+    await userEvent.click(screen.getByRole('button', { name: /^Auto-enhance/ }))
+    expect(screen.getByRole('button', { name: /^Auto-enhance is on/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(screen.getByRole('button', { name: /Create reel/ }))
+    await waitFor(() => expect(api.state.renders).toBe(1))
+    // Pending changes are saved before the render starts.
+    expect(api.state.patches.at(-1)?.edit?.auto_enhance).toBe(true)
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+  })
+
+  it('shows the finished file once the reel is made', async () => {
+    await openEditor(
+      makeReel({
+        render_status: 'done',
+        render_progress: 100,
+        output_url: '/media/reel-v1.mp4',
+        cover_url: '/media/cover-v1.jpg',
+        duration: 10,
+      }),
+    )
+    expect(screen.getByLabelText('Finished reel')).toHaveAttribute('src', '/media/reel-v1.mp4')
+    expect(screen.getByRole('link', { name: /Download/ })).toHaveAttribute(
+      'href',
+      '/media/reel-v1.mp4',
+    )
+    // Nothing changed since: making it again is pointless.
+    expect(screen.getByRole('button', { name: /Create reel again/ })).toBeDisabled()
+  })
+})
