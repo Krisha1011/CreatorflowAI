@@ -2059,6 +2059,11 @@ export interface components {
              * @default Friendly and engaging
              */
             tone: string;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
         };
         /** CampaignDecisionIn */
         CampaignDecisionIn: {
@@ -2172,6 +2177,11 @@ export interface components {
              * @default Friendly and engaging
              */
             tone: string;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
             /**
              * Goal
              * @default Brand awareness
@@ -2377,7 +2387,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
             /**
              * Platform
              * @enum {string}
@@ -2412,6 +2422,8 @@ export interface components {
              * @default false
              */
             image_pending: boolean;
+            /** Reels: the finished video (null for other formats, or before it is made). */
+            reel?: components["schemas"]["ReelMedia"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -2458,7 +2470,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
             /**
              * Platform
              * @enum {string}
@@ -2493,6 +2505,8 @@ export interface components {
              * @default false
              */
             image_pending: boolean;
+            /** Reels: the finished video (null for other formats, or before it is made). */
+            reel?: components["schemas"]["ReelMedia"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -2864,7 +2878,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
             /**
              * Platform
              * @enum {string}
@@ -2895,6 +2909,11 @@ export interface components {
              * @default 5
              */
             posts: number;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
         };
         /** GuidelinesIn */
         GuidelinesIn: {
@@ -3598,7 +3617,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
             /**
              * Scheduled At
              * Format: date-time
@@ -4076,7 +4095,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas";
+            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
             /**
              * Platform
              * @enum {string}
@@ -4246,6 +4265,16 @@ export interface components {
             /** Hashtags */
             hashtags?: string[];
         };
+        /** ReelMedia: a reel's finished video and cover (made in the Reel editor). */
+        ReelMedia: {
+            /** Format: uuid */
+            project_id: string;
+            /** @default 1 */
+            version: number;
+            duration?: number | null;
+            readonly video_url: string;
+            readonly cover_url: string;
+        };
         /** UsageRead */
         UsageRead: {
             /** Period */
@@ -4264,6 +4293,16 @@ export interface components {
             images_generated: number;
             /** Image Limit */
             image_limit: number;
+            /**
+             * Reels Made
+             * @default 0
+             */
+            reels_made: number;
+            /**
+             * Reel Limit
+             * @default 20
+             */
+            reel_limit: number;
         };
         /** UserRead */
         UserRead: {

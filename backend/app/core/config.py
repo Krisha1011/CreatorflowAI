@@ -67,6 +67,17 @@ class Settings(BaseSettings):
     default_monthly_image_limit: int = 50
     image_max_bytes: int = 10 * 1024 * 1024
 
+    # --- reels (Reel editor) ---
+    # Reels a workspace may make per month unless its owner sets another limit.
+    default_monthly_reel_limit: int = 20
+    reel_max_upload_bytes: int = 500 * 1024 * 1024  # all of a reel's clips together
+    reel_max_seconds: float = 180.0  # footage uploaded for one reel, all clips together
+    reel_max_clips: int = 10
+    # ffmpeg threads for the final render: low, so the laptop's memory isn't exhausted.
+    reel_render_threads: int = 2
+    # Raw uploads are deleted this many days after the reel is published (the MP4 stays).
+    reel_keep_raw_days: int = 7
+
     # --- agent workflow (Phase 5) ---
     # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.
     checkpointer: Literal["postgres", "memory"] = "postgres"

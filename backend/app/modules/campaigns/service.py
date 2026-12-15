@@ -175,6 +175,7 @@ async def start_outline(
     user_id: uuid.UUID,
     posts: int,
     tone: str = "Friendly and engaging",
+    use_documents: bool = True,
 ) -> WorkflowRun:
     """Strategy agent -> parallel drafts -> validation -> approval -> slot proposal."""
     from app.modules.workflows import service as workflows
@@ -193,6 +194,7 @@ async def start_outline(
             posts=posts,
             goal=GOAL_FOR.get(c.objective, "Brand awareness"),
             tone=tone,
+            use_documents=use_documents,
         ),
     )
     c.run_id = run.id
@@ -232,7 +234,7 @@ async def create_campaign(
     await session.commit()
     await session.refresh(c)
     if data.generate:
-        await start_outline(session, c, user_id, data.posts, data.tone)
+        await start_outline(session, c, user_id, data.posts, data.tone, data.use_documents)
         await session.refresh(c)
     return c
 

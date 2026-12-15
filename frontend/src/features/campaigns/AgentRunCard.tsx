@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
-import { AIHighlight, Button, toast } from '@/components/ui'
+import { AIHighlight, Button, DocumentsSwitch, toast } from '@/components/ui'
 import { RunStatusTag } from '@/features/agents/RunStatusTag'
 import { ApiError } from '@/lib/api'
 import { can } from '@/lib/permissions'
@@ -14,10 +15,11 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
   const generate = useGenerateOutline()
   const canCreate = can(ws?.role, 'content.create')
   const status = campaign.run_status as RunStatus | null
+  const [useDocuments, setUseDocuments] = useState(true)
 
   async function start() {
     try {
-      await generate.mutateAsync({ id: campaign.id })
+      await generate.mutateAsync({ id: campaign.id, useDocuments })
       toast.success('The agents are drafting this campaign')
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'Could not start the agents')
@@ -34,6 +36,15 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
             <Spark />
             Create AI campaign outline
           </Button>
+        )}
+        {canCreate && (
+          <DocumentsSwitch
+            className="mt-2.5"
+            on={useDocuments}
+            what="campaign"
+            checked={useDocuments}
+            onChange={(e) => setUseDocuments(e.target.checked)}
+          />
         )}
       </AIHighlight>
     )

@@ -26,6 +26,7 @@ FORMAT_LABEL = {
     "social_caption": "social media caption",
     "carousel_outline": "carousel post",
     "linkedin_post": "LinkedIn post",
+    "reel": "Reel caption",
 }
 PLATFORM_LABEL = {
     "instagram": "Instagram",
@@ -66,6 +67,13 @@ FORMAT_RULES = {
         " concretely (what it is, shape, materials, colours) and the setting.\n"
         "- alt_text: one sentence describing that image.\n"
         "- slides: empty list."
+    ),
+    "reel": (
+        "- hook: the caption's opening line, under 125 characters.\n"
+        "- body: 1-3 short paragraphs about what the video shows and what is said in it.\n"
+        "- cta: one clear call to action in the brand's style.\n"
+        "- hashtags: follow the hashtag policy.\n"
+        "- alt_text: one sentence describing the video for screen readers."
     ),
 }
 

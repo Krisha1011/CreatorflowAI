@@ -1,7 +1,10 @@
+import re
 import uuid
+from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
 from app.api.deps import Ctx, SessionDep, WorkspaceCtx, require_role
@@ -15,6 +18,7 @@ from app.modules.competitors.models import ContentIdea
 from app.modules.content.models import ContentAsset
 from app.modules.media import service
 from app.modules.media.schemas import AssetKind, BrandAssetList, BrandAssetPatch, BrandAssetRead
+from app.modules.reels.models import VideoProject
 from app.modules.workspaces.models import OWNER_ONLY
 
 router = APIRouter(tags=["media"])
@@ -175,6 +179,99 @@ async def competitor_post_file(
     except Exception as exc:  # deleted after 30 days
         raise NOT_FOUND from exc
     return _file(data, "image/jpeg")
+
+
+_REEL_NAME = re.compile(r"^(preview|thumb|output|cover)-([a-f0-9]{1,12})(?:-(\d{1,2}))?$")
+VIDEO_CHUNK = 2 * 1024 * 1024  # at most this much per range answer
+
+
+def _reel_key(p: VideoProject, name: str) -> tuple[str, str] | None:
+    """A reel file's storage key and type, from its link name."""
+    m = _REEL_NAME.match(name)
+    if not m:
+        return None
+    kind, ident, n = m.groups()
+    if kind == "output":
+        return (p.output_key, "video/mp4") if p.output_key else None
+    if kind == "cover":
+        return (p.cover_key, "image/jpeg") if p.cover_key else None
+    if p.raw_deleted_at is not None:
+        return None
+    clip = next((c for c in p.clips or [] if c.get("id") == ident), None)
+    if not clip:
+        return None
+    if kind == "preview":
+        return (clip["preview_key"], "video/mp4") if clip.get("preview_key") else None
+    if n is None or int(n) >= int(clip.get("thumbs") or 0):
+        return None
+    return f"reels/{p.workspace_id}/{p.id}/thumb-{ident}-{int(n)}.jpg", "image/jpeg"
+
+
+def _byte_range(header: str | None, size: int) -> tuple[int, int] | None:
+    """'bytes=START-END' -> (start, end) inclusive, capped to VIDEO_CHUNK; None = whole."""
+    if not header or not header.startswith("bytes="):
+        return None
+    first = header[6:].split(",")[0].strip()
+    a, _, b = first.partition("-")
+    try:
+        if a:
+            start = int(a)
+            end = int(b) if b else size - 1
+        else:  # the last N bytes
+            start, end = max(0, size - int(b)), size - 1
+    except ValueError:
+        return None
+    if start >= size or end < start:
+        raise AppError(416, "bad_range", "Requested range not satisfiable")
+    return start, min(end, size - 1, start + VIDEO_CHUNK - 1)
+
+
+@router.get("/media/reels/{reel_id}/{name}", include_in_schema=False)
+async def reel_file(
+    reel_id: uuid.UUID,
+    name: str,
+    session: SessionDep,
+    exp: Annotated[int, Query()],
+    sig: Annotated[str, Query(max_length=64)],
+    range_: Annotated[str | None, Header(alias="Range")] = None,
+) -> Response:
+    """A reel's preview copy, thumbnail, finished MP4 or cover (signed link). Videos are
+    sent in parts (HTTP Range), so players can jump around and Instagram can fetch it."""
+    _checked(f"{API}/media/reels/{reel_id}/{name}", exp, sig)
+    p = await session.get(VideoProject, reel_id)
+    found = _reel_key(p, name) if p and p.deleted_at is None else None
+    if not found:
+        raise NOT_FOUND
+    key, mime = found
+    store = get_store()
+    if mime == "image/jpeg":
+        return _file(await store.get(key), mime)
+    try:
+        size = await store.size(key)
+    except Exception as exc:
+        raise NOT_FOUND from exc
+    headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+    }
+    rng = _byte_range(range_, size)
+    if rng is None:
+        # The whole file, read from storage piece by piece (never whole in memory).
+        async def pieces() -> AsyncIterator[bytes]:
+            for start in range(0, size, VIDEO_CHUNK):
+                yield await store.get_range(key, start, min(size, start + VIDEO_CHUNK) - 1)
+
+        return StreamingResponse(
+            pieces(), media_type=mime, headers={**headers, "Content-Length": str(size)}
+        )
+    data = await store.get_range(key, rng[0], rng[1])
+    return Response(
+        content=data,
+        status_code=206,
+        media_type=mime,
+        headers={**headers, "Content-Range": f"bytes {rng[0]}-{rng[0] + len(data) - 1}/{size}"},
+    )
 
 
 @router.get("/media/competitor-pictures/{brand_id}/{username}", include_in_schema=False)

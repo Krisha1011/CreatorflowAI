@@ -8,6 +8,7 @@ from app.modules.insights.schemas import (
     AnalyticsRead,
     DashboardRead,
     ImageLimitIn,
+    ReelLimitIn,
     UsageRead,
 )
 from app.modules.workspaces.models import OWNER_ONLY, SEES_COST
@@ -51,3 +52,12 @@ async def usage(session: SessionDep, ctx: Owner) -> UsageRead:
 async def set_image_limit(data: ImageLimitIn, session: SessionDep, ctx: Owner) -> UsageRead:
     """Owner: the workspace's monthly image limit (0 turns image generation off)."""
     return await service.set_image_limit(session, ctx.workspace_id, ctx.user.id, data.limit)
+
+
+@router.put("/usage/reel-limit", response_model=UsageRead)
+async def set_reel_limit(data: ReelLimitIn, session: SessionDep, ctx: Owner) -> UsageRead:
+    """Owner: the workspace's monthly reel limit (0 turns making reels off)."""
+    from app.modules.reels.service import set_reel_limit as save_limit
+
+    await save_limit(session, ctx.workspace_id, ctx.user.id, data.limit)
+    return await service.usage(session, ctx.workspace_id)

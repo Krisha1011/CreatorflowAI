@@ -4,7 +4,17 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
 import { useActiveWorkspace } from '@/app/auth'
-import { Button, Field, FormGrid, Input, Modal, Select, Textarea, toast } from '@/components/ui'
+import {
+  Button,
+  DocumentsSwitch,
+  Field,
+  FormGrid,
+  Input,
+  Modal,
+  Select,
+  Textarea,
+  toast,
+} from '@/components/ui'
 import {
   civilDayFromInput,
   civilDayOf,
@@ -39,6 +49,8 @@ const base = z.object({
   generate: z.boolean(),
   posts: z.coerce.number().int().min(2).max(5),
   tone: z.string().min(1).max(60),
+  // Off: written from the brand profile only, without reading the uploaded files.
+  use_documents: z.boolean(),
 })
 const dates = base.pick({ start_date: true, end_date: true })
 
@@ -69,6 +81,7 @@ export function defaultWizardValues(
     generate: true,
     posts: 5,
     tone: TONES[0],
+    use_documents: true,
     ...prefill,
   }
 }
@@ -131,6 +144,7 @@ function WizardForm({
         generate: v.generate,
         posts: v.posts,
         tone: v.tone,
+        use_documents: v.use_documents,
       })
       toast.success(
         v.generate ? 'Campaign created: the agents are drafting its posts' : 'Campaign created',
@@ -223,6 +237,14 @@ function WizardForm({
               </Select>
             </Field>
           </FormGrid>
+        )}
+        {watch('generate') && (
+          <DocumentsSwitch
+            className="mt-2"
+            on={watch('use_documents')}
+            what="campaign"
+            {...register('use_documents')}
+          />
         )}
       </div>
 
