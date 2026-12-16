@@ -26,7 +26,7 @@ from app.modules.content.service import set_status
 from app.modules.reels.models import VideoProject
 from app.modules.reels.schemas import Caption, caption_payload
 from app.video import render as ff
-from app.video.edit import EditList, Segment, cutaway_windows, picture_plan
+from app.video.edit import Cut, EditList, Segment, cutaway_windows, picture_plan
 from app.video.probe import ClipInfo, VideoError, probe
 
 log = logging.getLogger(__name__)
@@ -263,10 +263,16 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     c = clips[clip_id]
                     raws[clip_id] = os.path.join(tmp, f"raw-{c['id']}{_ext(c['key'])}")
                     await store.download(c["key"], raws[clip_id])
-            pieces: list[ff.Piece] = [
-                ff.Piece(segment=cut, path=raws[cut.clip_id], info=info_of(clips[cut.clip_id]))
-                for cut in (picture_plan(edit) if windows else edit.segments)
-            ]
+
+            def as_piece(cut: Cut) -> ff.Piece:
+                return ff.Piece(
+                    segment=cut,
+                    path=raws[cut.clip_id],
+                    info=info_of(clips[cut.clip_id]),
+                    tail=as_piece(cut.tail) if cut.tail else None,  # a wipe's outgoing clip
+                )
+
+            pieces = [as_piece(cut) for cut in picture_plan(edit)]
             picture_share = 55 if windows else 70  # of the progress bar
             parts: list[str] = []
             done = 0.0

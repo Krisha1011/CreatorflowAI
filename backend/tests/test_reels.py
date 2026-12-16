@@ -221,6 +221,50 @@ def test_cutaways_never_overlap_and_stay_inside_the_reel() -> None:
     assert sum(c.length for c in picture_plan(edit)) == pytest.approx(6)
 
 
+def with_wipe(**kw: Any) -> EditList:
+    """two_pieces, with piece b coming in with a wipe to the left."""
+    edit = two_pieces(**kw)
+    edit.segments[1] = edit.segments[1].model_copy(update={"transition": "wipe_left"})
+    return edit
+
+
+def test_a_wipe_plays_the_piece_before_on_past_its_cut() -> None:
+    plan = picture_plan(with_wipe())
+    assert [c.wipe for c in plan] == ["none", "wipe_left"]
+    b = plan[1]
+    assert b.wipe_seconds == pytest.approx(0.5)
+    # Piece a ended 4 s into c1 (1x): its next half second is wiped away.
+    assert b.tail == Cut("c1", 4, 4.5, 1.0)
+    assert sum(c.length for c in plan) == pytest.approx(6)  # the reel keeps its length
+
+
+def test_a_wipe_is_left_out_where_a_cutaway_covers_the_join() -> None:
+    edit = with_wipe(cutaways=[{"id": "x", "clip_id": "c2", "at": 3, "length": 1.2}])
+    assert all(c.wipe == "none" and c.tail is None for c in picture_plan(edit))
+    # Not on the first piece either: there is nothing before it.
+    edit = two_pieces()
+    edit.segments[0] = edit.segments[0].model_copy(update={"transition": "wipe_up"})
+    assert all(c.wipe == "none" for c in picture_plan(edit))
+
+
+def test_the_wipe_is_made_with_xfade_from_the_piece_before() -> None:
+    edit = with_wipe()
+    b = picture_plan(edit)[1]
+    assert b.tail is not None
+    tail = ff.Piece(segment=b.tail, path="/w/a.mp4", info=info(duration=4.2, has_audio=False))
+    piece = ff.Piece(segment=b, path="/w/b.mp4", info=info(has_audio=False), tail=tail)
+    cmd = ff.segment_command(piece, edit, "/w/p.mkv")
+    # The second input is clip a from 3.95 s (it ends at 4.2 s: the last frames are held).
+    second = cmd.index("/w/a.mp4")
+    assert cmd[second - 5 : second - 1] == ["-ss", "3.95", "-t", "0.5"]
+    fx = cmd[cmd.index("-filter_complex") + 1]
+    assert "tpad=stop_mode=clone:stop_duration=0.5,trim=duration=0.5" in fx
+    assert fx.endswith("[a][b]xfade=transition=wipeleft:duration=0.5:offset=0[v]")
+    assert cmd[cmd.index("-map") + 1] == "[v]" and "-vf" not in cmd
+    # Silent clip: the silence is the third input now.
+    assert cmd[cmd.index("-map", cmd.index("-map") + 1) + 1] == "2:a:0"
+
+
 def test_picture_and_sound_pieces_are_made_apart() -> None:
     cut = Cut("c2", 1, 3)
     video = ff.segment_command(

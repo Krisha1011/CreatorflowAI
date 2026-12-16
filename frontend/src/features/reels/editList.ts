@@ -1,4 +1,4 @@
-import type { Clip, Cutaway, EditList, Segment, Speed, TextItem } from './types'
+import type { Clip, Cutaway, EditList, Segment, Speed, TextItem, Transition } from './types'
 
 /** Shortest piece the timeline allows (the server refuses shorter ones). */
 export const MIN_PIECE = 0.3
@@ -60,7 +60,13 @@ export function splitAt(edit: EditList, t: number): EditList {
   if (at.clipTime - s.start < MIN_PIECE || s.end - at.clipTime < MIN_PIECE) return edit
   const cut = Math.round(at.clipTime * 100) / 100
   const next = [...edit.segments]
-  next.splice(at.index, 1, { ...s, end: cut }, { ...s, id: newId(), start: cut })
+  // The wipe into the piece stays on its first half; the new join is a straight cut.
+  next.splice(
+    at.index,
+    1,
+    { ...s, end: cut },
+    { ...s, id: newId(), start: cut, transition: 'none' },
+  )
   return withSegments(edit, next)
 }
 
@@ -137,6 +143,84 @@ export function cutawayAt(
 ): { cutaway: Cutaway; clipTime: number } | null {
   const w = cutawayWindows(edit).find((x) => t >= x.a && t < x.b)
   return w ? { cutaway: w.cutaway, clipTime: w.cutaway.start + (t - w.a) } : null
+}
+
+// ---------------- wipes between pieces ----------------
+
+export const WIPE_SECONDS = 0.5
+
+/** How long the wipe into `s` lasts (shorter on a very short piece), as the server. */
+export const wipeLength = (s: Segment) => onFrame(Math.min(WIPE_SECONDS, pieceLength(s) - 1 / FPS))
+
+/**
+ * Piece index -> where it starts and how long its wipe lasts, for each wipe that plays:
+ * the same rules as the server (edit.wipes). None on the first piece, and none where a
+ * cutaway shows at (or right up to) the join.
+ */
+export function wipes(edit: EditList): Map<number, { at: number; length: number }> {
+  const windows = cutawayWindows(edit)
+  const out = new Map<number, { at: number; length: number }>()
+  let t = 0
+  edit.segments.forEach((s, i) => {
+    const kind = s.transition ?? 'none'
+    if (i > 0 && kind !== 'none') {
+      const d = wipeLength(s)
+      const near = windows.some((w) => w.a < t + d && w.b > t - 0.5 / FPS)
+      if (d >= 0.1 && !near) out.set(i, { at: t, length: d })
+    }
+    t += pieceLength(s)
+  })
+  return out
+}
+
+/**
+ * The wipe playing at reel time `t`: its kind, how far it is (0..1), and the piece before
+ * with the time in its clip (it plays on past its cut while it is wiped away).
+ */
+export function wipeAt(
+  edit: EditList,
+  t: number,
+): { kind: Exclude<Transition, 'none'>; progress: number; from: Segment; clipTime: number } | null {
+  for (const [i, w] of wipes(edit)) {
+    if (t >= w.at && t < w.at + w.length) {
+      const from = edit.segments[i - 1]!
+      return {
+        kind: edit.segments[i]!.transition as Exclude<Transition, 'none'>,
+        progress: (t - w.at) / w.length,
+        from,
+        clipTime: from.end + (t - w.at) * from.speed,
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * The CSS clip-path for the outgoing picture, `progress` (0..1) into the wipe: what is
+ * left of it, on the side the edge moves towards.
+ */
+export function wipeClip(kind: Exclude<Transition, 'none'>, progress: number): string {
+  const p = `${Math.round(Math.max(0, Math.min(1, progress)) * 1000) / 10}%`
+  if (kind === 'wipe_left') return `inset(0 ${p} 0 0)`
+  if (kind === 'wipe_right') return `inset(0 0 0 ${p})`
+  if (kind === 'wipe_up') return `inset(0 0 ${p} 0)`
+  return `inset(${p} 0 0 0)`
+}
+
+/** Set how piece `id` comes in after the one before. */
+export function setTransition(edit: EditList, id: string, transition: Transition): EditList {
+  return withSegments(
+    edit,
+    edit.segments.map((s) => (s.id === id ? { ...s, transition } : s)),
+  )
+}
+
+/** The same transition at every join (the first piece has none). */
+export function setAllTransitions(edit: EditList, transition: Transition): EditList {
+  return withSegments(
+    edit,
+    edit.segments.map((s, i) => ({ ...s, transition: i === 0 ? 'none' : transition })),
+  )
 }
 
 /** How long a new item at `at` can last before the reel ends or the next one begins. */

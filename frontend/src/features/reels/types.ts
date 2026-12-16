@@ -12,7 +12,15 @@ export interface Segment {
   start: number
   end: number
   speed: Speed
+  /** How this piece comes in after the one before (none on the first piece). */
+  transition?: Transition
 }
+
+/**
+ * A wipe between two pieces. wipe_left: the edge moves to the left, so the new piece
+ * shows from the right (as ffmpeg's xfade wipeleft, which makes the finished reel).
+ */
+export type Transition = 'none' | 'wipe_left' | 'wipe_right' | 'wipe_up' | 'wipe_down'
 
 export interface Adjust {
   brightness: number
