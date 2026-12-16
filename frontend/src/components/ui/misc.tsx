@@ -80,22 +80,24 @@ export function PageHeader({
   icon?: ReactNode
 }) {
   return (
-    <div className="mt-1 mb-7 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-      <div className="flex min-w-0 items-center gap-4">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex min-w-0 flex-1 basis-[16rem] items-center gap-3">
         {icon && (
           <span
             aria-hidden
-            className="hidden size-14 shrink-0 place-items-center overflow-hidden rounded-[18px] bg-linear-135 from-primary-hi to-sage text-on-primary shadow-btn sm:grid [&_svg]:size-7 [&_svg]:stroke-[1.7]"
+            className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-[11px] bg-linear-135 from-primary-hi to-sage text-on-primary [&_svg]:size-[18px] [&_svg]:stroke-[1.8]"
           >
             {icon}
           </span>
         )}
         <div className="min-w-0">
           {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-          <h1 className="my-1 text-[30px] leading-[1.15] font-semibold tracking-[-0.025em] sm:text-[34px]">
+          <h1 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.02em] sm:text-[24px]">
             {title}
           </h1>
-          {subtitle && <p className="m-0 max-w-[68ch] text-[14.5px] text-muted">{subtitle}</p>}
+          {subtitle && (
+            <p className="m-0 mt-0.5 max-w-[80ch] text-[13.5px] text-muted">{subtitle}</p>
+          )}
         </div>
       </div>
       {action && <div className="flex flex-wrap gap-2">{action}</div>}
@@ -119,19 +121,19 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center rounded-lg border border-dashed border-field bg-paper/50 px-6 py-12 text-center',
+        'flex flex-col items-center rounded-lg border border-dashed border-field bg-paper/50 px-5 py-6 text-center',
         className,
       )}
     >
       <div
         aria-hidden
-        className="mb-3 grid size-12 place-items-center rounded-[14px] bg-linear-135 from-primary-soft to-sage-soft text-primary-ink [&_svg]:size-[22px]"
+        className="mb-2 grid size-10 place-items-center rounded-[12px] bg-linear-135 from-primary-soft to-sage-soft text-primary-ink [&_svg]:size-[22px]"
       >
         {icon ?? <Sparkles strokeWidth={1.7} />}
       </div>
       <b className="font-display text-[16px] font-semibold">{title}</b>
       {description && <p className="mt-1 max-w-sm text-[13px] text-muted">{description}</p>}
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-3.5">{action}</div>}
     </div>
   )
 }
@@ -151,7 +153,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        'flex flex-col items-center rounded-lg border border-red-ink/20 bg-red-soft/50 px-6 py-9 text-center',
+        'flex flex-col items-center rounded-lg border border-red-ink/20 bg-red-soft/50 px-5 py-6 text-center',
         className,
       )}
     >

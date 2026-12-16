@@ -1,4 +1,4 @@
-import { Bot, CircleCheck, Eye, ImageIcon, Lightbulb, PenLine } from 'lucide-react'
+import { Bot, CircleCheck, Eye, ImageIcon, Lightbulb, PenLine, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
@@ -40,6 +40,12 @@ import { CreateTabs } from './CreateTabs'
 import { Arrow } from '@/components/ui/Arrow'
 import { studioIdea } from '@/features/competitors/ideas'
 
+const PREVIEW_STEPS = [
+  'Say what the post is about and press Generate.',
+  'The AI writes the caption and makes the picture in your brand style.',
+  'Check it here, change anything, then approve or send it for review.',
+]
+
 function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
   return (
     <Card>
@@ -48,14 +54,31 @@ function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
         // The real thing: how the finished post looks on its platform.
         <PostPreview item={item} />
       ) : (
-        <div
-          aria-hidden
-          className="relative grid h-[220px] place-items-center overflow-hidden rounded-md bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)]"
-        >
-          <ImageIcon className="size-9 text-on-primary/90" strokeWidth={1.5} />
-        </div>
+        // Until there's a post, say what will happen instead of showing an empty frame.
+        <>
+          <div className="flex items-center gap-3 rounded-md bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)] px-4 py-3">
+            <ImageIcon
+              aria-hidden
+              className="size-7 shrink-0 text-on-primary/90"
+              strokeWidth={1.5}
+            />
+            <p className="m-0 text-[13px] font-medium text-on-primary">Your post appears here.</p>
+          </div>
+          <ol className="m-0 mt-3 grid list-none gap-2 p-0 text-[13px] text-ink-soft">
+            {PREVIEW_STEPS.map((step, i) => (
+              <li key={step} className="flex items-start gap-2.5">
+                <span
+                  aria-hidden
+                  className="grid size-5 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary-ink"
+                >
+                  {i + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </>
       )}
-      {!item && <p className="mt-2 mb-0 text-[12.5px] text-muted">Your post appears here.</p>}
     </Card>
   )
 }
@@ -244,9 +267,9 @@ export function StudioPage() {
 
   return (
     <>
-      <PageHeader title="AI create" />
+      <PageHeader title="AI create" icon={<Sparkles />} />
       <CreateTabs />
-      <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
+      <div className="grid grid-cols-1 gap-3 min-[950px]:grid-cols-[1.25fr_1fr]">
         <Card className="min-w-0">
           <CardTitle title="What should the post be about?" icon={<PenLine />} />
           {brandsPending ? (
@@ -332,7 +355,7 @@ export function StudioPage() {
             <ResultPanel contentId={stream.done.content_id} runId={job?.run_id ?? null} />
           )}
         </Card>
-        <div className="min-w-0">
+        <div className="min-w-0 min-[950px]:sticky min-[950px]:top-20 min-[950px]:self-start">
           <CreativePreview item={generated} />
         </div>
       </div>

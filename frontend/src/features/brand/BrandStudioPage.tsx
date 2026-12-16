@@ -81,7 +81,7 @@ export function BrandStudioPage() {
       <Tabs.Root defaultValue="profile">
         <Tabs.List
           aria-label="Brand sections"
-          className="mb-5 inline-flex flex-wrap gap-1 rounded-[14px] border border-line bg-ink/[0.04] p-1"
+          className="mb-3 inline-flex flex-wrap gap-1 rounded-[14px] border border-line bg-ink/[0.04] p-1"
         >
           <Tabs.Trigger value="profile" className={tabClass}>
             <ShieldCheck aria-hidden className="size-4" />

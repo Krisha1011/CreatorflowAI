@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Response
 
 from app.api.deps import CurrentUser, SessionDep
-from app.core.ratelimit import auth_rate_limit
+from app.core.ratelimit import auth_rate_limit, refresh_rate_limit
 from app.modules.auth import service
 from app.modules.auth.schemas import (
     LoginIn,
@@ -29,7 +29,7 @@ async def login(data: LoginIn, session: SessionDep) -> LoginOut:
     return await service.login(session, data.email, data.password)
 
 
-@router.post("/auth/refresh", response_model=LoginOut, dependencies=limited)
+@router.post("/auth/refresh", response_model=LoginOut, dependencies=[Depends(refresh_rate_limit)])
 async def refresh(data: RefreshIn, session: SessionDep) -> LoginOut:
     return await service.refresh(session, data.refresh_token)
 

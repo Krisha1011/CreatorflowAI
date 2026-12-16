@@ -1,4 +1,4 @@
-import { Clapperboard, Film, Trash2, Upload } from 'lucide-react'
+import { Clapperboard, Film, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   Button,
@@ -97,7 +97,7 @@ export function ReelStartPage() {
   const navigate = useNavigate()
   return (
     <>
-      <PageHeader title="AI create" />
+      <PageHeader title="AI create" icon={<Sparkles />} />
       <CreateTabs />
       {isPending ? (
         <SkeletonCard lines={4} />
@@ -114,7 +114,7 @@ export function ReelStartPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
+        <div className="grid grid-cols-1 items-start gap-3 min-[950px]:grid-cols-[1.25fr_1fr]">
           <Card className="min-w-0">
             <CardTitle
               title="Make a reel from your videos"
@@ -142,7 +142,7 @@ export function ReelEditPage() {
   const { data: reel, isPending, error, refetch } = useReel(id)
   return (
     <>
-      <PageHeader title="AI create" />
+      <PageHeader title="AI create" icon={<Sparkles />} />
       <CreateTabs />
       {isPending ? (
         <SkeletonCard lines={6} />

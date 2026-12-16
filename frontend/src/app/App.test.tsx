@@ -1,9 +1,44 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { server } from '@/mocks/server'
 import { renderRoute, signInAsDemo } from '@/test/utils'
 
 describe('auth + shell', () => {
+  it('stays signed in when a session refresh is rate-limited once', async () => {
+    // A 429 used to wipe the session; now it waits and tries again.
+    let calls = 0
+    server.use(
+      http.post('*/auth/refresh', () => {
+        calls += 1
+        if (calls === 1) {
+          return HttpResponse.json(
+            { error: { code: 'rate_limited', message: 'Too many attempts', details: null } },
+            { status: 429 },
+          )
+        }
+        // later calls: the normal mock handler answers
+      }),
+    )
+    signInAsDemo()
+    const { router } = renderRoute('/settings')
+    expect(
+      await screen.findByRole('heading', { name: 'Settings' }, { timeout: 4000 }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/settings')
+    expect(calls).toBe(2)
+    expect(localStorage.getItem('cf-refresh')).not.toBeNull()
+  })
+
+  it('signs out when the server rejects the refresh token', async () => {
+    localStorage.setItem('cf-refresh', 'not-a-real-token')
+    const { router } = renderRoute('/settings')
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(localStorage.getItem('cf-refresh')).toBeNull()
+  })
+
   it('redirects anonymous users to /login', async () => {
     const { router } = renderRoute('/calendar')
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()

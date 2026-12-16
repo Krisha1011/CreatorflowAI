@@ -66,7 +66,7 @@ export function AiCostCard() {
             aria-label="Cost period"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="w-36"
+            className="w-auto min-w-36"
           >
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>

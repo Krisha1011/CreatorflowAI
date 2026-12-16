@@ -86,7 +86,8 @@ export function BriefForm({
     <form onSubmit={handleSubmit((v) => onSubmit(v))} noValidate aria-label="Content brief">
       <Field label="What do you want to create?" error={errors.brief?.message}>
         <Textarea
-          placeholder="Example: Launching our new handmade skincare range..."
+          rows={3}
+          placeholder="e.g. Launching our new handmade skincare range..."
           {...register('brief')}
         />
       </Field>
@@ -158,7 +159,7 @@ export function BriefForm({
         )}
       </FormGrid>
       <DocumentsSwitch
-        className="mb-5"
+        className="mb-3"
         on={useDocuments}
         what="post"
         {...register('use_documents')}

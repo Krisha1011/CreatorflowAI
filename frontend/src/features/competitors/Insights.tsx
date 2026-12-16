@@ -85,7 +85,7 @@ export function InsightsSection({ brandId }: { brandId: string }) {
   const summary = !!data.competitors.length && !!data.analysed_at
   if (!summary && !data.ideas.length) return null
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-5">
       {summary && <Overview data={data} />}
       {!!data.ideas.length && (
         <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
@@ -148,7 +148,7 @@ function Overview({ data }: { data: CompetitorInsights }) {
   })
   const won = wins.reduce((n, w) => n + w.n, 0)
   return (
-    <section aria-label="At a glance" className="@container grid gap-6">
+    <section aria-label="At a glance" className="@container grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-[200px] flex-1">
           <h2 className="m-0 font-display text-[20px] leading-tight font-bold tracking-[-0.01em]">
@@ -164,7 +164,7 @@ function Overview({ data }: { data: CompetitorInsights }) {
         </Link>
       </div>
 
-      <div className="grid gap-6 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Tile icon={Heart} title="Likes on a post" hint="On average, from the posts we read">
           {likes.length ? (
             <ul aria-label="Likes on a post" className="m-0 grid list-none gap-3 p-0">
@@ -202,8 +202,8 @@ function Overview({ data }: { data: CompetitorInsights }) {
           )}
         </Tile>
 
-        <div className="grid content-start gap-6">
-          <div className="grid grid-cols-2 gap-6">
+        <div className="grid content-start gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <Figure label="Brands you follow" value={String(data.competitors.length)} />
             <Figure label="Posts we read" value={formatCompact(read)} />
           </div>

@@ -160,7 +160,7 @@ export function ComparePage() {
           </Link>
         }
       />
-      <div className="grid gap-6">
+      <div className="grid gap-4">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
@@ -214,7 +214,7 @@ export function ComparePage() {
               role="tabpanel"
               id="compare-panel"
               aria-labelledby={`tab-${c.competitor_id}`}
-              className="cf-stagger @container grid gap-6"
+              className="cf-stagger @container grid gap-4"
             >
               <Matchup c={c} data={data} you={you} connected={!!ig} />
             </div>
@@ -280,7 +280,7 @@ function Matchup({
 
   return (
     <>
-      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Disclosure
           id="numbers"
           icon={Crown}
@@ -295,7 +295,7 @@ function Matchup({
             <PostMix who="you" name="you" s={y} />
           </div>
         </Disclosure>
-        <div className="grid content-start gap-6">
+        <div className="grid content-start gap-4">
           <Disclosure
             id="news"
             icon={Newspaper}
@@ -313,7 +313,7 @@ function Matchup({
           <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
         </div>
       </div>
-      <div className="grid items-start gap-6 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Section id="pair">
           <PostVsPost
             them={them}
@@ -1674,7 +1674,7 @@ function NextPosts({
   return (
     <div className="grid gap-4">
       <VoiceChip className="justify-self-start" />
-      <ul aria-label="Post ideas" className="m-0 grid list-none gap-6 p-0">
+      <ul aria-label="Post ideas" className="m-0 grid list-none gap-4 p-0">
         {ideas.map((i, n) => (
           <NextPostCard key={i.id} i={i} n={n} them={them} onCreate={onCreate} />
         ))}

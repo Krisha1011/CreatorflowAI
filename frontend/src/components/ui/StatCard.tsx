@@ -30,7 +30,7 @@ export function StatCard({ label, value, foot, trend = 'up', loading, icon }: St
       {loading ? (
         <Skeleton className="my-2.5 h-8 w-20" />
       ) : (
-        <div className="font-display my-1.5 text-[32px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
+        <div className="font-display my-1 text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
           {value}
         </div>
       )}

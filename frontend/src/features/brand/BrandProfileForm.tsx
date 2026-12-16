@@ -117,39 +117,48 @@ export function BrandProfileForm({
       <fieldset disabled={readOnly} className="m-0 min-w-0 border-0 p-0">
         <Card>
           <CardTitle title="Profile" />
-          <Field label="Brand / business name" error={errors.name?.message}>
-            <Input {...register('name')} />
-          </Field>
-          <Field label="What do you sell?" error={errors.description?.message}>
-            <Textarea rows={3} {...register('description')} />
-          </Field>
-          <Field label="Who is it for?">{tags('audience')}</Field>
-          <Controller
-            control={control}
-            name="voice"
-            render={({ field }) => (
-              <ChoiceChips
-                label="Brand voice"
-                options={voices.map((v) => ({ value: v, label: v }))}
-                value={field.value}
-                onChange={field.onChange}
-                disabled={readOnly}
+          {/* Two columns on wide screens: who you are on the left, how you sound on the right. */}
+          <div className="grid gap-x-6 min-[1100px]:grid-cols-2">
+            <div className="min-w-0">
+              <Field label="Brand / business name" error={errors.name?.message} className="mt-0">
+                <Input {...register('name')} />
+              </Field>
+              <Field label="What do you sell?" error={errors.description?.message}>
+                <Textarea rows={3} {...register('description')} />
+              </Field>
+            </div>
+            <div className="min-w-0">
+              <Field label="Who is it for?" className="mt-0">
+                {tags('audience')}
+              </Field>
+              <Controller
+                control={control}
+                name="voice"
+                render={({ field }) => (
+                  <ChoiceChips
+                    label="Brand voice"
+                    options={voices.map((v) => ({ value: v, label: v }))}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={readOnly}
+                  />
+                )}
               />
-            )}
-          />
-          <Controller
-            control={control}
-            name="emoji_policy"
-            render={({ field }) => (
-              <ChoiceChips
-                label="Emoji"
-                options={EMOJI}
-                value={field.value}
-                onChange={field.onChange}
-                disabled={readOnly}
+              <Controller
+                control={control}
+                name="emoji_policy"
+                render={({ field }) => (
+                  <ChoiceChips
+                    label="Emoji"
+                    options={EMOJI}
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={readOnly}
+                  />
+                )}
               />
-            )}
-          />
+            </div>
+          </div>
 
           <details className="group mt-2 border-t border-line pt-3">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] font-semibold text-ink-soft select-none">
@@ -159,7 +168,7 @@ export function BrandProfileForm({
               />
               More rules (optional)
             </summary>
-            <FormGrid>
+            <FormGrid className="min-[1100px]:grid-cols-3">
               <Field label="Words to use">{tags('words_to_use')}</Field>
               <Field label="Words to avoid">{tags('words_to_avoid')}</Field>
               <Field label="Claims to avoid">{tags('claims_to_avoid')}</Field>
@@ -186,7 +195,7 @@ export function BrandProfileForm({
         </Card>
       </fieldset>
 
-      <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
+      <div className="sticky bottom-0 z-[5] -mx-1 mt-3 flex flex-wrap items-center justify-end gap-3 rounded-[14px] bg-bg/85 px-1 py-2 backdrop-blur">
         <span className="text-[12.5px] text-muted">
           Version {guidelines.version} · {formatDate(guidelines.created_at)}
         </span>

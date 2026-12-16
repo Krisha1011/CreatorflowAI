@@ -1,11 +1,10 @@
-import { Megaphone, Plus } from 'lucide-react'
+import { Megaphone, Plus, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   Button,
   Card,
   CardTitle,
-  EmptyState,
   ErrorState,
   Field,
   FormGrid,
@@ -58,8 +57,12 @@ function BriefBuilder({ onStart }: { onStart: (prefill: Partial<CampaignWizardVa
   const [objective, setObjective] = useState<CampaignWizardValues['objective']>('Brand awareness')
   const [audience, setAudience] = useState('')
   return (
-    <Card className="mt-4">
-      <CardTitle title="Campaign brief builder" />
+    <Card>
+      <CardTitle
+        title="Start your first campaign"
+        subtitle="Group your posts around one goal. The Strategy Agent proposes themes and drafts."
+        icon={<Megaphone />}
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -117,17 +120,21 @@ export function CampaignsPage() {
     <>
       <PageHeader
         title="AI create"
+        icon={<Sparkles />}
         action={
-          <Button onClick={() => setWizard({ open: true })}>
-            <Plus aria-hidden />
-            New campaign
-          </Button>
+          // With no campaigns yet, the form below is the one way in.
+          campaigns.data?.length ? (
+            <Button onClick={() => setWizard({ open: true })}>
+              <Plus aria-hidden />
+              New campaign
+            </Button>
+          ) : undefined
         }
       />
       <CreateTabs />
 
       {campaigns.isPending ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1100px]:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[1100px]:grid-cols-3 min-[1500px]:grid-cols-4">
           {[0, 1, 2].map((i) => (
             <SkeletonCard key={i} />
           ))}
@@ -135,26 +142,14 @@ export function CampaignsPage() {
       ) : campaigns.error ? (
         <ErrorState error={campaigns.error} onRetry={() => void campaigns.refetch()} />
       ) : !campaigns.data.length ? (
-        <EmptyState
-          icon={<Megaphone />}
-          title="No campaigns yet"
-          description="Group your content around a goal. The Strategy Agent proposes pillars and drafts."
-          action={
-            <Button onClick={() => setWizard({ open: true })}>
-              <Plus aria-hidden />
-              New campaign
-            </Button>
-          }
-        />
+        <BriefBuilder onStart={(prefill) => setWizard({ open: true, prefill })} />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1100px]:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[1100px]:grid-cols-3 min-[1500px]:grid-cols-4">
           {campaigns.data.map((c) => (
             <CampaignCard key={c.id} c={c} />
           ))}
         </div>
       )}
-
-      <BriefBuilder onStart={(prefill) => setWizard({ open: true, prefill })} />
 
       <CampaignWizard
         open={wizard.open}

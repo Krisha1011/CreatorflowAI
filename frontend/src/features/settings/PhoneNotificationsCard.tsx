@@ -96,6 +96,8 @@ export function PhoneNotificationsCard() {
     <Card role="region" aria-label="Phone notifications">
       <CardTitle
         title="Phone notifications"
+        icon={<BellRing />}
+        tone="amber"
         action={
           onHere ? (
             <Tag tone="sage">On for this device</Tag>
