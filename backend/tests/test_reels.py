@@ -230,9 +230,9 @@ def with_wipe(**kw: Any) -> EditList:
 
 def test_a_wipe_plays_the_piece_before_on_past_its_cut() -> None:
     plan = picture_plan(with_wipe())
-    assert [c.wipe for c in plan] == ["none", "wipe_left"]
+    assert [c.transition for c in plan] == ["none", "wipe_left"]
     b = plan[1]
-    assert b.wipe_seconds == pytest.approx(0.5)
+    assert b.transition_seconds == pytest.approx(0.5)
     # Piece a ended 4 s into c1 (1x): its next half second is wiped away.
     assert b.tail == Cut("c1", 4, 4.5, 1.0)
     assert sum(c.length for c in plan) == pytest.approx(6)  # the reel keeps its length
@@ -240,11 +240,11 @@ def test_a_wipe_plays_the_piece_before_on_past_its_cut() -> None:
 
 def test_a_wipe_is_left_out_where_a_cutaway_covers_the_join() -> None:
     edit = with_wipe(cutaways=[{"id": "x", "clip_id": "c2", "at": 3, "length": 1.2}])
-    assert all(c.wipe == "none" and c.tail is None for c in picture_plan(edit))
+    assert all(c.transition == "none" and c.tail is None for c in picture_plan(edit))
     # Not on the first piece either: there is nothing before it.
     edit = two_pieces()
     edit.segments[0] = edit.segments[0].model_copy(update={"transition": "wipe_up"})
-    assert all(c.wipe == "none" for c in picture_plan(edit))
+    assert all(c.transition == "none" for c in picture_plan(edit))
 
 
 def test_the_wipe_is_made_with_xfade_from_the_piece_before() -> None:
@@ -263,6 +263,21 @@ def test_the_wipe_is_made_with_xfade_from_the_piece_before() -> None:
     assert cmd[cmd.index("-map") + 1] == "[v]" and "-vf" not in cmd
     # Silent clip: the silence is the third input now.
     assert cmd[cmd.index("-map", cmd.index("-map") + 1) + 1] == "2:a:0"
+
+
+def test_zoom_in_and_zoom_out_graphs() -> None:
+    zin = ff.transition_graph("zoom_in", 0.5, "TAIL", "MAIN")
+    assert zin.endswith("[0:v]MAIN[b];[a][b]xfade=transition=zoomin:duration=0.5:offset=0[v]")
+    # Zoom out: zoomin with the roles swapped, both reversed, then the rest of the piece.
+    zout = ff.transition_graph("zoom_out", 0.5, "TAIL", "MAIN")
+    assert "[0:v]MAIN,split[b0][b1];" in zout
+    assert "[b0]trim=duration=0.5,setpts=PTS-STARTPTS,reverse[bh];" in zout
+    assert "[b1]trim=start=0.5,setpts=PTS-STARTPTS[br];" in zout
+    assert "[bh][ar]xfade=transition=zoomin:duration=0.5:offset=0,reverse," in zout
+    assert zout.endswith("[bt][br]concat=n=2:v=1:a=0[v]")
+    edit = two_pieces()
+    edit.segments[1] = edit.segments[1].model_copy(update={"transition": "zoom_out"})
+    assert picture_plan(edit)[1].transition == "zoom_out"
 
 
 def test_picture_and_sound_pieces_are_made_apart() -> None:

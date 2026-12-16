@@ -60,7 +60,7 @@ export function splitAt(edit: EditList, t: number): EditList {
   if (at.clipTime - s.start < MIN_PIECE || s.end - at.clipTime < MIN_PIECE) return edit
   const cut = Math.round(at.clipTime * 100) / 100
   const next = [...edit.segments]
-  // The wipe into the piece stays on its first half; the new join is a straight cut.
+  // The transition into the piece stays on its first half; the new join is a straight cut.
   next.splice(
     at.index,
     1,
@@ -145,26 +145,28 @@ export function cutawayAt(
   return w ? { cutaway: w.cutaway, clipTime: w.cutaway.start + (t - w.a) } : null
 }
 
-// ---------------- wipes between pieces ----------------
+// ---------------- transitions between pieces (wipes, zooms) ----------------
 
-export const WIPE_SECONDS = 0.5
+export const TRANSITION_SECONDS = 0.5
+export type Moving = Exclude<Transition, 'none'>
 
-/** How long the wipe into `s` lasts (shorter on a very short piece), as the server. */
-export const wipeLength = (s: Segment) => onFrame(Math.min(WIPE_SECONDS, pieceLength(s) - 1 / FPS))
+/** How long the transition into `s` lasts (shorter on a very short piece), as the server. */
+export const transitionLength = (s: Segment) =>
+  onFrame(Math.min(TRANSITION_SECONDS, pieceLength(s) - 1 / FPS))
 
 /**
- * Piece index -> where it starts and how long its wipe lasts, for each wipe that plays:
- * the same rules as the server (edit.wipes). None on the first piece, and none where a
- * cutaway shows at (or right up to) the join.
+ * Piece index -> where it starts and how long its transition lasts, for each one that
+ * plays: the same rules as the server (edit.transitions). None on the first piece, and
+ * none where a cutaway shows at (or right up to) the join.
  */
-export function wipes(edit: EditList): Map<number, { at: number; length: number }> {
+export function transitions(edit: EditList): Map<number, { at: number; length: number }> {
   const windows = cutawayWindows(edit)
   const out = new Map<number, { at: number; length: number }>()
   let t = 0
   edit.segments.forEach((s, i) => {
     const kind = s.transition ?? 'none'
     if (i > 0 && kind !== 'none') {
-      const d = wipeLength(s)
+      const d = transitionLength(s)
       const near = windows.some((w) => w.a < t + d && w.b > t - 0.5 / FPS)
       if (d >= 0.1 && !near) out.set(i, { at: t, length: d })
     }
@@ -174,18 +176,18 @@ export function wipes(edit: EditList): Map<number, { at: number; length: number 
 }
 
 /**
- * The wipe playing at reel time `t`: its kind, how far it is (0..1), and the piece before
- * with the time in its clip (it plays on past its cut while it is wiped away).
+ * The transition playing at reel time `t`: its kind, how far it is (0..1), and the piece
+ * before with the time in its clip (it plays on past its cut while it gives way).
  */
-export function wipeAt(
+export function transitionAt(
   edit: EditList,
   t: number,
-): { kind: Exclude<Transition, 'none'>; progress: number; from: Segment; clipTime: number } | null {
-  for (const [i, w] of wipes(edit)) {
+): { kind: Moving; progress: number; from: Segment; clipTime: number } | null {
+  for (const [i, w] of transitions(edit)) {
     if (t >= w.at && t < w.at + w.length) {
       const from = edit.segments[i - 1]!
       return {
-        kind: edit.segments[i]!.transition as Exclude<Transition, 'none'>,
+        kind: edit.segments[i]!.transition as Moving,
         progress: (t - w.at) / w.length,
         from,
         clipTime: from.end + (t - w.at) * from.speed,
@@ -196,17 +198,53 @@ export function wipeAt(
 }
 
 /**
- * The CSS clip-path for the outgoing picture, `progress` (0..1) into the wipe: what is
+ * The CSS clip-path for the outgoing picture, `progress` (0..1) into a wipe: what is
  * left of it, on the side the edge moves towards.
  */
-export function wipeClip(kind: Exclude<Transition, 'none'>, progress: number): string {
-  const p = `${Math.round(Math.max(0, Math.min(1, progress)) * 1000) / 10}%`
+export function wipeClip(kind: Moving, progress: number): string {
+  const p = `${Math.round(clamp01(progress) * 1000) / 10}%`
   if (kind === 'wipe_left') return `inset(0 ${p} 0 0)`
   if (kind === 'wipe_right') return `inset(0 0 0 ${p})`
   if (kind === 'wipe_up') return `inset(0 0 ${p} 0)`
   return `inset(${p} 0 0 0)`
 }
 
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+/** GLSL / ffmpeg smoothstep. */
+const smoothstep = (e0: number, e1: number, x: number) => {
+  const k = clamp01((x - e0) / (e1 - e0))
+  return k * k * (3 - 2 * k)
+}
+/** The most a zoom enlarges the picture (ffmpeg goes to a single pixel at the middle). */
+export const MAX_ZOOM = 50
+
+/**
+ * How both pictures look `progress` (0..1) into a transition, as ffmpeg's xfade draws it
+ * (its progress runs from 1 down to 0). The outgoing picture sits on top: `clip` (wipes),
+ * or `opacity` and `scale` from the centre (zoom in: it zooms in over the first half,
+ * then dissolves away). Zoom out is zoom in played backwards with the roles swapped: the
+ * outgoing picture dissolves away over the first half while the new one, under it, waits
+ * close up, then settles back to normal (`scale` of the new piece).
+ */
+export function transitionLook(
+  kind: Moving,
+  progress: number,
+): { clip?: string; opacity: number; scale: number; incomingScale: number } {
+  const q = clamp01(progress)
+  const zoom = (zf: number) => Math.min(MAX_ZOOM, 1 / Math.max(zf, 1 / MAX_ZOOM))
+  if (kind === 'zoom_in') {
+    const p = 1 - q
+    return { opacity: smoothstep(0, 0.5, p), scale: zoom(smoothstep(0.5, 1, p)), incomingScale: 1 }
+  }
+  if (kind === 'zoom_out') {
+    return {
+      opacity: 1 - smoothstep(0, 0.5, q),
+      scale: 1,
+      incomingScale: zoom(smoothstep(0.5, 1, q)),
+    }
+  }
+  return { clip: wipeClip(kind, q), opacity: 1, scale: 1, incomingScale: 1 }
+}
 /** Set how piece `id` comes in after the one before. */
 export function setTransition(edit: EditList, id: string, transition: Transition): EditList {
   return withSegments(

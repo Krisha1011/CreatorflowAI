@@ -14,6 +14,8 @@ import {
   TextCursorInput,
   Trash2,
   Wand2,
+  ZoomIn,
+  ZoomOut,
   type LucideIcon,
 } from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
@@ -921,12 +923,15 @@ export function ClipsTool({
   )
 }
 
-const WIPES: { value: Transition; label: string; icon?: LucideIcon }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'wipe_left', label: 'Wipe left', icon: ArrowLeft },
-  { value: 'wipe_right', label: 'Wipe right', icon: ArrowRight },
-  { value: 'wipe_up', label: 'Wipe up', icon: ArrowUp },
-  { value: 'wipe_down', label: 'Wipe down', icon: ArrowDown },
+/** The transitions; `text` is what the chip shows next to its icon. */
+const TRANSITIONS: { value: Transition; label: string; text: string; icon?: LucideIcon }[] = [
+  { value: 'none', label: 'None', text: 'None' },
+  { value: 'wipe_left', label: 'Wipe left', text: 'Wipe', icon: ArrowLeft },
+  { value: 'wipe_right', label: 'Wipe right', text: 'Wipe', icon: ArrowRight },
+  { value: 'wipe_up', label: 'Wipe up', text: 'Wipe', icon: ArrowUp },
+  { value: 'wipe_down', label: 'Wipe down', text: 'Wipe', icon: ArrowDown },
+  { value: 'zoom_in', label: 'Zoom in', text: 'Zoom in', icon: ZoomIn },
+  { value: 'zoom_out', label: 'Zoom out', text: 'Zoom out', icon: ZoomOut },
 ]
 
 /**
@@ -942,7 +947,7 @@ function TransitionRow({ edit, onChange, piece }: EditProps & { piece: Segment |
   return (
     <div className="mt-3 border-t border-line pt-1">
       <Row label="Transition">
-        {WIPES.map(({ value, label, icon: Icon }) => (
+        {TRANSITIONS.map(({ value, label, text, icon: Icon }) => (
           <Chip
             key={value}
             label={label}
@@ -961,7 +966,7 @@ function TransitionRow({ edit, onChange, piece }: EditProps & { piece: Segment |
             )}
           >
             {Icon && <Icon aria-hidden className="size-3.5" />}
-            {value === 'none' ? 'None' : 'Wipe'}
+            {text}
           </Chip>
         ))}
       </Row>

@@ -162,7 +162,7 @@ describe('Reel editor', () => {
     expect(screen.getByTestId('cutaway-video')).not.toHaveAttribute('data-showing')
   })
 
-  it('wipes into the piece picked and shows the wipe in the preview', async () => {
+  it('sets a wipe or a zoom into the piece picked and shows it in the preview', async () => {
     const { saved } = await openEditor()
     const pieces = () =>
       within(screen.getByRole('list', { name: 'Timeline' })).getAllByRole('listitem')
@@ -175,14 +175,23 @@ describe('Reel editor', () => {
     )
     const edit = await saved()
     expect(edit.segments.map((s) => s.transition ?? 'none')).toEqual(['none', 'wipe_left'])
-    expect(pieces()[1]).toHaveAccessibleName(/comes in with a wipe left/)
+    expect(pieces()[1]).toHaveAccessibleName(/transition: wipe left/)
     // Just after the join the piece before is being wiped away; later it is gone.
     fireEvent.click(pieces()[1]!, { clientX: 390 })
     await waitFor(() =>
-      expect(screen.getByTestId('wipe-video')).toHaveAttribute('data-wipe', 'wipe_left'),
+      expect(screen.getByTestId('transition-video')).toHaveAttribute(
+        'data-transition',
+        'wipe_left',
+      ),
     )
     fireEvent.click(pieces()[1]!, { clientX: 600 })
-    await waitFor(() => expect(screen.getByTestId('wipe-video')).not.toHaveAttribute('data-wipe'))
+    await waitFor(() =>
+      expect(screen.getByTestId('transition-video')).not.toHaveAttribute('data-transition'),
+    )
+    // Zoom out instead: the new piece starts close up.
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect((await saved()).segments[1]!.transition).toBe('zoom_out')
+    expect(pieces()[1]).toHaveAccessibleName(/transition: zoom out/)
   })
 
   it('switches off the brand documents and asks the AI to write the text again', async () => {
