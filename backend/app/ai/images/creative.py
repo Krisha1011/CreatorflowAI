@@ -497,6 +497,9 @@ async def illustrate_ideas(
                     ContentIdea.run_id == run_id,
                     ContentIdea.status == "new",
                     ContentIdea.picture_key.is_(None),
+                    # A reel idea is only the idea (what to film, where, in what style):
+                    # the owner films it, so there's no picture to draw.
+                    ContentIdea.format != "reel",
                 )
                 .order_by(ContentIdea.rank)
             )

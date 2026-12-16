@@ -703,10 +703,26 @@ describe('Compare page', () => {
     expect(yIdeas.map((li) => li.getAttribute('aria-label'))).toEqual([
       'Show a toy being made, start to finish',
       '5 ways to care for a crochet toy',
+      'Film a bunny coming to life',
     ])
     expect(
       within(yIdeas[0]!).getByRole('link', { name: 'Learned from @knotty.tales' }),
     ).toBeInTheDocument()
+    // A reel idea is only the idea: what to film, where, and the style. No caption to copy;
+    // the owner films it and opens the reel page.
+    const reel = yIdeas[2]!
+    expect(within(reel).getByRole('list', { name: 'What to film' })).toHaveTextContent(
+      'Close-up: the hook pulling yarn through.',
+    )
+    expect(within(reel).getByText('Where and background')).toBeInTheDocument()
+    expect(
+      within(reel).getByText('Handheld close-ups, quick cuts on the beat, calm acoustic music.'),
+    ).toBeInTheDocument()
+    expect(within(reel).queryByRole('button', { name: /Copy caption/ })).toBeNull()
+    expect(within(reel).getByRole('link', { name: 'Make this reel' })).toHaveAttribute(
+      'href',
+      '/studio/reel',
+    )
     expect(within(yarn).getByText('No news lately')).toBeInTheDocument()
   }, 30_000) // a long walk-through; slow when the whole suite runs
 

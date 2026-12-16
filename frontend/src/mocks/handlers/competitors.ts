@@ -263,6 +263,7 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
         words: 'Yarn to bunny!',
         stickers: ['arrow', 'sparkles'],
         scene: 'A half-made crochet bunny next to a ball of yarn on a sunny table.',
+        vibe: '',
       },
       picture_url: 'https://media.example.test/ideas/making.jpg',
     },
@@ -276,9 +277,32 @@ function analyse(brandId: string, followed: MockCompetitor[]): MockAnalysis {
       fits_brand: '',
       caption: '',
     },
+    {
+      // A reel is only the idea: what to film, where, and the style. No hook or caption.
+      title: 'Film a bunny coming to life',
+      format: 'reel' as const,
+      hook: '',
+      brief: 'A short reel of a bunny taking shape in your hands. People watch to see it finished.',
+      why: 'Their making-of reels got twice the usual likes',
+      fits_brand: 'Real hands and soft yarn suit your warm, handmade feel.',
+      shots: [
+        'A ball of yarn rolling onto the table.',
+        'Close-up: the hook pulling yarn through.',
+        'The finished bunny turned toward the camera.',
+      ],
+      caption: '',
+      hashtags: [],
+      look: {
+        style: 'clean' as const,
+        words: '',
+        stickers: [],
+        scene: 'A wooden table by a window, soft morning light, plain cream wall behind.',
+        vibe: 'Handheld close-ups, quick cuts on the beat, calm acoustic music.',
+      },
+    },
   ]
   const ideas: MockIdea[] = base.map((x, n) => {
-    const top = first.stats.top[n]
+    const top = first.stats.top[n] ?? first.stats.top[0]
     return {
       ...x,
       id: newId('idea'),

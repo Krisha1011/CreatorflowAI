@@ -67,7 +67,7 @@ class CompetitorUpdate(BaseModel):
 # ---------------- phase 2: insights and post ideas ----------------
 PostFormat = Literal["reel", "carousel", "photo", "video"]
 IdeaStatus = Literal["new", "used", "dismissed"]
-IdeaFormat = Literal["social_caption", "carousel_outline"]
+IdeaFormat = Literal["social_caption", "carousel_outline", "reel"]
 
 
 class FormatStat(BaseModel):
@@ -242,7 +242,8 @@ class IdeaLook(BaseModel):
     style: Literal["bold", "doodle", "clean"] = "bold"
     words: str = ""  # written on the picture, in the brand's voice
     stickers: list[str] = Field(default_factory=list)
-    scene: str = ""  # what the picture shows
+    scene: str = ""  # what the picture shows; for a reel, where to film it (setting, light)
+    vibe: str = ""  # a reel only: how it's filmed and cut (camera, pace, music mood)
 
 
 class IdeaRead(BaseModel):

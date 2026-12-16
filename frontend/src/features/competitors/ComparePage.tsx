@@ -1680,9 +1680,13 @@ function NextPosts({
           ideas.length >= 3 && '@5xl:grid-cols-3',
         )}
       >
-        {ideas.map((i, n) => (
-          <NextPostCard key={i.id} i={i} n={n} them={them} onCreate={onCreate} />
-        ))}
+        {ideas.map((i, n) =>
+          i.format === 'reel' ? (
+            <ReelIdeaCard key={i.id} i={i} n={n} them={them} canCreate={!!onCreate} />
+          ) : (
+            <NextPostCard key={i.id} i={i} n={n} them={them} onCreate={onCreate} />
+          ),
+        )}
       </ul>
       <p className="m-0 flex items-start gap-1.5 text-[12px] text-muted">
         <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
@@ -1690,6 +1694,154 @@ function NextPosts({
         post.
       </p>
     </div>
+  )
+}
+
+/** A next reel: only the idea, because the owner films and edits it. What to film, where
+ * (the setting, background and light), and the style (camera, pace, music mood), beside a
+ * phone-shaped card with its name. No hook, caption or picture is made for it. */
+function ReelIdeaCard({
+  i,
+  n,
+  them,
+  canCreate,
+}: {
+  i: Idea
+  n: number
+  them: Account
+  canCreate: boolean
+}) {
+  const Reel = FORMAT_ICON.reel
+  const shots = i.shots ?? []
+  const where = i.look?.scene ?? ''
+  const vibe = i.look?.vibe ?? ''
+  const source = i.evidence.find((e) => e.username === them.handle.slice(1)) ?? i.evidence[0]
+  return (
+    <li
+      aria-label={i.title}
+      className="@container overflow-hidden rounded-[18px] border border-line bg-paper"
+    >
+      <div className="grid h-full gap-4 p-4 @lg:grid-cols-[minmax(0,150px)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,190px)_minmax(0,1fr)]">
+        <div
+          aria-hidden
+          className="relative mx-auto grid aspect-[9/16] w-full max-w-[190px] content-between overflow-hidden rounded-[18px] bg-linear-to-b from-ink to-ink-soft p-3 text-paper shadow-card"
+        >
+          <span className="inline-flex items-center gap-1 justify-self-start rounded-full bg-white/15 px-2 py-0.5 text-[10.5px] font-semibold tracking-wide uppercase">
+            <Reel className="size-3" />
+            Reel idea
+          </span>
+          <span className="grid justify-items-center gap-2 text-center">
+            <span className="grid size-11 place-items-center rounded-full bg-white/15">
+              <Play className="size-5 translate-x-px fill-current" />
+            </span>
+            <span className="line-clamp-4 font-display text-[15px] leading-snug font-semibold">
+              {i.title}
+            </span>
+          </span>
+          <span className="text-center text-[10.5px] text-paper/70">
+            {shots.length ? `${shots.length} shots to film` : 'You film it'}
+          </span>
+        </div>
+        <div className="grid min-w-0 content-start gap-3.5">
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden
+              className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-sage-ink text-[14px] font-bold text-paper shadow-btn"
+            >
+              {n + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="m-0 text-[17px] leading-snug font-semibold tracking-[-0.01em]">
+                {i.title}
+              </h3>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-2.5 py-0.5 text-[12px] font-semibold text-sage-ink">
+                  <Reel aria-hidden className="size-3.5" />
+                  Reel
+                </span>
+                {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
+                {source && (
+                  <a
+                    href={source.permalink || undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[12px] font-medium text-primary-ink hover:underline"
+                  >
+                    Learned from @{source.username}
+                    <ExternalLink aria-hidden className="size-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {i.brief && <p className="m-0 text-[13.5px] leading-snug text-ink-soft">{i.brief}</p>}
+
+          {!!shots.length && (
+            <div className="grid gap-1.5">
+              <Label>What to film</Label>
+              <ol aria-label="What to film" className="m-0 grid list-none gap-1.5 p-0">
+                {shots.map((x, k) => (
+                  <li key={k} className="flex gap-2 text-[13.5px] leading-snug">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-subtle text-[11px] font-bold text-ink-soft">
+                      {k + 1}
+                    </span>
+                    {x}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {(where || vibe) && (
+            <dl className="m-0 grid gap-2 @md:grid-cols-2">
+              {where && (
+                <div className="rounded-[12px] bg-subtle/70 px-3 py-2">
+                  <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                    Where and background
+                  </dt>
+                  <dd className="m-0 mt-0.5 text-[13px] leading-snug">{where}</dd>
+                </div>
+              )}
+              {vibe && (
+                <div className="rounded-[12px] bg-subtle/70 px-3 py-2">
+                  <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                    Style that works
+                  </dt>
+                  <dd className="m-0 mt-0.5 text-[13px] leading-snug">{vibe}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
+          {(i.fits_brand || i.why) && (
+            <p className="m-0 flex items-start gap-1.5 rounded-[12px] bg-amber-soft/50 px-3 py-2 text-[13px] leading-snug">
+              <Lightbulb aria-hidden className="mt-0.5 size-3.5 shrink-0 text-amber-ink" />
+              <span>
+                {[i.why, i.fits_brand]
+                  .filter(Boolean)
+                  .map((x) => (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`))
+                  .join(' ')}
+              </span>
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+            {canCreate ? (
+              <Link to="/studio/reel" className={buttonClass('primary', 'sm')}>
+                <Reel aria-hidden />
+                Make this reel
+              </Link>
+            ) : (
+              <span className="text-[12px] text-muted">An owner or editor can make the reel.</span>
+            )}
+            {canCreate && (
+              <span className="text-[12px] text-muted">Film the shots, then upload them.</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </li>
   )
 }
 

@@ -3495,6 +3495,11 @@ export interface components {
              * @default
              */
             scene: string;
+            /**
+             * Vibe
+             * @default
+             */
+            vibe: string;
         };
         /** IdeaRead */
         IdeaRead: {
@@ -3509,7 +3514,7 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline";
+            format: "social_caption" | "carousel_outline" | "reel";
             /** Hook */
             hook: string;
             /** Brief */
