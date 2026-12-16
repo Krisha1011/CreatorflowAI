@@ -94,7 +94,7 @@ async def publish_due(now: datetime | None = None) -> dict[str, int]:
             if error is None and not item.external_id:
                 try:
                     res = (
-                        await integrations.publish_with(account, item)
+                        await integrations.publish_with(account, item, s)
                         if account
                         else await publisher.publish(item, idempotency_key=str(item.id))
                     )
@@ -184,8 +184,10 @@ async def publish_now(
         raise AppError(422, "not_ready", problem)
     if not item.external_id:
         try:
-            res = await integrations.publish_with(account, item)
+            res = await integrations.publish_with(account, item, session)
         except PublishError as exc:
+            if account.problem:
+                await session.commit()  # keep the "reconnect Instagram" mark
             raise AppError(502, "publish_failed", str(exc) or "Instagram refused the post") from exc
         item.external_id, item.published_url = res.external_id, res.url
     before = item.status

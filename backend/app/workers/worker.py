@@ -138,6 +138,18 @@ async def weekly_competitor_check_job(_ctx: dict[str, Any]) -> dict[str, int]:
     return {"started": await start_due_analyses()}
 
 
+async def instagram_check_job(_ctx: dict[str, Any]) -> dict[str, int]:
+    """Nightly and at start: ask Meta whether each saved Instagram login still works, so a
+    broken one shows "Reconnect" (and owners are told) before a post or onboarding needs it."""
+    from app.modules.integrations import instagram
+    from app.modules.integrations.service import check_all
+
+    if not instagram.configured():
+        return {"needs_reconnect": 0}
+    async with get_sessionmaker()() as s:
+        return {"needs_reconnect": await check_all(s)}
+
+
 async def purge_competitor_posts_job(_ctx: dict[str, Any]) -> dict[str, int]:
     """Daily: delete competitor captions older than 30 days (insights evidence and the
     originality check only use recent ones)."""
@@ -203,6 +215,7 @@ class WorkerSettings:
         cron(publish_due_job, second=0, run_at_startup=True),  # type: ignore[arg-type]
         cron(purge_competitor_posts_job, hour=3, minute=30, second=0),  # type: ignore[arg-type]
         cron(weekly_competitor_check_job, hour=4, minute=0, second=0),  # type: ignore[arg-type]
+        cron(instagram_check_job, hour=5, minute=0, second=0, run_at_startup=True),  # type: ignore[arg-type]
     ]
     on_startup = startup
     job_timeout = 1200  # a campaign run drafts several posts and makes their images

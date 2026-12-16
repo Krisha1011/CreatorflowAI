@@ -93,6 +93,8 @@ class InstagramInfo(BaseModel):
     # built from them and no questions are asked.
     posts: int | None = None
     enough_posts: int = 5
+    # The account is connected but its saved login stopped working: offer "Reconnect".
+    needs_reconnect: bool = False
 
 
 class OnboardingRead(BaseModel):

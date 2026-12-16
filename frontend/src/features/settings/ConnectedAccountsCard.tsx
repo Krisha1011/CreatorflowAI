@@ -1,4 +1,4 @@
-import { Camera, Link2 } from 'lucide-react'
+import { AlertTriangle, Camera, Link2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -45,6 +45,8 @@ export function ConnectedAccountsCard() {
   const [confirm, setConfirm] = useState(false)
   const ig = data?.instagram
   const account = ig?.account
+  // Connected, but the saved login stopped working: posting and onboarding can't use it.
+  const broken = !!account?.needs_reconnect
 
   async function start() {
     try {
@@ -75,7 +77,13 @@ export function ConnectedAccountsCard() {
               {account ? `@${account.username}` : 'Not connected'}
             </span>
           </div>
-          {account ? (
+          {broken && owner ? (
+            <Button size="sm" onClick={() => void start()} loading={connect.isPending}>
+              Reconnect
+            </Button>
+          ) : broken ? (
+            <Tag tone="amber">Needs reconnecting</Tag>
+          ) : account ? (
             owner ? (
               <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>
                 Disconnect
@@ -90,7 +98,21 @@ export function ConnectedAccountsCard() {
           ) : null}
         </div>
       )}
-      {ig && (
+      {broken && (
+        <p
+          role="alert"
+          className="mt-2 mb-0 flex items-start gap-2 rounded-[12px] border border-amber-ink/25 bg-amber-soft px-3 py-2 text-[12.5px] text-amber-ink"
+        >
+          <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {account?.problem ?? 'The Instagram login stopped working.'}{' '}
+            {owner
+              ? 'Until you reconnect, posts are not sent and onboarding can’t read your account.'
+              : 'Ask the owner to reconnect it.'}
+          </span>
+        </p>
+      )}
+      {ig && !broken && (
         <Note>
           {account
             ? 'Scheduled Instagram posts go out by themselves at their time. Other platforms: you get a reminder to post from your phone.'

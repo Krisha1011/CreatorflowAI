@@ -34,6 +34,9 @@ class AccountRead(BaseModel):
     picture_url: str | None
     connected_at: datetime
     token_expires_at: datetime | None
+    # True when the saved login stopped working: show "Reconnect" (problem says why).
+    needs_reconnect: bool = False
+    problem: str | None = None
 
 
 class InstagramStatus(BaseModel):
@@ -63,14 +66,18 @@ def _read(a: SocialAccount) -> AccountRead:
         username=a.username,
         name=a.name,
         picture_url=a.picture_url,
-        connected_at=a.updated_at or a.created_at,
+        connected_at=a.created_at,
         token_expires_at=a.token_expires_at,
+        needs_reconnect=a.problem is not None,
+        problem=a.problem,
     )
 
 
 @router.get("", response_model=Integrations)
 async def status(session: SessionDep, ctx: Ctx) -> Integrations:
     acc = await service.get_account(session, ctx.workspace_id, "instagram")
+    if acc and instagram.configured():
+        acc = await service.check_if_stale(session, acc)
     return Integrations(
         instagram=InstagramStatus(
             available=instagram.configured(), account=_read(acc) if acc else None
@@ -83,6 +90,15 @@ async def connect(ctx: Owner, data: ConnectIn | None = None) -> ConnectOut:
     """The Meta login link. The person comes back through /instagram/callback."""
     if not instagram.configured():
         raise AppError(409, "not_configured", "Instagram isn't set up on this server")
+    # Meta sends the person back to the public address: if it's down, the login could
+    # never finish, so say so now instead of after the Meta screens.
+    if not await instagram.public_address_works():
+        raise AppError(
+            503,
+            "tunnel_down",
+            "CreatorFlow's public address isn't answering, so Instagram couldn't send you "
+            "back. Make sure the tunnel (ngrok) is running, then try again.",
+        )
     origins = service.allowed_origins()
     back = (data.back_to if data else "").rstrip("/")
     back_to = back if back in origins else origins[0]
@@ -120,6 +136,11 @@ async def callback(
         await service.connect_instagram(session, ws_id, user_id, code)
     except instagram.GraphError as exc:
         return _back(back_to, "error", str(exc))
+    except Exception:
+        # Never leave the person on an error page halfway through connecting.
+        log.exception("instagram connect failed")
+        await session.rollback()
+        return _back(back_to, "error", "Something went wrong saving the connection. Try again.")
     return _back(back_to, "connected", None)
 
 

@@ -41,6 +41,21 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(db.integrations.instagram.account).toBeNull())
   })
 
+  it('says when the Instagram login stopped working and offers Reconnect', async () => {
+    db.integrations.instagram = {
+      available: true,
+      account: { ...CONNECTED, needs_reconnect: true, problem: 'Session revoked.' },
+    }
+    signInAsDemo()
+    renderRoute('/settings')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /Session revoked\. Until you reconnect/,
+    )
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/go out by themselves/)).not.toBeInTheDocument()
+  })
+
   it('shows non-owners only their profile and role', async () => {
     signInAsDemo('ws_north') // demo user is an editor there
     renderRoute('/settings')

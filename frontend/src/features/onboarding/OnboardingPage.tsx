@@ -261,7 +261,7 @@ function Wizard({ data }: { data: Onboarding }) {
       {fresh && phase === 'questions' && (
         <QuestionsStep
           initial={data.answers}
-          hasInstagram={!!data.instagram.username}
+          hasInstagram={!!data.instagram.username && !data.instagram.needs_reconnect}
           busy={busy}
           onBack={data.instagram.available ? () => setPhase('connect') : undefined}
           onStart={(answers) =>

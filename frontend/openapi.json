@@ -4624,6 +4624,71 @@
         }
       }
     },
+    "/api/v1/usage/reel-limit": {
+      "put": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Set Reel Limit",
+        "description": "Owner: the workspace's monthly reel limit (0 turns making reels off).",
+        "operationId": "set_reel_limit_api_v1_usage_reel_limit_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReelLimitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/brands/{brand_id}/assets": {
       "get": {
         "tags": [
@@ -6309,6 +6374,675 @@
           }
         }
       }
+    },
+    "/api/v1/reels": {
+      "get": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "List Reels",
+        "operationId": "list_reels_api_v1_reels_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Create Reel",
+        "description": "Start a reel; then upload its clips one by one and call /start.",
+        "operationId": "create_reel_api_v1_reels_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReelCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}": {
+      "get": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Get Reel",
+        "operationId": "get_reel_api_v1_reels__reel_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Save Reel",
+        "description": "Save the edit list and/or the post text.",
+        "operationId": "save_reel_api_v1_reels__reel_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReelPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Delete Reel",
+        "operationId": "delete_reel_api_v1_reels__reel_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}/clips": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Upload Clip",
+        "description": "One MP4/MOV clip. All clips together: 500 MB and 3 minutes at most.",
+        "operationId": "upload_clip_api_v1_reels__reel_id__clips_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_clip_api_v1_reels__reel_id__clips_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}/clips/{clip_id}": {
+      "delete": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Delete Clip",
+        "operationId": "delete_clip_api_v1_reels__reel_id__clips__clip_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "clip_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clip Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}/start": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Start Editing",
+        "description": "Uploads done: make preview copies and thumbnails, then the AI suggestions.",
+        "operationId": "start_editing_api_v1_reels__reel_id__start_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}/ai": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Retry Ai",
+        "description": "Ask the AI for new suggestions (hooks, caption, best moments, cover).",
+        "operationId": "retry_ai_api_v1_reels__reel_id__ai_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}/render": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Render Reel",
+        "description": "Create reel: the server makes the final MP4 (poll the reel for progress).",
+        "operationId": "render_reel_api_v1_reels__reel_id__render_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6392,6 +7126,22 @@
               }
             ],
             "title": "Token Expires At"
+          },
+          "needs_reconnect": {
+            "type": "boolean",
+            "title": "Needs Reconnect",
+            "default": false
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
           }
         },
         "type": "object",
@@ -6550,6 +7300,47 @@
           "recent"
         ],
         "title": "AccountStats"
+      },
+      "Adjust": {
+        "properties": {
+          "brightness": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Brightness",
+            "default": 0
+          },
+          "contrast": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Contrast",
+            "default": 0
+          },
+          "saturation": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Saturation",
+            "default": 0
+          },
+          "warmth": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Warmth",
+            "default": 0
+          },
+          "sharpness": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Sharpness",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "Adjust"
       },
       "AiUsage": {
         "properties": {
@@ -6907,6 +7698,24 @@
         ],
         "title": "Audience"
       },
+      "Audio": {
+        "properties": {
+          "volume": {
+            "type": "number",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Volume",
+            "default": 100
+          },
+          "clean_voice": {
+            "type": "boolean",
+            "title": "Clean Voice",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Audio"
+      },
       "AutofillIn": {
         "properties": {
           "website": {
@@ -6943,6 +7752,35 @@
         "title": "AutofillIn",
         "description": "Where to look. Any mix; at least one."
       },
+      "BestMoment": {
+        "properties": {
+          "clip_id": {
+            "type": "string",
+            "title": "Clip Id"
+          },
+          "start": {
+            "type": "number",
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "title": "End"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "clip_id",
+          "start",
+          "end",
+          "why"
+        ],
+        "title": "BestMoment"
+      },
       "Body_upload_asset_api_v1_brands__brand_id__assets_post": {
         "properties": {
           "file": {
@@ -6971,6 +7809,20 @@
           "kind"
         ],
         "title": "Body_upload_asset_api_v1_brands__brand_id__assets_post"
+      },
+      "Body_upload_clip_api_v1_reels__reel_id__clips_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_clip_api_v1_reels__reel_id__clips_post"
       },
       "Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post": {
         "properties": {
@@ -7654,6 +8506,11 @@
             "minLength": 1,
             "title": "Tone",
             "default": "Friendly and engaging"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           }
         },
         "type": "object",
@@ -7976,6 +8833,11 @@
             "maxLength": 60,
             "title": "Goal",
             "default": "Brand awareness"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           }
         },
         "type": "object",
@@ -8128,6 +8990,101 @@
         "type": "object",
         "title": "CampaignUpdate"
       },
+      "Caption-Input": {
+        "properties": {
+          "hook": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Hook",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Body",
+            "default": ""
+          },
+          "cta": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Cta",
+            "default": ""
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Hashtags"
+          },
+          "alt_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Text"
+          }
+        },
+        "type": "object",
+        "title": "Caption"
+      },
+      "Caption-Output": {
+        "properties": {
+          "hook": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Hook",
+            "default": ""
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 5000,
+            "title": "Body",
+            "default": ""
+          },
+          "cta": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Cta",
+            "default": ""
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Hashtags"
+          },
+          "alt_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hook",
+          "body",
+          "cta",
+          "hashtags",
+          "alt_text"
+        ],
+        "title": "Caption"
+      },
       "ChannelActivity": {
         "properties": {
           "platform": {
@@ -8161,6 +9118,100 @@
           "published"
         ],
         "title": "ChannelActivity"
+      },
+      "ClipRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "duration": {
+            "type": "number",
+            "title": "Duration"
+          },
+          "fps": {
+            "type": "number",
+            "title": "Fps"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "hdr": {
+            "type": "boolean",
+            "title": "Hdr",
+            "default": false
+          },
+          "has_audio": {
+            "type": "boolean",
+            "title": "Has Audio",
+            "default": true
+          },
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "default": false
+          },
+          "thumbs": {
+            "type": "integer",
+            "title": "Thumbs",
+            "default": 0
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url",
+            "readOnly": true
+          },
+          "thumb_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Thumb Urls",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "size",
+          "duration",
+          "fps",
+          "width",
+          "height",
+          "hdr",
+          "has_audio",
+          "ready",
+          "thumbs",
+          "preview_url",
+          "thumb_urls"
+        ],
+        "title": "ClipRead"
       },
       "CompetitorIn": {
         "properties": {
@@ -8594,7 +9645,8 @@
               "linkedin_post",
               "video_script",
               "blog_outline",
-              "campaign_ideas"
+              "campaign_ideas",
+              "reel"
             ],
             "title": "Format"
           },
@@ -8722,6 +9774,16 @@
             "type": "boolean",
             "title": "Image Pending",
             "default": false
+          },
+          "reel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReelMedia"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "updated_at": {
             "type": "string",
@@ -8856,7 +9918,8 @@
               "linkedin_post",
               "video_script",
               "blog_outline",
-              "campaign_ideas"
+              "campaign_ideas",
+              "reel"
             ],
             "title": "Format"
           },
@@ -8985,6 +10048,16 @@
             "title": "Image Pending",
             "default": false
           },
+          "reel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReelMedia"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -9092,6 +10165,103 @@
           "created_at"
         ],
         "title": "ContentVersionRead"
+      },
+      "CoverPick": {
+        "properties": {
+          "clip_id": {
+            "type": "string",
+            "title": "Clip Id"
+          },
+          "time": {
+            "type": "number",
+            "title": "Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clip_id",
+          "time"
+        ],
+        "title": "CoverPick"
+      },
+      "Crop": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "fill",
+              "fit"
+            ],
+            "title": "Mode",
+            "default": "fill"
+          },
+          "x": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X",
+            "default": 0.5
+          },
+          "y": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y",
+            "default": 0.5
+          },
+          "zoom": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Zoom",
+            "default": 1.0
+          }
+        },
+        "type": "object",
+        "title": "Crop",
+        "description": "fill: the picture covers the 9:16 frame and (x, y) says which part shows (0..1);\nfit: the whole picture shows, with black bars."
+      },
+      "Cutaway": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "clip_id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Clip Id"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start",
+            "default": 0
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "At"
+          },
+          "length": {
+            "type": "number",
+            "maximum": 30.0,
+            "minimum": 0.3,
+            "title": "Length",
+            "default": 2.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clip_id",
+          "at"
+        ],
+        "title": "Cutaway",
+        "description": "Another clip shown over the main video from `at` (seconds into the reel) for `length`\nseconds, starting `start` seconds into that clip. Its own sound is left out: the main\nvideo's sound (a voice, say) carries on underneath, as in B-roll."
       },
       "DashboardRead": {
         "properties": {
@@ -9813,6 +10983,74 @@
         ],
         "title": "Dropped"
       },
+      "EditList": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version",
+            "default": 1
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Segments"
+          },
+          "adjust": {
+            "$ref": "#/components/schemas/Adjust"
+          },
+          "auto_enhance": {
+            "type": "boolean",
+            "title": "Auto Enhance",
+            "default": false
+          },
+          "look": {
+            "$ref": "#/components/schemas/Look"
+          },
+          "crop": {
+            "$ref": "#/components/schemas/Crop"
+          },
+          "hook": {
+            "$ref": "#/components/schemas/Hook"
+          },
+          "cutaways": {
+            "items": {
+              "$ref": "#/components/schemas/Cutaway"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Cutaways"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextItem"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Texts"
+          },
+          "audio": {
+            "$ref": "#/components/schemas/Audio"
+          },
+          "cover_time": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Time"
+          }
+        },
+        "type": "object",
+        "title": "EditList"
+      },
       "Evidence": {
         "properties": {
           "username": {
@@ -9964,7 +11202,8 @@
               "linkedin_post",
               "video_script",
               "blog_outline",
-              "campaign_ideas"
+              "campaign_ideas",
+              "reel"
             ],
             "title": "Format"
           },
@@ -10025,6 +11264,11 @@
             "minimum": 2.0,
             "title": "Posts",
             "default": 5
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
           }
         },
         "type": "object",
@@ -10260,6 +11504,93 @@
           "env"
         ],
         "title": "Health"
+      },
+      "Hook": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 90,
+            "title": "Text",
+            "default": ""
+          },
+          "y": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Y",
+            "default": 0.2
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "marker",
+              "brush",
+              "scribble",
+              "doodle",
+              "comic",
+              "bold",
+              "tall",
+              "script"
+            ],
+            "title": "Font",
+            "default": "clean"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "box",
+              "pop",
+              "outline",
+              "shadow",
+              "neon",
+              "plain"
+            ],
+            "title": "Style",
+            "default": "box"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color",
+            "default": "#ffffff"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l"
+            ],
+            "title": "Size",
+            "default": "m"
+          },
+          "anim": {
+            "type": "string",
+            "enum": [
+              "none",
+              "fade",
+              "slide",
+              "bounce"
+            ],
+            "title": "Anim",
+            "default": "fade"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On",
+            "default": true
+          },
+          "seconds": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Seconds",
+            "default": 3.0
+          }
+        },
+        "type": "object",
+        "title": "Hook",
+        "description": "The words shown at the start of the reel."
       },
       "IdeaLook": {
         "properties": {
@@ -10610,6 +11941,11 @@
             "type": "integer",
             "title": "Enough Posts",
             "default": 5
+          },
+          "needs_reconnect": {
+            "type": "boolean",
+            "title": "Needs Reconnect",
+            "default": false
           }
         },
         "type": "object",
@@ -11187,6 +12523,33 @@
         },
         "type": "object",
         "title": "LogoutIn"
+      },
+      "Look": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "natural",
+              "warm",
+              "cool",
+              "vivid",
+              "pastel",
+              "bw",
+              "film"
+            ],
+            "title": "Name",
+            "default": "natural"
+          },
+          "strength": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Strength",
+            "default": 100
+          }
+        },
+        "type": "object",
+        "title": "Look"
       },
       "MarkPostedIn": {
         "properties": {
@@ -11783,7 +13146,8 @@
               "linkedin_post",
               "video_script",
               "blog_outline",
-              "campaign_ideas"
+              "campaign_ideas",
+              "reel"
             ],
             "title": "Format"
           },
@@ -12314,6 +13678,402 @@
           "redis"
         ],
         "title": "Readiness"
+      },
+      "ReelAI": {
+        "properties": {
+          "hooks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hooks"
+          },
+          "caption": {
+            "$ref": "#/components/schemas/Caption-Output"
+          },
+          "best_moments": {
+            "items": {
+              "$ref": "#/components/schemas/BestMoment"
+            },
+            "type": "array",
+            "title": "Best Moments"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CoverPick"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_speech": {
+            "type": "boolean",
+            "title": "Has Speech",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "hooks",
+          "caption",
+          "best_moments",
+          "cover",
+          "has_speech"
+        ],
+        "title": "ReelAI"
+      },
+      "ReelCreate": {
+        "properties": {
+          "brand_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Brand Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "brand_id"
+        ],
+        "title": "ReelCreate"
+      },
+      "ReelLimitIn": {
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 0.0,
+            "title": "Limit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limit"
+        ],
+        "title": "ReelLimitIn"
+      },
+      "ReelList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReelRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ReelList"
+      },
+      "ReelMedia": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Project Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "video_url": {
+            "type": "string",
+            "title": "Video Url",
+            "readOnly": true
+          },
+          "cover_url": {
+            "type": "string",
+            "title": "Cover Url",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "video_url",
+          "cover_url"
+        ],
+        "title": "ReelMedia",
+        "description": "A reel's finished video and cover (made in the Reel editor)."
+      },
+      "ReelPatch": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "use_documents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Documents"
+          },
+          "edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditList"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Caption-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ReelPatch",
+        "description": "Save the editor: the edit list and/or the post text (before the reel is made)."
+      },
+      "ReelRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "brand_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Brand Id"
+          },
+          "content_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "use_documents": {
+            "type": "boolean",
+            "title": "Use Documents"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "preparing",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "clips": {
+            "items": {
+              "$ref": "#/components/schemas/ClipRead"
+            },
+            "type": "array",
+            "title": "Clips"
+          },
+          "edit": {
+            "$ref": "#/components/schemas/EditList"
+          },
+          "ai_status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "running",
+              "done",
+              "failed",
+              "off"
+            ],
+            "title": "Ai Status"
+          },
+          "ai": {
+            "$ref": "#/components/schemas/ReelAI"
+          },
+          "ai_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Error"
+          },
+          "render_status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "queued",
+              "rendering",
+              "done",
+              "failed"
+            ],
+            "title": "Render Status"
+          },
+          "render_progress": {
+            "type": "integer",
+            "title": "Render Progress"
+          },
+          "render_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Render Error"
+          },
+          "output_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Url"
+          },
+          "cover_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Url"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "rendered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rendered At"
+          },
+          "raw_deleted": {
+            "type": "boolean",
+            "title": "Raw Deleted",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "brand_id",
+          "content_id",
+          "title",
+          "use_documents",
+          "status",
+          "error",
+          "clips",
+          "edit",
+          "ai_status",
+          "ai",
+          "ai_error",
+          "render_status",
+          "render_progress",
+          "render_error",
+          "output_url",
+          "cover_url",
+          "duration",
+          "rendered_at",
+          "raw_deleted",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ReelRead"
       },
       "RefreshIn": {
         "properties": {
@@ -12973,6 +14733,60 @@
         ],
         "title": "SearchOut"
       },
+      "Segment": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "clip_id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Clip Id"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          },
+          "speed": {
+            "type": "number",
+            "title": "Speed",
+            "default": 1.0
+          },
+          "transition": {
+            "type": "string",
+            "enum": [
+              "none",
+              "wipe_left",
+              "wipe_right",
+              "wipe_up",
+              "wipe_down",
+              "zoom_in",
+              "zoom_out"
+            ],
+            "title": "Transition",
+            "default": "none"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clip_id",
+          "start",
+          "end"
+        ],
+        "title": "Segment",
+        "description": "One piece of the timeline: part of an uploaded clip, in the order shown."
+      },
       "SignupIn": {
         "properties": {
           "name": {
@@ -13048,7 +14862,8 @@
               "linkedin_post",
               "video_script",
               "blog_outline",
-              "campaign_ideas"
+              "campaign_ideas",
+              "reel"
             ],
             "title": "Format"
           },
@@ -13330,6 +15145,103 @@
         "type": "object",
         "title": "Strategy"
       },
+      "TextItem": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 90,
+            "title": "Text",
+            "default": ""
+          },
+          "y": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Y",
+            "default": 0.75
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "marker",
+              "brush",
+              "scribble",
+              "doodle",
+              "comic",
+              "bold",
+              "tall",
+              "script"
+            ],
+            "title": "Font",
+            "default": "clean"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "box",
+              "pop",
+              "outline",
+              "shadow",
+              "neon",
+              "plain"
+            ],
+            "title": "Style",
+            "default": "box"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color",
+            "default": "#ffffff"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l"
+            ],
+            "title": "Size",
+            "default": "m"
+          },
+          "anim": {
+            "type": "string",
+            "enum": [
+              "none",
+              "fade",
+              "slide",
+              "bounce"
+            ],
+            "title": "Anim",
+            "default": "fade"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "At"
+          },
+          "length": {
+            "type": "number",
+            "maximum": 30.0,
+            "minimum": 0.3,
+            "title": "Length",
+            "default": 2.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "at"
+        ],
+        "title": "TextItem",
+        "description": "Words shown from `at` (seconds into the reel) for `length` seconds: a shade name on\na swatch, the punchline after a setup, a closing line."
+      },
       "TopPost": {
         "properties": {
           "n": {
@@ -13449,6 +15361,16 @@
           "image_limit": {
             "type": "integer",
             "title": "Image Limit"
+          },
+          "reels_made": {
+            "type": "integer",
+            "title": "Reels Made",
+            "default": 0
+          },
+          "reel_limit": {
+            "type": "integer",
+            "title": "Reel Limit",
+            "default": 20
           }
         },
         "type": "object",
@@ -13460,7 +15382,9 @@
           "cost_usd",
           "budget_usd",
           "images_generated",
-          "image_limit"
+          "image_limit",
+          "reels_made",
+          "reel_limit"
         ],
         "title": "UsageRead"
       },

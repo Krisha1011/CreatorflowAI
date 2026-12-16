@@ -19,8 +19,8 @@ from app.modules.brands import autofill
 from app.modules.brands.models import BrandAsset
 from app.modules.brands.schemas import GuidelinesIn, GuidelinesRead
 from app.modules.brands.service import save_guidelines
-from app.modules.integrations import crypto, instagram
-from app.modules.integrations.service import get_account
+from app.modules.integrations import instagram
+from app.modules.integrations.service import flag_if_refused, get_account, usable_token
 from app.modules.knowledge.models import KnowledgeChunk, KnowledgeDocument
 
 LOOK_SIZE = 768  # px, longest side: enough to see a product, cheap in tokens
@@ -39,10 +39,14 @@ async def instagram_feed(node: str, workspace_id: uuid.UUID) -> dict[str, Any] |
     check(node, "instagram_feed")
     async with get_sessionmaker()() as s:
         acc = await get_account(s, workspace_id, "instagram")
-    token = crypto.decrypt(acc.token_enc) if acc else None
-    if not acc or not token:
-        return None
-    return await instagram.profile_for_brand(acc.external_id, token)
+        token = await usable_token(s, acc) if acc else None
+        if not acc or not token:
+            return None
+        try:
+            return await instagram.profile_for_brand(acc.external_id, token)
+        except instagram.GraphError as exc:
+            await flag_if_refused(s, workspace_id, exc)  # Settings then offers "Reconnect"
+            raise
 
 
 async def read_website(node: str, url: str) -> autofill.Found:

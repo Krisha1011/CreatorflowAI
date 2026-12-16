@@ -1129,6 +1129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/usage/reel-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Reel Limit
+         * @description Owner: the workspace's monthly reel limit (0 turns making reels off).
+         */
+        put: operations["set_reel_limit_api_v1_usage_reel_limit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands/{brand_id}/assets": {
         parameters: {
             query?: never;
@@ -1503,6 +1523,27 @@ export interface paths {
         patch: operations["update_idea_api_v1_brands__brand_id__competitors_ideas__idea_id__patch"];
         trace?: never;
     };
+    "/api/v1/brands/{brand_id}/competitors/{competitor_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Pair
+         * @description One of their photos or carousels next to one of yours, picked on the Compare page: what
+         *     each shows, the difference and your next step. Saved, so the same pair again is free.
+         */
+        post: operations["compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/brands/{brand_id}/competitors/{competitor_id}": {
         parameters: {
             query?: never;
@@ -1524,7 +1565,50 @@ export interface paths {
         patch: operations["update_competitor_api_v1_brands__brand_id__competitors__competitor_id__patch"];
         trace?: never;
     };
-    "/api/v1/brands/{brand_id}/competitors/{competitor_id}/compare": {
+    "/api/v1/reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reels */
+        get: operations["list_reels_api_v1_reels_get"];
+        put?: never;
+        /**
+         * Create Reel
+         * @description Start a reel; then upload its clips one by one and call /start.
+         */
+        post: operations["create_reel_api_v1_reels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reel */
+        get: operations["get_reel_api_v1_reels__reel_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Reel */
+        delete: operations["delete_reel_api_v1_reels__reel_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Save Reel
+         * @description Save the edit list and/or the post text.
+         */
+        patch: operations["save_reel_api_v1_reels__reel_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}/clips": {
         parameters: {
             query?: never;
             header?: never;
@@ -1534,11 +1618,87 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Compare Pair
-         * @description One of their photos or carousels next to one of yours, picked on the Compare page: what
-         *     each shows, the difference and your next step. Saved, so the same pair again is free.
+         * Upload Clip
+         * @description One MP4/MOV clip. All clips together: 500 MB and 3 minutes at most.
          */
-        post: operations["compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post"];
+        post: operations["upload_clip_api_v1_reels__reel_id__clips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}/clips/{clip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Clip */
+        delete: operations["delete_clip_api_v1_reels__reel_id__clips__clip_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Editing
+         * @description Uploads done: make preview copies and thumbnails, then the AI suggestions.
+         */
+        post: operations["start_editing_api_v1_reels__reel_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Ai
+         * @description Ask the AI for new suggestions (hooks, caption, best moments, cover).
+         */
+        post: operations["retry_ai_api_v1_reels__reel_id__ai_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render Reel
+         * @description Create reel: the server makes the final MP4 (poll the reel for progress).
+         */
+        post: operations["render_reel_api_v1_reels__reel_id__render_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1586,6 +1746,13 @@ export interface components {
             connected_at: string;
             /** Token Expires At */
             token_expires_at: string | null;
+            /**
+             * Needs Reconnect
+             * @default false
+             */
+            needs_reconnect: boolean;
+            /** Problem */
+            problem?: string | null;
         };
         /** AccountStats */
         AccountStats: {
@@ -1625,6 +1792,34 @@ export interface components {
             top: components["schemas"]["TopPost"][];
             /** Recent */
             recent: components["schemas"]["TopPost"][];
+        };
+        /** Adjust */
+        Adjust: {
+            /**
+             * Brightness
+             * @default 0
+             */
+            brightness: number;
+            /**
+             * Contrast
+             * @default 0
+             */
+            contrast: number;
+            /**
+             * Saturation
+             * @default 0
+             */
+            saturation: number;
+            /**
+             * Warmth
+             * @default 0
+             */
+            warmth: number;
+            /**
+             * Sharpness
+             * @default 0
+             */
+            sharpness: number;
         };
         /** AiUsage */
         AiUsage: {
@@ -1746,6 +1941,19 @@ export interface components {
             /** Pain Points */
             pain_points: string[];
         };
+        /** Audio */
+        Audio: {
+            /**
+             * Volume
+             * @default 100
+             */
+            volume: number;
+            /**
+             * Clean Voice
+             * @default false
+             */
+            clean_voice: boolean;
+        };
         /**
          * AutofillIn
          * @description Where to look. Any mix; at least one.
@@ -1761,6 +1969,20 @@ export interface components {
             /** About */
             about?: string | null;
         };
+        /** BestMoment */
+        BestMoment: {
+            /** Clip Id */
+            clip_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+        };
         /** Body_upload_asset_api_v1_brands__brand_id__assets_post */
         Body_upload_asset_api_v1_brands__brand_id__assets_post: {
             /** File */
@@ -1775,6 +1997,11 @@ export interface components {
              * @default
              */
             name: string;
+        };
+        /** Body_upload_clip_api_v1_reels__reel_id__clips_post */
+        Body_upload_clip_api_v1_reels__reel_id__clips_post: {
+            /** File */
+            file: string;
         };
         /** Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post */
         Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post: {
@@ -2178,15 +2405,15 @@ export interface components {
              */
             tone: string;
             /**
-             * Use Documents
-             * @default true
-             */
-            use_documents: boolean;
-            /**
              * Goal
              * @default Brand awareness
              */
             goal: string;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
         };
         /** CampaignStrategy */
         CampaignStrategy: {
@@ -2219,6 +2446,50 @@ export interface components {
             /** Status */
             status?: ("planning" | "active" | "completed" | "archived") | null;
         };
+        /** Caption */
+        "Caption-Input": {
+            /**
+             * Hook
+             * @default
+             */
+            hook: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Cta
+             * @default
+             */
+            cta: string;
+            /** Hashtags */
+            hashtags?: string[];
+            /** Alt Text */
+            alt_text?: string | null;
+        };
+        /** Caption */
+        "Caption-Output": {
+            /**
+             * Hook
+             * @default
+             */
+            hook: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Cta
+             * @default
+             */
+            cta: string;
+            /** Hashtags */
+            hashtags: string[];
+            /** Alt Text */
+            alt_text: string | null;
+        };
         /** ChannelActivity */
         ChannelActivity: {
             /**
@@ -2232,6 +2503,49 @@ export interface components {
             scheduled: number;
             /** Published */
             published: number;
+        };
+        /** ClipRead */
+        ClipRead: {
+            /** Id */
+            id: string;
+            /** Project Id */
+            project_id: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: number;
+            /** Duration */
+            duration: number;
+            /** Fps */
+            fps: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Hdr
+             * @default false
+             */
+            hdr: boolean;
+            /**
+             * Has Audio
+             * @default true
+             */
+            has_audio: boolean;
+            /**
+             * Ready
+             * @default false
+             */
+            ready: boolean;
+            /**
+             * Thumbs
+             * @default 0
+             */
+            thumbs: number;
+            /** Preview Url */
+            readonly preview_url: string | null;
+            /** Thumb Urls */
+            readonly thumb_urls: string[];
         };
         /**
          * CompetitorIn
@@ -2422,7 +2736,6 @@ export interface components {
              * @default false
              */
             image_pending: boolean;
-            /** Reels: the finished video (null for other formats, or before it is made). */
             reel?: components["schemas"]["ReelMedia"] | null;
             /**
              * Updated At
@@ -2505,7 +2818,6 @@ export interface components {
              * @default false
              */
             image_pending: boolean;
-            /** Reels: the finished video (null for other formats, or before it is made). */
             reel?: components["schemas"]["ReelMedia"] | null;
             /**
              * Updated At
@@ -2543,6 +2855,65 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** CoverPick */
+        CoverPick: {
+            /** Clip Id */
+            clip_id: string;
+            /** Time */
+            time: number;
+        };
+        /**
+         * Crop
+         * @description fill: the picture covers the 9:16 frame and (x, y) says which part shows (0..1);
+         *     fit: the whole picture shows, with black bars.
+         */
+        Crop: {
+            /**
+             * Mode
+             * @default fill
+             * @enum {string}
+             */
+            mode: "fill" | "fit";
+            /**
+             * X
+             * @default 0.5
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0.5
+             */
+            y: number;
+            /**
+             * Zoom
+             * @default 1
+             */
+            zoom: number;
+        };
+        /**
+         * Cutaway
+         * @description Another clip shown over the main video from `at` (seconds into the reel) for `length`
+         *     seconds, starting `start` seconds into that clip. Its own sound is left out: the main
+         *     video's sound (a voice, say) carries on underneath, as in B-roll.
+         */
+        Cutaway: {
+            /** Id */
+            id: string;
+            /** Clip Id */
+            clip_id: string;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** At */
+            at: number;
+            /**
+             * Length
+             * @default 2
+             */
+            length: number;
         };
         /** DashboardRead */
         DashboardRead: {
@@ -2821,6 +3192,33 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** EditList */
+        EditList: {
+            /**
+             * Version
+             * @default 1
+             * @constant
+             */
+            version: 1;
+            /** Segments */
+            segments?: components["schemas"]["Segment"][];
+            adjust?: components["schemas"]["Adjust"];
+            /**
+             * Auto Enhance
+             * @default false
+             */
+            auto_enhance: boolean;
+            look?: components["schemas"]["Look"];
+            crop?: components["schemas"]["Crop"];
+            hook?: components["schemas"]["Hook"];
+            /** Cutaways */
+            cutaways?: components["schemas"]["Cutaway"][];
+            /** Texts */
+            texts?: components["schemas"]["TextItem"][];
+            audio?: components["schemas"]["Audio"];
+            /** Cover Time */
+            cover_time?: number | null;
+        };
         /** Evidence */
         Evidence: {
             /** Username */
@@ -3020,6 +3418,61 @@ export interface components {
             env: string;
         };
         /**
+         * Hook
+         * @description The words shown at the start of the reel.
+         */
+        Hook: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Y
+             * @default 0.2
+             */
+            y: number;
+            /**
+             * Font
+             * @default clean
+             * @enum {string}
+             */
+            font: "clean" | "marker" | "brush" | "scribble" | "doodle" | "comic" | "bold" | "tall" | "script";
+            /**
+             * Style
+             * @default box
+             * @enum {string}
+             */
+            style: "box" | "pop" | "outline" | "shadow" | "neon" | "plain";
+            /**
+             * Color
+             * @default #ffffff
+             */
+            color: string;
+            /**
+             * Size
+             * @default m
+             * @enum {string}
+             */
+            size: "s" | "m" | "l";
+            /**
+             * Anim
+             * @default fade
+             * @enum {string}
+             */
+            anim: "none" | "fade" | "slide" | "bounce";
+            /**
+             * On
+             * @default true
+             */
+            on: boolean;
+            /**
+             * Seconds
+             * @default 3
+             */
+            seconds: number;
+        };
+        /**
          * IdeaLook
          * @description How a post idea looks: the page draws the words and stickers on its picture.
          */
@@ -3156,6 +3609,11 @@ export interface components {
              * @default 5
              */
             enough_posts: number;
+            /**
+             * Needs Reconnect
+             * @default false
+             */
+            needs_reconnect: boolean;
         };
         /** InstagramStatus */
         InstagramStatus: {
@@ -3396,6 +3854,20 @@ export interface components {
             /** Refresh Token */
             refresh_token?: string | null;
         };
+        /** Look */
+        Look: {
+            /**
+             * Name
+             * @default natural
+             * @enum {string}
+             */
+            name: "natural" | "warm" | "cool" | "vivid" | "pastel" | "bw" | "film";
+            /**
+             * Strength
+             * @default 100
+             */
+            strength: number;
+        };
         /**
          * MarkPostedIn
          * @description Hand-off: the post was shared from a phone. `url` = its link, if pasted.
@@ -3584,6 +4056,17 @@ export interface components {
             items: components["schemas"]["BrandRead"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * PairIn
+         * @description A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),
+         *     both photos or carousels.
+         */
+        PairIn: {
+            /** Their Post */
+            their_post: number;
+            /** Your Post */
+            your_post: number;
         };
         /** Photo */
         Photo: {
@@ -3831,6 +4314,151 @@ export interface components {
             /** Redis */
             redis: boolean;
         };
+        /** ReelAI */
+        ReelAI: {
+            /** Hooks */
+            hooks: string[];
+            caption: components["schemas"]["Caption-Output"];
+            /** Best Moments */
+            best_moments: components["schemas"]["BestMoment"][];
+            cover: components["schemas"]["CoverPick"] | null;
+            /**
+             * Has Speech
+             * @default false
+             */
+            has_speech: boolean;
+        };
+        /** ReelCreate */
+        ReelCreate: {
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Use Documents
+             * @default true
+             */
+            use_documents: boolean;
+        };
+        /** ReelLimitIn */
+        ReelLimitIn: {
+            /** Limit */
+            limit: number;
+        };
+        /** ReelList */
+        ReelList: {
+            /** Items */
+            items: components["schemas"]["ReelRead"][];
+        };
+        /**
+         * ReelMedia
+         * @description A reel's finished video and cover (made in the Reel editor).
+         */
+        ReelMedia: {
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
+            /** Duration */
+            duration?: number | null;
+            /** Video Url */
+            readonly video_url: string;
+            /** Cover Url */
+            readonly cover_url: string;
+        };
+        /**
+         * ReelPatch
+         * @description Save the editor: the edit list and/or the post text (before the reel is made).
+         */
+        ReelPatch: {
+            /** Title */
+            title?: string | null;
+            /** Use Documents */
+            use_documents?: boolean | null;
+            edit?: components["schemas"]["EditList"] | null;
+            caption?: components["schemas"]["Caption-Input"] | null;
+        };
+        /** ReelRead */
+        ReelRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Brand Id
+             * Format: uuid
+             */
+            brand_id: string;
+            /** Content Id */
+            content_id: string | null;
+            /** Title */
+            title: string;
+            /** Use Documents */
+            use_documents: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploading" | "preparing" | "ready" | "failed";
+            /** Error */
+            error: string | null;
+            /** Clips */
+            clips: components["schemas"]["ClipRead"][];
+            edit: components["schemas"]["EditList"];
+            /**
+             * Ai Status
+             * @enum {string}
+             */
+            ai_status: "waiting" | "running" | "done" | "failed" | "off";
+            ai: components["schemas"]["ReelAI"];
+            /** Ai Error */
+            ai_error: string | null;
+            /**
+             * Render Status
+             * @enum {string}
+             */
+            render_status: "idle" | "queued" | "rendering" | "done" | "failed";
+            /** Render Progress */
+            render_progress: number;
+            /** Render Error */
+            render_error: string | null;
+            /** Output Url */
+            output_url: string | null;
+            /** Cover Url */
+            cover_url: string | null;
+            /** Duration */
+            duration: number | null;
+            /** Rendered At */
+            rendered_at: string | null;
+            /**
+             * Raw Deleted
+             * @default false
+             */
+            raw_deleted: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh Token */
@@ -4066,6 +4694,31 @@ export interface components {
             /** Items */
             items: components["schemas"]["RetrievedChunkRead"][];
         };
+        /**
+         * Segment
+         * @description One piece of the timeline: part of an uploaded clip, in the order shown.
+         */
+        Segment: {
+            /** Id */
+            id: string;
+            /** Clip Id */
+            clip_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed: number;
+            /**
+             * Transition
+             * @default none
+             * @enum {string}
+             */
+            transition: "none" | "wipe_left" | "wipe_right" | "wipe_up" | "wipe_down" | "zoom_in" | "zoom_out";
+        };
         /** SignupIn */
         SignupIn: {
             /** Name */
@@ -4239,6 +4892,61 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /**
+         * TextItem
+         * @description Words shown from `at` (seconds into the reel) for `length` seconds: a shade name on
+         *     a swatch, the punchline after a setup, a closing line.
+         */
+        TextItem: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Y
+             * @default 0.75
+             */
+            y: number;
+            /**
+             * Font
+             * @default clean
+             * @enum {string}
+             */
+            font: "clean" | "marker" | "brush" | "scribble" | "doodle" | "comic" | "bold" | "tall" | "script";
+            /**
+             * Style
+             * @default box
+             * @enum {string}
+             */
+            style: "box" | "pop" | "outline" | "shadow" | "neon" | "plain";
+            /**
+             * Color
+             * @default #ffffff
+             */
+            color: string;
+            /**
+             * Size
+             * @default m
+             * @enum {string}
+             */
+            size: "s" | "m" | "l";
+            /**
+             * Anim
+             * @default fade
+             * @enum {string}
+             */
+            anim: "none" | "fade" | "slide" | "bounce";
+            /** Id */
+            id: string;
+            /** At */
+            at: number;
+            /**
+             * Length
+             * @default 2
+             */
+            length: number;
+        };
         /** TopPost */
         TopPost: {
             /** N */
@@ -4264,16 +4972,6 @@ export interface components {
             image_url?: string | null;
             /** Hashtags */
             hashtags?: string[];
-        };
-        /** ReelMedia: a reel's finished video and cover (made in the Reel editor). */
-        ReelMedia: {
-            /** Format: uuid */
-            project_id: string;
-            /** @default 1 */
-            version: number;
-            duration?: number | null;
-            readonly video_url: string;
-            readonly cover_url: string;
         };
         /** UsageRead */
         UsageRead: {
@@ -4371,17 +5069,6 @@ export interface components {
             tone: string;
             /** Traits */
             traits: string[];
-        };
-        /**
-         * PairIn
-         * @description A pair to compare on the Compare page: one of their posts and one of ours (TopPost.n),
-         *     both photos or carousels.
-         */
-        PairIn: {
-            /** Their Post */
-            their_post: number;
-            /** Your Post */
-            your_post: number;
         };
         /**
          * VsYou
@@ -6846,6 +7533,41 @@ export interface operations {
             };
         };
     };
+    set_reel_limit_api_v1_usage_reel_limit_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReelLimitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_assets_api_v1_brands__brand_id__assets_get: {
         parameters: {
             query?: never;
@@ -7591,6 +8313,44 @@ export interface operations {
             };
         };
     };
+    compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                brand_id: string;
+                competitor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PairIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VsYou"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_competitor_api_v1_brands__brand_id__competitors__competitor_id__delete: {
         parameters: {
             query?: never;
@@ -7661,21 +8421,152 @@ export interface operations {
             };
         };
     };
-    compare_pair_api_v1_brands__brand_id__competitors__competitor_id__compare_post: {
+    list_reels_api_v1_reels_get: {
+        parameters: {
+            query?: {
+                brand_id?: string | null;
+            };
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_reel_api_v1_reels_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reel_api_v1_reels__reel_id__get: {
         parameters: {
             query?: never;
             header?: {
                 "x-workspace-id"?: string | null;
             };
             path: {
-                brand_id: string;
-                competitor_id: string;
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_reel_api_v1_reels__reel_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_reel_api_v1_reels__reel_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PairIn"];
+                "application/json": components["schemas"]["ReelPatch"];
             };
         };
         responses: {
@@ -7685,7 +8576,177 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VsYou"];
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_clip_api_v1_reels__reel_id__clips_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_clip_api_v1_reels__reel_id__clips_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_clip_api_v1_reels__reel_id__clips__clip_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+                clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_editing_api_v1_reels__reel_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_ai_api_v1_reels__reel_id__ai_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    render_reel_api_v1_reels__reel_id__render_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
                 };
             };
             /** @description Validation Error */
