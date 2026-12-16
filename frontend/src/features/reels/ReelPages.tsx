@@ -1,4 +1,4 @@
-import { Clapperboard, Film, Sparkles, Trash2, Upload } from 'lucide-react'
+import { Check, Clapperboard, Film, Lightbulb, Sparkles, Trash2, Upload } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import {
   Button,
@@ -92,6 +92,30 @@ function RecentReels({ brandId }: { brandId: string }) {
 }
 
 /** AI create → Reel: upload phone videos, and the list of reels in progress. */
+const TIPS = [
+  'Upload the original from your camera roll. Videos sent through WhatsApp or saved from Instagram are shrunk and look soft.',
+  'Film upright (9:16) in good light; 1080p or more is best.',
+  'Keep the first 3 seconds strong: that is where the hook shows.',
+  'Several short clips beat one long one: cut between them with a transition.',
+]
+
+/** Beside the upload: what makes a reel look sharp on Instagram. */
+function ReelTips() {
+  return (
+    <Card>
+      <CardTitle title="Tips for sharp reels" icon={<Lightbulb />} tone="amber" />
+      <ul className="m-0 grid list-none gap-2 p-0 text-[12.5px] text-ink-soft">
+        {TIPS.map((t) => (
+          <li key={t} className="flex items-start gap-2">
+            <Check aria-hidden className="mt-0.5 size-3.5 shrink-0 text-sage-ink" />
+            {t}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 export function ReelStartPage() {
   const { brand, isPending, error, refetch } = useActiveBrand()
   const navigate = useNavigate()
@@ -126,10 +150,13 @@ export function ReelStartPage() {
               onStarted={(r) => void navigate(`/studio/reel/${r.id}`)}
             />
           </Card>
-          <Card className="min-w-0">
-            <CardTitle title="Your reels" icon={<Clapperboard />} tone="rose" />
-            <RecentReels brandId={brand.id} />
-          </Card>
+          <div className="grid min-w-0 gap-3">
+            <Card className="min-w-0">
+              <CardTitle title="Your reels" icon={<Clapperboard />} tone="rose" />
+              <RecentReels brandId={brand.id} />
+            </Card>
+            <ReelTips />
+          </div>
         </div>
       )}
     </>

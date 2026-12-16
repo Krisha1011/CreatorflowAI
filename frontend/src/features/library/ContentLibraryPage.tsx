@@ -96,27 +96,65 @@ function tabsFor(opts: {
   return tabs.filter((t): t is TabDef => !!t)
 }
 
+/** One grid for the header and every row, so the columns line up. */
+const ROW_GRID =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 @3xl:grid-cols-[minmax(0,1fr)_10rem_6.5rem_10rem_7.5rem]'
+
+function RowHeader() {
+  return (
+    <li
+      aria-hidden
+      className={cn(
+        ROW_GRID,
+        'hidden border-b border-line px-1 pb-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase @3xl:grid',
+      )}
+    >
+      <span className="pl-12">Post</span>
+      <span>Format</span>
+      <span>Channel</span>
+      <span>When</span>
+      <span className="text-right">Status</span>
+    </li>
+  )
+}
+
 function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () => void }) {
   const errors = item.validation.errors.length
   const due = isDue(item)
+  const when =
+    item.scheduled_at && item.status !== 'published' ? formatDateTime(item.scheduled_at, tz) : ''
+
   return (
     <li className="border-b border-line last:border-0">
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-3 bg-transparent px-0 py-3 text-left"
+        className={cn(
+          ROW_GRID,
+          'w-full rounded-[10px] bg-transparent px-1 py-2 text-left transition-colors hover:bg-subtle/60',
+        )}
       >
-        <PostThumb item={item} size={40} />
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-[13.5px] text-ink">{item.title}</b>
-          <span className="mt-0.5 block truncate text-[12px] text-muted">
-            {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
-            {item.scheduled_at && item.status !== 'published'
-              ? ` · ${formatDateTime(item.scheduled_at, tz)}`
-              : ''}
+        <span className="flex min-w-0 items-center gap-3">
+          <PostThumb item={item} size={36} />
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[13.5px] text-ink">{item.title}</b>
+            {/* Narrow: one line under the title. Wide: the same facts get their own columns. */}
+            <span className="mt-0.5 block truncate text-[12px] text-muted @3xl:hidden">
+              {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
+              {when ? ` · ${when}` : ''}
+            </span>
           </span>
         </span>
-        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <span className="hidden truncate text-[12.5px] text-ink-soft @3xl:block">
+          {FORMAT_LABEL[item.format]}
+        </span>
+        <span className="hidden truncate text-[12.5px] text-ink-soft @3xl:block">
+          {PLATFORM_LABEL[item.platform]}
+        </span>
+        <span className="hidden truncate text-[12.5px] text-ink-soft tabular-nums @3xl:block">
+          {when || '—'}
+        </span>
+        <span className="flex flex-wrap items-center justify-end gap-1.5">
           {errors > 0 && (
             <Tag tone="red">
               {errors} error{errors > 1 ? 's' : ''}
@@ -240,7 +278,8 @@ export function ContentLibraryPage() {
                 />
               )}
               {items.length > 0 && (
-                <ul aria-label="Posts" className="m-0 list-none p-0">
+                <ul aria-label="Posts" className="@container m-0 list-none p-0">
+                  <RowHeader />
                   {items.map((item) => (
                     <Row
                       key={item.id}

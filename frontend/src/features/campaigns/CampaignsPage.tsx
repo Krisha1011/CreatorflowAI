@@ -134,7 +134,7 @@ export function CampaignsPage() {
       <CreateTabs />
 
       {campaigns.isPending ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[1100px]:grid-cols-3 min-[1500px]:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
           {[0, 1, 2].map((i) => (
             <SkeletonCard key={i} />
           ))}
@@ -144,7 +144,7 @@ export function CampaignsPage() {
       ) : !campaigns.data.length ? (
         <BriefBuilder onStart={(prefill) => setWizard({ open: true, prefill })} />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[1100px]:grid-cols-3 min-[1500px]:grid-cols-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
           {campaigns.data.map((c) => (
             <CampaignCard key={c.id} c={c} />
           ))}

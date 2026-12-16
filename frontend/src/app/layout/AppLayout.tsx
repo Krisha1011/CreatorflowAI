@@ -42,7 +42,7 @@ export function AppLayout() {
       <div
         className={cn(
           'relative z-[1] ml-16 transition-[margin] duration-300 ease-out-soft',
-          closed ? 'min-[650px]:ml-[96px]' : 'min-[650px]:ml-[239px] min-[950px]:ml-[264px]',
+          closed ? 'min-[650px]:ml-[96px]' : 'min-[650px]:ml-[224px] min-[950px]:ml-[240px]',
         )}
       >
         <TopBar />

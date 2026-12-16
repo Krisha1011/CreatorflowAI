@@ -36,6 +36,7 @@ import {
   PageHeader,
   Select,
   SkeletonCard,
+  Masonry,
   Tag,
   buttonClass,
   toast,
@@ -97,7 +98,6 @@ import { InstagramFrame } from '@/features/content/PostPreview'
 import { IdeaPicture } from './PostLook'
 import { lookBrief, lookOf, useBrandStyle } from './looks'
 import { ideaToStudio } from './ideas'
-import { VoiceChip } from './BrandVoice'
 import { BrandPicture } from './Insights'
 import { MOVE, moveDate, type MoveTone } from './moves'
 import { useUntil } from './useUntil'
@@ -280,7 +280,9 @@ function Matchup({
 
   return (
     <>
-      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      {/* Masonry: each card goes into whichever column is shorter, so neither column ends
+          far above the other whatever the analysis holds. Reading order stays as written. */}
+      <Masonry>
         <Disclosure
           id="numbers"
           icon={Crown}
@@ -290,30 +292,26 @@ function Matchup({
           onToggle={() => toggle('numbers')}
         >
           <Header them={them} you={you} t={c.stats} y={y} analysedAt={data.analysed_at} />
-          <div className="grid gap-5 @xl:grid-cols-2">
+          <div className="grid gap-3 @xl:grid-cols-2">
             <PostMix who="them" name={them.name} s={c.stats} />
             <PostMix who="you" name="you" s={y} />
           </div>
         </Disclosure>
-        <div className="grid content-start gap-4">
-          <Disclosure
-            id="news"
-            icon={Newspaper}
-            title="Their news and your move"
-            hint={
-              moves.length
-                ? `${moves.length} recent ${moves.length === 1 ? 'move' : 'moves'}`
-                : `No news lately`
-            }
-            open={open.includes('news')}
-            onToggle={() => toggle('news')}
-          >
-            <Moves them={them} moves={moves} />
-          </Disclosure>
-          <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
-        </div>
-      </div>
-      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Disclosure
+          id="news"
+          icon={Newspaper}
+          title="Their news and your move"
+          hint={
+            moves.length
+              ? `${moves.length} recent ${moves.length === 1 ? 'move' : 'moves'}`
+              : `No news lately`
+          }
+          open={open.includes('news')}
+          onToggle={() => toggle('news')}
+        >
+          <Moves them={them} moves={moves} />
+        </Disclosure>
+        <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
         <Section id="pair">
           <PostVsPost
             them={them}
@@ -330,7 +328,7 @@ function Matchup({
         <Section id="works">
           <WhatWorks them={them} c={c} notes={notes} />
         </Section>
-      </div>
+      </Masonry>
       <Section id="best">
         <BestContent them={them} c={c} notes={notes} tab={tab} onTab={setTab} skip={paired} />
       </Section>
@@ -1673,8 +1671,15 @@ function NextPosts({
   }
   return (
     <div className="grid gap-4">
-      <VoiceChip className="justify-self-start" />
-      <ul aria-label="Post ideas" className="m-0 grid list-none gap-4 p-0">
+      {/* Wide screens: every idea side by side, one column each, so none sits alone. */}
+      <ul
+        aria-label="Post ideas"
+        className={cn(
+          'm-0 grid list-none gap-3 p-0',
+          ideas.length === 2 && '@4xl:grid-cols-2',
+          ideas.length >= 3 && '@5xl:grid-cols-3',
+        )}
+      >
         {ideas.map((i, n) => (
           <NextPostCard key={i.id} i={i} n={n} them={them} onCreate={onCreate} />
         ))}
@@ -1717,8 +1722,8 @@ function NextPostCard({
       aria-label={i.title}
       className="@container overflow-hidden rounded-[18px] border border-line bg-paper"
     >
-      <div className="grid gap-5 p-4 sm:p-5 @3xl:grid-cols-[minmax(0,330px)_minmax(0,1fr)]">
-        <figure aria-label="Post preview" className="m-0 w-full max-w-[330px] justify-self-center">
+      <div className="grid h-full gap-4 p-4 @lg:grid-cols-[minmax(0,190px)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,250px)_minmax(0,1fr)]">
+        <figure aria-label="Post preview" className="m-0 w-full max-w-[280px] justify-self-center">
           <InstagramFrame
             brandId={brand?.id ?? ''}
             caption={post}

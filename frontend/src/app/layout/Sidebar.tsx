@@ -210,7 +210,7 @@ export function Sidebar() {
         'fixed inset-y-0 left-0 z-20 flex w-16 flex-col overflow-x-hidden overflow-y-auto border-r border-line bg-paper/80 px-2 py-4 backdrop-blur-xl backdrop-saturate-150 transition-[width] duration-300 ease-out-soft min-[650px]:inset-y-3 min-[650px]:left-3 min-[650px]:rounded-[22px] min-[650px]:border min-[650px]:shadow-card',
         closed
           ? 'min-[650px]:w-[72px] min-[650px]:px-2.5'
-          : 'min-[650px]:w-[215px] min-[650px]:px-3 min-[950px]:w-[240px]',
+          : 'min-[650px]:w-[200px] min-[650px]:px-2.5 min-[950px]:w-[216px]',
       )}
     >
       <div
