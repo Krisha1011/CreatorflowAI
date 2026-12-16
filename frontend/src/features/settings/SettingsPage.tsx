@@ -1,3 +1,4 @@
+import { Gauge, Settings, ShieldCheck, UserRound } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -61,7 +62,7 @@ function ProfileCard() {
 
   return (
     <Card>
-      <CardTitle title="Profile" />
+      <CardTitle title="Profile" icon={<UserRound />} />
       <form onSubmit={onSubmit} noValidate>
         <Field label="Name" error={errors.name?.message}>
           <Input autoComplete="name" {...register('name')} />
@@ -136,6 +137,8 @@ function UsageCard() {
     <Card>
       <CardTitle
         title="API usage"
+        icon={<Gauge />}
+        tone="sage"
         action={data && <span className="text-[11.5px] text-muted">{data.period}</span>}
       />
       {isPending && <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />}
@@ -215,6 +218,8 @@ function YourRoleCard() {
     <Card>
       <CardTitle
         title="Your role"
+        icon={<ShieldCheck />}
+        tone="sage"
         action={<Tag tone={ROLE_TONE[ws.role]}>{ROLE_LABEL[ws.role]}</Tag>}
       />
       <p className="mt-0 text-[13px]">{ROLE_DESCRIPTION[ws.role]}</p>
@@ -250,15 +255,16 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Workspace"
         title="Settings"
+        icon={<Settings />}
         subtitle={
           ws
             ? `${ws.name} · you are ${ws.role === 'reviewer' ? 'a' : 'an'} ${ROLE_LABEL[ws.role].toLowerCase()}`
             : undefined
         }
       />
-      <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
+      {/* Columns that pack the cards tightly: no gap under a short card. */}
+      <div className="columns-1 gap-3 min-[950px]:columns-2 min-[1500px]:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
         <ProfileCard />
         <PhoneNotificationsCard />
         {isOwner ? (

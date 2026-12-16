@@ -103,7 +103,7 @@ export function CompetitorsPage() {
         subtitle="See what brands like yours post on Instagram, compare their results with yours, and find ideas to try."
         action={actions || undefined}
       />
-      <div className="@container grid gap-8">
+      <div className="@container grid gap-4">
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : isPending || !data ? (
@@ -138,7 +138,7 @@ export function CompetitorsPage() {
             )}
             {owner && connected && !tracked.length && (
               <Card>
-                <div className="grid gap-6 md:grid-cols-2">
+                <div className="grid gap-4 md:grid-cols-2">
                   <section aria-label="Find competitors" className="min-w-0">
                     <AddHeading
                       icon={<Search />}
@@ -174,7 +174,7 @@ export function CompetitorsPage() {
             )}
 
             {/* Every card runs the full width: the overview, then the brands you follow. */}
-            <div className="grid gap-6">
+            <div className="grid gap-4">
               {connected && !!tracked.length && <InsightsSection brandId={brand.id} />}
               <Following
                 title={`Your competitors (${tracked.length} of ${max})`}
@@ -202,7 +202,8 @@ export function CompetitorsPage() {
                 full={false}
               />
             )}
-            {!data.items.length && !running && (
+            {/* Without Instagram the card above already says what to do next. */}
+            {connected && !data.items.length && !running && (
               <EmptyState
                 icon={<Radar />}
                 title="No competitors yet"
@@ -815,7 +816,7 @@ function AddForm({ brandId }: { brandId: string }) {
       <Input
         aria-label="Instagram username or website"
         className="min-w-[200px] flex-1"
-        placeholder="@puma or puma.com"
+        placeholder="e.g. @puma or puma.com"
         maxLength={300}
         value={text}
         onChange={(e) => setText(e.target.value)}

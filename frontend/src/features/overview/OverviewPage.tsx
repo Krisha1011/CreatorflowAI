@@ -65,15 +65,16 @@ export function OverviewPage() {
         }
       />
 
-      {/* Wide screens: your week and setup on the left, what needs you and what's next on
-          the right. */}
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="@container grid min-w-0 content-start gap-4">
+      {/* Unfinished setup is the first thing to do, so it leads, across the page. */}
+      {can(ws?.role, 'brand.edit') && <SetupCard />}
+
+      {/* Wide screens: your week on the left, what needs you and what's next on the right. */}
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <div className="@container grid min-w-0 content-start gap-3">
           {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}
-          {can(ws?.role, 'brand.edit') && <SetupCard />}
           {can(ws?.role, 'competitors.manage') && <CompetitorsCard />}
         </div>
-        <div className="grid min-w-0 content-start gap-4">
+        <div className="grid min-w-0 content-start gap-3">
           <NeedsAttention />
 
           {error ? (
@@ -129,7 +130,19 @@ export function OverviewPage() {
                     )
                   })
                 ) : (
-                  <EmptyState icon={<CalendarDays />} title="Nothing scheduled yet" />
+                  <EmptyState
+                    icon={<CalendarDays />}
+                    title="Nothing scheduled yet"
+                    description="Make a post, then pick a day for it in the calendar."
+                    action={
+                      canCreate && (
+                        <Link to="/studio" className={buttonClass('light', 'sm')}>
+                          <Sparkles aria-hidden />
+                          Create a post
+                        </Link>
+                      )
+                    }
+                  />
                 )}
               </Card>
             )

@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
 import { server } from '@/mocks/server'
@@ -101,10 +101,13 @@ describe('CampaignsPage', () => {
     expect(sent).toMatchObject({ generate: true, tone: 'Storytelling', use_documents: false })
   })
 
-  it('prefills the wizard from the brief builder', async () => {
+  it('prefills the wizard from the first-campaign form', async () => {
+    // The quick form is the way in while there are no campaigns yet.
+    server.use(http.get('*/campaigns', () => HttpResponse.json({ items: [], next_cursor: null })))
     signInAsDemo()
     renderRoute('/campaigns')
-    await screen.findByRole('link', { name: 'Brand Awareness Month' })
+    await screen.findByRole('heading', { name: 'Start your first campaign' })
+    expect(screen.queryByRole('button', { name: 'New campaign' })).not.toBeInTheDocument()
     await userEvent.type(screen.getByRole('textbox', { name: 'Campaign name' }), 'Spring refresh')
     await userEvent.click(screen.getByRole('button', { name: 'Continue to outline' }))
     const dialog = await screen.findByRole('dialog')

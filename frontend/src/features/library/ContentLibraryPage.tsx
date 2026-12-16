@@ -1,11 +1,11 @@
-import { FolderOpen } from 'lucide-react'
+import { FolderOpen, Library } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import {
-  Button,
   Card,
   EmptyState,
+  buttonClass,
   ErrorState,
   PageHeader,
   Select,
@@ -159,13 +159,12 @@ export function ContentLibraryPage() {
     <>
       <PageHeader
         title="Content"
+        icon={<Library />}
         action={
           canCreate ? (
-            <Link to="/studio">
-              <Button>
-                <Spark />
-                Create
-              </Button>
+            <Link to="/studio" className={buttonClass('primary')}>
+              <Spark />
+              Create
             </Link>
           ) : undefined
         }
@@ -221,7 +220,25 @@ export function ContentLibraryPage() {
             <>
               {isPending && <SkeletonCard lines={4} />}
               {error && <ErrorState error={error} onRetry={() => void refetch()} />}
-              {data && items.length === 0 && <EmptyState icon={<FolderOpen />} title={def.empty} />}
+              {data && items.length === 0 && (
+                <EmptyState
+                  icon={<FolderOpen />}
+                  title={def.empty}
+                  description={
+                    all.length === 0
+                      ? 'Every post you make in AI create lands here, from draft to posted.'
+                      : undefined
+                  }
+                  action={
+                    all.length === 0 && canCreate ? (
+                      <Link to="/studio" className={buttonClass('primary', 'sm')}>
+                        <Spark />
+                        Create your first post
+                      </Link>
+                    ) : undefined
+                  }
+                />
+              )}
               {items.length > 0 && (
                 <ul aria-label="Posts" className="m-0 list-none p-0">
                   {items.map((item) => (

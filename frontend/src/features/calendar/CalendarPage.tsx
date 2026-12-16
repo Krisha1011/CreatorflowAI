@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, Plus } from 'lucide-react'
+import { CalendarDays, Circle, CircleCheck, Plus } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { useActiveWorkspace } from '@/app/auth'
 import {
@@ -178,7 +178,12 @@ export function CalendarPage() {
     <>
       <PageHeader
         title="Calendar"
-        subtitle={canPlan ? 'Drag a post to another day to move it.' : undefined}
+        icon={<CalendarDays />}
+        subtitle={
+          canPlan
+            ? 'Move a post by dragging it to another day, or open it and pick a new date.'
+            : undefined
+        }
         action={
           canPlan ? (
             <Button onClick={() => setAdding(true)}>

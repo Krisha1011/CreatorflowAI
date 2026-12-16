@@ -1,6 +1,6 @@
 import { Check, Sparkles, X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Button, Card, CardTitle, Field, Input, Textarea, toast } from '@/components/ui'
+import { Button, Card, CardTitle, Field, FormGrid, Input, Textarea, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import {
   useBrandAutofill,
@@ -211,28 +211,37 @@ export function AutofillCard({
     <Card className="mb-4">
       <CardTitle title="Fill in your brand automatically" icon={<Sparkles />} />
       <form onSubmit={(e) => void onFind(e)} aria-label="Fill in automatically" noValidate>
-        <Field label="Website">
-          <Input
-            value={website}
-            onChange={(e) => setWebsite(e.target.value)}
-            placeholder="yourshop.com"
-            inputMode="url"
-          />
-        </Field>
-        {instagram && (
-          <label className="my-3 flex items-center gap-2 text-[13px]">
-            <input type="checkbox" checked={useIg} onChange={(e) => setUseIg(e.target.checked)} />
-            Use my Instagram <b>@{instagram.username}</b>
-          </label>
-        )}
-        <Field label="Or describe it in a sentence or two">
-          <Textarea
-            rows={2}
-            value={about}
-            onChange={(e) => setAbout(e.target.value)}
-            placeholder="e.g. I crochet scarves and plushies at home and sell them on Instagram"
-          />
-        </Field>
+        {/* Side by side on wide screens: either one is enough. */}
+        <FormGrid className="items-start">
+          <div className="min-w-0">
+            <Field label="Website" className="mt-0">
+              <Input
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="e.g. yourshop.com"
+                inputMode="url"
+              />
+            </Field>
+            {instagram && (
+              <label className="my-3 flex items-center gap-2 text-[13px]">
+                <input
+                  type="checkbox"
+                  checked={useIg}
+                  onChange={(e) => setUseIg(e.target.checked)}
+                />
+                Use my Instagram <b>@{instagram.username}</b>
+              </label>
+            )}
+          </div>
+          <Field label="Or describe it in a sentence or two" className="mt-0">
+            <Textarea
+              rows={2}
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              placeholder="e.g. I crochet scarves and plushies at home and sell them on Instagram"
+            />
+          </Field>
+        </FormGrid>
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" loading={find.isPending} disabled={!canFind}>
             {find.isPending ? 'Reading…' : 'Find my brand'}

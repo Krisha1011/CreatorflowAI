@@ -1,4 +1,4 @@
-import { Mail } from 'lucide-react'
+import { Mail, Users } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -132,7 +132,7 @@ function InviteForm({ onIssued }: { onIssued: (i: InvitationIssued) => void }) {
     <form onSubmit={onSubmit} noValidate aria-label="Invite a teammate" className="mb-3">
       <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-[1fr_150px_auto] sm:items-end">
         <Field label="Email" error={errors.email?.message} className="my-1">
-          <Input type="email" placeholder="teammate@example.com" {...register('email')} />
+          <Input type="email" placeholder="e.g. teammate@example.com" {...register('email')} />
         </Field>
         <Field label="Role" className="my-1">
           <Select {...register('role')}>
@@ -287,9 +287,11 @@ export function TeamCard() {
   const [removing, setRemoving] = useState<Member | null>(null)
 
   return (
-    <Card className="min-[950px]:col-span-2">
+    <Card>
       <CardTitle
         title="Team"
+        icon={<Users />}
+        tone="teal"
         action={
           members.data && (
             <span className="text-[11.5px] text-muted">

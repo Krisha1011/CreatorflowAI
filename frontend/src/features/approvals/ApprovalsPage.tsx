@@ -284,7 +284,7 @@ export function ReviewQueue({ bare = false }: { bare?: boolean }) {
 export function ApprovalsPage() {
   return (
     <>
-      <PageHeader title="To review" />
+      <PageHeader title="To review" icon={<BadgeCheck />} />
       <ReviewQueue />
     </>
   )

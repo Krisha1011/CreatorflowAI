@@ -39,11 +39,18 @@ export function SetupCard() {
   const say = data && SAY[data.status]
   if (!say) return null
   return (
-    <Card className="border-primary/25 bg-primary-wash">
-      <CardTitle icon={<Sparkles />} title={say.title} subtitle={say.text} className="mb-3" />
-      <Link to="/onboarding" className={buttonClass('primary', 'sm')}>
-        {say.cta} <Arrow />
-      </Link>
+    <Card className="mb-3 border-primary/25 bg-primary-wash">
+      <CardTitle
+        icon={<Sparkles />}
+        title={say.title}
+        subtitle={say.text}
+        className="mb-0"
+        action={
+          <Link to="/onboarding" className={buttonClass('primary', 'sm')}>
+            {say.cta} <Arrow />
+          </Link>
+        }
+      />
     </Card>
   )
 }

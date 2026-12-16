@@ -132,6 +132,22 @@ async def test_auth_routes_are_rate_limited(
     assert codes[10] == 429
 
 
+async def test_refresh_allows_more_calls_than_login(
+    client: AsyncClient, db: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Page reloads and extra tabs each spend a refresh: 10 a minute signed people out.
+    from app.core import ratelimit
+
+    monkeypatch.setattr(ratelimit, "_now", lambda: 1_800_000_000.0)
+    limit = 10 * ratelimit.REFRESH_LIMIT_FACTOR
+    codes = [
+        (await client.post(f"{API}/auth/refresh", json={"refresh_token": "nope"})).status_code
+        for _ in range(limit + 1)
+    ]
+    assert codes[:limit] == [401] * limit
+    assert codes[limit] == 429
+
+
 async def test_two_accounts_get_separate_workspaces(client: AsyncClient, db: None) -> None:
     a = await make_account(client, "one@example.com", "One")
     b = await make_account(client, "two@example.com", "Two")

@@ -12,7 +12,7 @@ import {
 import { cn } from '@/lib/cn'
 
 const control =
-  'w-full rounded-[12px] border border-field bg-paper px-3.5 py-[10px] text-[14px] text-ink shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted/75 hover:border-ink/30 focus:border-primary focus:ring-4 focus:ring-primary/12 aria-invalid:border-red-ink disabled:bg-subtle disabled:text-muted'
+  'w-full rounded-[12px] border border-field bg-paper px-3 py-2 text-[14px] text-ink shadow-[inset_0_1px_2px_rgb(0_0_0/0.03)] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-muted/60 hover:border-ink/30 focus:border-primary focus:ring-4 focus:ring-primary/12 aria-invalid:border-red-ink disabled:bg-subtle disabled:text-muted'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...rest }, ref) {
@@ -31,7 +31,7 @@ export const Textarea = forwardRef<
   TextareaHTMLAttributes<HTMLTextAreaElement>
 >(function Textarea({ className, ...rest }, ref) {
   return (
-    <textarea ref={ref} className={cn(control, 'min-h-[105px] resize-y', className)} {...rest} />
+    <textarea ref={ref} className={cn(control, 'min-h-[84px] resize-y', className)} {...rest} />
   )
 })
 
@@ -59,7 +59,7 @@ export function Field({ label, children, hint, error, className }: FieldProps) {
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ')
 
   return (
-    <div className={cn('my-3', className)}>
+    <div className={cn('my-2.5', className)}>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-ink-soft">
         {label}
       </label>

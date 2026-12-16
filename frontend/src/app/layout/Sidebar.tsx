@@ -72,6 +72,8 @@ function NavButton({
   return (
     <Link
       to={item.to}
+      aria-label={label}
+      title={iconsOnly ? undefined : label}
       aria-current={current ? 'page' : undefined}
       onMouseEnter={(e) => enter(e.currentTarget)}
       onFocus={(e) => enter(e.currentTarget)}

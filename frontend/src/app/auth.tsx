@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { api, configureApiSession } from '@/lib/api'
+import { api, ApiError, configureApiSession } from '@/lib/api'
 import type { LoginResponse, Me, SignupRequest, WorkspaceSummary } from '@/lib/types'
 import { useWorkspaceStore } from './workspace'
 
@@ -30,6 +30,17 @@ function writeRefresh(token: string | null) {
   } catch {
     /* storage unavailable: session lasts for this tab only */
   }
+}
+
+/** Waits between refresh retries: about a minute in all, past a rate-limit window. */
+const RETRY_WAITS_MS = [1000, 3000, 8000, 20000, 30000]
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Rate limit, server error or no connection: worth retrying. 400/401/403 are final. */
+function isTransient(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true
+  return err.status === 0 || err.status === 408 || err.status === 429 || err.status >= 500
 }
 
 type Status = 'loading' | 'authenticated' | 'anonymous'
@@ -70,16 +81,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (): Promise<string | null> => {
     // De-duplicate concurrent refreshes (several 401s at once).
     refreshing.current ??= (async () => {
-      const token = readRefresh()
-      if (!token) return null
       try {
-        const res = await api.post<LoginResponse>('/auth/refresh', { refresh_token: token })
-        accessRef.current = res.access_token
-        writeRefresh(res.refresh_token)
-        return res.access_token
-      } catch {
-        signOutLocal()
-        return null
+        for (let attempt = 0; ; attempt++) {
+          const token = readRefresh()
+          if (!token) return null
+          try {
+            const res = await api.post<LoginResponse>('/auth/refresh', { refresh_token: token })
+            accessRef.current = res.access_token
+            writeRefresh(res.refresh_token)
+            return res.access_token
+          } catch (err) {
+            // Only a rejected token ends the session. Rate limits, a dropped connection or
+            // a restarting server are passing trouble: wait and try again, keep the token.
+            if (!isTransient(err)) {
+              signOutLocal()
+              return null
+            }
+            if (attempt >= RETRY_WAITS_MS.length) return null
+            await sleep(RETRY_WAITS_MS[attempt])
+          }
+        }
       } finally {
         refreshing.current = null
       }
@@ -122,8 +143,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         await loadMe()
-      } catch {
-        if (!cancelled) signOutLocal()
+      } catch (err) {
+        if (cancelled) return
+        if (isTransient(err)) setStatus('anonymous')
+        else signOutLocal()
       }
     })()
     return () => {

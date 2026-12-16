@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Bot, History } from 'lucide-react'
+import { Bot, ChartLine, History } from 'lucide-react'
 import { Card, CardTitle, EmptyState, ErrorState, PageHeader, SkeletonCard } from '@/components/ui'
 import { useActiveWorkspace } from '@/app/auth'
 import { can } from '@/lib/permissions'
@@ -121,7 +121,7 @@ export function AgentsPage() {
   const ws = useActiveWorkspace()
   return (
     <>
-      <PageHeader title="Insights" />
+      <PageHeader title="Insights" icon={<ChartLine />} />
       <InsightsTabs />
       {can(ws?.role, 'costs.view') && <AiCostCard />}
       <RunHistory />

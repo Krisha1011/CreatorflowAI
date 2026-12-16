@@ -282,7 +282,7 @@ export function TopBar() {
       // Tabbing into it brings it back.
       onFocus={() => setHidden(false)}
       className={cn(
-        'sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-line bg-paper/70 px-4 backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out-soft min-[650px]:top-3 min-[650px]:mx-6 min-[650px]:mt-3 min-[650px]:rounded-[18px] min-[650px]:border min-[650px]:px-5 min-[650px]:shadow-card min-[950px]:mx-8',
+        'sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line bg-paper/70 px-3 backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out-soft min-[650px]:top-3 min-[650px]:mx-5 min-[650px]:mt-3 min-[650px]:rounded-[16px] min-[650px]:border min-[650px]:px-4 min-[650px]:shadow-card min-[950px]:mx-6',
         hidden && '-translate-y-[calc(100%+1rem)]',
       )}
     >

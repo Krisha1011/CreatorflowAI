@@ -220,7 +220,7 @@ export function QuestionsStep({
         >
           <Input
             maxLength={300}
-            placeholder="@brand, brand.com"
+            placeholder="e.g. @brand or brand.com"
             value={rivals}
             disabled={busy}
             onChange={(e) => setRivals(e.target.value)}

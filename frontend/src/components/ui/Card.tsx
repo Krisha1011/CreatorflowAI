@@ -11,7 +11,7 @@ export function Card({ className, interactive, ...rest }: CardProps) {
   return (
     <div
       className={cn(
-        'rounded-lg border border-line bg-paper/90 p-5 shadow-card',
+        'rounded-lg border border-line bg-paper/90 p-4 shadow-card',
         interactive &&
           'transition-[transform,box-shadow] duration-300 ease-out-soft hover:-translate-y-0.5 hover:shadow-lift',
         className,
@@ -39,8 +39,10 @@ export function CardTitle({
   className?: string
 }) {
   return (
-    <div className={cn('mb-4 flex items-center justify-between gap-3', className)}>
-      <div className="flex min-w-0 items-center gap-3">
+    <div
+      className={cn('mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2', className)}
+    >
+      <div className="flex min-w-0 flex-1 basis-[9rem] items-center gap-3">
         {icon && <IconTile tone={tone}>{icon}</IconTile>}
         <div className="min-w-0">
           <h3 className="m-0 text-[16px] leading-tight font-semibold">{title}</h3>

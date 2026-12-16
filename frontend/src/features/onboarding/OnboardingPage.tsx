@@ -1,4 +1,4 @@
-import { Lock, PartyPopper, Sparkles } from 'lucide-react'
+import { Check, ListChecks, Lock, PartyPopper, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -87,7 +87,6 @@ export function OnboardingPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Getting started"
         title="Set up your brand"
         subtitle="Our agent reads what you already have and drafts your brand profile. You check it before anything is saved."
         icon={<Sparkles />}
@@ -95,11 +94,44 @@ export function OnboardingPage() {
       {error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : data ? (
-        <Wizard data={data} />
+        <div className="grid items-start gap-3 min-[1200px]:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0">
+            <Wizard data={data} />
+          </div>
+          <WhatYouGet />
+        </div>
       ) : (
         <SkeletonCard lines={6} />
       )}
     </>
+  )
+}
+
+const YOU_GET = [
+  'Your brand voice and who you sell to',
+  'Words to use, words to avoid and claims to steer clear of',
+  'Your products, ready to put in posts',
+  'Your colours and look, for every picture the AI makes',
+]
+
+/** Wide screens: the side of the page says what setup gives you. */
+function WhatYouGet() {
+  return (
+    <Card className="hidden min-[1200px]:sticky min-[1200px]:top-20 min-[1200px]:block">
+      <CardTitle title="What you get" icon={<ListChecks />} tone="sage" />
+      <ul className="m-0 grid list-none gap-2 p-0 text-[13px] text-ink-soft">
+        {YOU_GET.map((t) => (
+          <li key={t} className="flex items-start gap-2">
+            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-sage-ink" />
+            {t}
+          </li>
+        ))}
+      </ul>
+      <p className="m-0 mt-3 border-t border-line pt-3 text-[12.5px] text-muted">
+        Takes about a minute. Nothing is saved until you check it, and you can change any of it
+        later on the Brand page.
+      </p>
+    </Card>
   )
 }
 

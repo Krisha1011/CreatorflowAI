@@ -1,4 +1,4 @@
-import { Camera } from 'lucide-react'
+import { Camera, Link2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
@@ -57,7 +57,7 @@ export function ConnectedAccountsCard() {
 
   return (
     <Card>
-      <CardTitle title="Connected accounts" />
+      <CardTitle title="Connected accounts" icon={<Link2 />} tone="rose" />
       {isPending && <SkeletonCard lines={2} className="border-0 p-0 shadow-none" />}
       {error && <ErrorState error={error} onRetry={() => void refetch()} />}
       {ig && (

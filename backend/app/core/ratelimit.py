@@ -63,11 +63,23 @@ def get_limiter() -> Limiter:
     return _limiter
 
 
-async def auth_rate_limit(request: Request) -> None:
-    """Dependency: N requests per minute per client IP per route."""
+# A refresh token is a long random secret, so refresh is not a guessing target; every
+# page load spends one, though, and several tabs share an IP. Allow it far more often.
+REFRESH_LIMIT_FACTOR = 6
+
+
+async def _hit(request: Request, per_min: int) -> None:
     ip = request.client.host if request.client else "unknown"
-    ok = await get_limiter().hit(
-        f"{request.url.path}:{ip}", get_settings().auth_rate_limit_per_min, 60
-    )
+    ok = await get_limiter().hit(f"{request.url.path}:{ip}", per_min, 60)
     if not ok:
         raise AppError(429, "rate_limited", "Too many attempts. Try again in a minute.")
+
+
+async def auth_rate_limit(request: Request) -> None:
+    """Dependency: N requests per minute per client IP per route (sign-in, sign-up)."""
+    await _hit(request, get_settings().auth_rate_limit_per_min)
+
+
+async def refresh_rate_limit(request: Request) -> None:
+    """Dependency: the session-refresh route, with a higher per-minute budget."""
+    await _hit(request, get_settings().auth_rate_limit_per_min * REFRESH_LIMIT_FACTOR)
