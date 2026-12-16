@@ -1,4 +1,4 @@
-import { CalendarCheck, ShieldCheck, Sparkles } from 'lucide-react'
+import { CalendarCheck, Radar, ShieldCheck, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AmbientBackground, LogoMark } from '@/components/ui'
 
@@ -6,6 +6,7 @@ const POINTS = [
   { icon: Sparkles, text: 'Drafts and images in your brand voice, from one brief' },
   { icon: ShieldCheck, text: 'Every post checked against your guidelines before review' },
   { icon: CalendarCheck, text: 'Campaigns reviewed as one package, then scheduled' },
+  { icon: Radar, text: 'See what works for your competitors, and what to post next' },
 ]
 
 /** Shared frame for /login, /signup and invites: the story on the left, the form on the right. */
