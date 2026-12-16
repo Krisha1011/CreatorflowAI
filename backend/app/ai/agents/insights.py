@@ -48,7 +48,7 @@ Out = tuple[dict[str, Any], str]
 DESCRIBE_VERSION = "competitor_describe@4"
 COMPARE_VERSION = "competitor_compare@5"
 OWN_PICTURES = 8  # of our best and newest posts, for the model to find the same kind of product
-IDEAS_VERSION = "competitor_ideas@7"
+IDEAS_VERSION = "competitor_ideas@8"
 REWRITE_VERSION = "competitor_rewrite@2"
 MAX_IMAGES = 9  # per competitor: their best few, newest few and best of each kind
 NEWS_VERSION = "competitor_news@1"
@@ -69,7 +69,7 @@ MOVE_KINDS = (
     "other",
 )
 MAX_POINTS = 4  # per kind (themes, hooks, offers)
-IDEA_FORMATS = ("social_caption", "carousel_outline")
+IDEA_FORMATS = ("social_caption", "carousel_outline", "reel")
 # How the words and stickers sit on the picture of a post idea (the page draws them).
 LOOKS: dict[str, tuple[str, ...]] = {
     "bold": ("block", "speed", "badge"),
@@ -269,7 +269,8 @@ IDEAS_SYSTEM = (
     "counted separately.\n"
     "- ideas: 6 to 8 post ideas for THIS brand, about its own products and audience. For "
     "each: title (what to post, max 6 words, e.g. 'Show the shoe on a morning run'), format "
-    "(social_caption for a single image post, carousel_outline for a carousel), hook (the "
+    "(social_caption for a single image post, carousel_outline for a carousel, reel for a "
+    "short video), hook (the "
     "first line of the post, max 60 characters, in the brand's voice), brief (2 short "
     "sentences: what the picture shows, then what the caption says), shots (2 to 4 short "
     "steps, in order, of what to photograph or film, max 12 words each, e.g. 'Close-up: the "
@@ -290,6 +291,15 @@ IDEAS_SYSTEM = (
     "different from the hook, no hashtags) and stickers (0 to 3 drawn on the picture: for "
     "bold block, speed or badge (a 'NEW' starburst, only for something new); for doodle "
     "arrow, circle or sparkles; for clean frame, tag (the product's name) or handle).\n"
+    "Reels: when reels do best for a competitor (its numbers say so), 1 to 3 of the ideas are "
+    "reels. A reel idea is only the idea, because the owner films and edits it: title, brief "
+    "(2 short sentences on what the reel shows and why people will watch), shots (2 to 4 "
+    "things to film, in order, e.g. 'Hands pouring tea next to the lipstick.'), scene (where "
+    "to film: the setting, the background and the light, max 30 words), vibe (how to film "
+    "and cut it, max 25 words: the camera, the pace, the music mood, e.g. 'Handheld, quick "
+    "cuts on the beat, upbeat music, natural window light.'), product, why, fits_brand and "
+    "evidence (prefer their reels). For a reel leave hook, caption, words and stickers empty, "
+    "hashtags an empty list and look 'clean'. For other ideas leave vibe empty.\n"
     "Cover every competitor: each one should be behind at least one idea.\n"
     "Make every idea this brand's own. From a competitor take only the reason a post worked "
     "(real people, a question, behind the scenes, a how-to); build the idea from this brand's "
@@ -344,6 +354,7 @@ IDEAS_SCHEMA: dict[str, Any] = {
                     "why": _STR,
                     "fits_brand": _STR,
                     "scene": _STR,
+                    "vibe": _STR,
                     "look": {"type": "STRING", "enum": list(LOOKS)},
                     "words": _STR,
                     "stickers": {
@@ -374,6 +385,7 @@ IDEAS_SCHEMA: dict[str, Any] = {
                     "why",
                     "fits_brand",
                     "scene",
+                    "vibe",
                     "look",
                     "words",
                     "stickers",
@@ -1281,13 +1293,15 @@ def clean_ideas(raw: Any, state: InsightState) -> list[dict[str, Any]]:
             for x in i.get("shots") or []
             if isinstance(x, str) and (line := _sentence(x, 16)[:140])
         ][:4]
-        hook = _our_emoji(hook, state)
-        caption = _our_emoji(_no_tags(i.get("caption"))[:400], state)
+        reel = i["format"] == "reel"
+        # A reel idea is only the idea: no words to post, the owner films it.
+        hook = "" if reel else _our_emoji(hook, state)
+        caption = "" if reel else _our_emoji(_no_tags(i.get("caption"))[:400], state)
         if _mentions_rival("\n".join([title, hook, brief, caption, *shots]), rivals):
             continue
         if _avoided("\n".join([title, hook, caption]), state):
             continue  # a word our brand never uses
-        if any(copied(hook, t) for t in theirs):
+        if hook and any(copied(hook, t) for t in theirs):
             continue
         if caption and any(copied(caption, t) for t in theirs):
             caption = ""  # too close to one of their posts
@@ -1311,7 +1325,7 @@ def clean_ideas(raw: Any, state: InsightState) -> list[dict[str, Any]]:
         product = _product(named_product, state.get("products") or [])
         if named_product and product is None:
             continue  # about a product we don't sell
-        look = _look(i, state, rivals, theirs)
+        look = _reel_look(i, rivals) if reel else _look(i, state, rivals, theirs)
         out.append(
             {
                 "title": title[:200],
@@ -1320,7 +1334,7 @@ def clean_ideas(raw: Any, state: InsightState) -> list[dict[str, Any]]:
                 "brief": brief[:2000],
                 "shots": shots,
                 "caption": caption,
-                "hashtags": _tags(i.get("hashtags"), rivals),
+                "hashtags": [] if reel else _tags(i.get("hashtags"), rivals),
                 "why": str(i.get("why") or "").strip()[:500],
                 "fits_brand": _sentence(i.get("fits_brand"), 20)[:200],
                 "evidence": evidence[:3],
@@ -1351,6 +1365,20 @@ def _look(
     if _mentions_rival(scene, rivals):
         scene = ""
     return {"style": style, "words": words, "stickers": stickers, "scene": scene}
+
+
+def _reel_look(i: dict[str, Any], rivals: list[dict[str, Any]]) -> dict[str, Any]:
+    """A reel idea's look: where to film it (scene) and how to film and cut it (vibe).
+    Nothing is drawn on it, and neither may name a rival."""
+    scene = _sentence(i.get("scene"), 40)[:300]
+    vibe = _sentence(i.get("vibe"), 30)[:240]
+    return {
+        "style": "clean",
+        "words": "",
+        "stickers": [],
+        "scene": "" if _mentions_rival(scene, rivals) else scene,
+        "vibe": "" if _mentions_rival(vibe, rivals) else vibe,
+    }
 
 
 def clean_gaps(raw: Any, state: InsightState) -> list[dict[str, Any]]:

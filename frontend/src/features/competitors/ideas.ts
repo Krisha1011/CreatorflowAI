@@ -6,7 +6,8 @@ export interface StudioIdea {
   id: string
   title: string
   brief: string
-  format: ContentIdea['format']
+  // Reel ideas go to the reel page instead: the Studio writes photos and carousels.
+  format: Exclude<ContentIdea['format'], 'reel'>
   product_id?: string
 }
 
@@ -20,7 +21,7 @@ export function ideaToStudio(idea: ContentIdea, caption?: string, look?: string)
     id: idea.id,
     title: idea.title,
     brief: `${idea.title}. ${idea.brief}${hook}${words}${style}`.slice(0, 2000),
-    format: idea.format,
+    format: idea.format === 'reel' ? 'social_caption' : idea.format,
     ...(idea.product_id ? { product_id: idea.product_id } : {}),
   }
 }

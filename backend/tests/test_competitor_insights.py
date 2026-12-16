@@ -838,8 +838,15 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
         "words": "Mud? Bring it.",
         "stickers": ["speed", "badge"],
         "scene": "A muddy trail shoe on a finish-line mat at sunrise, mud splashes around it.",
+        "vibe": "",
     }
-    assert lace["look"] == {"style": "bold", "words": "", "stickers": [], "scene": ""}
+    assert lace["look"] == {
+        "style": "bold",
+        "words": "",
+        "stickers": [],
+        "scene": "",
+        "vibe": "",
+    }
     # A picture drawn for each idea, behind a signed link: our product photo as the
     # reference, no words in it, space left for the words.
     for i in (race, lace):
@@ -1043,6 +1050,62 @@ async def test_ideas_follow_our_brand_voice_and_stay_our_own(
     assert one["rewrites"] == [
         {"n": 3, "tip": "Show the colour.", "caption": "New colour, same grip", "hashtags": []}
     ]
+
+
+class ReelLLM(InsightLLM):
+    """A reel idea, with words the model shouldn't have written for it."""
+
+    async def generate_json(self, **kw: Any) -> LLMResult:
+        res = await super().generate_json(**kw)
+        if kw["system"] == agent.IDEAS_SYSTEM:
+            race = IDEAS["ideas"][0]
+            reel = {
+                **race,
+                "title": "Film a muddy finish line",
+                "format": "reel",
+                "brief": "A short reel of runners crossing a muddy finish line in our shoes.",
+                "shots": ["Feet splashing through a puddle.", "The finish arch from below."],
+                "scene": "A forest trail after rain, low morning sun behind the runners.",
+                "vibe": "Handheld, quick cuts on the beat, upbeat music, rival.one style.",
+            }
+            return LLMResult(
+                data={**IDEAS, "ideas": [race, reel]},
+                model=self.model_name,
+                tokens_in=1,
+                tokens_out=1,
+                latency_ms=1,
+            )
+        return res
+
+
+async def test_a_reel_idea_is_only_the_idea(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    """A reel idea says what to film, where and in what style: no hook, caption, hashtags or
+    words on a picture, and no picture is drawn for it (the owner films it)."""
+    graph = Graph()
+    await setup(alice, graph)
+    images = FakeImageModel()
+    set_image_model(images)
+    provider.set_llm(ReelLLM())
+
+    assert await analyse(client, alice, fakes) == "completed"
+    data = await get_insights(client, alice)
+    ideas = {i["title"]: i for i in data["ideas"]}
+    reel = ideas["Film a muddy finish line"]
+    assert reel["format"] == "reel"
+    assert reel["hook"] == "" and reel["caption"] == "" and reel["hashtags"] == []
+    assert reel["shots"] == ["Feet splashing through a puddle.", "The finish arch from below."]
+    assert reel["look"] == {
+        "style": "clean",
+        "words": "",
+        "stickers": [],
+        "scene": "A forest trail after rain, low morning sun behind the runners.",
+        "vibe": "",  # it named a competitor
+    }
+    # Nothing is drawn for it: the owner films it.
+    assert reel["picture_url"] is None
+    assert all("forest trail" not in c["prompt"] for c in images.calls)
 
 
 async def test_a_picked_pair_is_compared_once_and_saved(

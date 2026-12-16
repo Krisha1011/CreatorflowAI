@@ -11620,6 +11620,11 @@
             "type": "string",
             "title": "Scene",
             "default": ""
+          },
+          "vibe": {
+            "type": "string",
+            "title": "Vibe",
+            "default": ""
           }
         },
         "type": "object",
@@ -11641,7 +11646,8 @@
             "type": "string",
             "enum": [
               "social_caption",
-              "carousel_outline"
+              "carousel_outline",
+              "reel"
             ],
             "title": "Format"
           },

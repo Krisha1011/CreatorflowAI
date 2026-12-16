@@ -9,6 +9,7 @@ import {
   Heart,
   Lightbulb,
   MessageCircle,
+  Play,
   RefreshCw,
   Send,
   ShoppingBag,
@@ -52,6 +53,7 @@ import { useUntil } from './useUntil'
 const IDEA_FORMAT: Record<ContentIdea['format'], string> = {
   social_caption: 'Post',
   carousel_outline: 'Carousel',
+  reel: 'Reel',
 }
 
 function errorText(e: unknown, fallback: string) {
@@ -809,6 +811,7 @@ function IdeaPreview({
 }) {
   const { c1, c2, dark } = brandColors(colors)
   const carousel = idea.format === 'carousel_outline'
+  const reel = idea.format === 'reel'
   return (
     <figure
       aria-label={`Preview: ${idea.title}`}
@@ -823,7 +826,7 @@ function IdeaPreview({
           {handle.replace(/[^\p{L}\p{N}]/gu, '').charAt(0)}
         </span>
         <b className="truncate">{handle}</b>
-        <span className="ml-auto text-muted">{carousel ? 'Carousel' : 'Post'}</span>
+        <span className="ml-auto text-muted">{reel ? 'Reel' : carousel ? 'Carousel' : 'Post'}</span>
       </figcaption>
       <div
         className="relative grid aspect-[4/5] place-items-center p-4 text-center"
@@ -837,6 +840,11 @@ function IdeaPreview({
         >
           {idea.hook || idea.title}
         </p>
+        {reel && (
+          <span className="absolute top-2 left-2 grid size-7 place-items-center rounded-full bg-black/45 text-white">
+            <Play aria-hidden className="size-3.5 translate-x-px fill-current" />
+          </span>
+        )}
         {carousel && (
           <span className="absolute top-2 right-2 rounded-full bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white">
             1/5
@@ -975,6 +983,28 @@ function SuggestedPosts({
                   </div>
                   <b className="text-[14px] leading-snug">{i.title}</b>
                   {i.why && <p className="m-0 mt-1 text-[12.5px] text-muted">{i.why}</p>}
+                  {i.format === 'reel' && (
+                    <dl className="m-0 mt-2 grid gap-1 text-[12.5px] leading-snug">
+                      {!!i.shots?.length && (
+                        <div>
+                          <dt className="inline font-semibold">Film: </dt>
+                          <dd className="m-0 inline">{i.shots.join(' · ')}</dd>
+                        </div>
+                      )}
+                      {i.look?.scene && (
+                        <div>
+                          <dt className="inline font-semibold">Where: </dt>
+                          <dd className="m-0 inline">{i.look.scene}</dd>
+                        </div>
+                      )}
+                      {i.look?.vibe && (
+                        <div>
+                          <dt className="inline font-semibold">Style: </dt>
+                          <dd className="m-0 inline">{i.look.vibe}</dd>
+                        </div>
+                      )}
+                    </dl>
+                  )}
                   <FitsBrand text={i.fits_brand} className="mt-1.5" />
                   {!!i.evidence.length && (
                     <div className="mt-2.5">
@@ -1020,7 +1050,12 @@ function SuggestedPosts({
                         Open post
                       </Button>
                     )}
-                    {canCreate && !used && (
+                    {canCreate && !used && i.format === 'reel' && (
+                      <Button size="sm" onClick={() => void navigate('/studio/reel')}>
+                        Make this reel
+                      </Button>
+                    )}
+                    {canCreate && !used && i.format !== 'reel' && (
                       <Button
                         size="sm"
                         onClick={() =>
