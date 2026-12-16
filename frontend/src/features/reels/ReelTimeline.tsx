@@ -8,11 +8,14 @@ import {
   newId,
   pieceLength,
   pieceStarts,
+  placeInsert,
   reelLength,
   reelTime,
   remove,
   splitAt,
   trim,
+  updateCutaway,
+  updateText,
 } from './editList'
 import type { BestMoment, Clip, EditList, Segment } from './types'
 
@@ -26,9 +29,120 @@ function thumbsFor(clip: Clip | undefined, s: Segment): string[] {
   return clip.thumb_urls.slice(first, last + 1)
 }
 
+/** A cutaway or a text item picked on the timeline (its settings open in the panel). */
+export type InsertPick = { kind: 'cutaway' | 'text'; id: string }
+
+interface TrackItem {
+  id: string
+  at: number
+  length: number
+  label: string
+  /** The longest it may be (a cutaway can't run past the end of its clip). */
+  max?: number
+  thumb?: string
+}
+
+/**
+ * A row of cutaways or text items under the pieces: drag a block to move it, drag its
+ * right edge to make it longer or shorter, click it to open its settings.
+ */
+function InsertTrack({
+  kind,
+  title,
+  items,
+  pps,
+  total,
+  picked,
+  onPick,
+  onPlace,
+  onSeek,
+}: {
+  kind: InsertPick['kind']
+  title: string
+  items: TrackItem[]
+  pps: number
+  total: number
+  picked: InsertPick | null
+  onPick: (p: InsertPick) => void
+  onPlace: (id: string, at: number, length: number) => void
+  onSeek: (t: number) => void
+}) {
+  function drag(e: ReactPointerEvent, it: TrackItem, edge: boolean) {
+    e.preventDefault()
+    e.stopPropagation()
+    onPick({ kind, id: it.id })
+    const x0 = e.clientX
+    let moved = false
+    const onMove = (ev: PointerEvent) => {
+      const d = (ev.clientX - x0) / pps
+      if (Math.abs(ev.clientX - x0) > 3) moved = true
+      const p = edge
+        ? placeInsert(total, it.at, it.length + d, it.max)
+        : placeInsert(total, it.at + d, it.length, it.max)
+      onPlace(it.id, p.at, p.length)
+    }
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      if (!moved && !edge) onSeek(it.at)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+  }
+  return (
+    <div
+      role="list"
+      aria-label={title}
+      className="relative mt-1 h-7 rounded-md bg-subtle/70"
+      style={{ width: Math.max(total * pps, 40) }}
+    >
+      {items.length === 0 && (
+        <span className="pointer-events-none absolute inset-y-0 left-2 flex items-center text-[11px] text-muted">
+          {title}
+        </span>
+      )}
+      {items.map((it) => {
+        const on = picked?.kind === kind && picked.id === it.id
+        return (
+          <div
+            key={it.id}
+            role="listitem"
+            aria-label={`${kind === 'cutaway' ? 'Cutaway' : 'Text'} ${it.label}, ${clock(it.at, true)}`}
+            aria-selected={on}
+            onPointerDown={(e) => drag(e, it, false)}
+            className={cn(
+              'absolute inset-y-0.5 flex cursor-grab items-center overflow-hidden rounded border-2 text-[11px] font-medium text-white active:cursor-grabbing',
+              kind === 'cutaway' ? 'bg-teal-ink/90' : 'bg-rose-ink/90',
+              on ? 'z-10 border-primary' : 'border-paper',
+            )}
+            style={{ left: it.at * pps, width: Math.max(it.length * pps, 12) }}
+          >
+            {it.thumb && (
+              <img
+                src={it.thumb}
+                alt=""
+                draggable={false}
+                className="pointer-events-none h-full w-7 shrink-0 object-cover"
+              />
+            )}
+            <span className="pointer-events-none truncate px-1.5">{it.label}</span>
+            <span
+              role="separator"
+              aria-label={`Change the length of ${it.label}`}
+              onPointerDown={(e) => drag(e, it, true)}
+              className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-white/70 hover:bg-white"
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * The timeline: one block per piece (with its pictures), trim handles on both edges,
  * drag a block to reorder, a playhead, and the AI's best moments as amber bars above.
+ * Below: the cutaways and the timed text, each on its own row.
  */
 export function ReelTimeline({
   edit,
@@ -39,6 +153,8 @@ export function ReelTimeline({
   onSelect,
   onChange,
   onSeek,
+  picked = null,
+  onPick = () => undefined,
 }: {
   edit: EditList
   clips: Clip[]
@@ -48,6 +164,8 @@ export function ReelTimeline({
   onSelect: (id: string | null) => void
   onChange: (edit: EditList) => void
   onSeek: (t: number) => void
+  picked?: InsertPick | null
+  onPick?: (p: InsertPick) => void
 }) {
   const track = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(640)
@@ -273,6 +391,44 @@ export function ReelTimeline({
               )
             })}
           </ol>
+
+          <InsertTrack
+            kind="cutaway"
+            title="Cutaways: other clips shown over the video (its sound carries on)"
+            pps={pps}
+            total={total}
+            picked={picked}
+            onPick={onPick}
+            onSeek={onSeek}
+            onPlace={(id, at, length) => onChange(updateCutaway(edit, id, { at, length }))}
+            items={edit.cutaways.map((c) => {
+              const clip = byId.get(c.clip_id)
+              return {
+                id: c.id,
+                at: c.at,
+                length: c.length,
+                label: clip?.name ?? 'Clip',
+                max: clip ? clip.duration - c.start : undefined,
+                thumb: clip?.thumb_urls[0],
+              }
+            })}
+          />
+          <InsertTrack
+            kind="text"
+            title="Text: words shown at a moment of the reel"
+            pps={pps}
+            total={total}
+            picked={picked}
+            onPick={onPick}
+            onSeek={onSeek}
+            onPlace={(id, at, length) => onChange(updateText(edit, id, { at, length }))}
+            items={edit.texts.map((x) => ({
+              id: x.id,
+              at: x.at,
+              length: x.length,
+              label: x.text.trim() || 'Text',
+            }))}
+          />
 
           {edit.segments.length > 0 && (
             <span

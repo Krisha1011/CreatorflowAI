@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from app.ai import reels as reels_ai
 from app.core.db import get_sessionmaker
+from app.core.errors import AppError
 from app.core.storage import get_store
 from app.modules.brands.models import Brand
 from app.modules.content.models import ContentAsset, ContentVersion, LLMCall
@@ -23,7 +24,7 @@ from app.modules.reels import jobs
 from app.modules.reels import service as reel_service
 from app.modules.reels.models import VideoProject
 from app.video import render as ff
-from app.video.edit import Crop, EditList, Segment
+from app.video.edit import Crop, Cut, EditList, Segment, cutaway_windows, picture_plan
 from app.video.probe import ClipInfo, VideoError, parse
 from tests.conftest import Account, FakePool
 from tests.test_instagram import graph  # noqa: F401 - the fake Graph API fixture
@@ -180,6 +181,107 @@ def test_bad_edit_lists_are_refused() -> None:
     with pytest.raises(ValueError):
         Segment(id="s", clip_id="c", start=0, end=4, speed=3)
     assert EditList(segments=[Segment(id="s", clip_id="c", start=0, end=6, speed=2)]).length == 3
+
+
+# ---------------- cutaways and timed text ----------------
+def two_pieces(**kw: Any) -> EditList:
+    """4 s of c1 at 1x, then 4 s of c1 at 2x (2 s): a 6 s reel."""
+    return EditList.model_validate(
+        {
+            "segments": [
+                {"id": "a", "clip_id": "c1", "start": 0, "end": 4},
+                {"id": "b", "clip_id": "c1", "start": 6, "end": 10, "speed": 2},
+            ],
+            **kw,
+        }
+    )
+
+
+def test_picture_plan_cuts_the_cutaway_into_the_main_video() -> None:
+    edit = two_pieces(cutaways=[{"id": "x", "clip_id": "c2", "start": 1, "at": 3, "length": 2}])
+    plan = picture_plan(edit)
+    assert [(c.clip_id, c.start, c.end, c.speed, c.cutaway) for c in plan] == [
+        ("c1", 0, 3, 1.0, False),
+        ("c2", 1, 3, 1.0, True),  # over the end of piece a and the start of piece b
+        ("c1", 8, 10, 2.0, False),  # piece b from 1 s in (2 s of clip at 2x)
+    ]
+    assert sum(c.length for c in plan) == pytest.approx(edit.length)
+
+
+def test_cutaways_never_overlap_and_stay_inside_the_reel() -> None:
+    edit = two_pieces(
+        cutaways=[
+            {"id": "late", "clip_id": "c2", "at": 5.9, "length": 1},  # 0.1 s left: dropped
+            {"id": "b", "clip_id": "c2", "at": 1, "length": 2},  # starts when "a" ends
+            {"id": "a", "clip_id": "c2", "at": 0, "length": 2},
+        ]
+    )
+    windows = [(a, b, c.id) for a, b, c in cutaway_windows(edit)]
+    assert windows == [(0, 2, "a"), (2, 3, "b")]
+    assert sum(c.length for c in picture_plan(edit)) == pytest.approx(6)
+
+
+def test_picture_and_sound_pieces_are_made_apart() -> None:
+    cut = Cut("c2", 1, 3)
+    video = ff.segment_command(
+        ff.Piece(segment=cut, path="/w/b.mp4", info=info()), EditList(), "/w/p.mkv", 2, "video"
+    )
+    assert "-an" in video and "-vf" in video and "-af" not in video
+    seg = Segment(id="s", clip_id="c1", start=2, end=6, speed=2)
+    sound = ff.segment_command(
+        ff.Piece(segment=seg, path="/w/a.mp4", info=info()), EditList(), "/w/s.wav", 2, "audio"
+    )
+    assert "-vn" in sound and "-vf" not in sound
+    assert sound[sound.index("-af") + 1].startswith("atempo=2,")
+    silent = ff.segment_command(
+        ff.Piece(segment=seg, path="/w/a.mp4", info=info(has_audio=False)),
+        EditList(),
+        "/w/s.wav",
+        2,
+        "audio",
+    )
+    assert "anullsrc=r=48000:cl=stereo" in silent and "/w/a.mp4" not in silent
+    assert silent[silent.index("-t") + 1] == "2"  # 4 s of clip at 2x
+
+
+def test_final_command_joins_picture_and_sound_and_draws_timed_text() -> None:
+    edit = two_pieces(
+        texts=[
+            {"id": "t1", "text": "03 Sahara Sands", "at": 1.5, "length": 2, "anim": "slide"},
+            {"id": "t2", "text": "  ", "at": 4, "length": 1},  # blank: not drawn
+        ]
+    )
+    cmd = ff.final_command(
+        "/w/parts.txt",
+        edit,
+        "/w/out.mp4",
+        None,
+        audio_list="/w/sounds.txt",
+        text_files=["/w/t1.txt", None],
+    )
+    assert cmd.count("concat") == 2 and "/w/sounds.txt" in cmd
+    assert cmd[cmd.index("-map") + 1] == "0:v:0" and "1:a:0" in cmd
+    vf = cmd[cmd.index("-vf") + 1]
+    assert vf.count("drawtext") == 1 and "textfile=/w/t1.txt" in vf
+    assert "enable='between(t,1.5,3.5)'" in vf and "pow(max(0,1-(t-1.5)/0.45),2)" in vf
+    assert "y='h*0.75-" in vf  # timed text sits low by default
+
+
+def test_saved_cutaways_must_use_an_uploaded_clip_and_fit_inside_it() -> None:
+    clips = [{"id": "c1", "duration": 12.0}, {"id": "c2", "duration": 5.0}]
+    fixed = reel_service.check_edit(
+        two_pieces(cutaways=[{"id": "x", "clip_id": "c2", "start": 4, "at": 0, "length": 3}]),
+        clips,
+    )
+    assert fixed.cutaways[0].length == 1  # only 1 s of c2 is left after 4 s
+    with pytest.raises(AppError):
+        reel_service.check_edit(
+            two_pieces(cutaways=[{"id": "x", "clip_id": "gone", "at": 0}]), clips
+        )
+    with pytest.raises(AppError):
+        reel_service.check_edit(
+            two_pieces(cutaways=[{"id": "x", "clip_id": "c2", "start": 4.9, "at": 0}]), clips
+        )
 
 
 # ---------------- ffprobe ----------------

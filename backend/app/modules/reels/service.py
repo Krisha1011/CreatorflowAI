@@ -22,7 +22,7 @@ from app.modules.content.models import ContentAsset
 from app.modules.reels.models import VideoProject
 from app.modules.reels.schemas import ReelPatch
 from app.modules.workspaces.models import Workspace
-from app.video.edit import EditList, Segment
+from app.video.edit import Cutaway, EditList, Segment
 from app.video.probe import VideoError, probe
 
 NOT_FOUND = AppError(404, "not_found", "Reel not found")
@@ -265,7 +265,17 @@ def check_edit(edit: EditList, clips: list[dict[str, Any]]) -> EditList:
         if seg.start >= dur:
             raise AppError(422, "bad_edit", "A trimmed piece starts after its clip ends")
         fixed.append(seg.model_copy(update={"end": min(seg.end, dur)}))
-    return edit.model_copy(update={"segments": fixed})
+    # Cutaways: from an uploaded clip, and no longer than what is left of it.
+    cutaways: list[Cutaway] = []
+    for c in edit.cutaways:
+        clip = by_id.get(c.clip_id)
+        if clip is None:
+            raise AppError(422, "bad_edit", "A cutaway points at a missing clip")
+        left = float(clip.get("duration") or 0) - c.start
+        if left < 0.3:
+            raise AppError(422, "bad_edit", "A cutaway starts too close to the end of its clip")
+        cutaways.append(c.model_copy(update={"length": round(min(c.length, left), 3)}))
+    return edit.model_copy(update={"segments": fixed, "cutaways": cutaways})
 
 
 async def save(

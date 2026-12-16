@@ -1,4 +1,17 @@
-import { Crop, Gauge, Palette, PenLine, Sparkles, Type, Volume2, Wand2 } from 'lucide-react'
+import {
+  Crop,
+  Film,
+  Gauge,
+  Layers,
+  Palette,
+  PenLine,
+  Sparkles,
+  TextCursorInput,
+  Trash2,
+  Type,
+  Volume2,
+  Wand2,
+} from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
@@ -13,7 +26,18 @@ import {
   Textarea,
 } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { setSpeed } from './editList'
+import {
+  addCutaway,
+  addText,
+  clock,
+  placeInsert,
+  reelLength,
+  removeCutaway,
+  removeText,
+  setSpeed,
+  updateCutaway,
+  updateText,
+} from './editList'
 import {
   HOOK_ANIM_LABEL,
   HOOK_ANIM_NAMES,
@@ -33,7 +57,9 @@ import {
   type EditList,
   type HookSettings,
   type Reel,
+  type TextLook,
 } from './types'
+import type { InsertPick } from './ReelTimeline'
 
 const NO_ADJUST: Adjust = { brightness: 0, contrast: 0, saturation: 0, warmth: 0, sharpness: 0 }
 
@@ -294,89 +320,388 @@ export function HookCard({
             </Field>
           </div>
 
-          <Row label="Font">
-            {HOOK_FONT_NAMES.map((f) => (
-              <Chip
-                key={f}
-                on={hook.font === f}
-                onClick={() => setHook({ font: f }, true)}
-                style={{ fontFamily: HOOK_FONTS[f].family, fontSize: 13 * HOOK_FONTS[f].scale }}
-                className="leading-tight"
-              >
-                {HOOK_FONTS[f].label}
-              </Chip>
-            ))}
-          </Row>
-
-          <Row label="Look">
-            {HOOK_STYLE_NAMES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={hook.style === s}
-                aria-label={HOOK_STYLE_LABEL[s]}
-                onClick={() => setHook({ style: s }, true)}
-                className={cn(
-                  'grid h-8 min-w-[54px] place-items-center rounded-[9px] border-2 bg-gradient-to-br from-[#3b3a4f] via-[#6b5a7a] to-[#c98f6b] px-1.5 transition-all hover:-translate-y-px hover:-rotate-2 active:scale-95',
-                  hook.style === s ? 'border-primary shadow-sm' : 'border-transparent',
-                )}
-                title={HOOK_STYLE_LABEL[s]}
-              >
-                <span
-                  aria-hidden
-                  style={{
-                    ...hookTextStyle({ ...hook, style: s, size: 's' }, 0.2),
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1,
-                  }}
-                >
-                  {HOOK_STYLE_LABEL[s]}
-                </span>
-              </button>
-            ))}
-          </Row>
-
-          <Row label="Colour">
-            {HOOK_COLORS.map((c) => (
-              <button
-                key={c.hex}
-                type="button"
-                aria-label={c.label}
-                aria-pressed={hook.color === c.hex}
-                onClick={() => setHook({ color: c.hex })}
-                className={cn(
-                  'size-6 rounded-full border border-ink/15 transition-transform hover:scale-110 active:scale-95',
-                  hook.color === c.hex && 'ring-2 ring-primary ring-offset-2 ring-offset-paper',
-                )}
-                style={{ background: c.hex }}
-              />
-            ))}
-            <span className="mx-1 h-6 w-px bg-line" aria-hidden />
-            {(['s', 'm', 'l'] as const).map((s) => (
-              <Chip
-                key={s}
-                on={hook.size === s}
-                label={{ s: 'Small', m: 'Medium', l: 'Large' }[s]}
-                onClick={() => setHook({ size: s })}
-                className="px-2 py-0.5"
-              >
-                {s.toUpperCase()}
-              </Chip>
-            ))}
-          </Row>
-
-          <Row label="Comes in">
-            {HOOK_ANIM_NAMES.map((a) => (
-              <Chip key={a} on={hook.anim === a} onClick={() => setHook({ anim: a }, true)}>
-                {HOOK_ANIM_LABEL[a]}
-              </Chip>
-            ))}
-          </Row>
+          <LookRows look={hook} onChange={setHook} />
         </>
       )}
     </Card>
   )
 }
+
+/** Font, look, colour, size and entry of words over the video (the hook, timed text). */
+function LookRows({
+  look,
+  onChange,
+}: {
+  look: TextLook
+  /** `replay`: the change is worth seeing move (the hook plays its start again). */
+  onChange: (patch: Partial<TextLook>, replay?: boolean) => void
+}) {
+  return (
+    <>
+      <Row label="Font">
+        {HOOK_FONT_NAMES.map((f) => (
+          <Chip
+            key={f}
+            on={look.font === f}
+            onClick={() => onChange({ font: f }, true)}
+            style={{ fontFamily: HOOK_FONTS[f].family, fontSize: 13 * HOOK_FONTS[f].scale }}
+            className="leading-tight"
+          >
+            {HOOK_FONTS[f].label}
+          </Chip>
+        ))}
+      </Row>
+
+      <Row label="Look">
+        {HOOK_STYLE_NAMES.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={look.style === s}
+            aria-label={HOOK_STYLE_LABEL[s]}
+            onClick={() => onChange({ style: s }, true)}
+            className={cn(
+              'grid h-8 min-w-[54px] place-items-center rounded-[9px] border-2 bg-gradient-to-br from-[#3b3a4f] via-[#6b5a7a] to-[#c98f6b] px-1.5 transition-all hover:-translate-y-px hover:-rotate-2 active:scale-95',
+              look.style === s ? 'border-primary shadow-sm' : 'border-transparent',
+            )}
+            title={HOOK_STYLE_LABEL[s]}
+          >
+            <span
+              aria-hidden
+              style={{
+                ...hookTextStyle({ ...look, style: s, size: 's' }, 0.2),
+                whiteSpace: 'nowrap',
+                lineHeight: 1,
+              }}
+            >
+              {HOOK_STYLE_LABEL[s]}
+            </span>
+          </button>
+        ))}
+      </Row>
+
+      <Row label="Colour">
+        {HOOK_COLORS.map((c) => (
+          <button
+            key={c.hex}
+            type="button"
+            aria-label={c.label}
+            aria-pressed={look.color === c.hex}
+            onClick={() => onChange({ color: c.hex })}
+            className={cn(
+              'size-6 rounded-full border border-ink/15 transition-transform hover:scale-110 active:scale-95',
+              look.color === c.hex && 'ring-2 ring-primary ring-offset-2 ring-offset-paper',
+            )}
+            style={{ background: c.hex }}
+          />
+        ))}
+        <span className="mx-1 h-6 w-px bg-line" aria-hidden />
+        {(['s', 'm', 'l'] as const).map((s) => (
+          <Chip
+            key={s}
+            on={look.size === s}
+            label={{ s: 'Small', m: 'Medium', l: 'Large' }[s]}
+            onClick={() => onChange({ size: s })}
+            className="px-2 py-0.5"
+          >
+            {s.toUpperCase()}
+          </Chip>
+        ))}
+      </Row>
+
+      <Row label="Comes in">
+        {HOOK_ANIM_NAMES.map((a) => (
+          <Chip key={a} on={look.anim === a} onClick={() => onChange({ anim: a }, true)}>
+            {HOOK_ANIM_LABEL[a]}
+          </Chip>
+        ))}
+      </Row>
+    </>
+  )
+}
+
+/** A seconds box (one decimal) that keeps what is typed until it is a number. */
+function SecondsField({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max,
+}: {
+  label: string
+  value: number
+  onChange: (n: number) => void
+  min?: number
+  max?: number
+}) {
+  return (
+    <Field label={label} className="my-0 w-[104px]">
+      <Input
+        type="number"
+        inputMode="decimal"
+        step={0.1}
+        min={min}
+        max={max}
+        value={Math.round(value * 10) / 10}
+        onChange={(e) => {
+          const n = Number(e.target.value)
+          if (e.target.value !== '' && Number.isFinite(n)) onChange(n)
+        }}
+      />
+    </Field>
+  )
+}
+
+/**
+ * Cutaways (another clip over the video while the main sound carries on, like B-roll
+ * over someone talking) and timed text (a shade name on a swatch, the punchline after a
+ * setup). New ones start at the playhead; the timeline shows them under the pieces.
+ */
+export function InsertsCard({
+  edit,
+  onChange,
+  reel,
+  time,
+  picked,
+  onPick,
+}: EditProps & {
+  reel: Reel
+  /** The playhead, seconds into the reel. */
+  time: number
+  picked: InsertPick | null
+  onPick: (p: InsertPick | null) => void
+}) {
+  const ready = reel.clips.filter((c) => c.ready)
+  const [clipId, setClipId] = useState(ready.at(-1)?.id ?? '')
+  const [note, setNote] = useState<string | null>(null)
+  const byId = new Map(reel.clips.map((c) => [c.id, c]))
+  const total = reelLength(edit)
+
+  function add(kind: InsertPick['kind']) {
+    const clip = byId.get(clipId)
+    const next = kind === 'text' ? addText(edit, time) : clip ? addCutaway(edit, clip, time) : null
+    if (!next) {
+      setNote(
+        kind === 'text'
+          ? 'Move the playhead earlier: there is no room left at the end of the reel.'
+          : 'Move the playhead to a free spot: a cutaway is already there, or the reel ends.',
+      )
+      return
+    }
+    setNote(null)
+    const list = kind === 'text' ? next.texts : next.cutaways
+    const before = new Set((kind === 'text' ? edit.texts : edit.cutaways).map((x) => x.id))
+    const made = list.find((x) => !before.has(x.id))
+    onChange(next)
+    if (made) onPick({ kind, id: made.id })
+  }
+
+  const rows = [
+    ...edit.cutaways.map((c) => ({ kind: 'cutaway' as const, id: c.id, at: c.at, item: c })),
+    ...edit.texts.map((x) => ({ kind: 'text' as const, id: x.id, at: x.at, item: x })),
+  ].sort((a, b) => a.at - b.at)
+
+  return (
+    <Card className={cardClass}>
+      <CardTitle title="Cutaways & text" icon={<Layers />} tone="sage" className="mb-2" />
+      <Help>
+        Show another clip over the video while its sound carries on, or put words on screen at a
+        moment. New ones start at the playhead ({clock(time, true)}).
+      </Help>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Clip" className="my-0 min-w-[140px] flex-1">
+          <Select value={clipId} onChange={(e) => setClipId(e.target.value)}>
+            {ready.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!clipId || !edit.segments.length}
+          onClick={() => add('cutaway')}
+        >
+          <Film aria-hidden /> Add cutaway
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!edit.segments.length}
+          onClick={() => add('text')}
+        >
+          <TextCursorInput aria-hidden /> Add text
+        </Button>
+      </div>
+      {note && (
+        <p role="alert" className="mt-2 mb-0 text-[12.5px] text-amber-ink">
+          {note}
+        </p>
+      )}
+
+      {rows.length > 0 && (
+        <ul aria-label="Cutaways and text" className="m-0 mt-3 list-none space-y-1.5 p-0">
+          {rows.map((r) => {
+            const open = picked?.kind === r.kind && picked.id === r.id
+            const clip = r.kind === 'cutaway' ? byId.get(r.item.clip_id) : undefined
+            const label =
+              r.kind === 'cutaway' ? (clip?.name ?? 'Clip') : r.item.text.trim() || 'Text'
+            return (
+              <li key={`${r.kind}-${r.id}`} className="rounded-md border border-line">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => onPick(open ? null : { kind: r.kind, id: r.id })}
+                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px]"
+                >
+                  {r.kind === 'cutaway' ? (
+                    <Film aria-hidden className="size-3.5 shrink-0 text-teal-ink" />
+                  ) : (
+                    <TextCursorInput aria-hidden className="size-3.5 shrink-0 text-rose-ink" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+                  <span className="text-muted tabular-nums">
+                    {clock(r.item.at, true)}–{clock(r.item.at + r.item.length, true)}
+                  </span>
+                </button>
+                {open && r.kind === 'cutaway' && (
+                  <div className="border-t border-line px-2.5 pt-1 pb-2.5">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <Field label="Clip" className="my-0 min-w-[120px] flex-1">
+                        <Select
+                          value={r.item.clip_id}
+                          onChange={(e) =>
+                            onChange(
+                              updateCutaway(edit, r.id, { clip_id: e.target.value, start: 0 }),
+                            )
+                          }
+                        >
+                          {ready.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <SecondsField
+                        label="From (in clip)"
+                        value={r.item.start}
+                        max={clip ? clip.duration - 0.3 : undefined}
+                        onChange={(n) => {
+                          const start = Math.max(0, Math.min(n, (clip?.duration ?? n) - 0.3))
+                          const left = (clip?.duration ?? Infinity) - start
+                          onChange(
+                            updateCutaway(edit, r.id, {
+                              start: Math.round(start * 100) / 100,
+                              length: Math.min(r.item.length, left),
+                            }),
+                          )
+                        }}
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <SecondsField
+                        label="Starts at"
+                        value={r.item.at}
+                        onChange={(n) =>
+                          onChange(
+                            updateCutaway(
+                              edit,
+                              r.id,
+                              placeInsert(total, n, r.item.length, clipLeft(clip, r.item.start)),
+                            ),
+                          )
+                        }
+                      />
+                      <SecondsField
+                        label="Length"
+                        value={r.item.length}
+                        min={0.3}
+                        onChange={(n) =>
+                          onChange(
+                            updateCutaway(
+                              edit,
+                              r.id,
+                              placeInsert(total, r.item.at, n, clipLeft(clip, r.item.start)),
+                            ),
+                          )
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="ml-auto"
+                        onClick={() => {
+                          onChange(removeCutaway(edit, r.id))
+                          onPick(null)
+                        }}
+                      >
+                        <Trash2 aria-hidden /> Delete
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {open && r.kind === 'text' && (
+                  <div className="border-t border-line px-2.5 pt-1 pb-2.5">
+                    <Field
+                      label="Words"
+                      hint={`${r.item.text.length}/90 · drag them in the preview to move them`}
+                      className="my-0"
+                    >
+                      <Input
+                        value={r.item.text}
+                        maxLength={90}
+                        onChange={(e) => onChange(updateText(edit, r.id, { text: e.target.value }))}
+                      />
+                    </Field>
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <SecondsField
+                        label="Starts at"
+                        value={r.item.at}
+                        onChange={(n) =>
+                          onChange(updateText(edit, r.id, placeInsert(total, n, r.item.length)))
+                        }
+                      />
+                      <SecondsField
+                        label="Length"
+                        value={r.item.length}
+                        min={0.3}
+                        onChange={(n) =>
+                          onChange(updateText(edit, r.id, placeInsert(total, r.item.at, n)))
+                        }
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="ml-auto"
+                        onClick={() => {
+                          onChange(removeText(edit, r.id))
+                          onPick(null)
+                        }}
+                      >
+                        <Trash2 aria-hidden /> Delete
+                      </Button>
+                    </div>
+                    <LookRows
+                      look={r.item}
+                      onChange={(patch) => onChange(updateText(edit, r.id, patch))}
+                    />
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+/** Seconds of the clip left after `start` (a cutaway can't run past its clip's end). */
+const clipLeft = (clip: Clip | undefined, start: number) =>
+  clip ? clip.duration - start : undefined
 
 /** Auto-enhance, the filters and the light & colour sliders. */
 export function LookCard({ edit, onChange, reel }: EditProps & { reel: Reel }) {

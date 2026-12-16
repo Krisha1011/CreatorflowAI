@@ -4,19 +4,23 @@ The final render runs in two steps so only one video is being decoded at a time 
 laptop it runs on has little memory):
 1. each timeline piece is cut, sped up, rotated upright, turned from HDR to normal
    colour, framed to 1080x1920 at a constant 30 fps (`segment_command`);
-2. the pieces are joined, coloured, given the hook text and the audio clean-up, and
-   written as H.264 High + AAC with faststart (`final_command`).
+2. the pieces are joined, coloured, given the hook and timed text and the audio clean-up,
+   and written as H.264 High + AAC with faststart (`final_command`).
+With cutaways, step 1 makes the picture (edit.picture_plan: the main pieces with the
+cutaways' windows cut in) and the sound (always the main pieces) as separate pieces, and
+step 2 joins the two lists, so a voice carries on under a cutaway.
 The command builders are pure functions, so tests check them without running ffmpeg.
 """
 
 import asyncio
 import logging
 import textwrap
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
-from app.video.edit import Crop, EditList, Hook, Segment, combined
+from app.video.edit import Crop, Cut, EditList, Segment, TextLook, combined
 from app.video.probe import ClipInfo, VideoError
 
 log = logging.getLogger(__name__)
@@ -45,7 +49,7 @@ HOOK_FONTS: dict[str, tuple[str, int, float]] = {
 }
 
 
-def hook_scale(hook: "Hook") -> float:
+def hook_scale(hook: TextLook) -> float:
     return HOOK_SIZES[hook.size] * HOOK_FONTS[hook.font][2]
 
 
@@ -85,31 +89,47 @@ def is_small(info: ClipInfo) -> bool:
 
 @dataclass(frozen=True)
 class Piece:
-    """One timeline segment with its source file."""
+    """One timeline segment (or one piece of the picture plan) with its source file."""
 
-    segment: Segment
+    segment: Segment | Cut
     path: str
     info: ClipInfo
 
 
-def segment_command(piece: Piece, edit: EditList, out: str, threads: int = 2) -> list[str]:
-    """Step 1 for one piece: cut, speed, upright, SDR, 1080x1920 at 30 fps."""
+Streams = Literal["both", "video", "audio"]
+
+
+def segment_command(
+    piece: Piece, edit: EditList, out: str, threads: int = 2, streams: Streams = "both"
+) -> list[str]:
+    """Step 1 for one piece: cut, speed, upright, SDR, 1080x1920 at 30 fps. With cutaways
+    the picture and the sound are made apart ("video" / "audio"): the picture follows the
+    picture plan, the sound always follows the main pieces."""
     seg, info = piece.segment, piece.info
     length = seg.end - seg.start
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
+    audio = []
+    if seg.speed != 1:
+        audio.append(f"atempo={_num(seg.speed)}")
+    audio += ["aresample=48000", "aformat=sample_fmts=s16:channel_layouts=stereo"]
+    if streams == "audio" and not info.has_audio:
+        # Only silence is needed: no reason to open the clip at all.
+        cmd += ["-f", "lavfi", "-t", _num(seg.length), "-i", "anullsrc=r=48000:cl=stereo"]
+        return [*cmd, "-af", ",".join(audio), "-c:a", "pcm_s16le", out]
+    # -ss before -i seeks fast and stays frame-accurate when re-encoding. Phone rotation
+    # is applied automatically (ffmpeg's autorotate is on by default).
+    cmd += ["-ss", _num(seg.start), "-t", _num(length), "-i", piece.path]
+    if streams == "audio":
+        return [*cmd, "-map", "0:a:0", "-vn", "-af", ",".join(audio), "-c:a", "pcm_s16le", out]
     video = [f"setpts=(PTS-STARTPTS)/{_num(seg.speed)}"]
     if info.hdr:
         video.append(TONEMAP)
     if edit.auto_enhance and is_small(info):
         video.append("hqdn3d=2:1.5:4:3")  # clean noise before it is enlarged
     video += [frame_filter(edit.crop), "setsar=1", f"fps={FPS}", "format=yuv420p"]
-    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
-    # -ss before -i seeks fast and stays frame-accurate when re-encoding. Phone rotation
-    # is applied automatically (ffmpeg's autorotate is on by default).
-    cmd += ["-ss", _num(seg.start), "-t", _num(length), "-i", piece.path]
-    audio = []
-    if seg.speed != 1:
-        audio.append(f"atempo={_num(seg.speed)}")
-    audio += ["aresample=48000", "aformat=sample_fmts=s16:channel_layouts=stereo"]
+    x264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-threads", str(threads)]
+    if streams == "video":
+        return [*cmd, "-map", "0:v:0", "-an", "-vf", ",".join(video), *x264, out]
     if not info.has_audio:
         # Silent clips get silence, so every piece has sound and they join cleanly.
         cmd += ["-f", "lavfi", "-t", _num(seg.length), "-i", "anullsrc=r=48000:cl=stereo"]
@@ -117,7 +137,7 @@ def segment_command(piece: Piece, edit: EditList, out: str, threads: int = 2) ->
     else:
         cmd += ["-map", "0:v:0", "-map", "0:a:0"]
     cmd += ["-vf", ",".join(video), "-af", ",".join(audio)]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-threads", str(threads)]
+    cmd += x264
     cmd += ["-c:a", "pcm_s16le", "-shortest", out]
     return cmd
 
@@ -149,12 +169,12 @@ def color_filters(edit: EditList) -> list[str]:
     return out
 
 
-def line_chars(hook: Hook) -> int:
+def line_chars(hook: TextLook) -> int:
     """Characters per line for this font and size (wide fonts get fewer)."""
     return max(8, round(HOOK_FONTS[hook.font][1] / hook_scale(hook)))
 
 
-def wrap_hook(text: str, hook: Hook | None = None) -> str:
+def wrap_hook(text: str, hook: TextLook | None = None) -> str:
     """Up to 3 lines; the same word wrap as hookStyles.ts wrapHook, so the preview breaks
     the lines where the finished reel does."""
     width = line_chars(hook) if hook else HOOK_LINE_CHARS
@@ -172,18 +192,19 @@ def contrast_color(hex_color: str) -> str:
     return "#111111" if 0.299 * r + 0.587 * g + 0.114 * b > 150 else "#ffffff"
 
 
-def hook_motion(anim: str, seconds: float) -> tuple[str, str]:
+def hook_motion(anim: str, seconds: float, t: str = "t") -> tuple[str, str]:
     """(alpha expression, y offset expression in px) for the entry animation; the same
-    curves as hookStyles.ts motionAt. Everything fades out in the last 0.3 s."""
-    out = f"({_num(seconds)}-t)/0.3"
+    curves as hookStyles.ts motionAt. Everything fades out in the last 0.3 s. `t` is the
+    time since the text appeared ("(t-4.5)" for text that comes in 4.5 s into the reel)."""
+    out = f"({_num(seconds)}-{t})/0.3"
     if anim == "none":
         return f"max(0,min(1,{out}))", "0"
-    fade_in = "t/0.35" if anim == "fade" else "t/0.2"
+    fade_in = f"{t}/0.35" if anim == "fade" else f"{t}/0.2"
     alpha = f"max(0,min(min(1,{fade_in}),{out}))"
     if anim == "slide":
-        return alpha, "90*pow(max(0,1-t/0.45),2)"
+        return alpha, f"90*pow(max(0,1-{t}/0.45),2)"
     if anim == "bounce":
-        return alpha, "-110*exp(-5*t)*cos(13*t)"
+        return alpha, f"-110*exp(-5*{t})*cos(13*{t})"
     return alpha, "0"
 
 
@@ -193,30 +214,40 @@ def hook_filter(edit: EditList, text_file: str) -> str | None:
     hook = edit.hook
     if not hook.on or not hook.text.strip():
         return None
-    font = HOOK_FONTS[hook.font][0]
-    size = round(HOOK_FONT_SIZE * hook_scale(hook))
-    k = HOOK_SIZES[hook.size]  # boxes, outlines and shadows grow with the chosen size
-    alpha, dy = hook_motion(hook.anim, hook.seconds)
+    return text_filter(hook, text_file, 0.0, hook.seconds)
+
+
+def text_filter(look: TextLook, text_file: str, at: float, seconds: float) -> str:
+    """drawtext for words shown from `at` for `seconds` (seconds into the reel)."""
+    font = HOOK_FONTS[look.font][0]
+    size = round(HOOK_FONT_SIZE * hook_scale(look))
+    k = HOOK_SIZES[look.size]  # boxes, outlines and shadows grow with the chosen size
+    if at > 0:
+        alpha, dy = hook_motion(look.anim, seconds, f"(t-{_num(at)})")
+        enable = f"between(t,{_num(at)},{_num(at + seconds)})"
+    else:
+        alpha, dy = hook_motion(look.anim, seconds)
+        enable = f"lt(t,{_num(seconds)})"
     base = (
         f"drawtext=fontfile={font}:textfile={text_file}:fontsize={size}"
         f":line_spacing={round(14 * k)}:text_align=C"
-        f":x=(w-text_w)/2:y='h*{_num(hook.y)}-text_h/2+{dy}'"
-        f":alpha='{alpha}':enable='lt(t,{_num(hook.seconds)})'"
+        f":x=(w-text_w)/2:y='h*{_num(look.y)}-text_h/2+{dy}'"
+        f":alpha='{alpha}':enable='{enable}'"
     )
-    c, ink = hook.color, contrast_color(hook.color)
+    c, ink = look.color, contrast_color(look.color)
     pad = round(28 * k)
-    if hook.style == "box":
+    if look.style == "box":
         return f"{base}:fontcolor={_ff_color(c)}:box=1:boxcolor=black@0.55:boxborderw={pad}"
-    if hook.style == "pop":
+    if look.style == "pop":
         return f"{base}:fontcolor={_ff_color(ink)}:box=1:boxcolor={_ff_color(c)}:boxborderw={pad}"
-    if hook.style == "outline":
+    if look.style == "outline":
         return (
             f"{base}:fontcolor={_ff_color(c)}:borderw={round(6 * k)}:bordercolor={_ff_color(ink)}"
         )
-    if hook.style == "shadow":
+    if look.style == "shadow":
         off = round(7 * k)
         return f"{base}:fontcolor={_ff_color(c)}:shadowcolor=black@0.8:shadowx={off}:shadowy={off}"
-    if hook.style == "neon":
+    if look.style == "neon":
         glow = f"{base}:fontcolor={_ff_color(c, 0.35)}:borderw={round(16 * k)}:bordercolor={_ff_color(c, 0.3)}"
         top = f"{base}:fontcolor=0xffffff:borderw={round(3 * k)}:bordercolor={_ff_color(c)}"
         return f"{glow},{top}"
@@ -238,16 +269,30 @@ def audio_filters(edit: EditList) -> list[str]:
 
 
 def final_command(
-    list_file: str, edit: EditList, out: str, hook_file: str | None, threads: int = 2
+    list_file: str,
+    edit: EditList,
+    out: str,
+    hook_file: str | None,
+    threads: int = 2,
+    *,
+    audio_list: str | None = None,
+    text_files: Sequence[str | None] = (),
 ) -> list[str]:
-    """Step 2: join the pieces, colour, hook text, audio, H.264 High + AAC + faststart."""
+    """Step 2: join the pieces, colour, hook and timed text, audio, H.264 High + AAC +
+    faststart. With `audio_list` the picture pieces (list_file) and the sound pieces are
+    joined apart; `text_files` has one file per edit.texts item (None: nothing to draw)."""
     video = color_filters(edit)
     drawtext = hook_filter(edit, hook_file) if hook_file else None
     if drawtext:
         video.append(drawtext)
+    for item, file in zip(edit.texts, text_files, strict=False):
+        if file and item.text.strip():
+            video.append(text_filter(item, file, item.at, item.length))
     video.append("format=yuv420p")
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
     cmd += ["-f", "concat", "-safe", "0", "-i", list_file]
+    if audio_list:
+        cmd += ["-f", "concat", "-safe", "0", "-i", audio_list, "-map", "0:v:0", "-map", "1:a:0"]
     cmd += ["-vf", ",".join(video), "-af", ",".join(audio_filters(edit))]
     cmd += ["-c:v", "libx264", "-profile:v", "high", "-level:v", "4.1", "-preset", "veryfast"]
     cmd += ["-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), "-g", str(FPS * 2)]

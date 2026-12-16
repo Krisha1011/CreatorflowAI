@@ -19,14 +19,17 @@ import { useContent, useContentAction } from '@/lib/queries'
 import { useRefreshAfterRender, useRenderReel, useRetryAi, useSaveReel } from './api'
 import { clock, reelLength } from './editList'
 import { DEFAULT_HOOK_LOOK } from './hookStyles'
-import { FrameCard, HookCard, LookCard, PostTextCard, SoundCard } from './ReelPanels'
+import { FrameCard, HookCard, InsertsCard, LookCard, PostTextCard, SoundCard } from './ReelPanels'
 import { ReelPreview } from './ReelPreview'
-import { ReelTimeline } from './ReelTimeline'
+import { ReelTimeline, type InsertPick } from './ReelTimeline'
 import type { Caption, EditList, Reel, ReelPatch } from './types'
 
 /** Reels saved before the hook looks existed get the default look. */
 const withHookLook = (e: EditList): EditList => ({
   ...e,
+  // Reels saved before cutaways and timed text existed have none.
+  cutaways: e.cutaways ?? [],
+  texts: e.texts ?? [],
   // Added after the saved fields, so an unchanged edit still compares equal.
   hook: {
     ...e.hook,
@@ -136,6 +139,7 @@ export function ReelEditor({ reel }: { reel: Reel }) {
   const [title, setTitle] = useState(reel.title)
   const [replay, setReplay] = useState(0)
   const [selected, setSelected] = useState<string | null>(reel.edit.segments[0]?.id ?? null)
+  const [picked, setPicked] = useState<InsertPick | null>(null)
   const [time, setTime] = useState(0)
   const [seek, setSeek] = useState({ t: 0, n: 0 })
   const [save, setSave] = useState<SaveState>('saved')
@@ -372,6 +376,14 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                 setReplay((n) => n + 1)
               }}
             />
+            <InsertsCard
+              edit={edit}
+              onChange={setEdit}
+              reel={reel}
+              time={time}
+              picked={picked}
+              onPick={setPicked}
+            />
             <FrameCard edit={edit} onChange={setEdit} selected={selected} />
             <SoundCard edit={edit} onChange={setEdit} reel={reel} />
           </div>
@@ -404,6 +416,8 @@ export function ReelEditor({ reel }: { reel: Reel }) {
             setShowFinished(false)
             setSeek((s) => ({ t, n: s.n + 1 }))
           }}
+          picked={picked}
+          onPick={setPicked}
         />
       </Card>
 

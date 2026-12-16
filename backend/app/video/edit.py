@@ -7,6 +7,7 @@ in frontend/src/features/reels/looks.ts.
 """
 
 import re
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -81,16 +82,14 @@ class Crop(BaseModel):
     zoom: float = Field(default=1.0, ge=1, le=2)
 
 
-class Hook(BaseModel):
-    """The words shown at the start of the reel; y is the text's centre (0 top, 1 bottom)."""
+class TextLook(BaseModel):
+    """How words over the video look (the hook and the timed text); y is the text's centre
+    (0 top, 1 bottom). Mirrored in frontend/src/features/reels/hookStyles.ts."""
 
     model_config = ConfigDict(extra="ignore")
 
-    on: bool = True
     text: str = Field(default="", max_length=90)
     y: float = Field(default=0.2, ge=0.05, le=0.95)
-    seconds: float = Field(default=3.0, ge=1, le=5)
-    # How it looks (mirrored in frontend/src/features/reels/hookStyles.ts).
     font: HookFont = "clean"
     style: HookStyle = "box"
     color: str = "#ffffff"
@@ -111,6 +110,37 @@ class Hook(BaseModel):
         return v
 
 
+class Hook(TextLook):
+    """The words shown at the start of the reel."""
+
+    on: bool = True
+    seconds: float = Field(default=3.0, ge=1, le=5)
+
+
+class TextItem(TextLook):
+    """Words shown from `at` (seconds into the reel) for `length` seconds: a shade name on
+    a swatch, the punchline after a setup, a closing line."""
+
+    id: str = Field(min_length=1, max_length=40)
+    at: float = Field(ge=0)
+    length: float = Field(default=2.0, ge=0.3, le=30)
+    y: float = Field(default=0.75, ge=0.05, le=0.95)
+
+
+class Cutaway(BaseModel):
+    """Another clip shown over the main video from `at` (seconds into the reel) for `length`
+    seconds, starting `start` seconds into that clip. Its own sound is left out: the main
+    video's sound (a voice, say) carries on underneath, as in B-roll."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(min_length=1, max_length=40)
+    clip_id: str = Field(min_length=1, max_length=40)
+    start: float = Field(default=0, ge=0)
+    at: float = Field(ge=0)
+    length: float = Field(default=2.0, ge=0.3, le=30)
+
+
 class Audio(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -128,6 +158,8 @@ class EditList(BaseModel):
     look: Look = Field(default_factory=Look)
     crop: Crop = Field(default_factory=Crop)
     hook: Hook = Field(default_factory=Hook)
+    cutaways: list[Cutaway] = Field(default_factory=list, max_length=30)
+    texts: list[TextItem] = Field(default_factory=list, max_length=30)
     audio: Audio = Field(default_factory=Audio)
     cover_time: float | None = Field(default=None, ge=0)  # seconds into the finished reel
 
@@ -146,6 +178,78 @@ LOOKS: dict[str, dict[str, float]] = {
     "bw": {"contrast": 12, "saturation": -100},
     "film": {"brightness": 3, "contrast": -10, "saturation": -20, "warmth": 15},
 }
+
+
+FPS = 30
+MIN_WINDOW = 0.2  # a cutaway squeezed shorter than this is left out
+
+
+def on_frame(x: float) -> float:
+    """Seconds rounded to a whole frame, so the pieces of the picture add up exactly."""
+    return round(x * FPS) / FPS
+
+
+@dataclass(frozen=True)
+class Cut:
+    """One piece of the finished reel's picture: `start`..`end` seconds of a clip at `speed`
+    (a part of a main piece, or a cutaway)."""
+
+    clip_id: str
+    start: float
+    end: float
+    speed: float = 1.0
+    cutaway: bool = False
+
+    @property
+    def length(self) -> float:
+        return (self.end - self.start) / self.speed
+
+
+def cutaway_windows(edit: EditList) -> list[tuple[float, float, Cutaway]]:
+    """Where each cutaway shows (reel seconds), in time order, on whole frames and inside
+    the reel. One that starts before the previous one ends starts where it ends instead
+    (they never sit on top of each other); one left shorter than MIN_WINDOW is dropped."""
+    total = on_frame(edit.length)
+    out: list[tuple[float, float, Cutaway]] = []
+    for c in sorted(edit.cutaways, key=lambda c: c.at):
+        a = on_frame(max(c.at, out[-1][1] if out else 0.0))
+        b = min(on_frame(c.at + c.length), total)
+        if b - a >= MIN_WINDOW:
+            out.append((a, b, c))
+    return out
+
+
+def picture_plan(edit: EditList) -> list[Cut]:
+    """The picture of the finished reel, piece by piece: the main pieces, with each
+    cutaway's window showing the cutaway clip instead. The sound is not in this plan; it
+    is always the main pieces', so a voice carries on under a cutaway."""
+    spans: list[tuple[float, float, Segment]] = []
+    t = 0.0
+    for seg in edit.segments:
+        spans.append((t, t + seg.length, seg))
+        t += seg.length
+    out: list[Cut] = []
+
+    def main(a: float, b: float) -> None:
+        for sa, sb, seg in spans:
+            lo, hi = max(a, sa), min(b, sb)
+            if hi - lo >= 0.5 / FPS:  # slivers under half a frame make no picture
+                out.append(
+                    Cut(
+                        seg.clip_id,
+                        seg.start + (lo - sa) * seg.speed,
+                        seg.start + (hi - sa) * seg.speed,
+                        seg.speed,
+                    )
+                )
+
+    pos = 0.0
+    for a, b, c in cutaway_windows(edit):
+        main(pos, a)
+        out.append(Cut(c.clip_id, c.start, c.start + (b - a), 1.0, cutaway=True))
+        pos = b
+    main(pos, t)
+    return out
 
 
 def combined(edit: EditList) -> Adjust:
