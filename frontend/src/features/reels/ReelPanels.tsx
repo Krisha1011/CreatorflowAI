@@ -1,4 +1,9 @@
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Blend,
   ChevronDown,
   Film,
   Gauge,
@@ -9,6 +14,7 @@ import {
   TextCursorInput,
   Trash2,
   Wand2,
+  type LucideIcon,
 } from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -22,7 +28,9 @@ import {
   reelLength,
   removeCutaway,
   removeText,
+  setAllTransitions,
   setSpeed,
+  setTransition,
   updateCutaway,
   updateText,
 } from './editList'
@@ -45,7 +53,9 @@ import {
   type EditList,
   type HookSettings,
   type Reel,
+  type Segment,
   type TextLook,
+  type Transition,
 } from './types'
 import type { InsertPick } from './ReelTimeline'
 
@@ -905,6 +915,63 @@ export function ClipsTool({
         {piece
           ? 'For the piece picked on the timeline.'
           : 'Pick a piece on the timeline, or set all.'}
+      </p>
+      <TransitionRow edit={edit} onChange={onChange} piece={piece} />
+    </div>
+  )
+}
+
+const WIPES: { value: Transition; label: string; icon?: LucideIcon }[] = [
+  { value: 'none', label: 'None' },
+  { value: 'wipe_left', label: 'Wipe left', icon: ArrowLeft },
+  { value: 'wipe_right', label: 'Wipe right', icon: ArrowRight },
+  { value: 'wipe_up', label: 'Wipe up', icon: ArrowUp },
+  { value: 'wipe_down', label: 'Wipe down', icon: ArrowDown },
+]
+
+/**
+ * How a piece comes in after the one before: the picked piece, or every join when none
+ * is picked. The first piece has nothing before it.
+ */
+function TransitionRow({ edit, onChange, piece }: EditProps & { piece: Segment | undefined }) {
+  const index = piece ? edit.segments.indexOf(piece) : -1
+  const joins = edit.segments.slice(1)
+  if (joins.length === 0) return null
+  const current = (s: Segment) => s.transition ?? 'none'
+  const first = index === 0
+  return (
+    <div className="mt-3 border-t border-line pt-1">
+      <Row label="Transition">
+        {WIPES.map(({ value, label, icon: Icon }) => (
+          <Chip
+            key={value}
+            label={label}
+            on={
+              piece ? !first && current(piece) === value : joins.every((s) => current(s) === value)
+            }
+            onClick={() => {
+              if (first) return
+              onChange(
+                piece ? setTransition(edit, piece.id, value) : setAllTransitions(edit, value),
+              )
+            }}
+            className={cn(
+              'inline-flex items-center gap-1',
+              first && 'pointer-events-none opacity-40',
+            )}
+          >
+            {Icon && <Icon aria-hidden className="size-3.5" />}
+            {value === 'none' ? 'None' : 'Wipe'}
+          </Chip>
+        ))}
+      </Row>
+      <p className="mt-1.5 mb-0 flex items-center gap-1 text-[12px] text-muted">
+        <Blend aria-hidden className="size-3.5" />
+        {first
+          ? 'The first piece has nothing before it. Pick a later piece.'
+          : piece
+            ? 'Into the piece picked, from the one before it.'
+            : 'At every join between clips. Pick a piece to set just one.'}
       </p>
     </div>
   )

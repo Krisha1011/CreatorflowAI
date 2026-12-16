@@ -1,7 +1,16 @@
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { cn } from '@/lib/cn'
-import { clock, cutawayAt, locate, pieceStarts, reelLength, updateText } from './editList'
+import {
+  clock,
+  cutawayAt,
+  locate,
+  pieceStarts,
+  reelLength,
+  updateText,
+  wipeAt,
+  wipeClip,
+} from './editList'
 import { hookFrames, hookTextStyle, lineChars, wrapHook } from './hookStyles'
 import { cssFilter } from './looks'
 import type { Clip, EditList, TextItem } from './types'
@@ -127,6 +136,39 @@ export function ReelPreview({
     else v.addEventListener('loadedmetadata', apply, { once: true })
   }
 
+  // Wipes: over the first moments of a piece that comes in with a wipe, a third muted
+  // <video> plays the piece before on past its cut, clipped smaller frame by frame.
+  const wipe = useRef<HTMLVideoElement>(null)
+  const [wipeShown, setWipeShown] = useState<string | null>(null)
+  function syncWipe(t: number, play: boolean) {
+    const v = wipe.current
+    const at = wipeAt(edit, t)
+    const clip = at && byId.get(at.from.clip_id)
+    if (!v || !at || !clip?.preview_url) {
+      if (v && !v.paused) v.pause()
+      setWipeShown(null)
+      return
+    }
+    setWipeShown(at.kind)
+    v.style.clipPath = wipeClip(at.kind, at.progress)
+    if (v.dataset.clip !== clip.id) {
+      v.dataset.clip = clip.id
+      v.src = clip.preview_url
+    }
+    const apply = () => {
+      // Past the clip's end the video holds its last frame, as the finished reel does.
+      const want = Math.min(at.clipTime, Math.max(0, (v.duration || Infinity) - 0.05))
+      v.playbackRate = at.from.speed
+      if (!play || Math.abs(v.currentTime - want) > 0.15) v.currentTime = want
+      if (play && v.paused && want < (v.duration || Infinity) - 0.05) {
+        void v.play().catch(() => undefined)
+      }
+      if (!play && !v.paused) v.pause()
+    }
+    if (v.readyState >= 1) apply()
+    else v.addEventListener('loadedmetadata', apply, { once: true })
+  }
+
   /** Show piece `i` at clip time `clipTime` (switching clips when needed). */
   function load(i: number, clipTime: number, play: boolean) {
     const v = video.current
@@ -193,6 +235,7 @@ export function ReelPreview({
         }
         const t = starts[i]! + Math.max(0, v.currentTime - seg.start) / seg.speed
         syncCutaway(t, true)
+        syncWipe(t, true)
         if (now - last > 100) {
           last = now
           report(t)
@@ -204,9 +247,11 @@ export function ReelPreview({
     return () => cancelAnimationFrame(raf)
   }, [playing, edit.segments, edit.cutaways, starts, total])
 
-  // Paused (a timeline click, a drag, a new cutaway): show the cutaway's frame, if any.
+  // Paused (a timeline click, a drag, a new cutaway or wipe): show that frame, if any.
   useEffect(() => {
-    if (!playing && !empty) syncCutaway(time, false)
+    if (playing || empty) return
+    syncCutaway(time, false)
+    syncWipe(time, false)
   }, [time, playing, edit.cutaways, edit.segments])
 
   function toggle() {
@@ -326,6 +371,21 @@ export function ReelPreview({
               preload="auto"
               onPause={() => setPlaying(false)}
               className="pointer-events-none size-full"
+              style={picture}
+            />
+            {/* Muted: the sound cuts straight to the new piece, as in the finished reel. */}
+            <video
+              ref={wipe}
+              muted
+              playsInline
+              preload="auto"
+              aria-hidden
+              data-testid="wipe-video"
+              data-wipe={wipeShown ?? undefined}
+              className={cn(
+                'pointer-events-none absolute inset-0 size-full',
+                !wipeShown && 'invisible',
+              )}
               style={picture}
             />
             {/* Muted: under a cutaway the main video's sound carries on. */}

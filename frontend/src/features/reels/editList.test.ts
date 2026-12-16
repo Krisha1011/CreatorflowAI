@@ -14,10 +14,15 @@ import {
   remove,
   removeCutaway,
   removeText,
+  setAllTransitions,
   setSpeed,
+  setTransition,
   splitAt,
   trim,
   updateText,
+  wipeAt,
+  wipeClip,
+  wipes,
 } from './editList'
 import { combined, cssFilter } from './looks'
 import { clip, editFor } from './reels.fixtures'
@@ -125,5 +130,35 @@ describe('looks', () => {
     expect(cssFilter(base())).toBe('none')
     expect(cssFilter({ ...base(), look: { name: 'bw', strength: 100 } })).toContain('saturate(0)')
     expect(cssFilter({ ...base(), adjust: { ...base().adjust, warmth: 50 } })).toContain('sepia')
+  })
+
+  it('plays a wipe at a join, the piece before going on past its cut', () => {
+    const e = setAllTransitions(base(), 'wipe_left')
+    expect(e.segments.map((s) => s.transition)).toEqual(['none', 'wipe_left'])
+    expect([...wipes(e)]).toEqual([[1, { at: 6, length: 0.5 }]])
+    expect(wipeAt(e, 6.25)).toMatchObject({
+      kind: 'wipe_left',
+      progress: 0.5,
+      from: { id: 'seg1' },
+      clipTime: 6.25,
+    })
+    expect(wipeAt(e, 6.6)).toBeNull()
+    // The reel keeps its length.
+    expect(reelLength(e)).toBe(10)
+  })
+
+  it('leaves the wipe out where a cutaway covers the join, and keeps it on a split', () => {
+    const e = setTransition(base(), 'seg2', 'wipe_up')
+    const covered = addCutaway(e, clip('c2', 4), 5.5)!
+    expect(wipes(covered).size).toBe(0)
+    const split = splitAt(e, 8)
+    expect(split.segments.map((s) => s.transition ?? 'none')).toEqual(['none', 'wipe_up', 'none'])
+  })
+
+  it('clips the outgoing picture towards where the edge moves', () => {
+    expect(wipeClip('wipe_left', 0.25)).toBe('inset(0 25% 0 0)')
+    expect(wipeClip('wipe_right', 0.5)).toBe('inset(0 0 0 50%)')
+    expect(wipeClip('wipe_up', 1)).toBe('inset(0 0 100% 0)')
+    expect(wipeClip('wipe_down', 0)).toBe('inset(0% 0 0 0)')
   })
 })

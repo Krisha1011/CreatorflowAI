@@ -8,7 +8,8 @@ laptop it runs on has little memory):
    and written as H.264 High + AAC with faststart (`final_command`).
 With cutaways, step 1 makes the picture (edit.picture_plan: the main pieces with the
 cutaways' windows cut in) and the sound (always the main pieces) as separate pieces, and
-step 2 joins the two lists, so a voice carries on under a cutaway.
+step 2 joins the two lists, so a voice carries on under a cutaway. A wipe between two
+pieces is made in step 1, inside the piece it leads into (see segment_command).
 The command builders are pure functions, so tests check them without running ffmpeg.
 """
 
@@ -89,14 +90,35 @@ def is_small(info: ClipInfo) -> bool:
 
 @dataclass(frozen=True)
 class Piece:
-    """One timeline segment (or one piece of the picture plan) with its source file."""
+    """One timeline segment (or one piece of the picture plan) with its source file. A
+    piece that comes in with a wipe has `tail`: the piece before's clip, on from its cut."""
 
     segment: Segment | Cut
     path: str
     info: ClipInfo
+    tail: "Piece | None" = None
 
 
 Streams = Literal["both", "video", "audio"]
+
+
+def video_chain(seg: Segment | Cut, info: ClipInfo, edit: EditList) -> list[str]:
+    """Speed, SDR, framing and 30 fps for one source (the same for a wipe's tail)."""
+    video = [f"setpts=(PTS-STARTPTS)/{_num(seg.speed)}"]
+    if info.hdr:
+        video.append(TONEMAP)
+    if edit.auto_enhance and is_small(info):
+        video.append("hqdn3d=2:1.5:4:3")  # clean noise before it is enlarged
+    video += [frame_filter(edit.crop), "setsar=1", f"fps={FPS}", "format=yuv420p"]
+    return video
+
+
+def wipe_of(piece: Piece) -> tuple[str, float, Piece] | None:
+    """(xfade transition, seconds, tail piece) when this piece comes in with a wipe."""
+    seg = piece.segment
+    if not isinstance(seg, Cut) or seg.wipe == "none" or not piece.tail or seg.wipe_seconds <= 0:
+        return None
+    return seg.wipe.replace("_", ""), seg.wipe_seconds, piece.tail
 
 
 def segment_command(
@@ -104,7 +126,9 @@ def segment_command(
 ) -> list[str]:
     """Step 1 for one piece: cut, speed, upright, SDR, 1080x1920 at 30 fps. With cutaways
     the picture and the sound are made apart ("video" / "audio"): the picture follows the
-    picture plan, the sound always follows the main pieces."""
+    picture plan, the sound always follows the main pieces. A piece that comes in with a
+    wipe also reads the piece before's clip on from its cut (frozen on its last frame if
+    the clip ends) and wipes it away over its first moments; the length stays the same."""
     seg, info = piece.segment, piece.info
     length = seg.end - seg.start
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
@@ -121,22 +145,36 @@ def segment_command(
     cmd += ["-ss", _num(seg.start), "-t", _num(length), "-i", piece.path]
     if streams == "audio":
         return [*cmd, "-map", "0:a:0", "-vn", "-af", ",".join(audio), "-c:a", "pcm_s16le", out]
-    video = [f"setpts=(PTS-STARTPTS)/{_num(seg.speed)}"]
-    if info.hdr:
-        video.append(TONEMAP)
-    if edit.auto_enhance and is_small(info):
-        video.append("hqdn3d=2:1.5:4:3")  # clean noise before it is enlarged
-    video += [frame_filter(edit.crop), "setsar=1", f"fps={FPS}", "format=yuv420p"]
+    video = ",".join(video_chain(seg, info, edit))
+    wipe = wipe_of(piece)
+    if wipe:
+        kind, d, tail = wipe
+        t = tail.segment
+        # Near the end of its clip there may be little left: start a little earlier so
+        # there is a frame to hold, and tpad holds the last one for the rest of the wipe.
+        t_start = max(0.0, min(t.start, tail.info.duration - 0.25))
+        cmd += ["-ss", _num(t_start), "-t", _num(t.end - t.start), "-i", tail.path]
+        graph = (
+            f"[1:v]{','.join(video_chain(t, tail.info, edit))},"
+            f"tpad=stop_mode=clone:stop_duration={_num(d)},trim=duration={_num(d)},"
+            f"setpts=PTS-STARTPTS,fps={FPS}[a];"  # xfade wants a frame rate set on both
+            f"[0:v]{video}[b];"
+            f"[a][b]xfade=transition={kind}:duration={_num(d)}:offset=0[v]"
+        )
+        picture = ["-filter_complex", graph, "-map", "[v]"]
+    else:
+        picture = ["-map", "0:v:0", "-vf", video]
     x264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-threads", str(threads)]
     if streams == "video":
-        return [*cmd, "-map", "0:v:0", "-an", "-vf", ",".join(video), *x264, out]
+        return [*cmd, *picture, "-an", *x264, out]
     if not info.has_audio:
         # Silent clips get silence, so every piece has sound and they join cleanly.
+        silence = 2 if wipe else 1
         cmd += ["-f", "lavfi", "-t", _num(seg.length), "-i", "anullsrc=r=48000:cl=stereo"]
-        cmd += ["-map", "0:v:0", "-map", "1:a:0"]
+        cmd += [*picture, "-map", f"{silence}:a:0"]
     else:
-        cmd += ["-map", "0:v:0", "-map", "0:a:0"]
-    cmd += ["-vf", ",".join(video), "-af", ",".join(audio)]
+        cmd += [*picture, "-map", "0:a:0"]
+    cmd += ["-af", ",".join(audio)]
     cmd += x264
     cmd += ["-c:a", "pcm_s16le", "-shortest", out]
     return cmd

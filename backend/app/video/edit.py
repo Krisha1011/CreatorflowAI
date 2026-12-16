@@ -20,6 +20,10 @@ HookFont = Literal[
 ]
 HookStyle = Literal["box", "pop", "outline", "shadow", "neon", "plain"]
 HookAnim = Literal["none", "fade", "slide", "bounce"]
+# How a piece comes in after the one before it. wipe_left: the edge moves to the left, so
+# the new piece shows from the right (ffmpeg xfade's wipeleft; previewed the same way).
+Transition = Literal["none", "wipe_left", "wipe_right", "wipe_up", "wipe_down"]
+WIPE_SECONDS = 0.5
 SLIDER = Field(default=0, ge=-100, le=100)
 
 
@@ -33,6 +37,9 @@ class Segment(BaseModel):
     start: float = Field(ge=0)  # seconds into the clip
     end: float = Field(gt=0)
     speed: float = 1.0  # one of SPEEDS
+    # How this piece comes in after the one before (ignored on the first piece). The reel
+    # keeps its length: the piece before plays on past its cut and is wiped away.
+    transition: Transition = "none"
 
     @field_validator("speed")
     @classmethod
@@ -192,17 +199,44 @@ def on_frame(x: float) -> float:
 @dataclass(frozen=True)
 class Cut:
     """One piece of the finished reel's picture: `start`..`end` seconds of a clip at `speed`
-    (a part of a main piece, or a cutaway)."""
+    (a part of a main piece, or a cutaway). A piece that comes in with a wipe carries
+    `tail`: what the piece before shows next (its clip, on from where it was cut), wiped
+    away over the first `wipe_seconds` of this one."""
 
     clip_id: str
     start: float
     end: float
     speed: float = 1.0
     cutaway: bool = False
+    wipe: Transition = "none"
+    wipe_seconds: float = 0.0
+    tail: "Cut | None" = None
 
     @property
     def length(self) -> float:
         return (self.end - self.start) / self.speed
+
+
+def wipe_length(seg: Segment) -> float:
+    """How long the wipe into `seg` lasts: WIPE_SECONDS, or less on a very short piece."""
+    return on_frame(min(WIPE_SECONDS, seg.length - 1 / FPS))
+
+
+def wipes(edit: EditList) -> dict[int, tuple[float, float]]:
+    """Segment index -> (reel second it starts at, wipe length) for each wipe that plays.
+    A wipe is left out where a cutaway shows at that join (or right up to it): the picture
+    there is the cutaway's, not the piece before."""
+    windows = cutaway_windows(edit)
+    out: dict[int, tuple[float, float]] = {}
+    t = 0.0
+    for i, seg in enumerate(edit.segments):
+        if i > 0 and seg.transition != "none":
+            d = wipe_length(seg)
+            near = any(a < t + d and b > t - 0.5 / FPS for a, b, _c in windows)
+            if d >= 0.1 and not near:
+                out[i] = (t, d)
+        t += seg.length
+    return out
 
 
 def cutaway_windows(edit: EditList) -> list[tuple[float, float, Cutaway]]:
@@ -221,27 +255,40 @@ def cutaway_windows(edit: EditList) -> list[tuple[float, float, Cutaway]]:
 
 def picture_plan(edit: EditList) -> list[Cut]:
     """The picture of the finished reel, piece by piece: the main pieces, with each
-    cutaway's window showing the cutaway clip instead. The sound is not in this plan; it
-    is always the main pieces', so a voice carries on under a cutaway."""
-    spans: list[tuple[float, float, Segment]] = []
+    cutaway's window showing the cutaway clip instead, and the wipes between pieces. The
+    sound is not in this plan; it is always the main pieces', so a voice carries on under
+    a cutaway (and cuts straight across a wipe)."""
+    spans: list[tuple[float, float, int, Segment]] = []
     t = 0.0
-    for seg in edit.segments:
-        spans.append((t, t + seg.length, seg))
+    for i, seg in enumerate(edit.segments):
+        spans.append((t, t + seg.length, i, seg))
         t += seg.length
+    wiped = wipes(edit)
     out: list[Cut] = []
 
     def main(a: float, b: float) -> None:
-        for sa, sb, seg in spans:
+        for sa, sb, i, seg in spans:
             lo, hi = max(a, sa), min(b, sb)
-            if hi - lo >= 0.5 / FPS:  # slivers under half a frame make no picture
-                out.append(
-                    Cut(
-                        seg.clip_id,
-                        seg.start + (lo - sa) * seg.speed,
-                        seg.start + (hi - sa) * seg.speed,
-                        seg.speed,
-                    )
+            if hi - lo < 0.5 / FPS:  # slivers under half a frame make no picture
+                continue
+            wipe: Transition = "none"
+            d, tail = 0.0, None
+            if i in wiped and lo - sa < 0.5 / FPS:
+                prev = edit.segments[i - 1]
+                d = wiped[i][1]
+                wipe = seg.transition
+                tail = Cut(prev.clip_id, prev.end, prev.end + d * prev.speed, prev.speed)
+            out.append(
+                Cut(
+                    seg.clip_id,
+                    seg.start + (lo - sa) * seg.speed,
+                    seg.start + (hi - sa) * seg.speed,
+                    seg.speed,
+                    wipe=wipe,
+                    wipe_seconds=d,
+                    tail=tail,
                 )
+            )
 
     pos = 0.0
     for a, b, c in cutaway_windows(edit):

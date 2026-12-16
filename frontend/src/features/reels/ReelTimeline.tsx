@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Plus, Scissors, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Blend, Plus, Scissors, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Button } from '@/components/ui'
 import { cn } from '@/lib/cn'
@@ -320,10 +320,11 @@ export function ReelTimeline({
             {edit.segments.map((s, i) => {
               const thumbs = thumbsFor(byId.get(s.clip_id), s)
               const on = s.id === selected
+              const wipe = i > 0 && s.transition && s.transition !== 'none' ? s.transition : null
               return (
                 <li
                   key={s.id}
-                  aria-label={`Piece ${i + 1}, ${clock(pieceLength(s), true)}`}
+                  aria-label={`Piece ${i + 1}, ${clock(pieceLength(s), true)}${wipe ? `, comes in with a ${wipe.replace('_', ' ')}` : ''}`}
                   aria-selected={on}
                   draggable
                   onDragStart={(e) => {
@@ -373,6 +374,15 @@ export function ReelTimeline({
                   {s.speed !== 1 && (
                     <span className="absolute top-1 left-2 rounded bg-black/60 px-1 text-[10.5px] font-semibold text-white">
                       {s.speed}×
+                    </span>
+                  )}
+                  {wipe && (
+                    <span
+                      aria-hidden
+                      title={`Comes in with a ${wipe.replace('_', ' ')}`}
+                      className="absolute bottom-1 left-3.5 grid size-4 place-items-center rounded-full bg-primary text-paper shadow-sm"
+                    >
+                      <Blend className="size-2.5" />
                     </span>
                   )}
                   <span
