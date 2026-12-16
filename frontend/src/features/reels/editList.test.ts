@@ -19,10 +19,11 @@ import {
   setTransition,
   splitAt,
   trim,
+  transitionAt,
+  transitionLook,
+  transitions,
   updateText,
-  wipeAt,
   wipeClip,
-  wipes,
 } from './editList'
 import { combined, cssFilter } from './looks'
 import { clip, editFor } from './reels.fixtures'
@@ -135,14 +136,14 @@ describe('looks', () => {
   it('plays a wipe at a join, the piece before going on past its cut', () => {
     const e = setAllTransitions(base(), 'wipe_left')
     expect(e.segments.map((s) => s.transition)).toEqual(['none', 'wipe_left'])
-    expect([...wipes(e)]).toEqual([[1, { at: 6, length: 0.5 }]])
-    expect(wipeAt(e, 6.25)).toMatchObject({
+    expect([...transitions(e)]).toEqual([[1, { at: 6, length: 0.5 }]])
+    expect(transitionAt(e, 6.25)).toMatchObject({
       kind: 'wipe_left',
       progress: 0.5,
       from: { id: 'seg1' },
       clipTime: 6.25,
     })
-    expect(wipeAt(e, 6.6)).toBeNull()
+    expect(transitionAt(e, 6.6)).toBeNull()
     // The reel keeps its length.
     expect(reelLength(e)).toBe(10)
   })
@@ -150,7 +151,7 @@ describe('looks', () => {
   it('leaves the wipe out where a cutaway covers the join, and keeps it on a split', () => {
     const e = setTransition(base(), 'seg2', 'wipe_up')
     const covered = addCutaway(e, clip('c2', 4), 5.5)!
-    expect(wipes(covered).size).toBe(0)
+    expect(transitions(covered).size).toBe(0)
     const split = splitAt(e, 8)
     expect(split.segments.map((s) => s.transition ?? 'none')).toEqual(['none', 'wipe_up', 'none'])
   })
@@ -160,5 +161,25 @@ describe('looks', () => {
     expect(wipeClip('wipe_right', 0.5)).toBe('inset(0 0 0 50%)')
     expect(wipeClip('wipe_up', 1)).toBe('inset(0 0 100% 0)')
     expect(wipeClip('wipe_down', 0)).toBe('inset(0% 0 0 0)')
+  })
+  it('zooms as ffmpeg does: zoom in, then dissolve; zoom out is the same backwards', () => {
+    // Zoom in: the outgoing picture doubles in size halfway through the first half...
+    expect(transitionLook('zoom_in', 0)).toEqual({ opacity: 1, scale: 1, incomingScale: 1 })
+    expect(transitionLook('zoom_in', 0.25)).toMatchObject({ opacity: 1, scale: 2 })
+    // ...is as close as it gets at the middle, then fades away.
+    expect(transitionLook('zoom_in', 0.5)).toMatchObject({ opacity: 1, scale: 50 })
+    expect(transitionLook('zoom_in', 0.75).opacity).toBeCloseTo(0.5)
+    expect(transitionLook('zoom_in', 1).opacity).toBe(0)
+    // Zoom out: the outgoing picture fades over the first half, then the new one settles.
+    expect(transitionLook('zoom_out', 0.25)).toMatchObject({ opacity: 0.5, incomingScale: 50 })
+    expect(transitionLook('zoom_out', 0.75)).toMatchObject({ opacity: 0, incomingScale: 2 })
+    expect(transitionLook('zoom_out', 1)).toMatchObject({ opacity: 0, incomingScale: 1 })
+    // Wipes clip instead.
+    expect(transitionLook('wipe_left', 0.25)).toEqual({
+      clip: 'inset(0 25% 0 0)',
+      opacity: 1,
+      scale: 1,
+      incomingScale: 1,
+    })
   })
 })

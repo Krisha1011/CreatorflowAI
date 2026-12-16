@@ -62,7 +62,7 @@ const TOOLS = [
     icon: Scissors,
     tone: 'teal',
     title: 'Clips',
-    hint: 'Cut, trim and order your videos on the timeline. Pick the frame, speed and wipes here.',
+    hint: 'Cut, trim and order your videos on the timeline. Pick the frame, speed and transitions here.',
   },
   {
     id: 'hook',

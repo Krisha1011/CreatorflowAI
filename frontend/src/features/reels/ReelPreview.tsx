@@ -8,12 +8,24 @@ import {
   pieceStarts,
   reelLength,
   updateText,
-  wipeAt,
-  wipeClip,
+  transitionAt,
+  transitionLook,
 } from './editList'
 import { hookFrames, hookTextStyle, lineChars, wrapHook } from './hookStyles'
 import { cssFilter } from './looks'
 import type { Clip, EditList, TextItem } from './types'
+
+/**
+ * The picture's CSS transform: the crop's zoom (from the point the crop keeps in view),
+ * then a transition's zoom `k` from the frame's centre, as ffmpeg zooms the framed picture.
+ */
+function pictureTransform(crop: EditList['crop'], k: number): string | undefined {
+  const own = crop.mode === 'fill' && crop.zoom !== 1 ? `scale(${crop.zoom})` : ''
+  if (k === 1) return own || undefined
+  const dx = 50 - crop.x * 100
+  const dy = 50 - crop.y * 100
+  return `translate(${dx}%, ${dy}%) scale(${k}) translate(${-dx}%, ${-dy}%) ${own}`.trim()
+}
 
 /**
  * One timed text item while the playhead is inside it: the same entry animation and
@@ -136,21 +148,28 @@ export function ReelPreview({
     else v.addEventListener('loadedmetadata', apply, { once: true })
   }
 
-  // Wipes: over the first moments of a piece that comes in with a wipe, a third muted
-  // <video> plays the piece before on past its cut, clipped smaller frame by frame.
-  const wipe = useRef<HTMLVideoElement>(null)
-  const [wipeShown, setWipeShown] = useState<string | null>(null)
-  function syncWipe(t: number, play: boolean) {
-    const v = wipe.current
-    const at = wipeAt(edit, t)
+  // Transitions: over the first moments of a piece that comes in with a wipe or a zoom,
+  // a third muted <video> on top plays the piece before on past its cut, and both are
+  // clipped, faded or zoomed frame by frame (transitionLook, the same maths as ffmpeg).
+  const tail = useRef<HTMLVideoElement>(null)
+  const [joining, setJoining] = useState<string | null>(null)
+  function syncTransition(t: number, play: boolean) {
+    const v = tail.current
+    const at = transitionAt(edit, t)
     const clip = at && byId.get(at.from.clip_id)
+    const main = video.current
     if (!v || !at || !clip?.preview_url) {
+      if (main) main.style.transform = pictureTransform(edit.crop, 1) ?? ''
       if (v && !v.paused) v.pause()
-      setWipeShown(null)
+      setJoining(null)
       return
     }
-    setWipeShown(at.kind)
-    v.style.clipPath = wipeClip(at.kind, at.progress)
+    setJoining(at.kind)
+    const look = transitionLook(at.kind, at.progress)
+    v.style.clipPath = look.clip ?? 'none'
+    v.style.opacity = String(look.opacity)
+    v.style.transform = pictureTransform(edit.crop, look.scale) ?? ''
+    if (main) main.style.transform = pictureTransform(edit.crop, look.incomingScale) ?? ''
     if (v.dataset.clip !== clip.id) {
       v.dataset.clip = clip.id
       v.src = clip.preview_url
@@ -168,7 +187,6 @@ export function ReelPreview({
     if (v.readyState >= 1) apply()
     else v.addEventListener('loadedmetadata', apply, { once: true })
   }
-
   /** Show piece `i` at clip time `clipTime` (switching clips when needed). */
   function load(i: number, clipTime: number, play: boolean) {
     const v = video.current
@@ -235,7 +253,7 @@ export function ReelPreview({
         }
         const t = starts[i]! + Math.max(0, v.currentTime - seg.start) / seg.speed
         syncCutaway(t, true)
-        syncWipe(t, true)
+        syncTransition(t, true)
         if (now - last > 100) {
           last = now
           report(t)
@@ -247,11 +265,11 @@ export function ReelPreview({
     return () => cancelAnimationFrame(raf)
   }, [playing, edit.segments, edit.cutaways, starts, total])
 
-  // Paused (a timeline click, a drag, a new cutaway or wipe): show that frame, if any.
+  // Paused (a timeline click, a drag, a new cutaway or transition): show that frame, if any.
   useEffect(() => {
     if (playing || empty) return
     syncCutaway(time, false)
-    syncWipe(time, false)
+    syncTransition(time, false)
   }, [time, playing, edit.cutaways, edit.segments])
 
   function toggle() {
@@ -295,7 +313,7 @@ export function ReelPreview({
   const picture = {
     objectFit: crop.mode === 'fill' ? 'cover' : 'contain',
     objectPosition: `${crop.x * 100}% ${crop.y * 100}%`,
-    transform: crop.mode === 'fill' ? `scale(${crop.zoom})` : undefined,
+    transform: pictureTransform(crop, 1),
     transformOrigin: `${crop.x * 100}% ${crop.y * 100}%`,
     filter: cssFilter(edit),
   } as const
@@ -375,16 +393,16 @@ export function ReelPreview({
             />
             {/* Muted: the sound cuts straight to the new piece, as in the finished reel. */}
             <video
-              ref={wipe}
+              ref={tail}
               muted
               playsInline
               preload="auto"
               aria-hidden
-              data-testid="wipe-video"
-              data-wipe={wipeShown ?? undefined}
+              data-testid="transition-video"
+              data-transition={joining ?? undefined}
               className={cn(
                 'pointer-events-none absolute inset-0 size-full',
-                !wipeShown && 'invisible',
+                !joining && 'invisible',
               )}
               style={picture}
             />

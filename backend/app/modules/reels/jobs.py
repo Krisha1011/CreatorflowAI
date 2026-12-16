@@ -269,7 +269,7 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     segment=cut,
                     path=raws[cut.clip_id],
                     info=info_of(clips[cut.clip_id]),
-                    tail=as_piece(cut.tail) if cut.tail else None,  # a wipe's outgoing clip
+                    tail=as_piece(cut.tail) if cut.tail else None,  # a transition's outgoing clip
                 )
 
             pieces = [as_piece(cut) for cut in picture_plan(edit)]

@@ -320,11 +320,14 @@ export function ReelTimeline({
             {edit.segments.map((s, i) => {
               const thumbs = thumbsFor(byId.get(s.clip_id), s)
               const on = s.id === selected
-              const wipe = i > 0 && s.transition && s.transition !== 'none' ? s.transition : null
+              const join =
+                i > 0 && s.transition && s.transition !== 'none'
+                  ? s.transition.replace('_', ' ')
+                  : null
               return (
                 <li
                   key={s.id}
-                  aria-label={`Piece ${i + 1}, ${clock(pieceLength(s), true)}${wipe ? `, comes in with a ${wipe.replace('_', ' ')}` : ''}`}
+                  aria-label={`Piece ${i + 1}, ${clock(pieceLength(s), true)}${join ? `, transition: ${join}` : ''}`}
                   aria-selected={on}
                   draggable
                   onDragStart={(e) => {
@@ -376,10 +379,10 @@ export function ReelTimeline({
                       {s.speed}×
                     </span>
                   )}
-                  {wipe && (
+                  {join && (
                     <span
                       aria-hidden
-                      title={`Comes in with a ${wipe.replace('_', ' ')}`}
+                      title={`Transition: ${join}`}
                       className="absolute bottom-1 left-3.5 grid size-4 place-items-center rounded-full bg-primary text-paper shadow-sm"
                     >
                       <Blend className="size-2.5" />
