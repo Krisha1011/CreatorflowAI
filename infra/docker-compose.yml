@@ -178,5 +178,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  # Explicit name: another project on this machine (Documents\creatorflow-ai) also uses the
+  # compose project name "creatorflow", and its database lives in creatorflow_pgdata.
   pgdata:
+    name: creatorflow_app_pgdata
   storagedata:
