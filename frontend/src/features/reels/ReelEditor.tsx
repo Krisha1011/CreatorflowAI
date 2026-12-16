@@ -1,4 +1,18 @@
-import { CircleCheck, Clapperboard, Download, ImageIcon, RefreshCw, Sparkles } from 'lucide-react'
+import {
+  CircleCheck,
+  Clapperboard,
+  Download,
+  ImageIcon,
+  Layers,
+  Palette,
+  PenLine,
+  RefreshCw,
+  Scissors,
+  Sparkles,
+  Type,
+  Volume2,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
@@ -11,6 +25,7 @@ import {
   buttonClass,
   toast,
 } from '@/components/ui'
+import type { IconTone } from '@/components/ui/IconTile'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
@@ -19,14 +34,17 @@ import { useContent, useContentAction } from '@/lib/queries'
 import { useRefreshAfterRender, useRenderReel, useRetryAi, useSaveReel } from './api'
 import { clock, reelLength } from './editList'
 import { DEFAULT_HOOK_LOOK } from './hookStyles'
-import { FrameCard, HookCard, LookCard, PostTextCard, SoundCard } from './ReelPanels'
+import { ClipsTool, HookTool, OverlaysTool, LookTool, PostTool, SoundTool } from './ReelPanels'
 import { ReelPreview } from './ReelPreview'
-import { ReelTimeline } from './ReelTimeline'
+import { ReelTimeline, type InsertPick } from './ReelTimeline'
 import type { Caption, EditList, Reel, ReelPatch } from './types'
 
 /** Reels saved before the hook looks existed get the default look. */
 const withHookLook = (e: EditList): EditList => ({
   ...e,
+  // Reels saved before cutaways and timed text existed have none.
+  cutaways: e.cutaways ?? [],
+  texts: e.texts ?? [],
   // Added after the saved fields, so an unchanged edit still compares equal.
   hook: {
     ...e.hook,
@@ -35,6 +53,66 @@ const withHookLook = (e: EditList): EditList => ({
 })
 const MIN_SECONDS = 3
 const MAX_SECONDS = 180
+
+/** The editing tools in the sidebar, in the order most people use them. */
+const TOOLS = [
+  {
+    id: 'clips',
+    label: 'Clips',
+    icon: Scissors,
+    tone: 'teal',
+    title: 'Clips',
+    hint: 'Cut, trim and order your videos on the timeline. Pick the frame and speed here.',
+  },
+  {
+    id: 'hook',
+    label: 'Hook',
+    icon: Type,
+    tone: 'rose',
+    title: 'Hook',
+    hint: 'Big words over the first seconds, so people stop scrolling.',
+  },
+  {
+    id: 'overlays',
+    label: 'Overlays',
+    icon: Layers,
+    tone: 'sage',
+    title: 'Cutaways & text',
+    hint: 'Show another clip over the video (its sound carries on), or words at a moment.',
+  },
+  {
+    id: 'look',
+    label: 'Look',
+    icon: Palette,
+    tone: 'amber',
+    title: 'Look',
+    hint: 'One filter for the whole reel. Fine-tune light and colour if you like.',
+  },
+  {
+    id: 'sound',
+    label: 'Sound',
+    icon: Volume2,
+    tone: 'sage',
+    title: 'Sound',
+    hint: "How loud your clips' own sound is, and cleaning up a voice.",
+  },
+  {
+    id: 'post',
+    label: 'Post',
+    icon: PenLine,
+    tone: 'primary',
+    title: 'Post text',
+    hint: 'The Instagram caption, written by the AI from what the video shows and says.',
+  },
+] as const satisfies readonly {
+  id: string
+  label: string
+  icon: LucideIcon
+  tone: IconTone
+  title: string
+  hint: string
+}[]
+type ToolId = (typeof TOOLS)[number]['id']
 type SaveState = 'saved' | 'waiting' | 'saving' | 'error'
 
 const errorText = (e: unknown, fallback: string) =>
@@ -136,6 +214,8 @@ export function ReelEditor({ reel }: { reel: Reel }) {
   const [title, setTitle] = useState(reel.title)
   const [replay, setReplay] = useState(0)
   const [selected, setSelected] = useState<string | null>(reel.edit.segments[0]?.id ?? null)
+  const [picked, setPicked] = useState<InsertPick | null>(null)
+  const [toolId, setToolId] = useState<ToolId>('clips')
   const [time, setTime] = useState(0)
   const [seek, setSeek] = useState({ t: 0, n: 0 })
   const [save, setSave] = useState<SaveState>('saved')
@@ -271,12 +351,114 @@ export function ReelEditor({ reel }: { reel: Reel }) {
     }
   }
 
+  const tool = TOOLS.find((t) => t.id === toolId)!
+  const seekTo = (t: number) => {
+    setShowFinished(false)
+    setSeek((s) => ({ t, n: s.n + 1 }))
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 items-start gap-4 min-[900px]:grid-cols-[340px_1fr]">
-        <Card className="min-w-0 min-[900px]:sticky min-[900px]:top-4">
+    <div className="space-y-3">
+      {/* Top bar: the name, whether it's saved, and the one main action. */}
+      <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+        <Input
+          aria-label="Reel name"
+          value={title}
+          maxLength={120}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            if (e.target.value.trim()) queue({ title: e.target.value.trim() })
+          }}
+          className="h-9 max-w-[260px] border-transparent bg-transparent py-1.5 text-[15px] font-semibold hover:border-line focus:border-line"
+        />
+        <span
+          role="status"
+          className={cn(
+            'flex items-center gap-1 text-[12px]',
+            save === 'error' ? 'text-red-ink' : 'text-muted',
+          )}
+        >
+          {save === 'saved' && <CircleCheck aria-hidden className="size-3.5 text-sage-ink" />}
+          {save === 'saved' ? 'Saved' : save === 'error' ? saveError : 'Saving…'}
+        </span>
+        <AiStatus reel={reel} />
+        <div className="ml-auto flex items-center gap-3">
+          <span className="text-[12.5px] text-muted tabular-nums">{clock(length, true)}</span>
+          <Button
+            onClick={() => void make()}
+            loading={render.isPending || rendering}
+            disabled={tooShort || tooLong || (reel.render_status === 'done' && !changed)}
+          >
+            <Clapperboard aria-hidden />
+            {reel.output_url ? 'Create reel again' : 'Create reel'}
+          </Button>
+        </div>
+        {(tooShort || tooLong || renderError || reel.render_status === 'failed') && (
+          <p role="alert" className="m-0 w-full text-[12.5px] text-red-ink">
+            {tooShort
+              ? 'A reel needs at least 3 seconds of video.'
+              : tooLong
+                ? 'A reel can be up to 3 minutes. Trim or delete some pieces.'
+                : (renderError ?? reel.render_error ?? 'Making the reel failed. Try again.')}
+          </p>
+        )}
+        {rendering && (
+          <ProgressBar
+            className="w-full"
+            value={reel.render_progress}
+            label={
+              reel.render_status === 'queued'
+                ? 'Waiting for its turn…'
+                : 'Making your reel. You can leave this page; it carries on.'
+            }
+          />
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 items-start gap-3 min-[1000px]:grid-cols-[76px_minmax(270px,320px)_minmax(0,1fr)]">
+        {/* The tools: one open at a time. */}
+        <Card className="p-1.5 min-[1000px]:sticky min-[1000px]:top-4">
+          <div
+            role="tablist"
+            aria-label="Editing tools"
+            aria-orientation="vertical"
+            className="flex gap-1 overflow-x-auto min-[1000px]:flex-col min-[1000px]:overflow-visible"
+          >
+            {TOOLS.map((t) => {
+              const on = t.id === toolId
+              const Icon = t.icon
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  id={`tool-${t.id}`}
+                  aria-selected={on}
+                  aria-controls="tool-panel"
+                  onClick={() => setToolId(t.id)}
+                  className={cn(
+                    'flex min-w-[64px] flex-col items-center gap-1 rounded-md px-1.5 py-2 text-[11.5px] font-medium transition-colors',
+                    on
+                      ? 'bg-primary-soft text-primary-ink'
+                      : 'text-muted hover:bg-subtle hover:text-ink',
+                  )}
+                >
+                  <Icon aria-hidden className="size-[18px]" />
+                  {t.label}
+                </button>
+              )
+            })}
+          </div>
+        </Card>
+
+        {/* The preview (or the finished file). */}
+        <Card className="min-w-0 p-4 min-[1000px]:sticky min-[1000px]:top-4">
           {reel.output_url && (
-            <div role="tablist" aria-label="What to show" className="mb-3 flex gap-1.5">
+            <div
+              role="tablist"
+              aria-label="What to show"
+              className="mb-3 grid grid-cols-2 gap-1 rounded-full bg-subtle p-1"
+            >
               {[
                 { on: !finished, label: 'Live preview', show: false },
                 { on: finished, label: 'Finished reel', show: true },
@@ -289,7 +471,7 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                   onClick={() => setShowFinished(t.show)}
                   className={cn(
                     'rounded-full px-3 py-1 text-[12.5px] font-medium',
-                    t.on ? 'bg-ink text-paper' : 'text-muted hover:bg-subtle',
+                    t.on ? 'bg-paper text-ink shadow-sm' : 'text-muted hover:text-ink',
                   )}
                 >
                   {t.label}
@@ -298,7 +480,7 @@ export function ReelEditor({ reel }: { reel: Reel }) {
             </div>
           )}
           {finished ? (
-            <div className="mx-auto w-full max-w-[300px]">
+            <div className="mx-auto w-full max-w-[280px]">
               <video
                 key={reel.output_url}
                 src={reel.output_url ?? undefined}
@@ -339,19 +521,19 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                 dragCrop
                 replay={replay}
               />
-              <div className="mx-auto mt-2 flex max-w-[300px] items-center gap-2 text-[12px] text-muted">
+              <div className="mx-auto mt-1 flex max-w-[300px] items-center justify-between gap-2 text-[12px] text-muted">
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => setEdit({ ...edit, cover_time: Math.round(time * 10) / 10 })}
                 >
-                  <ImageIcon aria-hidden /> Use this moment as the cover
+                  <ImageIcon aria-hidden /> Set as cover
                 </Button>
                 {edit.cover_time !== null && (
                   <button
                     type="button"
                     className="underline-offset-2 hover:underline"
-                    onClick={() => setSeek((s) => ({ t: edit.cover_time ?? 0, n: s.n + 1 }))}
+                    onClick={() => seekTo(edit.cover_time ?? 0)}
                   >
                     Cover at {clock(edit.cover_time, true)}
                   </button>
@@ -361,9 +543,23 @@ export function ReelEditor({ reel }: { reel: Reel }) {
           )}
         </Card>
 
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-4">
-            <HookCard
+        {/* The open tool. */}
+        <Card
+          role="tabpanel"
+          id="tool-panel"
+          aria-labelledby={`tool-${tool.id}`}
+          className="min-w-0 p-4"
+        >
+          <CardTitle
+            title={tool.title}
+            subtitle={tool.hint}
+            icon={<tool.icon />}
+            tone={tool.tone}
+            className="mb-3 border-b border-line pb-3"
+          />
+          {toolId === 'clips' && <ClipsTool edit={edit} onChange={setEdit} selected={selected} />}
+          {toolId === 'hook' && (
+            <HookTool
               edit={edit}
               onChange={setEdit}
               hooks={reel.ai.hooks}
@@ -372,12 +568,21 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                 setReplay((n) => n + 1)
               }}
             />
-            <FrameCard edit={edit} onChange={setEdit} selected={selected} />
-            <SoundCard edit={edit} onChange={setEdit} reel={reel} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            <LookCard edit={edit} onChange={setEdit} reel={reel} />
-            <PostTextCard
+          )}
+          {toolId === 'overlays' && (
+            <OverlaysTool
+              edit={edit}
+              onChange={setEdit}
+              reel={reel}
+              time={time}
+              picked={picked}
+              onPick={setPicked}
+            />
+          )}
+          {toolId === 'look' && <LookTool edit={edit} onChange={setEdit} reel={reel} />}
+          {toolId === 'sound' && <SoundTool edit={edit} onChange={setEdit} reel={reel} />}
+          {toolId === 'post' && (
+            <PostTool
               reel={reel}
               caption={caption}
               onCaption={setCaption}
@@ -386,12 +591,11 @@ export function ReelEditor({ reel }: { reel: Reel }) {
               rewriting={rewriting}
               onRewrite={() => void rewrite()}
             />
-          </div>
-        </div>
+          )}
+        </Card>
       </div>
 
-      <Card>
-        <CardTitle title="Timeline" className="mb-2" />
+      <Card className="p-4">
         <ReelTimeline
           edit={edit}
           clips={reel.clips}
@@ -400,62 +604,13 @@ export function ReelEditor({ reel }: { reel: Reel }) {
           selected={selected}
           onSelect={setSelected}
           onChange={setEdit}
-          onSeek={(t) => {
-            setShowFinished(false)
-            setSeek((s) => ({ t, n: s.n + 1 }))
+          onSeek={seekTo}
+          picked={picked}
+          onPick={(p) => {
+            setPicked(p)
+            setToolId('overlays')
           }}
         />
-      </Card>
-
-      <Card className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3.5">
-        <Input
-          aria-label="Reel name"
-          value={title}
-          maxLength={120}
-          onChange={(e) => {
-            setTitle(e.target.value)
-            if (e.target.value.trim()) queue({ title: e.target.value.trim() })
-          }}
-          className="h-9 max-w-[280px] py-1.5 text-[14px] font-semibold"
-        />
-        <span
-          role="status"
-          className={cn('text-[12px]', save === 'error' ? 'text-red-ink' : 'text-muted')}
-        >
-          {save === 'saved' ? 'Saved' : save === 'error' ? saveError : 'Saving…'}
-        </span>
-        <AiStatus reel={reel} />
-        <div className="ml-auto flex items-center gap-2">
-          <span className="text-[12.5px] text-muted tabular-nums">{clock(length, true)}</span>
-          <Button
-            onClick={() => void make()}
-            loading={render.isPending || rendering}
-            disabled={tooShort || tooLong || (reel.render_status === 'done' && !changed)}
-          >
-            <Clapperboard aria-hidden />
-            {reel.output_url ? 'Create reel again' : 'Create reel'}
-          </Button>
-        </div>
-        {(tooShort || tooLong || renderError || reel.render_status === 'failed') && (
-          <p role="alert" className="m-0 w-full text-[12.5px] text-red-ink">
-            {tooShort
-              ? 'A reel needs at least 3 seconds of video.'
-              : tooLong
-                ? 'A reel can be up to 3 minutes. Trim or delete some pieces.'
-                : (renderError ?? reel.render_error ?? 'Making the reel failed. Try again.')}
-          </p>
-        )}
-        {rendering && (
-          <ProgressBar
-            className="w-full"
-            value={reel.render_progress}
-            label={
-              reel.render_status === 'queued'
-                ? 'Waiting for its turn…'
-                : 'Making your reel. You can leave this page; it carries on.'
-            }
-          />
-        )}
       </Card>
       {reel.raw_deleted && (
         <p className="text-[12.5px] text-muted">

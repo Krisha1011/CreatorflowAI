@@ -1,10 +1,61 @@
 import { Pause, Play } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { cn } from '@/lib/cn'
-import { clock, locate, pieceStarts, reelLength } from './editList'
+import { clock, cutawayAt, locate, pieceStarts, reelLength, updateText } from './editList'
 import { hookFrames, hookTextStyle, lineChars, wrapHook } from './hookStyles'
 import { cssFilter } from './looks'
-import type { Clip, EditList } from './types'
+import type { Clip, EditList, TextItem } from './types'
+
+/**
+ * One timed text item while the playhead is inside it: the same entry animation and
+ * fade-out as the hook, kept in step with the reel's clock. Drag it to move it up or down.
+ */
+function TimedText({
+  item,
+  time,
+  playing,
+  onDrag,
+}: {
+  item: TextItem
+  time: number
+  playing: boolean
+  onDrag: (e: ReactPointerEvent) => void
+}) {
+  const el = useRef<HTMLSpanElement>(null)
+  const anim = useRef<Animation | null>(null)
+  const into = () => Math.max(0, time - item.at) * 1000
+  useEffect(() => {
+    const node = el.current
+    if (!node || typeof node.animate !== 'function') return
+    const a = node.animate(hookFrames(item.anim, item.length), {
+      duration: item.length * 1000,
+      fill: 'both',
+    })
+    a.currentTime = into()
+    if (!playing) a.pause()
+    anim.current = a
+    return () => {
+      a.cancel()
+      anim.current = null
+    }
+  }, [item.anim, item.length, item.at, playing])
+  useEffect(() => {
+    if (!playing && anim.current) anim.current.currentTime = into()
+  }, [time, playing])
+  return (
+    <div
+      role="presentation"
+      data-testid="timed-text"
+      onPointerDown={onDrag}
+      style={{ top: `${item.y * 100}%` }}
+      className="absolute inset-x-0 flex -translate-y-1/2 cursor-ns-resize justify-center select-none"
+    >
+      <span ref={el} className="inline-block" style={hookTextStyle(item)}>
+        {wrapHook(item.text, lineChars(item)).join('\n')}
+      </span>
+    </div>
+  )
+}
 
 /**
  * The 9:16 live preview, all in the browser: one <video> plays the timeline's pieces in
@@ -46,6 +97,34 @@ export function ReelPreview({
     timeRef.current = t
     setTime(t)
     onTime(t)
+  }
+
+  // Cutaways: a second, muted <video> over the main one while the playhead is inside a
+  // cutaway's window. The main video keeps playing underneath, so its sound carries on.
+  const cut = useRef<HTMLVideoElement>(null)
+  const [cutShown, setCutShown] = useState<string | null>(null)
+  function syncCutaway(t: number, play: boolean) {
+    const v = cut.current
+    const at = cutawayAt(edit, t)
+    const clip = at && byId.get(at.cutaway.clip_id)
+    if (!v || !at || !clip?.preview_url) {
+      if (v && !v.paused) v.pause()
+      setCutShown(null)
+      return
+    }
+    setCutShown(at.cutaway.id)
+    if (v.dataset.clip !== clip.id) {
+      v.dataset.clip = clip.id
+      v.src = clip.preview_url
+    }
+    const apply = () => {
+      // Playing: only correct a real drift (seeking every frame would stutter).
+      if (!play || Math.abs(v.currentTime - at.clipTime) > 0.25) v.currentTime = at.clipTime
+      if (play && v.paused) void v.play().catch(() => undefined)
+      if (!play && !v.paused) v.pause()
+    }
+    if (v.readyState >= 1) apply()
+    else v.addEventListener('loadedmetadata', apply, { once: true })
   }
 
   /** Show piece `i` at clip time `clipTime` (switching clips when needed). */
@@ -112,16 +191,23 @@ export function ReelPreview({
             return
           }
         }
+        const t = starts[i]! + Math.max(0, v.currentTime - seg.start) / seg.speed
+        syncCutaway(t, true)
         if (now - last > 100) {
           last = now
-          report(starts[i]! + Math.max(0, v.currentTime - seg.start) / seg.speed)
+          report(t)
         }
       }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, edit.segments, starts, total])
+  }, [playing, edit.segments, edit.cutaways, starts, total])
+
+  // Paused (a timeline click, a drag, a new cutaway): show the cutaway's frame, if any.
+  useEffect(() => {
+    if (!playing && !empty) syncCutaway(time, false)
+  }, [time, playing, edit.cutaways, edit.segments])
 
   function toggle() {
     const v = video.current
@@ -160,6 +246,14 @@ export function ReelPreview({
   }
 
   const crop = edit.crop
+  // The same framing and colour for the main video and a cutaway (as in the render).
+  const picture = {
+    objectFit: crop.mode === 'fill' ? 'cover' : 'contain',
+    objectPosition: `${crop.x * 100}% ${crop.y * 100}%`,
+    transform: crop.mode === 'fill' ? `scale(${crop.zoom})` : undefined,
+    transformOrigin: `${crop.x * 100}% ${crop.y * 100}%`,
+    filter: cssFilter(edit),
+  } as const
   const showHook = Boolean(edit.hook.on && edit.hook.text.trim() && time < edit.hook.seconds)
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
@@ -225,21 +319,52 @@ export function ReelPreview({
             The timeline is empty. Add a clip back to see the preview.
           </div>
         ) : (
-          <video
-            ref={video}
-            playsInline
-            preload="auto"
-            onPause={() => setPlaying(false)}
-            className="pointer-events-none size-full"
-            style={{
-              objectFit: crop.mode === 'fill' ? 'cover' : 'contain',
-              objectPosition: `${crop.x * 100}% ${crop.y * 100}%`,
-              transform: crop.mode === 'fill' ? `scale(${crop.zoom})` : undefined,
-              transformOrigin: `${crop.x * 100}% ${crop.y * 100}%`,
-              filter: cssFilter(edit),
-            }}
-          />
+          <>
+            <video
+              ref={video}
+              playsInline
+              preload="auto"
+              onPause={() => setPlaying(false)}
+              className="pointer-events-none size-full"
+              style={picture}
+            />
+            {/* Muted: under a cutaway the main video's sound carries on. */}
+            <video
+              ref={cut}
+              muted
+              playsInline
+              preload="auto"
+              aria-hidden
+              data-testid="cutaway-video"
+              data-showing={cutShown ?? undefined}
+              className={cn(
+                'pointer-events-none absolute inset-0 size-full',
+                !cutShown && 'invisible',
+              )}
+              style={picture}
+            />
+          </>
         )}
+        {!empty &&
+          edit.texts
+            .filter((x) => x.text.trim() && time >= x.at && time < x.at + x.length)
+            .map((x) => (
+              <TimedText
+                key={x.id}
+                item={x}
+                time={time}
+                playing={playing}
+                onDrag={(e) =>
+                  drag(e, (_dx, dy, _w, h) =>
+                    onChange(
+                      updateText(edit, x.id, {
+                        y: Math.round(clamp(x.y + dy / h, 0.05, 0.95) * 100) / 100,
+                      }),
+                    ),
+                  )
+                }
+              />
+            ))}
         {showHook && (
           <div
             role="presentation"

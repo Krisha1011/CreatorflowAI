@@ -27,6 +27,13 @@ async function openEditor(reel = makeReel()) {
   return { api, timeline, saved }
 }
 
+/** Opens one of the editing tools in the side bar. */
+async function tool(name: 'Clips' | 'Hook' | 'Overlays' | 'Look' | 'Sound' | 'Post') {
+  const tab = screen.getByRole('tab', { name: new RegExp(`^${name}`) })
+  await userEvent.click(tab)
+  expect(tab).toHaveAttribute('aria-selected', 'true')
+}
+
 describe('Reel editor', () => {
   it('splits a piece at the playhead, reorders and deletes pieces, and saves the edit', async () => {
     const { timeline, saved } = await openEditor()
@@ -65,8 +72,11 @@ describe('Reel editor', () => {
       },
     )
 
+    // Clips is the tool open at the start.
     await userEvent.click(screen.getByRole('button', { name: '2×' }))
+    await tool('Look')
     await userEvent.click(screen.getByRole('button', { name: 'Vivid' }))
+    await tool('Hook')
     await userEvent.click(screen.getByRole('button', { name: /Our 5am secret/ }))
     // The hook's font, look, colour, size and entry animation.
     await userEvent.click(
@@ -111,8 +121,50 @@ describe('Reel editor', () => {
     expect(screen.getAllByText(/0:08\.0/).length).toBeGreaterThan(0)
   })
 
+  it('adds a cutaway and timed text at the playhead and shows them in the preview', async () => {
+    const { saved } = await openEditor()
+    // About 2.5 s into the 10 s reel.
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Timeline' })).getAllByRole('listitem')[0]!,
+      { clientX: 159 },
+    )
+    await tool('Overlays')
+    await userEvent.click(screen.getByRole('button', { name: /Add cutaway/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Add text/ }))
+    // The new text is open: change its words and colour.
+    const words = screen.getByLabelText('Words')
+    await userEvent.clear(words)
+    await userEvent.type(words, '03 Sahara Sands')
+    const open = screen.getByLabelText('Words').closest('li')!
+    await userEvent.click(within(open).getByRole('button', { name: 'Yellow' }))
+
+    const edit = await saved()
+    expect(edit.cutaways).toMatchObject([{ clip_id: 'c2', start: 0, at: 2.5, length: 2 }])
+    expect(edit.texts).toMatchObject([
+      { text: '03 Sahara Sands', at: 2.5, length: 2, y: 0.75, color: '#ffd60a' },
+    ])
+    // Both sit on their own rows of the timeline.
+    expect(
+      within(screen.getByRole('list', { name: /^Cutaways:/ })).getByRole('listitem'),
+    ).toHaveAccessibleName(/c2\.mp4/)
+    expect(
+      within(screen.getByRole('list', { name: /^Text:/ })).getByRole('listitem'),
+    ).toHaveAccessibleName(/03 Sahara Sands/)
+    // At the playhead, the preview shows the cutaway clip and the words.
+    expect(screen.getByTestId('cutaway-video')).toHaveAttribute('data-showing')
+    expect(screen.getByTestId('timed-text')).toHaveTextContent('03 Sahara Sands')
+    // Later in the reel, neither shows.
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Timeline' })).getAllByRole('listitem')[1]!,
+      { clientX: 600 },
+    )
+    await waitFor(() => expect(screen.queryByTestId('timed-text')).not.toBeInTheDocument())
+    expect(screen.getByTestId('cutaway-video')).not.toHaveAttribute('data-showing')
+  })
+
   it('switches off the brand documents and asks the AI to write the text again', async () => {
     const { api } = await openEditor()
+    await tool('Post')
     expect(screen.getByLabelText('First line')).toHaveValue('Fresh from the oven at Crumb & Co')
     const docs = screen.getByRole('switch', { name: 'Use my brand documents' })
     expect(docs).toBeChecked()
@@ -126,6 +178,7 @@ describe('Reel editor', () => {
 
   it('turns on auto-enhance and asks the server to make the reel', async () => {
     const { api } = await openEditor()
+    await tool('Look')
     await userEvent.click(screen.getByRole('button', { name: /^Auto-enhance/ }))
     expect(screen.getByRole('button', { name: /^Auto-enhance is on/ })).toHaveAttribute(
       'aria-pressed',

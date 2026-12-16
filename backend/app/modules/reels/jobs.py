@@ -26,7 +26,7 @@ from app.modules.content.service import set_status
 from app.modules.reels.models import VideoProject
 from app.modules.reels.schemas import Caption, caption_payload
 from app.video import render as ff
-from app.video.edit import EditList, Segment
+from app.video.edit import EditList, Segment, cutaway_windows, picture_plan
 from app.video.probe import ClipInfo, VideoError, probe
 
 log = logging.getLogger(__name__)
@@ -252,37 +252,65 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
     total = edit.length
     try:
         with tempfile.TemporaryDirectory(prefix="reel-render-") as tmp:
+            # With cutaways, the picture follows the picture plan and the sound is made
+            # apart from the main pieces, so a voice carries on under a cutaway. Still one
+            # video decoded at a time.
+            windows = cutaway_windows(edit)
             raws: dict[str, str] = {}
-            for seg in edit.segments:
-                if seg.clip_id not in raws:
-                    c = clips[seg.clip_id]
-                    raws[seg.clip_id] = os.path.join(tmp, f"raw-{c['id']}{_ext(c['key'])}")
-                    await store.download(c["key"], raws[seg.clip_id])
+            used = [seg.clip_id for seg in edit.segments] + [c.clip_id for _a, _b, c in windows]
+            for clip_id in used:
+                if clip_id not in raws:
+                    c = clips[clip_id]
+                    raws[clip_id] = os.path.join(tmp, f"raw-{c['id']}{_ext(c['key'])}")
+                    await store.download(c["key"], raws[clip_id])
+            pieces: list[ff.Piece] = [
+                ff.Piece(segment=cut, path=raws[cut.clip_id], info=info_of(clips[cut.clip_id]))
+                for cut in (picture_plan(edit) if windows else edit.segments)
+            ]
+            picture_share = 55 if windows else 70  # of the progress bar
             parts: list[str] = []
             done = 0.0
-            for i, seg in enumerate(edit.segments):
-                piece = ff.Piece(
-                    segment=seg, path=raws[seg.clip_id], info=info_of(clips[seg.clip_id])
-                )
+            for i, piece in enumerate(pieces):
                 out = os.path.join(tmp, f"part-{i:03d}.mkv")
+                length = piece.segment.length
                 start = done
 
-                async def step(f: float, start: float = start, length: float = seg.length) -> None:
-                    await progress.set(70 * (start + f * length) / total)
+                async def step(f: float, start: float = start, length: float = length) -> None:
+                    await progress.set(picture_share * (start + f * length) / total)
 
                 await ff.run(
-                    ff.segment_command(piece, edit, out, s_.reel_render_threads),
-                    seconds=seg.length,
+                    ff.segment_command(
+                        piece, edit, out, s_.reel_render_threads, "video" if windows else "both"
+                    ),
+                    seconds=length,
                     on_progress=step,
                 )
                 parts.append(out)
-                done += seg.length
+                done += length
+            sounds: list[str] = []
+            if windows:
+                for i, seg in enumerate(edit.segments):
+                    out = os.path.join(tmp, f"sound-{i:03d}.wav")
+                    piece = ff.Piece(
+                        segment=seg, path=raws[seg.clip_id], info=info_of(clips[seg.clip_id])
+                    )
+                    await ff.run(
+                        ff.segment_command(piece, edit, out, s_.reel_render_threads, "audio")
+                    )
+                    sounds.append(out)
+                    await progress.set(55 + 15 * (i + 1) / len(edit.segments))
             for path in raws.values():
                 os.remove(path)
             list_file = os.path.join(tmp, "parts.txt")
             await asyncio.to_thread(
                 Path(list_file).write_text, ff.concat_list(parts), encoding="utf-8"
             )
+            audio_list = None
+            if sounds:
+                audio_list = os.path.join(tmp, "sounds.txt")
+                await asyncio.to_thread(
+                    Path(audio_list).write_text, ff.concat_list(sounds), encoding="utf-8"
+                )
             hook_file = None
             if edit.hook.on and edit.hook.text.strip():
                 hook_file = os.path.join(tmp, "hook.txt")
@@ -291,17 +319,35 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     ff.wrap_hook(edit.hook.text, edit.hook),
                     encoding="utf-8",
                 )
+            text_files: list[str | None] = []
+            for i, item in enumerate(edit.texts):
+                if not item.text.strip():
+                    text_files.append(None)
+                    continue
+                text_file = os.path.join(tmp, f"text-{i:02d}.txt")
+                text_files.append(text_file)
+                await asyncio.to_thread(
+                    Path(text_file).write_text, ff.wrap_hook(item.text, item), encoding="utf-8"
+                )
             final = os.path.join(tmp, "reel.mp4")
 
             async def last(f: float) -> None:
                 await progress.set(70 + 28 * f)
 
             await ff.run(
-                ff.final_command(list_file, edit, final, hook_file, s_.reel_render_threads),
+                ff.final_command(
+                    list_file,
+                    edit,
+                    final,
+                    hook_file,
+                    s_.reel_render_threads,
+                    audio_list=audio_list,
+                    text_files=text_files,
+                ),
                 seconds=total,
                 on_progress=last,
             )
-            for path in parts:
+            for path in parts + sounds:
                 os.remove(path)
             made = await probe(final)
             cover_at = edit.cover_time

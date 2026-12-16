@@ -28,18 +28,41 @@ export type HookStyle = 'box' | 'pop' | 'outline' | 'shadow' | 'neon' | 'plain'
 export type HookAnim = 'none' | 'fade' | 'slide' | 'bounce'
 export type HookSize = 's' | 'm' | 'l'
 
-export interface HookSettings {
-  on: boolean
+/** How words over the video look: the hook and the timed text (backend: edit.TextLook). */
+export interface TextLook {
   text: string
   /** Centre of the text, 0 (top) to 1 (bottom). */
   y: number
-  seconds: number
   font: HookFont
   style: HookStyle
   /** #rrggbb */
   color: string
   size: HookSize
   anim: HookAnim
+}
+
+export interface HookSettings extends TextLook {
+  on: boolean
+  seconds: number
+}
+
+/** Words shown from `at` (seconds into the reel) for `length` seconds. */
+export interface TextItem extends TextLook {
+  id: string
+  at: number
+  length: number
+}
+
+/**
+ * Another clip shown over the main video from `at` for `length` seconds, from `start`
+ * seconds into that clip. Its own sound is left out: the main sound carries on.
+ */
+export interface Cutaway {
+  id: string
+  clip_id: string
+  start: number
+  at: number
+  length: number
 }
 
 export interface EditList {
@@ -50,6 +73,8 @@ export interface EditList {
   look: { name: LookName; strength: number }
   crop: { mode: 'fill' | 'fit'; x: number; y: number; zoom: number }
   hook: HookSettings
+  cutaways: Cutaway[]
+  texts: TextItem[]
   audio: { volume: number; clean_voice: boolean }
   /** Seconds into the finished reel. */
   cover_time: number | null

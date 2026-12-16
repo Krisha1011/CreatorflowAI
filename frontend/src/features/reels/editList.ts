@@ -1,4 +1,4 @@
-import type { EditList, Segment, Speed } from './types'
+import type { Clip, Cutaway, EditList, Segment, Speed, TextItem } from './types'
 
 /** Shortest piece the timeline allows (the server refuses shorter ones). */
 export const MIN_PIECE = 0.3
@@ -105,6 +105,113 @@ export function setSpeed(edit: EditList, id: string, speed: Speed): EditList {
     edit,
     edit.segments.map((s) => (s.id === id ? { ...s, speed } : s)),
   )
+}
+
+// ---------------- cutaways and timed text ----------------
+
+/** Shortest cutaway or text item (the server refuses shorter ones). */
+export const MIN_INSERT = 0.3
+const FPS = 30
+const onFrame = (x: number) => Math.round(x * FPS) / FPS
+const round2 = (x: number) => Math.round(x * 100) / 100
+
+/**
+ * Where each cutaway shows (reel seconds), in time order: the same rules as the server
+ * (edit.cutaway_windows), so the preview shows what the finished reel will.
+ */
+export function cutawayWindows(edit: EditList): { a: number; b: number; cutaway: Cutaway }[] {
+  const total = onFrame(reelLength(edit))
+  const out: { a: number; b: number; cutaway: Cutaway }[] = []
+  for (const c of [...edit.cutaways].sort((x, y) => x.at - y.at)) {
+    const a = onFrame(Math.max(c.at, out.at(-1)?.b ?? 0))
+    const b = Math.min(onFrame(c.at + c.length), total)
+    if (b - a >= 0.2) out.push({ a, b, cutaway: c })
+  }
+  return out
+}
+
+/** The cutaway showing at reel time `t`, and the time in its clip there. */
+export function cutawayAt(
+  edit: EditList,
+  t: number,
+): { cutaway: Cutaway; clipTime: number } | null {
+  const w = cutawayWindows(edit).find((x) => t >= x.a && t < x.b)
+  return w ? { cutaway: w.cutaway, clipTime: w.cutaway.start + (t - w.a) } : null
+}
+
+/** How long a new item at `at` can last before the reel ends or the next one begins. */
+function room(edit: EditList, at: number, others: { at: number }[]): number {
+  const next = others.filter((o) => o.at > at + 0.01).map((o) => o.at)
+  return Math.min(reelLength(edit), ...next) - at
+}
+
+/** A cutaway of `clip` at reel time `at` (2 s, or less if that is all there is room for). */
+export function addCutaway(edit: EditList, clip: Clip, at: number): EditList | null {
+  const start = round2(Math.max(0, at))
+  const length = round2(Math.min(2, clip.duration, room(edit, start, edit.cutaways)))
+  if (length < MIN_INSERT || cutawayAt(edit, start)) return null
+  const c: Cutaway = { id: newId(), clip_id: clip.id, start: 0, at: start, length }
+  return { ...edit, cutaways: [...edit.cutaways, c].sort((x, y) => x.at - y.at) }
+}
+
+export function updateCutaway(edit: EditList, id: string, patch: Partial<Cutaway>): EditList {
+  return {
+    ...edit,
+    cutaways: edit.cutaways
+      .map((c) => (c.id === id ? { ...c, ...patch } : c))
+      .sort((x, y) => x.at - y.at),
+  }
+}
+
+export const removeCutaway = (edit: EditList, id: string): EditList => ({
+  ...edit,
+  cutaways: edit.cutaways.filter((c) => c.id !== id),
+})
+
+/** Words at reel time `at`, 2 s long, in the hook's font, look and colour, near the bottom. */
+export function addText(edit: EditList, at: number): EditList | null {
+  const start = round2(Math.max(0, at))
+  const length = round2(Math.min(2, reelLength(edit) - start))
+  if (length < MIN_INSERT) return null
+  const { font, style, color, size, anim } = edit.hook
+  const item: TextItem = {
+    id: newId(),
+    text: 'Your text',
+    at: start,
+    length,
+    y: 0.75,
+    font,
+    style,
+    color,
+    size,
+    anim,
+  }
+  return { ...edit, texts: [...edit.texts, item].sort((x, y) => x.at - y.at) }
+}
+
+export function updateText(edit: EditList, id: string, patch: Partial<TextItem>): EditList {
+  return {
+    ...edit,
+    texts: edit.texts
+      .map((x) => (x.id === id ? { ...x, ...patch } : x))
+      .sort((x, y) => x.at - y.at),
+  }
+}
+
+export const removeText = (edit: EditList, id: string): EditList => ({
+  ...edit,
+  texts: edit.texts.filter((x) => x.id !== id),
+})
+
+/** Move an item to `at` / give it `length`, kept inside the reel and not too short. */
+export function placeInsert(
+  total: number,
+  at: number,
+  length: number,
+  maxLength = Infinity,
+): { at: number; length: number } {
+  const len = Math.max(MIN_INSERT, Math.min(length, maxLength, total))
+  return { at: round2(Math.max(0, Math.min(at, total - len))), length: round2(len) }
 }
 
 /** "1:05" / "0:07.5" for the timeline. */

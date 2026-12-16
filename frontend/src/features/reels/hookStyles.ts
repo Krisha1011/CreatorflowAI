@@ -4,7 +4,7 @@
  * finished reel does. The font files are in src/assets/fonts/reel (index.css @font-face).
  */
 import type { CSSProperties } from 'react'
-import type { HookAnim, HookFont, HookSettings, HookSize, HookStyle } from './types'
+import type { HookAnim, HookFont, HookSettings, HookSize, HookStyle, TextLook } from './types'
 
 export const HOOK_FONT_PX = 72 // on the 1080-wide frame, size "m"
 export const HOOK_SIZES: Record<HookSize, number> = { s: 0.8, m: 1, l: 1.25 }
@@ -143,7 +143,7 @@ export function hookFrames(
  * The look of the hook text. Sizes are relative to the preview's width, or, with
  * `px`, in pixels at that fraction of the real frame (for the small samples).
  */
-export function hookTextStyle(h: HookSettings, px?: number): CSSProperties {
+export function hookTextStyle(h: TextLook, px?: number): CSSProperties {
   const cq = px ? (n: number) => `${n * px}px` : hookLength
   const k = HOOK_SIZES[h.size]
   const ink = contrastColor(h.color)

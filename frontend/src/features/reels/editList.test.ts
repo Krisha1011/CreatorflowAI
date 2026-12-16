@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addCutaway,
+  addText,
   clock,
+  cutawayAt,
+  cutawayWindows,
   locate,
   move,
   pieceStarts,
+  placeInsert,
   reelLength,
   reelTime,
   remove,
+  removeCutaway,
+  removeText,
   setSpeed,
   splitAt,
   trim,
+  updateText,
 } from './editList'
 import { combined, cssFilter } from './looks'
 import { clip, editFor } from './reels.fixtures'
@@ -56,6 +64,53 @@ describe('edit list', () => {
   it('formats times for the timeline', () => {
     expect(clock(65)).toBe('1:05')
     expect(clock(7.5, true)).toBe('0:07.5')
+  })
+})
+
+describe('cutaways and timed text', () => {
+  it('adds a cutaway at the playhead and finds it there, like the server would', () => {
+    const e = addCutaway(base(), clip('c2', 4), 3)!
+    expect(e.cutaways).toMatchObject([{ clip_id: 'c2', start: 0, at: 3, length: 2 }])
+    expect(cutawayAt(e, 2.9)).toBeNull()
+    expect(cutawayAt(e, 4)).toMatchObject({ clipTime: 1 })
+    expect(cutawayAt(e, 5)).toBeNull() // shows for [3, 5)
+    // Not on top of another one, and not past the end of the 10 s reel.
+    expect(addCutaway(e, clip('c2', 4), 4)).toBeNull()
+    expect(addCutaway(base(), clip('c2', 4), 9.8)).toBeNull()
+    expect(addCutaway(base(), clip('c2', 4), 9)!.cutaways[0]!.length).toBe(1)
+  })
+
+  it('never lets cutaways overlap: a later one starts when the earlier one ends', () => {
+    const e = {
+      ...base(),
+      cutaways: [
+        { id: 'b', clip_id: 'c2', start: 0, at: 1, length: 2 },
+        { id: 'a', clip_id: 'c2', start: 0, at: 0, length: 2 },
+      ],
+    }
+    expect(cutawayWindows(e).map((w) => [w.a, w.b, w.cutaway.id])).toEqual([
+      [0, 2, 'a'],
+      [2, 3, 'b'],
+    ])
+    expect(cutawayAt(e, 2.5)).toMatchObject({ cutaway: { id: 'b' }, clipTime: 0.5 })
+  })
+
+  it('adds text in the hook look near the bottom, then edits, moves and deletes it', () => {
+    const start = { ...base(), hook: { ...base().hook, font: 'marker' as const } }
+    let e = addText(start, 4)!
+    const t = e.texts[0]!
+    expect(t).toMatchObject({ text: 'Your text', at: 4, length: 2, y: 0.75, font: 'marker' })
+    e = updateText(e, t.id, { text: '03 Sahara Sands' })
+    expect(e.texts[0]!.text).toBe('03 Sahara Sands')
+    expect(addText(base(), 9.9)).toBeNull() // no room for 0.3 s
+    expect(removeText(e, t.id).texts).toEqual([])
+    expect(removeCutaway(addCutaway(base(), clip('c2', 4), 0)!, 'x').cutaways).toHaveLength(1)
+  })
+
+  it('keeps a moved or stretched item inside the reel and its clip', () => {
+    expect(placeInsert(10, 9, 2)).toEqual({ at: 8, length: 2 })
+    expect(placeInsert(10, -1, 0.1)).toEqual({ at: 0, length: 0.3 })
+    expect(placeInsert(10, 1, 5, 3)).toEqual({ at: 1, length: 3 })
   })
 })
 

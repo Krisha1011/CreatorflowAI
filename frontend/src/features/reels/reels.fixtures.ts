@@ -47,6 +47,8 @@ export function editFor(clips: Clip[]): EditList {
       size: 'm',
       anim: 'fade',
     },
+    cutaways: [],
+    texts: [],
     audio: { volume: 100, clean_voice: false },
     cover_time: null,
   }
