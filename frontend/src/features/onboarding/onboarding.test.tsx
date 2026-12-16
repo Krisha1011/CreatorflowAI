@@ -9,7 +9,13 @@ const ANSWERING = {
   run_id: null,
   brand_id: 'b_violet',
   answers: { kind: null, about: '', goal: null, website: '', rivals: '' },
-  instagram: { available: false, username: null, posts: null, enough_posts: 5 },
+  instagram: {
+    available: false,
+    username: null,
+    posts: null,
+    enough_posts: 5,
+    needs_reconnect: false,
+  },
   questions: [],
   draft: null,
   evidence: {},
@@ -80,6 +86,22 @@ describe('Onboarding wizard', () => {
     expect(screen.queryByText('Sample, not saved')).not.toBeInTheDocument()
   })
 
+  it('a connected account whose login stopped working asks to reconnect first', async () => {
+    db.integrations.instagram = {
+      available: true,
+      account: { ...CONNECTED, needs_reconnect: true, problem: 'Session revoked.' },
+    }
+    db.instagramPosts = 12
+    signInAsDemo()
+    renderRoute('/onboarding')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/@violet\.studio stopped working/)
+    expect(screen.getByRole('button', { name: 'Reconnect Instagram' })).toBeInTheDocument()
+    // Its posts can't be read, so it doesn't jump straight to building from them.
+    expect(screen.queryByRole('button', { name: 'Build my brand profile' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Skip, I.ll answer/ }))
+    expect(screen.getByRole('group', { name: 'What do you post about?' })).toBeInTheDocument()
+  })
+
   it('Instagram with more than 5 posts: no questions, straight to the draft', async () => {
     db.integrations.instagram = { available: true, account: CONNECTED }
     db.instagramPosts = 12
@@ -126,7 +148,8 @@ describe('Onboarding wizard', () => {
     signInAsDemo()
     renderRoute('/onboarding?instagram=connected')
     expect(await screen.findByText('Instagram connected')).toBeInTheDocument() // the toast
-    expect(screen.getByText(/Connected as/)).toHaveTextContent('@violet.studio')
+    // Wait for the page itself: an earlier test's toast can still be on screen.
+    expect(await screen.findByText(/Connected as/)).toHaveTextContent('@violet.studio')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Handmade & crafts' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Kids & parenting' }))

@@ -118,8 +118,10 @@ class Graph:
         self.auth: set[str] = set()
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
-        self.auth.add(req.headers.get("authorization", ""))
         path = req.url.path.removeprefix("/v27.0")
+        if path == "/debug_token":  # the login check, made with the app's own key
+            return httpx.Response(200, json={"data": {"is_valid": True, "expires_at": 0}})
+        self.auth.add(req.headers.get("authorization", ""))
         if path == "/1784":
             return httpx.Response(
                 200,

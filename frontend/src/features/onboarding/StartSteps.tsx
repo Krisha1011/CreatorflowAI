@@ -71,6 +71,8 @@ export function ConnectStep({
   const connect = useConnectInstagram('onboarding')
   const username = data.instagram.username
   const posts = data.instagram.posts
+  // Connected once, but the saved login stopped working: reconnect before reading it.
+  const broken = !!username && !!data.instagram.needs_reconnect
 
   async function start() {
     try {
@@ -88,7 +90,23 @@ export function ConnectStep({
         title="Start with your Instagram"
         subtitle="We read your bio, recent captions and photos to learn how you sound."
       />
-      {username ? (
+      {broken ? (
+        <>
+          <p role="alert" className="m-0 text-[14px]">
+            The login for <b>@{username}</b> stopped working, so we can&apos;t read your posts.
+            Reconnect it to carry on. It takes a few seconds.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button onClick={() => void start()} disabled={connect.isPending}>
+              <AtSign aria-hidden />
+              {connect.isPending ? 'Opening Instagram…' : 'Reconnect Instagram'}
+            </Button>
+            <Button variant="ghost" onClick={onNext}>
+              Skip, I&apos;ll answer a few questions
+            </Button>
+          </div>
+        </>
+      ) : username ? (
         <>
           <p className="m-0 text-[14px]">
             Connected as <b>@{username}</b>.{' '}

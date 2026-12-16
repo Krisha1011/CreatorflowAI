@@ -298,18 +298,21 @@ async def read_website(url: str, found: Found) -> None:
 
 async def read_instagram(workspace_id: uuid.UUID, found: Found) -> None:
     from app.core.db import get_sessionmaker as sm
-    from app.modules.integrations import crypto, instagram
-    from app.modules.integrations.service import get_account
+    from app.modules.integrations import instagram
+    from app.modules.integrations.service import flag_if_refused, get_account, usable_token
 
     async with sm()() as s:
         acc = await get_account(s, workspace_id, "instagram")
-    token = crypto.decrypt(acc.token_enc) if acc else None
-    if not acc or not token:
-        raise BadSource("Connect Instagram in Settings first")
-    try:
-        prof = await instagram.profile_for_brand(acc.external_id, token)
-    except instagram.GraphError as exc:
-        raise BadSource(str(exc)) from exc
+        token = await usable_token(s, acc) if acc else None
+        if not acc:
+            raise BadSource("Connect Instagram in Settings first")
+        if not token:
+            raise BadSource("Instagram needs reconnecting. Reconnect it in Settings.")
+        try:
+            prof = await instagram.profile_for_brand(acc.external_id, token)
+        except instagram.GraphError as exc:
+            await flag_if_refused(s, workspace_id, exc)
+            raise BadSource(str(exc)) from exc
     found.sources.append("instagram")
     found.name_hint = found.name_hint or prof.get("name") or prof.get("username") or ""
     if prof.get("website") and not found.website:

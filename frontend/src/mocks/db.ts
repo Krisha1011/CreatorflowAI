@@ -85,6 +85,8 @@ export const CONNECTED: SocialAccount = {
   picture_url: null,
   connected_at: '2026-11-20T10:00:00Z',
   token_expires_at: null,
+  needs_reconnect: false,
+  problem: null,
 }
 
 export const NO_IMAGES = { images: [], image_error: null, image_pending: false }

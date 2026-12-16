@@ -29,6 +29,11 @@ class SocialAccount(UUIDPk, Timestamps, WorkspaceScoped, Base):
     token_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Set when the saved login stops working (Meta refused it, or this server can't read
+    # it): the account must be reconnected. None = working.
+    problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # When the login was last checked with Meta (status reads re-check after a while).
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     connected_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

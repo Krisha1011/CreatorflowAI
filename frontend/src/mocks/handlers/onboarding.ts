@@ -56,6 +56,7 @@ function blank(brandId: string, status: Onboarding['status'] = 'not_started'): M
       username: null,
       posts: null,
       enough_posts: ENOUGH_POSTS,
+      needs_reconnect: false,
     },
     questions: [],
     draft: null,
@@ -79,8 +80,10 @@ function rowFor(workspaceId: string): MockOnboarding {
   row.instagram = {
     available: db.integrations.instagram.available,
     username: account?.username ?? null,
-    posts: account ? db.instagramPosts : null,
+    // Like the server: a broken login's posts can't be read, so they don't count.
+    posts: account && !account.needs_reconnect ? db.instagramPosts : null,
     enough_posts: ENOUGH_POSTS,
+    needs_reconnect: !!account?.needs_reconnect,
   }
   return row
 }

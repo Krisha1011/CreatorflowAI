@@ -18,7 +18,7 @@ from app.core.logging import request_id_ctx
 from app.modules.brands.models import Brand
 from app.modules.integrations import crypto, instagram
 from app.modules.integrations.models import SocialAccount
-from app.modules.integrations.service import get_account
+from app.modules.integrations.service import check_if_stale, flag_if_refused, get_account
 from app.modules.jobs import service as jobs
 from app.modules.onboarding.models import OnboardingSession
 from app.modules.onboarding.schemas import (
@@ -78,7 +78,8 @@ async def _post_count(session: AsyncSession, acc: SocialAccount) -> None:
         return
     try:
         n = await instagram.media_count(acc.external_id, token)
-    except instagram.GraphError:
+    except instagram.GraphError as exc:
+        await flag_if_refused(session, acc.workspace_id, exc)
         return  # the wizard asks the questions, as when the count isn't known
     if n is not None:
         acc.media_count = n
@@ -88,13 +89,20 @@ async def _post_count(session: AsyncSession, acc: SocialAccount) -> None:
 async def read(session: AsyncSession, workspace_id: uuid.UUID) -> OnboardingRead:
     row = await get_row(session, workspace_id)
     acc = await get_account(session, workspace_id, "instagram")
-    if acc and acc.media_count is None and not (row and row.status in ACTIVE):
+    fresh = not (row and row.status in ACTIVE)
+    if acc and fresh and instagram.configured():
+        # Before the wizard leans on Instagram, make sure the saved login still works.
+        acc = await check_if_stale(session, acc)
+    broken = bool(acc and acc.problem)
+    if acc and not broken and acc.media_count is None and fresh:
         await _post_count(session, acc)
     ig = InstagramInfo(
         available=instagram.configured(),
         username=acc.username if acc else None,
-        posts=acc.media_count if acc else None,
+        # A broken login can't be read, so its posts don't count until it's reconnected.
+        posts=acc.media_count if acc and not broken else None,
         enough_posts=ENOUGH_POSTS,
+        needs_reconnect=broken,
     )
     if row is None:
         brand = await _first_brand(session, workspace_id)

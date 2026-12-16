@@ -98,18 +98,99 @@ def _error(res: httpx.Response) -> GraphError:
     return GraphError(msg, err.get("code"))
 
 
-async def _call(c: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
+# Meta's "try again later" answers: temporary errors, throttling and rate limits.
+TRANSIENT_CODES = frozenset({1, 2, 4, 17, 32, 341, 613})
+RETRY_WAITS_S = (1.0, 3.0, 8.0)
+UNREACHABLE = "Couldn't reach Instagram. Try again in a minute."
+
+
+def _transient(res: httpx.Response) -> bool:
+    """A refusal worth retrying: Meta's own server trouble or a rate limit."""
+    if res.status_code >= 500 or res.status_code == 429:
+        return True
     try:
-        if method == "GET":
-            res = await c.get(path, params=params)
-        else:
-            res = await c.post(path, data=params)
-    except httpx.HTTPError as exc:
-        raise GraphError("Couldn't reach Instagram. Try again in a minute.") from exc
-    if res.status_code >= 400:
-        raise _error(res)
-    data: dict[str, Any] = res.json()
-    return data
+        err = res.json().get("error") or {}
+    except ValueError:
+        return False
+    return bool(err.get("is_transient")) or err.get("code") in TRANSIENT_CODES
+
+
+async def _sleep(seconds: float) -> None:
+    """Test seam: tests skip the waits."""
+    await asyncio.sleep(seconds)
+
+
+async def _call(c: httpx.AsyncClient, method: str, path: str, **params: Any) -> dict[str, Any]:
+    """One Graph call. Reads (GET) are retried through passing trouble (no connection,
+    Meta's 5xx, rate limits); a POST is retried only when it never reached Meta, so a
+    post is never made twice."""
+    for attempt in range(len(RETRY_WAITS_S) + 1):
+        last = attempt == len(RETRY_WAITS_S)
+        try:
+            if method == "GET":
+                res = await c.get(path, params=params)
+            else:
+                res = await c.post(path, data=params)
+        except httpx.HTTPError as exc:
+            sent = not isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
+            if last or (method != "GET" and sent):
+                raise GraphError(UNREACHABLE) from exc
+            await _sleep(RETRY_WAITS_S[attempt])
+            continue
+        if res.status_code >= 400:
+            if method == "GET" and not last and _transient(res):
+                await _sleep(RETRY_WAITS_S[attempt])
+                continue
+            raise _error(res)
+        try:
+            data: dict[str, Any] = res.json()
+        except ValueError as exc:
+            raise GraphError("Instagram sent an answer we couldn't read. Try again.") from exc
+        return data
+    raise GraphError(UNREACHABLE)  # not reached: the last attempt returns or raises
+
+
+# ---------------- health ----------------
+@dataclass(frozen=True)
+class TokenCheck:
+    """What Meta says about a saved login. `valid` None: Meta couldn't be asked now."""
+
+    valid: bool | None
+    expires_at: int | None = None  # unix seconds; None or 0 = never
+    reason: str | None = None
+
+
+async def check_token(token: str) -> TokenCheck:
+    """Ask Meta whether the token still works (debug_token, with the app's own key)."""
+    s = get_settings()
+    try:
+        # The app's own key goes in the header; Meta takes the token to check as a field.
+        async with _client(f"{s.meta_app_id}|{s.meta_app_secret}") as c:
+            data = await _call(c, "GET", "/debug_token", input_token=token)
+    except GraphError as exc:
+        if exc.code == 190:
+            return TokenCheck(valid=False, reason=str(exc))
+        return TokenCheck(valid=None)  # Meta unreachable or busy: decide later
+    d = data.get("data") or {}
+    if not d.get("is_valid"):
+        why = (d.get("error") or {}).get("message")
+        return TokenCheck(valid=False, reason=why or "Meta no longer accepts this login.")
+    exp = d.get("expires_at")
+    return TokenCheck(valid=True, expires_at=int(exp) if exp else None)
+
+
+async def public_address_works() -> bool:
+    """Is the public https address (the tunnel) answering? Meta sends people back there,
+    so a login started while it's down can never finish."""
+    base = public_base()
+    if not base:
+        return False
+    try:
+        async with httpx.AsyncClient(timeout=8, transport=_transport) as c:
+            res = await c.get(base + "/api/v1/health", headers={"ngrok-skip-browser-warning": "1"})
+    except httpx.HTTPError:
+        return False
+    return res.status_code == 200
 
 
 # ---------------- login ----------------

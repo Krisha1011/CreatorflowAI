@@ -271,10 +271,10 @@ def test_zoom_in_and_zoom_out_graphs() -> None:
     # Zoom out: zoomin with the roles swapped, both reversed, then the rest of the piece.
     zout = ff.transition_graph("zoom_out", 0.5, "TAIL", "MAIN")
     assert "[0:v]MAIN,split[b0][b1];" in zout
-    assert "[b0]trim=duration=0.5,setpts=PTS-STARTPTS,reverse[bh];" in zout
+    assert "[b0]trim=duration=0.5,setpts=PTS-STARTPTS,reverse,fps=30[bh];" in zout
     assert "[b1]trim=start=0.5,setpts=PTS-STARTPTS[br];" in zout
     assert "[bh][ar]xfade=transition=zoomin:duration=0.5:offset=0,reverse," in zout
-    assert zout.endswith("[bt][br]concat=n=2:v=1:a=0[v]")
+    assert zout.endswith("[bt][br]concat=n=2:v=1:a=0,fps=30[v]")
     edit = two_pieces()
     edit.segments[1] = edit.segments[1].model_copy(update={"transition": "zoom_out"})
     assert picture_plan(edit)[1].transition == "zoom_out"
