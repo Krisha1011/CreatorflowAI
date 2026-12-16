@@ -57,7 +57,7 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     # Competitor insights: reads public posts through Meta; only the last step writes.
     "load_insights": frozenset({"get_brand_profile", "insight_context"}),
     "read_posts": frozenset({"account_posts", "keep_pictures"}),
-    "describe_posts": frozenset({"fetch_image", "save_thumbnail"}),
+    "describe_posts": frozenset({"fetch_image", "save_thumbnail", "kept_thumbnail"}),
     "find_moves": frozenset({"resolve_links"}),
     "save_insights": frozenset({"store_insights"}),
     "picture_ideas": frozenset({"draw_idea_pictures"}),
