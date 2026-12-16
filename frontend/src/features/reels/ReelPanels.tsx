@@ -1,30 +1,18 @@
 import {
-  Crop,
+  ChevronDown,
   Film,
   Gauge,
-  Layers,
-  Palette,
-  PenLine,
+  MoveHorizontal,
+  Scissors,
+  SlidersHorizontal,
   Sparkles,
   TextCursorInput,
   Trash2,
-  Type,
-  Volume2,
   Wand2,
 } from 'lucide-react'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import {
-  Button,
-  Card,
-  CardTitle,
-  DocumentsSwitch,
-  Field,
-  Input,
-  Select,
-  Tag,
-  Textarea,
-} from '@/components/ui'
+import { Button, DocumentsSwitch, Field, Input, Select, Textarea } from '@/components/ui'
 import { cn } from '@/lib/cn'
 import {
   addCutaway,
@@ -236,7 +224,7 @@ function HashtagInput({
 }
 
 /** The words over the first seconds, their font, look, colour, size and entry. */
-export function HookCard({
+export function HookTool({
   edit,
   onChange,
   hooks,
@@ -253,27 +241,17 @@ export function HookCard({
     if (replay) onReplay()
   }
   return (
-    <Card className={cardClass}>
-      <CardTitle
-        title="Hook"
-        icon={<Type />}
-        tone="rose"
-        className="mb-3"
-        action={
-          <Switch
-            label="Show a hook at the start"
-            on={hook.on}
-            onChange={(on) => setHook({ on })}
-            showLabel={false}
-          />
-        }
-      />
+    <div className={cardClass}>
+      <div className="mb-3">
+        <Switch label="Show a hook at the start" on={hook.on} onChange={(on) => setHook({ on })} />
+      </div>
       {!hook.on ? (
         <Help>Turn it on to show big text over the first seconds, so people stop scrolling.</Help>
       ) : (
         <>
           {hooks.length > 0 && (
-            <div role="group" aria-label="AI hooks" className="mb-2 flex flex-wrap gap-1.5">
+            <div role="group" aria-label="AI hooks" className="mb-3 flex flex-wrap gap-1.5">
+              <span className="w-full text-[12px] font-semibold text-muted">AI ideas</span>
               {hooks.map((h, i) => (
                 <button
                   key={h}
@@ -323,7 +301,7 @@ export function HookCard({
           <LookRows look={hook} onChange={setHook} />
         </>
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -457,7 +435,7 @@ function SecondsField({
  * over someone talking) and timed text (a shade name on a swatch, the punchline after a
  * setup). New ones start at the playhead; the timeline shows them under the pieces.
  */
-export function InsertsCard({
+export function OverlaysTool({
   edit,
   onChange,
   reel,
@@ -502,11 +480,9 @@ export function InsertsCard({
   ].sort((a, b) => a.at - b.at)
 
   return (
-    <Card className={cardClass}>
-      <CardTitle title="Cutaways & text" icon={<Layers />} tone="sage" className="mb-2" />
+    <div className={cardClass}>
       <Help>
-        Show another clip over the video while its sound carries on, or put words on screen at a
-        moment. New ones start at the playhead ({clock(time, true)}).
+        New ones start at the playhead ({clock(time, true)}): move it on the timeline first.
       </Help>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Clip" className="my-0 min-w-[140px] flex-1">
@@ -695,7 +671,7 @@ export function InsertsCard({
           })}
         </ul>
       )}
-    </Card>
+    </div>
   )
 }
 
@@ -704,19 +680,12 @@ const clipLeft = (clip: Clip | undefined, start: number) =>
   clip ? clip.duration - start : undefined
 
 /** Auto-enhance, the filters and the light & colour sliders. */
-export function LookCard({ edit, onChange, reel }: EditProps & { reel: Reel }) {
+export function LookTool({ edit, onChange, reel }: EditProps & { reel: Reel }) {
   const set = (patch: Partial<EditList>) => onChange({ ...edit, ...patch })
   const adjust = (k: keyof Adjust) => (n: number) => set({ adjust: { ...edit.adjust, [k]: n } })
   const pic = reel.clips.find((c) => c.thumb_urls.length)?.thumb_urls[0]
   return (
-    <Card className={cardClass}>
-      <CardTitle
-        title="Colour & filters"
-        icon={<Palette />}
-        tone="amber"
-        className="mb-3"
-        action={<Tag tone="gray">{LOOK_LABEL[edit.look.name]}</Tag>}
-      />
+    <div className={cardClass}>
       <button
         type="button"
         aria-pressed={edit.auto_enhance}
@@ -790,58 +759,68 @@ export function LookCard({ edit, onChange, reel }: EditProps & { reel: Reel }) {
           onChange={(n) => set({ look: { ...edit.look, strength: n } })}
         />
       )}
-      <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
-        <Slider
-          label="Brightness"
-          value={edit.adjust.brightness}
-          min={-100}
-          max={100}
-          onChange={adjust('brightness')}
-        />
-        <Slider
-          label="Contrast"
-          value={edit.adjust.contrast}
-          min={-100}
-          max={100}
-          onChange={adjust('contrast')}
-        />
-        <Slider
-          label="Saturation"
-          value={edit.adjust.saturation}
-          min={-100}
-          max={100}
-          onChange={adjust('saturation')}
-        />
-        <Slider
-          label="Warmth"
-          value={edit.adjust.warmth}
-          min={-100}
-          max={100}
-          onChange={adjust('warmth')}
-        />
-        <Slider
-          label="Sharpness"
-          value={edit.adjust.sharpness}
-          min={0}
-          max={100}
-          onChange={adjust('sharpness')}
-        />
-        <div className="flex items-end pb-1">
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => set({ adjust: NO_ADJUST, auto_enhance: false })}
-          >
-            Reset
-          </Button>
+      <details className="group mt-3 rounded-md border border-line">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-[13px] font-semibold select-none">
+          <SlidersHorizontal aria-hidden className="size-4 text-muted" />
+          Fine-tune light & colour
+          <ChevronDown
+            aria-hidden
+            className="ml-auto size-4 text-muted transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="grid grid-cols-1 gap-x-4 border-t border-line px-3 pb-2 sm:grid-cols-2">
+          <Slider
+            label="Brightness"
+            value={edit.adjust.brightness}
+            min={-100}
+            max={100}
+            onChange={adjust('brightness')}
+          />
+          <Slider
+            label="Contrast"
+            value={edit.adjust.contrast}
+            min={-100}
+            max={100}
+            onChange={adjust('contrast')}
+          />
+          <Slider
+            label="Saturation"
+            value={edit.adjust.saturation}
+            min={-100}
+            max={100}
+            onChange={adjust('saturation')}
+          />
+          <Slider
+            label="Warmth"
+            value={edit.adjust.warmth}
+            min={-100}
+            max={100}
+            onChange={adjust('warmth')}
+          />
+          <Slider
+            label="Sharpness"
+            value={edit.adjust.sharpness}
+            min={0}
+            max={100}
+            onChange={adjust('sharpness')}
+          />
+          <div className="flex items-end pb-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => set({ adjust: NO_ADJUST, auto_enhance: false })}
+            >
+              Reset
+            </Button>
+          </div>
         </div>
-      </div>
-    </Card>
+      </details>
+    </div>
   )
 }
 
 /** The 9:16 frame and the speed of the pieces. */
-export function FrameCard({
+export function ClipsTool({
   edit,
   onChange,
   selected,
@@ -852,14 +831,17 @@ export function FrameCard({
   const set = (patch: Partial<EditList>) => onChange({ ...edit, ...patch })
   const piece = edit.segments.find((s) => s.id === selected)
   return (
-    <Card className={cardClass}>
-      <CardTitle
-        title="Frame & speed"
-        icon={<Crop />}
-        tone="teal"
-        className="mb-3"
-        action={<Tag tone="gray">9:16</Tag>}
-      />
+    <div className={cardClass}>
+      <ul className="m-0 mb-3 grid list-none gap-1 rounded-md bg-subtle p-2.5 text-[12.5px] text-ink-soft">
+        <li className="flex items-center gap-2">
+          <Scissors aria-hidden className="size-3.5 shrink-0 text-muted" />
+          Cut: move the playhead, then <b>Split</b> on the timeline.
+        </li>
+        <li className="flex items-center gap-2">
+          <MoveHorizontal aria-hidden className="size-3.5 shrink-0 text-muted" />
+          Trim: drag the white edges of a clip. Reorder: drag a clip.
+        </li>
+      </ul>
       <Row label="Frame">
         <Chip
           on={edit.crop.mode === 'fill'}
@@ -924,23 +906,17 @@ export function FrameCard({
           ? 'For the piece picked on the timeline.'
           : 'Pick a piece on the timeline, or set all.'}
       </p>
-    </Card>
+    </div>
   )
 }
 
 /** The clips' own sound. */
-export function SoundCard({ edit, onChange, reel }: EditProps & { reel: Reel }) {
+export function SoundTool({ edit, onChange, reel }: EditProps & { reel: Reel }) {
   const silent = reel.clips.every((c: Clip) => !c.has_audio)
   const audio = edit.audio
   return (
-    <Card className={cardClass}>
-      <CardTitle
-        title="Sound"
-        icon={<Volume2 />}
-        tone="sage"
-        className="mb-2"
-        action={silent ? <Tag tone="gray">No sound</Tag> : undefined}
-      />
+    <div className={cardClass}>
+      {silent && <Help>These clips have no sound of their own.</Help>}
       <Slider
         label="Original sound"
         value={audio.volume}
@@ -960,12 +936,12 @@ export function SoundCard({ edit, onChange, reel }: EditProps & { reel: Reel }) 
           Lowers hiss and evens the volume in the finished reel.
         </p>
       </div>
-    </Card>
+    </div>
   )
 }
 
 /** The caption the AI wrote from the video. */
-export function PostTextCard({
+export function PostTool({
   reel,
   caption,
   onCaption,
@@ -984,14 +960,7 @@ export function PostTextCard({
   onRewrite: () => void
 }) {
   return (
-    <Card className={cardClass}>
-      <CardTitle
-        title="Post text"
-        icon={<PenLine />}
-        tone="primary"
-        className="mb-3"
-        subtitle="Written from what the video shows and says"
-      />
+    <div className={cardClass}>
       {reel.content_id ? (
         <div>
           <Help>The reel is a post now. Change its text there, with the rest of the post.</Help>
@@ -1059,6 +1028,6 @@ export function PostTextCard({
           </div>
         </>
       )}
-    </Card>
+    </div>
   )
 }
