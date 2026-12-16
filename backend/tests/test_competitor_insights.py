@@ -14,6 +14,7 @@ from httpx import AsyncClient
 from PIL import Image
 from sqlalchemy import func, select
 
+from app.ai.agents import insight_tools
 from app.ai.agents import insights as agent
 from app.ai.agents.graph import get_graph
 from app.ai.agents.runner import run_workflow
@@ -1505,3 +1506,52 @@ async def test_the_analysis_runs_again_by_itself_every_week(
     assert await insight_service.start_due_analyses() == 0
     later = datetime.now(UTC) + timedelta(days=8)
     assert await insight_service.start_due_analyses(later) == 1
+
+
+async def test_pictures_are_tried_again_and_an_earlier_copy_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Instagram's picture server turns away a burst now and then: a picture is fetched
+    again after a short wait, and one it still won't hand over falls back to the copy an
+    earlier analysis kept, instead of the post losing its picture."""
+    monkeypatch.setattr(agent, "PICTURE_WAITS", (0.0, 0.0))
+    brand = uuid.uuid4()
+    tries: dict[str, int] = {}
+
+    def flaky(req: httpx.Request) -> httpx.Response:
+        tries[req.url.path] = tries.get(req.url.path, 0) + 1
+        if req.url.path == "/once.png" and tries[req.url.path] == 1:
+            return httpx.Response(503)
+        if req.url.path == "/down.png":
+            return httpx.Response(503)
+        return httpx.Response(200, content=jpeg(), headers={"content-type": "image/png"})
+
+    async def resolve(host: str) -> list[str]:
+        return ["93.184.216.34"]
+
+    autofill.set_test_hooks(httpx.MockTransport(flaky), resolve)
+    try:
+        earlier = b"earlier copy"
+        await get_store().put(insight_tools.thumb_key(brand, "m2"), earlier, "image/jpeg")
+        posts = [
+            {"n": 1, "id": "m1", "image_url": "https://cdn.example/once.png"},
+            {"n": 2, "id": "m2", "image_url": "https://cdn.example/down.png"},
+            {"n": 3, "id": "m3", "image_url": "https://cdn.example/gone.png"},
+        ]
+        state: Any = {
+            "workspace_id": str(uuid.uuid4()),
+            "brand_id": str(brand),
+            "stats": {"rival.one": {"top": posts, "recent": []}},
+        }
+        kept = {
+            p["id"]: (small, key)
+            for p, small, key in await agent._keep_pictures(state, "rival.one")
+        }
+    finally:
+        autofill.set_test_hooks(None, None)
+
+    assert tries["/once.png"] == 2  # turned away once, then fetched
+    assert kept["m1"][1] == insight_tools.thumb_key(brand, "m1")
+    assert tries["/down.png"] == 3  # tried three times, then the earlier copy is used
+    assert kept["m2"] == (earlier, insight_tools.thumb_key(brand, "m2"))
+    assert kept["m3"][1] is not None

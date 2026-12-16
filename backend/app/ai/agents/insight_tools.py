@@ -133,6 +133,17 @@ async def save_thumbnail(node: str, brand_id: uuid.UUID, media_id: str, data: by
     return key
 
 
+async def kept_thumbnail(node: str, brand_id: uuid.UUID, media_id: str) -> tuple[bytes, str] | None:
+    """The copy of a post's picture kept by an earlier analysis, if there is one: used when
+    Instagram won't hand the picture over this time, so a passing hiccup never wipes it."""
+    check(node, "kept_thumbnail")
+    key = thumb_key(brand_id, media_id)
+    try:
+        return await get_store().get(key), key
+    except Exception:  # never kept, or storage down
+        return None
+
+
 async def drop_thumbnails(keys: list[str]) -> None:
     store = get_store()
     for k in keys:

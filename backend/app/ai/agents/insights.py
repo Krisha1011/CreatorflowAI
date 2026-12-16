@@ -651,30 +651,58 @@ def _points(raw: Any, valid: set[int]) -> list[dict[str, Any]]:
     return out[:MAX_POINTS]
 
 
+# Instagram's picture server turns away bursts: a few downloads at a time per account,
+# each tried again after a short wait.
+PICTURE_FETCHES = 4
+PICTURE_WAITS = (1.0, 3.0)
+
+
+async def _fetch_picture(url: str, gate: asyncio.Semaphore) -> bytes | None:
+    for wait in (*PICTURE_WAITS, None):
+        async with gate:
+            data = await onboarding_tools.fetch_image("describe_posts", url)
+        if data or wait is None:
+            return data
+        await asyncio.sleep(wait)
+    return None
+
+
 async def _keep_pictures(
     state: InsightState, username: str, recent: bool = True
 ) -> list[tuple[dict[str, Any], bytes, str | None]]:
     """An account's top posts (best of each format included), and with `recent` its newest
     ones, with a small copy of each picture, kept in our storage because Instagram's links
-    expire: (post, jpeg, key)."""
+    expire: (post, jpeg, key). A picture Instagram won't hand over this time falls back to
+    the copy an earlier analysis kept, so a passing hiccup never wipes it."""
     _, brand_id = _ids(state)
     s = state["stats"].get(username) or {}
     posts = list(s.get("top", []))
     if recent:
         posts += [p for p in s.get("recent", []) if all(p["n"] != q["n"] for q in posts)]
-    top = [p for p in posts if p.get("image_url")]
-    fetched = await asyncio.gather(
-        *(onboarding_tools.fetch_image("describe_posts", str(p["image_url"])) for p in top)
-    )
+    top = [p for p in posts if p.get("image_url") or p.get("id")]
+    gate = asyncio.Semaphore(PICTURE_FETCHES)
+
+    async def fetch(p: dict[str, Any]) -> bytes | None:
+        return await _fetch_picture(str(p["image_url"]), gate) if p.get("image_url") else None
+
+    fetched = await asyncio.gather(*(fetch(p) for p in top))
     out: list[tuple[dict[str, Any], bytes, str | None]] = []
+    missed = 0
     for p, data in zip(top, fetched, strict=True):
         small = onboarding_tools.shrink(data) if data else None
-        if not small:
-            continue
         key = None
-        if p.get("id"):
+        if small and p.get("id"):
             key = await tools.save_thumbnail("describe_posts", brand_id, str(p["id"]), small)
+        elif not small and p.get("id"):
+            kept = await tools.kept_thumbnail("describe_posts", brand_id, str(p["id"]))
+            if kept:
+                small, key = kept
+        if not small:
+            missed += int(bool(p.get("image_url")))
+            continue
         out.append((p, small, key))
+    if missed:
+        log.warning("competitor pictures not kept", extra={"username": username, "missed": missed})
     return out
 
 
