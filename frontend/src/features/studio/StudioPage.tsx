@@ -37,6 +37,7 @@ import { useJobEvents } from '@/lib/useJobEvents'
 import { AgentTimeline } from './AgentTimeline'
 import { BriefForm, type BriefValues } from './BriefForm'
 import { CreateTabs } from './CreateTabs'
+import { RecentPosts } from './RecentPosts'
 import { Arrow } from '@/components/ui/Arrow'
 import { studioIdea } from '@/features/competitors/ideas'
 
@@ -355,8 +356,9 @@ export function StudioPage() {
             <ResultPanel contentId={stream.done.content_id} runId={job?.run_id ?? null} />
           )}
         </Card>
-        <div className="min-w-0 min-[950px]:sticky min-[950px]:top-20 min-[950px]:self-start">
+        <div className="grid min-w-0 gap-3 min-[950px]:sticky min-[950px]:top-20 min-[950px]:self-start">
           <CreativePreview item={generated} />
+          {!generated && <RecentPosts />}
         </div>
       </div>
     </>

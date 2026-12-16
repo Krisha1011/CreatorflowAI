@@ -342,31 +342,35 @@ export function AnalyticsPage() {
       />
       <InsightsTabs />
       {error ? (
-        <ErrorState error={error} onRetry={() => void refetch()} className="my-[18px]" />
+        <ErrorState error={error} onRetry={() => void refetch()} className="my-3" />
       ) : (
-        <div className="my-[18px] grid grid-cols-2 gap-4 min-[950px]:grid-cols-4">
+        <div className="my-3 grid grid-cols-2 gap-3 min-[950px]:grid-cols-4">
           {(data?.kpis ?? [null, null, null, null]).map((k, i) => (
             <KpiCard key={k?.key ?? i} k={k} loading={isPending} />
           ))}
         </div>
       )}
       {isPending ? (
-        <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
+        <div className="grid grid-cols-1 gap-3 min-[950px]:grid-cols-[1.25fr_1fr]">
           <SkeletonCard lines={6} />
           <SkeletonCard lines={6} />
         </div>
       ) : (
         data && (
           <>
-            <div className="grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
-              <ActivityChart data={data} />
-              <FormatCard data={data} />
-              <ChannelCard data={data} />
-              <PipelineCard data={data} />
-              <EngagementCard />
-            </div>
-            <div className="mt-4">
-              <RecentPublished data={data} />
+            {/* Two columns that stack their own cards, so none is stretched to its
+                neighbour's height. */}
+            <div className="grid grid-cols-1 items-start gap-3 min-[950px]:grid-cols-[1.25fr_1fr]">
+              <div className="grid min-w-0 gap-3">
+                <ActivityChart data={data} />
+                <ChannelCard data={data} />
+                <RecentPublished data={data} />
+              </div>
+              <div className="grid min-w-0 gap-3">
+                <FormatCard data={data} />
+                <PipelineCard data={data} />
+                <EngagementCard />
+              </div>
             </div>
           </>
         )

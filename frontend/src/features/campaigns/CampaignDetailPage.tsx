@@ -129,112 +129,114 @@ export function CampaignDetailPage() {
       <AgentRunCard campaign={c} />
       <CampaignReviewCard campaign={c} />
 
-      <div className="mt-4 grid grid-cols-1 gap-4 min-[950px]:grid-cols-2">
-        <Card>
-          <CardTitle title="Brief" />
-          <p className="m-0 text-[13px]">{c.audience_message}</p>
-          <div className="mt-3 flex flex-wrap gap-1">
-            {c.channels.map((ch) => (
-              <Tag key={ch} tone="gray">
-                {PLATFORM_LABEL[ch]}
-              </Tag>
-            ))}
-          </div>
-          <ProgressBar
-            label="Campaign progress"
-            value={pct}
-            valueLabel={`${c.approved_count} of ${c.planned_count} approved`}
-          />
-        </Card>
-
-        <Card>
-          <CardTitle
-            title="Strategy"
-            action={c.strategy && <Tag tone="rose">Strategy Agent</Tag>}
-          />
-          {c.strategy ? (
-            <>
-              {c.strategy.theme && (
-                <p className="mt-0 mb-2 text-[13px] font-bold">{c.strategy.theme}</p>
-              )}
-              <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Content pillars</div>
-              <div className="flex flex-wrap gap-1">
-                {c.strategy.pillars.map((p) => (
-                  <Tag key={p}>{p}</Tag>
-                ))}
-              </div>
-              <div className="mt-3 text-[11.5px] font-bold text-ink-soft">Content mix</div>
-              {mix.map(([kind, n]) => (
-                <ProgressBar
-                  key={kind}
-                  label={kind.replace(/_/g, ' ').replace(/^\w/, (s) => s.toUpperCase())}
-                  value={mixTotal ? (n / mixTotal) * 100 : 0}
-                  valueLabel={`${n}`}
-                />
+      {/* Two columns that stack their own cards: no card is stretched to match the one
+          beside it, so there is no empty space inside them. */}
+      <div className="mt-3 grid grid-cols-1 items-start gap-3 min-[950px]:grid-cols-[1.25fr_1fr]">
+        <div className="grid min-w-0 gap-3">
+          <Card>
+            <CardTitle title="Brief" />
+            <p className="m-0 text-[13px]">{c.audience_message}</p>
+            <div className="mt-3 flex flex-wrap gap-1">
+              {c.channels.map((ch) => (
+                <Tag key={ch} tone="gray">
+                  {PLATFORM_LABEL[ch]}
+                </Tag>
               ))}
-            </>
-          ) : (
-            <EmptyState
-              icon={<Bot />}
-              title="Strategy Agent hasn't run yet"
-              description="Pillars and a content mix appear here once the campaign outline is generated."
+            </div>
+            <ProgressBar
+              label="Campaign progress"
+              value={pct}
+              valueLabel={`${c.approved_count} of ${c.planned_count} approved`}
             />
-          )}
-        </Card>
-      </div>
+          </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 min-[950px]:grid-cols-[1.25fr_1fr]">
-        <Card>
-          <CardTitle title={`Linked content (${items.length})`} />
-          {content.isPending ? (
-            <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />
-          ) : content.error ? (
-            <ErrorState error={content.error} onRetry={() => void content.refetch()} />
-          ) : !items.length ? (
-            <EmptyState
-              title="No content linked yet"
-              description="Drafts created for this campaign show up here."
+          <Card>
+            <CardTitle title={`Linked content (${items.length})`} />
+            {content.isPending ? (
+              <SkeletonCard lines={3} className="border-0 p-0 shadow-none" />
+            ) : content.error ? (
+              <ErrorState error={content.error} onRetry={() => void content.refetch()} />
+            ) : !items.length ? (
+              <EmptyState
+                title="No content linked yet"
+                description="Drafts created for this campaign show up here."
+              />
+            ) : (
+              CONTENT_STATUSES.filter((s) => items.some((i) => i.status === s)).map((status) => (
+                <section key={status} aria-label={STATUS_LABEL[status]} className="mb-2">
+                  <h4 className="mt-2 mb-0 text-[11.5px] tracking-wider text-muted uppercase">
+                    {STATUS_LABEL[status]} · {items.filter((i) => i.status === status).length}
+                  </h4>
+                  {items
+                    .filter((i) => i.status === status)
+                    .map((i) => (
+                      <ContentRow key={i.id} item={i} tz={tz} onOpen={() => setOpenId(i.id)} />
+                    ))}
+                </section>
+              ))
+            )}
+          </Card>
+        </div>
+        <div className="grid min-w-0 gap-3">
+          <Card>
+            <CardTitle
+              title="Strategy"
+              action={c.strategy && <Tag tone="rose">Strategy Agent</Tag>}
             />
-          ) : (
-            CONTENT_STATUSES.filter((s) => items.some((i) => i.status === s)).map((status) => (
-              <section key={status} aria-label={STATUS_LABEL[status]} className="mb-2">
-                <h4 className="mt-2 mb-0 text-[11.5px] tracking-wider text-muted uppercase">
-                  {STATUS_LABEL[status]} · {items.filter((i) => i.status === status).length}
-                </h4>
-                {items
-                  .filter((i) => i.status === status)
-                  .map((i) => (
-                    <ContentRow key={i.id} item={i} tz={tz} onOpen={() => setOpenId(i.id)} />
+            {c.strategy ? (
+              <>
+                {c.strategy.theme && (
+                  <p className="mt-0 mb-2 text-[13px] font-bold">{c.strategy.theme}</p>
+                )}
+                <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Content pillars</div>
+                <div className="flex flex-wrap gap-1">
+                  {c.strategy.pillars.map((p) => (
+                    <Tag key={p}>{p}</Tag>
                   ))}
-              </section>
-            ))
-          )}
-        </Card>
-
-        <Card>
-          <CardTitle title="Schedule" />
-          {!scheduled.length ? (
-            <p className="m-0 text-[12.5px] text-muted">
-              Nothing on the calendar yet. Approved pieces can be placed on the{' '}
-              <Link to="/calendar" className="text-primary-ink">
-                Calendar
-              </Link>
-              .
-            </p>
-          ) : (
-            <ol className="m-0 grid list-none gap-2 p-0">
-              {scheduled.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-2 text-[12.5px]">
-                  <span className="min-w-0">
-                    <b className="block truncate">{i.title}</b>
-                    <span className="text-muted">{formatDateTime(i.scheduled_at!, tz)}</span>
-                  </span>
-                  <StatusBadge status={i.status} />
-                </li>
-              ))}
-            </ol>
-          )}
-        </Card>
+                </div>
+                <div className="mt-3 text-[11.5px] font-bold text-ink-soft">Content mix</div>
+                {mix.map(([kind, n]) => (
+                  <ProgressBar
+                    key={kind}
+                    label={kind.replace(/_/g, ' ').replace(/^\w/, (s) => s.toUpperCase())}
+                    value={mixTotal ? (n / mixTotal) * 100 : 0}
+                    valueLabel={`${n}`}
+                  />
+                ))}
+              </>
+            ) : (
+              <EmptyState
+                icon={<Bot />}
+                title="Strategy Agent hasn't run yet"
+                description="Pillars and a content mix appear here once the campaign outline is generated."
+              />
+            )}
+          </Card>
+          <Card>
+            <CardTitle title="Schedule" />
+            {!scheduled.length ? (
+              <p className="m-0 text-[12.5px] text-muted">
+                Nothing on the calendar yet. Approved pieces can be placed on the{' '}
+                <Link to="/calendar" className="text-primary-ink">
+                  Calendar
+                </Link>
+                .
+              </p>
+            ) : (
+              <ol className="m-0 grid list-none gap-2 p-0">
+                {scheduled.map((i) => (
+                  <li key={i.id} className="flex items-center justify-between gap-2 text-[12.5px]">
+                    <span className="min-w-0">
+                      <b className="block truncate">{i.title}</b>
+                      <span className="text-muted">{formatDateTime(i.scheduled_at!, tz)}</span>
+                    </span>
+                    <StatusBadge status={i.status} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
       </div>
 
       <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />

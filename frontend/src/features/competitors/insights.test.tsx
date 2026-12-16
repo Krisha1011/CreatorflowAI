@@ -131,10 +131,8 @@ describe('Competitor insights', () => {
     const preview = within(post).getByRole('figure', { name: `Preview: ${MAKING}` })
     expect(within(preview).getByText('Watch one ball of yarn become a bunny')).toBeInTheDocument()
     expect(within(post).getByText('Learned from')).toBeInTheDocument()
-    // Our own ideas, in our brand's voice: each says how it fits the brand.
-    expect(within(ideas).getByText(/^In your brand’s voice:/)).toHaveTextContent(
-      'In your brand’s voice: Friendly, confident and creative',
-    )
+    // Our own ideas: no brand-voice label on top, each says how it fits the brand.
+    expect(within(ideas).queryByText(/In your brand’s voice/)).not.toBeInTheDocument()
     expect(
       within(post).getByText(
         'Hands-on making suits your warm voice and parents who love handmade toys.',

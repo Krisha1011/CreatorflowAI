@@ -45,7 +45,7 @@ import {
   type Format,
   type Glance,
 } from './compare'
-import { FitsBrand, VoiceChip } from './BrandVoice'
+import { FitsBrand } from './BrandVoice'
 import { ideaToStudio } from './ideas'
 import { useUntil } from './useUntil'
 
@@ -927,7 +927,6 @@ function SuggestedPosts({
             {n} post idea{n === 1 ? '' : 's'} of your own, learned from what works for your
             competitors, each with a preview.
           </p>
-          <VoiceChip className="mt-1.5" />
         </div>
         {!open && (
           <span aria-hidden className="flex -space-x-3">

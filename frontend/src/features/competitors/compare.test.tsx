@@ -625,7 +625,7 @@ describe('Compare page', () => {
     // look on Instagram (the Studio's frame): the AI's picture with the words and stickers it
     // picked, and the caption. Nothing to edit here; the draft is reviewed in the Studio.
     const ideas = part('Your next posts')
-    expect(ideas).toHaveTextContent('In your brand’s voice: Friendly, confident and creative')
+    expect(ideas).not.toHaveTextContent('In your brand’s voice')
     const ready = within(ideas).getByRole('list', { name: 'Post ideas' })
     const making = within(ready).getByRole('listitem', {
       name: 'Show a toy being made, start to finish',

@@ -68,15 +68,17 @@ export function OverviewPage() {
       {/* Unfinished setup is the first thing to do, so it leads, across the page. */}
       {can(ws?.role, 'brand.edit') && <SetupCard />}
 
-      {/* Wide screens: your week on the left, what needs you and what's next on the right. */}
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        <div className="@container grid min-w-0 content-start gap-3">
-          {canSee(ws?.role, 'analytics') && <InsightsSnapshot />}
-          {can(ws?.role, 'competitors.manage') && <CompetitorsCard />}
+      {/* The week runs across the page as one row of four numbers. */}
+      {canSee(ws?.role, 'analytics') && (
+        <div className="@container mb-3">
+          <InsightsSnapshot />
         </div>
-        <div className="grid min-w-0 content-start gap-3">
-          <NeedsAttention />
+      )}
 
+      {/* Wide screens, two equal columns that each stack their own cards (no stretching):
+          what's next on the left; what needs you and competitors on the right. */}
+      <div className="grid items-start gap-3 xl:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-3">
           {error ? (
             <ErrorState error={error} onRetry={() => void refetch()} />
           ) : isPending ? (
@@ -147,6 +149,10 @@ export function OverviewPage() {
               </Card>
             )
           )}
+        </div>
+        <div className="grid min-w-0 content-start gap-3">
+          <NeedsAttention />
+          {can(ws?.role, 'competitors.manage') && <CompetitorsCard />}
         </div>
       </div>
     </>
