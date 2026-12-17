@@ -136,11 +136,20 @@ async def add_clip(
     file: UploadFile,
 ) -> VideoProject:
     """Save one uploaded clip: checked for type, size (all clips together) and length,
-    streamed to storage in pieces (never held whole in memory)."""
+    streamed to storage in pieces (never held whole in memory). Also while editing (a
+    clip forgotten at the start): then /start makes its preview and puts it at the end
+    of the timeline."""
     s = get_settings()
     p = await get_project(session, workspace_id, project_id)
-    if p.status != "uploading":
-        raise AppError(409, "not_uploading", "Clips can only be added before editing starts")
+    if p.status == "ready":
+        if p.raw_deleted_at is not None:
+            raise AppError(
+                409, "raw_deleted", "This reel's original clips were cleared after posting"
+            )
+        if p.render_status in ("queued", "rendering"):
+            raise AppError(409, "rendering", "Wait until the reel is made, then add clips")
+    elif p.status != "uploading":
+        raise AppError(409, "not_uploading", "Wait until the videos are ready, then add clips")
     if len(p.clips) >= s.reel_max_clips:
         raise AppError(422, "too_many_clips", f"A reel can use up to {s.reel_max_clips} clips")
     name = os.path.basename(file.filename or "clip.mp4")[:120]
@@ -225,8 +234,17 @@ async def _enqueue(function: str, *args: Any) -> None:
 async def start_editing(
     session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, project_id: uuid.UUID
 ) -> VideoProject:
-    """Uploads are done: make the preview copies and thumbnails, then the AI looks."""
+    """Uploads are done: make the preview copies and thumbnails, then the AI looks. While
+    editing: make the new clips' previews and put them at the end of the timeline (the
+    reel stays open meanwhile; each clip shows `ready` once it can be used)."""
     p = await get_project(session, workspace_id, project_id)
+    if p.status == "ready":
+        if any(not c.get("preview_key") for c in p.clips):
+            p.error = None
+            await session.commit()
+            await _enqueue("reel_add_clips_job", str(p.id))
+            await session.refresh(p)
+        return p
     if p.status not in ("uploading", "failed"):
         return p
     if not p.clips:

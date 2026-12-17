@@ -39,7 +39,8 @@ import {
   useRetryAi,
   useSaveReel,
 } from './api'
-import { DEFAULT_SUBTITLES, clock, reelLength } from './editList'
+import { AddClips } from './AddClips'
+import { DEFAULT_SUBTITLES, clock, newId, reelLength } from './editList'
 import { DEFAULT_HOOK_LOOK } from './hookStyles'
 import {
   ClipsTool,
@@ -374,6 +375,41 @@ export function ReelEditor({ reel }: { reel: Reel }) {
     toast.success('Subtitles are ready')
   }, [reel.subs_status])
 
+  // Clips added while editing: once ready, each joins the end of the timeline here too
+  // (the server put it there; a save made meanwhile may not have it, so add it anyway).
+  const readyIds = reel.clips
+    .filter((c) => c.ready)
+    .map((c) => c.id)
+    .join(',')
+  const lastReady = useRef(readyIds)
+  useEffect(() => {
+    if (lastReady.current === readyIds) return
+    const before = new Set(lastReady.current.split(','))
+    lastReady.current = readyIds
+    const fresh = reel.clips.filter((c) => c.ready && !before.has(c.id))
+    if (!fresh.length) return
+    setEditState((cur) => {
+      const have = new Set(cur.segments.map((s) => s.clip_id))
+      const add = fresh
+        .filter((c) => !have.has(c.id))
+        .map(
+          (c) =>
+            reel.edit.segments.find((s) => s.clip_id === c.id) ?? {
+              id: newId(),
+              clip_id: c.id,
+              start: 0,
+              end: c.duration,
+              speed: 1 as const,
+            },
+        )
+      if (!add.length) return cur
+      const next = { ...cur, segments: [...cur.segments, ...add] }
+      queue({ edit: next })
+      return next
+    })
+    toast.success(fresh.length === 1 ? `${fresh[0]!.name} added` : `${fresh.length} clips added`)
+  }, [readyIds])
+
   // The render finished (or failed) on the server.
   useEffect(() => {
     if (lastRender.current === reel.render_status) return
@@ -611,7 +647,14 @@ export function ReelEditor({ reel }: { reel: Reel }) {
             tone={tool.tone}
             className="mb-3 border-b border-line pb-3"
           />
-          {toolId === 'clips' && <ClipsTool edit={edit} onChange={setEdit} selected={selected} />}
+          {toolId === 'clips' && (
+            <ClipsTool
+              edit={edit}
+              onChange={setEdit}
+              selected={selected}
+              addClips={<AddClips reel={reel} beforeUpload={flush} />}
+            />
+          )}
           {toolId === 'hook' && (
             <HookTool
               edit={edit}

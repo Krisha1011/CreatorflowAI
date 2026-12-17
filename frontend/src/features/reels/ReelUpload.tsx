@@ -10,7 +10,7 @@ export const MAX_TOTAL_BYTES = 500 * 1024 * 1024
 export const MAX_CLIPS = 10
 const VIDEO_EXT = /\.(mp4|mov|m4v)$/i
 
-function mb(bytes: number): string {
+export function mb(bytes: number): string {
   return bytes >= 1024 * 1024 * 100
     ? `${Math.round(bytes / (1024 * 1024))} MB`
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
@@ -28,7 +28,7 @@ export function checkFiles(files: File[]): string | null {
   return null
 }
 
-function message(e: unknown): string {
+export function message(e: unknown): string {
   if (e instanceof ApiError) {
     return e.status === 0
       ? 'The upload stopped. Check your internet connection and try again.'

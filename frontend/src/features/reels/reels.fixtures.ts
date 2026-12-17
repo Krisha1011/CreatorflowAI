@@ -119,6 +119,7 @@ export function reelsApi(start: Reel = makeReel()) {
     renders: 0,
     rewrites: 0,
     subtitles: 0,
+    starts: 0,
   }
   const handlers = [
     // The upload uses XMLHttpRequest, which asks first (CORS preflight) in jsdom.
@@ -163,7 +164,9 @@ export function reelsApi(start: Reel = makeReel()) {
       guarded(async ({ request }) => {
         const file = (await request.formData()).get('file') as File
         state.uploads.push(file.name)
-        state.reel = { ...state.reel, clips: [...state.reel.clips, clip(file.name, 5)] }
+        // While editing, a new clip waits for its preview (the worker makes it).
+        const added = clip(file.name, 5, { ready: state.reel.status !== 'ready' })
+        state.reel = { ...state.reel, clips: [...state.reel.clips, added] }
         return HttpResponse.json(state.reel, {
           status: 201,
           headers: {
@@ -176,7 +179,9 @@ export function reelsApi(start: Reel = makeReel()) {
     http.post(
       `${API}/reels/:id/start`,
       guarded(() => {
-        state.reel = { ...state.reel, status: 'preparing' }
+        state.starts++
+        // While editing the reel stays open; the new clips get ready in the background.
+        if (state.reel.status !== 'ready') state.reel = { ...state.reel, status: 'preparing' }
         return HttpResponse.json(state.reel)
       }),
     ),

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '@/mocks/server'
 import { renderRoute, signInAsDemo } from '@/test/utils'
-import { makeReel, reelsApi } from './reels.fixtures'
+import { clip, editFor, makeReel, reelsApi } from './reels.fixtures'
 import type { EditList } from './types'
 
 // jsdom has no media playback.
@@ -249,6 +249,43 @@ describe('Reel editor', () => {
       expect((await saved()).subtitles.lines.map((l) => l.text)).toEqual(['Good morning, bakers']),
     )
     expect(screen.getByTestId('subtitle-overlay')).toHaveTextContent('Good morning, bakers')
+  })
+
+  it('adds a forgotten clip while editing and puts it at the end of the timeline', async () => {
+    const { api, timeline, saved } = await openEditor()
+    const pieces = () => within(timeline).getAllByRole('listitem')
+    expect(pieces()).toHaveLength(2)
+    const file = new File([new Uint8Array(1000)], 'forgot.mp4', { type: 'video/mp4' })
+    await userEvent.upload(screen.getByTestId('add-clips-input'), file)
+    await waitFor(() => expect(api.state.starts).toBe(1))
+    expect(api.state.uploads).toEqual(['forgot.mp4'])
+    expect(await screen.findByText(/^Getting forgot\.mp4.* ready…$/)).toBeInTheDocument()
+
+    // The worker made its preview and put it at the end.
+    api.state.reel = {
+      ...api.state.reel,
+      clips: api.state.reel.clips.map((c) => ({ ...c, ready: true })),
+      edit: {
+        ...api.state.reel.edit,
+        segments: [
+          ...api.state.reel.edit.segments,
+          { id: 'seg-new', clip_id: 'forgot.mp4', start: 0, end: 5, speed: 1 },
+        ],
+      },
+    }
+    await waitFor(() => expect(pieces()).toHaveLength(3), { timeout: 5000 })
+    await waitFor(async () =>
+      expect((await saved()).segments.map((s) => s.clip_id)).toEqual(['c1', 'c2', 'forgot.mp4']),
+    )
+    expect(screen.queryByText(/ready…/)).not.toBeInTheDocument()
+  })
+
+  it('says how many more clips fit', async () => {
+    const clips = Array.from({ length: 9 }, (_, i) => clip(`c${i + 1}`, 1))
+    await openEditor(makeReel({ clips, edit: editFor(clips) }))
+    const files = ['a.mp4', 'b.mp4'].map((n) => new File([new Uint8Array(10)], n))
+    await userEvent.upload(screen.getByTestId('add-clips-input'), files)
+    expect(await screen.findByRole('alert')).toHaveTextContent('you can add 1 more')
   })
 
   it('turns on auto-enhance and asks the server to make the reel', async () => {
