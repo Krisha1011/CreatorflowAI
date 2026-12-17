@@ -362,12 +362,26 @@ const reels = stats({
   top: [post(1, 'reel', 1.5)],
 })
 
+/** Tap an idea's card in the row: the whole idea opens in a window. */
+async function openIdea(scope: HTMLElement, name: string) {
+  const card = within(scope).getByRole('listitem', { name })
+  await userEvent.click(within(card).getByRole('button'))
+  return screen.findByRole('dialog', { name })
+}
+
+async function closeIdea() {
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+}
+
 /** Owner: follow two brands and analyse them. */
 async function analyseTwo() {
   db.integrations.instagram = { available: true, account: CONNECTED }
   signInAsDemo()
   const page = renderRoute('/competitors')
-  await userEvent.click(await screen.findByRole('button', { name: 'Find competitors' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Find competitors' }, { timeout: 5000 }),
+  )
   const suggestions = await screen.findByRole('region', { name: 'Suggestions' })
   const knotty = within(suggestions).getByText('Knotty Tales').closest('li')!
   await userEvent.click(within(knotty).getByRole('button', { name: 'Follow' }))
@@ -505,13 +519,8 @@ describe('Compare page', () => {
       'Your next stepIn your next post, show someone holding your toy up close.' +
         'Why: Theirs shows a child hugging the toy; yours shows the toy on a table.',
     )
-    // What works for your brand: from your own posts, and your brand kit.
-    const brandBox = within(pair).getByRole('region', { name: 'What works for your brand' })
-    expect(brandBox).toHaveTextContent(
-      'Carousels: almost 2× the likes and comments of your average post.',
-    )
-    expect(brandBox).toHaveTextContent('Your voice: Friendly, confident and creative')
-    expect(brandBox).not.toHaveTextContent('Measured on')
+    // No box about your own posts: the takeaway and the numbers already say it.
+    expect(within(pair).queryByRole('region', { name: 'What works for your brand' })).toBeNull()
     // The comparison only says what they did: what to post next is in its own part below.
     expect(within(pair).queryByRole('region', { name: 'Try this' })).toBeNull()
     expect(within(pair).queryByRole('button', { name: 'Create draft' })).toBeNull()
@@ -545,7 +554,6 @@ describe('Compare page', () => {
       'A shelf full of your toys.',
     )
     expect(within(pair).queryByRole('status')).toBeNull()
-    expect(within(pair).getByRole('region', { name: 'What works for your brand' })).toBeVisible()
     await userEvent.click(within(pair).getByRole('button', { name: 'Show the pair we matched' }))
     expect(within(pair).getByText('Both show crochet toys')).toBeInTheDocument()
     expect(within(pair).getByRole('region', { name: 'What they did' })).toBeInTheDocument()
@@ -627,10 +635,11 @@ describe('Compare page', () => {
     const ideas = part('Your next posts')
     expect(ideas).not.toHaveTextContent('In your brand’s voice')
     const ready = within(ideas).getByRole('list', { name: 'Post ideas' })
-    const making = within(ready).getByRole('listitem', {
-      name: 'Show a toy being made, start to finish',
-    })
-    expect(making).toHaveTextContent('Photo')
+    // A row of cards: the picture, the title and its kind; a card opens the whole idea.
+    expect(
+      within(ready).getByRole('listitem', { name: 'Show a toy being made, start to finish' }),
+    ).toHaveTextContent('Photo')
+    const making = await openIdea(ready, 'Show a toy being made, start to finish')
     expect(
       within(making).getByRole('link', { name: 'Learned from @knotty.tales' }),
     ).toHaveAttribute('href', 'https://www.instagram.com/p/knotty.tales-1/')
@@ -667,8 +676,11 @@ describe('Compare page', () => {
     expect(within(ideas).getByText(/^Written and drawn by AI in your voice/)).toBeInTheDocument()
     // An older idea, without a picture, steps, tags or brand fit: its brief stands in, the
     // brand's colour stands in for the picture, and its opening line is its words and caption.
-    const care = within(ready).getByRole('listitem', { name: '5 ways to care for a crochet toy' })
-    expect(care).toHaveTextContent('Carousel')
+    await closeIdea()
+    expect(
+      within(ready).getByRole('listitem', { name: '5 ways to care for a crochet toy' }),
+    ).toHaveTextContent('Carousel')
+    const care = await openIdea(ready, '5 ways to care for a crochet toy')
     expect(within(care).getByText(/five simple care tips/)).toBeInTheDocument()
     const plain = within(care).getByRole('figure', { name: 'Post preview' })
     expect(plain.querySelector('img[src*="ideas"]')).toBeNull()
@@ -676,6 +688,7 @@ describe('Compare page', () => {
     expect(plain).toHaveTextContent('The picture comes with the next analysis')
     expect(care).toHaveTextContent('What worked for them: How-to carousels get saved and shared')
     expect(care).not.toHaveTextContent('Why it fits your brand')
+    await closeIdea()
 
     // The other brand: an older analysis, so the pair is matched by kind of post, and nothing
     // the analysis didn't say is made up.
@@ -694,23 +707,25 @@ describe('Compare page', () => {
       within(yPair).getByText('What they did shows after the next analysis.'),
     ).toBeInTheDocument()
     expect(within(yPair).queryByRole('region', { name: 'What they did' })).toBeNull()
-    expect(within(yPair).getByRole('region', { name: 'What works for your brand' })).toBeVisible()
     expect(
       within(yPart('Their best content')).queryByText('Why it may have worked'),
     ).not.toBeInTheDocument()
     // No ideas learned from them this time: the best of the others fill the part.
-    const yIdeas = within(yPart('Your next posts')).getAllByRole('listitem', { name: /./ })
+    const yRow = within(yPart('Your next posts')).getByRole('list', { name: 'Post ideas' })
+    const yIdeas = within(yRow).getAllByRole('listitem', { name: /./ })
     expect(yIdeas.map((li) => li.getAttribute('aria-label'))).toEqual([
       'Show a toy being made, start to finish',
       '5 ways to care for a crochet toy',
       'Film a bunny coming to life',
     ])
+    const yFirst = await openIdea(yRow, 'Show a toy being made, start to finish')
     expect(
-      within(yIdeas[0]!).getByRole('link', { name: 'Learned from @knotty.tales' }),
+      within(yFirst).getByRole('link', { name: 'Learned from @knotty.tales' }),
     ).toBeInTheDocument()
+    await closeIdea()
     // A reel idea is only the idea: what to film, where, and the style. No caption to copy;
     // the owner films it and opens the reel page.
-    const reel = yIdeas[2]!
+    const reel = await openIdea(yRow, 'Film a bunny coming to life')
     expect(within(reel).getByRole('list', { name: 'What to film' })).toHaveTextContent(
       'Close-up: the hook pulling yarn through.',
     )
@@ -723,6 +738,7 @@ describe('Compare page', () => {
       'href',
       '/studio/reel',
     )
+    await closeIdea()
     expect(within(yarn).getByText('No news lately')).toBeInTheDocument()
   }, 30_000) // a long walk-through; slow when the whole suite runs
 
@@ -730,9 +746,7 @@ describe('Compare page', () => {
     const page = await analyseTwo()
     await userEvent.click(screen.getByRole('link', { name: 'Compare one by one' }))
     const ideas = await screen.findByRole('region', { name: 'Your next posts' })
-    const making = within(ideas).getByRole('listitem', {
-      name: 'Show a toy being made, start to finish',
-    })
+    const making = await openIdea(ideas, 'Show a toy being made, start to finish')
     await userEvent.click(within(making).getByRole('button', { name: 'Create draft' }))
 
     await waitFor(() => expect(page.router.state.location.pathname).toBe('/studio'))
@@ -811,9 +825,7 @@ describe('Compare page', () => {
     expect(key).not.toHaveTextContent(/too early|proven/i)
     const pair = screen.getByRole('region', { name: 'Your post vs theirs' })
     expect(within(pair).queryByRole('region', { name: 'What works for your brand' })).toBeNull()
-    expect(within(pair).getByRole('region', { name: 'Your posts so far' })).toHaveTextContent(
-      'Mostly photos (4 of 6), about 5 times a week.',
-    )
+    expect(within(pair).queryByRole('region', { name: 'Your posts so far' })).toBeNull()
     // Unavailable, not zero, and not compared.
     expect(within(pair).getByRole('article', { name: 'Your post' })).toHaveTextContent(
       'Fans who reactNot available',

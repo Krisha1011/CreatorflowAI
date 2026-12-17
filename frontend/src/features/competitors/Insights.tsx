@@ -5,8 +5,6 @@ import {
   Bookmark,
   CalendarDays,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Crown,
   Heart,
   MessageCircle,
@@ -21,7 +19,7 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { Button, Modal, SkeletonCard, Tag, buttonClass, toast } from '@/components/ui'
@@ -50,6 +48,7 @@ import {
   type Glance,
 } from './compare'
 import { FitsBrand } from './BrandVoice'
+import { RowCard, ScrollRow } from './ScrollRow'
 import { ideaToStudio } from './ideas'
 import { useUntil } from './useUntil'
 
@@ -909,62 +908,57 @@ function SuggestedPosts({
     data.own?.username ||
     (ours?.name ?? 'your.brand').toLowerCase().replace(/\s+/g, '')
   const colors = ours?.visual.colors ?? []
-  // One row of big cards that slides sideways on its own (the page never does); a card opens
-  // the whole idea. The arrows move the row a screenful at a time for mouse users.
-  const row = useRef<HTMLUListElement>(null)
-  const slide = (dir: 1 | -1) =>
-    row.current?.scrollBy?.({ left: dir * row.current.clientWidth * 0.85, behavior: 'smooth' })
   const [shown, setShown] = useState<string | null>(null)
   const idea = ideas.find((i) => i.id === shown) ?? null
   const n = ideas.length
+  const { c1, c2, dark } = brandColors(colors)
   return (
-    <section id="ideas" aria-label="Suggested posts" className="min-w-0 [contain:inline-size]">
-      <div className="flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 font-display text-[20px] leading-tight font-bold tracking-[-0.01em]">
-            Suggested posts for you
-          </h2>
-          <p className="m-0 mt-0.5 text-[12.5px] text-muted">
-            {n} idea{n === 1 ? '' : 's'} learned from what works for your competitors. Tap one to
-            see how to make it.
-          </p>
-        </div>
-        {n > 1 && (
-          <span className="hidden shrink-0 gap-1.5 sm:flex">
-            <Button size="sm" variant="light" aria-label="Earlier ideas" onClick={() => slide(-1)}>
-              <ChevronLeft aria-hidden />
-            </Button>
-            <Button size="sm" variant="light" aria-label="More ideas" onClick={() => slide(1)}>
-              <ChevronRight aria-hidden />
-            </Button>
-          </span>
-        )}
-      </div>
-      <ul
-        ref={row}
-        aria-label="Post ideas"
-        className="m-0 mt-3 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain p-0 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    <section id="ideas" aria-label="Suggested posts" className="min-w-0">
+      <ScrollRow
+        label="Post ideas"
+        head={
+          <>
+            <h2 className="m-0 font-display text-[20px] leading-tight font-bold tracking-[-0.01em]">
+              Suggested posts for you
+            </h2>
+            <p className="m-0 mt-0.5 text-[12.5px] text-muted">
+              {n} idea{n === 1 ? '' : 's'} learned from what works for your competitors. Tap one to
+              see how to make it.
+            </p>
+          </>
+        }
       >
-        {ideas.map((i) => (
-          <li key={i.id} aria-label={i.title} className="w-[min(80%,19rem)] shrink-0 snap-start">
-            <button
-              type="button"
-              onClick={() => setShown(i.id)}
-              className="group block w-full cursor-pointer rounded-[16px] border-0 bg-transparent p-0 text-left text-ink"
-            >
-              <IdeaCover idea={i} colors={colors} />
-              <span className="mt-2.5 block truncate text-[15px] font-semibold group-hover:underline">
-                {i.title}
-              </span>
-              <span className="mt-0.5 block truncate text-[12.5px] text-muted">
-                {[IDEA_FORMAT[i.format], i.product_name, i.status === 'used' && 'Used']
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+        {ideas.map((i) => {
+          const lift = i.evidence
+            .map((e) => /(\d[\d.,]*%) more likes/.exec(e.text)?.[1])
+            .find(Boolean)
+          return (
+            <RowCard
+              key={i.id}
+              label={i.title}
+              title={i.title}
+              line={[IDEA_FORMAT[i.format], i.product_name, i.status === 'used' && 'Used']
+                .filter(Boolean)
+                .join(' · ')}
+              onOpen={() => setShown(i.id)}
+              background={`linear-gradient(140deg, ${c1}, ${c2})`}
+              words={i.hook || i.title}
+              dark={dark}
+              icon={
+                i.format === 'reel' ? Play : i.format === 'carousel_outline' ? Images : ImageIcon
+              }
+              chip={
+                lift && (
+                  <>
+                    <TrendingUp aria-hidden className="size-3.5 shrink-0" />
+                    {lift} more likes for them
+                  </>
+                )
+              }
+            />
+          )
+        })}
+      </ScrollRow>
       <Modal
         open={!!idea}
         onOpenChange={(v) => !v && setShown(null)}
@@ -992,39 +986,6 @@ function SuggestedPosts({
         )}
       </Modal>
     </section>
-  )
-}
-
-/** The card's picture: the opening line on the brand's colours, with how well the idea did
- * for them in a chip, like the stats on a travel card. */
-function IdeaCover({ idea, colors }: { idea: ContentIdea; colors: string[] }) {
-  const { c1, c2, dark } = brandColors(colors)
-  const lift = idea.evidence.map((e) => /(\d[\d.,]*%) more likes/.exec(e.text)?.[1]).find(Boolean)
-  const Icon =
-    idea.format === 'reel' ? Play : idea.format === 'carousel_outline' ? Images : ImageIcon
-  return (
-    <span
-      className="relative grid aspect-[16/10] place-items-center overflow-hidden rounded-[16px] p-5 text-center shadow-sm transition-transform duration-200 group-hover:scale-[1.015]"
-      style={{ background: `linear-gradient(140deg, ${c1}, ${c2})` }}
-    >
-      <span
-        className={cn(
-          'line-clamp-3 font-display text-[17px] leading-snug font-semibold',
-          dark ? 'text-[#1f1f1f]' : 'text-white drop-shadow-sm',
-        )}
-      >
-        {idea.hook || idea.title}
-      </span>
-      <span className="absolute top-2.5 left-2.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">
-        <Icon aria-hidden className="size-3.5" />
-      </span>
-      {lift && (
-        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#1f1f1f]">
-          <TrendingUp aria-hidden className="size-3.5" />
-          {lift} more likes for them
-        </span>
-      )}
-    </span>
   )
 }
 

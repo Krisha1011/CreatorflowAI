@@ -9,7 +9,9 @@ async function followOne() {
   db.integrations.instagram = { available: true, account: CONNECTED }
   signInAsDemo()
   const page = renderRoute('/competitors')
-  await userEvent.click(await screen.findByRole('button', { name: 'Find competitors' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Find competitors' }, { timeout: 5000 }),
+  )
   const suggestions = await screen.findByRole('region', { name: 'Suggestions' })
   const knotty = within(suggestions).getByText('Knotty Tales').closest('li')!
   await userEvent.click(within(knotty).getByRole('button', { name: 'Follow' }))

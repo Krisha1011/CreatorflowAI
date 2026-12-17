@@ -37,6 +37,7 @@ import {
   Select,
   SkeletonCard,
   Masonry,
+  Modal,
   Tag,
   buttonClass,
   toast,
@@ -49,7 +50,6 @@ import {
   useAnalyseCompetitors,
   useComparePair,
   useCompetitorInsights,
-  useGuidelines,
   useInstagramAccount,
 } from '@/lib/queries'
 import type {
@@ -80,7 +80,6 @@ import {
   matchStills,
   topicEmoji,
   outOfTen,
-  yourMix,
   per100,
   postRate,
   postedAgo,
@@ -100,6 +99,7 @@ import { lookBrief, lookOf, useBrandStyle } from './looks'
 import { ideaToStudio } from './ideas'
 import { BrandPicture } from './Insights'
 import { MOVE, moveDate, type MoveTone } from './moves'
+import { RowCard, ScrollRow } from './ScrollRow'
 import { useUntil } from './useUntil'
 
 /** Them in wine, you in green, everywhere on the page. */
@@ -281,7 +281,9 @@ function Matchup({
   return (
     <>
       {/* Masonry: each card goes into whichever column is shorter, so neither column ends
-          far above the other whatever the analysis holds. Reading order stays as written. */}
+          far above the other whatever the analysis holds. Reading order stays as written.
+          The side by side and what works for them are tall, so each gets the full width
+          (its own two columns) instead of leaving a gap beside it. */}
       <Masonry>
         <Disclosure
           id="numbers"
@@ -312,23 +314,22 @@ function Matchup({
           <Moves them={them} moves={moves} />
         </Disclosure>
         <Takeaway plan={plan} from={fromLine(c.stats, data.analysed_at)} go={go} />
-        <Section id="pair">
-          <PostVsPost
-            them={them}
-            you={you}
-            c={c}
-            y={y}
-            hasOwn={!!data.own}
-            connected={connected}
-            canCreate={canCreate}
-            plan={plan}
-            analysedAt={data.analysed_at}
-          />
-        </Section>
-        <Section id="works">
-          <WhatWorks them={them} c={c} notes={notes} />
-        </Section>
       </Masonry>
+      <Section id="pair">
+        <PostVsPost
+          them={them}
+          you={you}
+          c={c}
+          y={y}
+          hasOwn={!!data.own}
+          connected={connected}
+          canCreate={canCreate}
+          analysedAt={data.analysed_at}
+        />
+      </Section>
+      <Section id="works">
+        <WhatWorks them={them} c={c} notes={notes} />
+      </Section>
       <Section id="best">
         <BestContent them={them} c={c} notes={notes} tab={tab} onTab={setTab} skip={paired} />
       </Section>
@@ -678,7 +679,6 @@ function PostVsPost({
   hasOwn,
   connected,
   canCreate,
-  plan,
   analysedAt,
 }: {
   them: Account
@@ -688,7 +688,6 @@ function PostVsPost({
   hasOwn: boolean
   connected: boolean
   canCreate: boolean
-  plan: Plan
   analysedAt: string | null | undefined
 }) {
   const theirs = postsOf(c.stats).filter(isStill)
@@ -915,7 +914,6 @@ function PostVsPost({
               </button>
             </div>
           )}
-          <YourBrand plan={plan} y={y} />
           {/* Read before the lively read came in: update it right here. */}
           {lively && !vs.why_it_works && !vs.fun_ideas?.length && <GetFunIdeas />}
           {!lively &&
@@ -1028,29 +1026,6 @@ function daysApart(a: string | null | undefined, b: string | null | undefined) {
     ts ? new Date(ts.replace(/([+-]\d{2})(\d{2})$/, '$1:$2')).getTime() : NaN
   const d = Math.abs(read(a) - read(b)) / 86_400_000
   return Number.isNaN(d) ? null : d
-}
-
-/** What works for your brand, in one line: the kind of post that does best for you (or why
- * it can't be told yet), and your voice from the brand kit. */
-function YourBrand({ plan, y }: { plan: Plan; y: AccountStats | null }) {
-  const { brand } = useActiveBrand()
-  const { data: g } = useGuidelines(brand?.id)
-  const M = plan.you.row
-  const tone = g?.voice.tone.trim() ?? ''
-  // Until likes show what works for you: what you post, read from your posts.
-  return (
-    <Learn who="you" title={M ? 'What works for your brand' : 'Your posts so far'}>
-      {M
-        ? `${M.label}: ${likesVs(M.relative, 'your average post').full}.`
-        : yourMix(y) || plan.you.why}
-      {tone && (
-        <span className="mt-1 block text-[12.5px] font-normal text-ink-soft">
-          <b className="font-semibold">Your voice: </b>
-          {tone}
-        </span>
-      )}
-    </Learn>
-  )
 }
 
 /** One post in the side by side: whose it is, the picture, its kind and date, and likes,
@@ -1190,8 +1165,8 @@ function BoardCell({
 const posts = (n: number) => `${n} post${n === 1 ? '' : 's'}`
 
 /** 01 on the board: the kind of post that wins, as a big number and a podium of every kind
- * they post. Tap a bar to see their best recent post of that kind under it (the winner's at
- * first). */
+ * they post. Tap a bar to see their best recent post of that kind beside it (under it when
+ * the card is narrow); the winner's at first. */
 function BestKindHero({
   t,
   them,
@@ -1212,7 +1187,7 @@ function BestKindHero({
   return (
     <section
       aria-label="Best kind of post"
-      className="relative min-w-0 overflow-hidden bg-linear-to-br from-primary-wash via-paper to-amber-soft/60 p-4 @2xl:p-5"
+      className="@container/hero relative min-w-0 overflow-hidden bg-linear-to-br from-primary-wash via-paper to-amber-soft/60 p-4 @2xl:p-5"
     >
       <span
         aria-hidden
@@ -1220,100 +1195,112 @@ function BestKindHero({
       />
       <div className="relative">
         <BoardTitle n="01" emoji="🏆" title="Best kind of post" tint="amber" />
-        {T ? (
-          <p className="m-0 mt-3 text-[13.5px] leading-snug text-ink-soft">
-            <b className="font-semibold text-ink">{T.label}</b> get{' '}
-            <span
-              className={cn(
-                'block py-0.5 font-display text-[38px] leading-none font-bold',
-                GRADIENT_TEXT,
-              )}
-            >
-              {big}
-            </span>{' '}
-            {big.endsWith('×')
-              ? 'the likes of their average post'
-              : 'likes than their average post'}
-          </p>
-        ) : (
-          <>
-            <p className="m-0 mt-3 font-display text-[20px] font-bold">None stands out yet</p>
-            <p className="m-0 mt-1 text-[12.5px] text-muted">{best.why}</p>
-          </>
-        )}
+        <div className="grid gap-x-6 @xl/hero:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @xl/hero:items-center">
+          <div className="min-w-0">
+            {T ? (
+              <p className="m-0 mt-3 text-[13.5px] leading-snug text-ink-soft">
+                <b className="font-semibold text-ink">{T.label}</b> get{' '}
+                <span
+                  className={cn(
+                    'block py-0.5 font-display text-[38px] leading-none font-bold',
+                    GRADIENT_TEXT,
+                  )}
+                >
+                  {big}
+                </span>{' '}
+                {big.endsWith('×')
+                  ? 'the likes of their average post'
+                  : 'likes than their average post'}
+              </p>
+            ) : (
+              <>
+                <p className="m-0 mt-3 font-display text-[20px] font-bold">None stands out yet</p>
+                <p className="m-0 mt-1 text-[12.5px] text-muted">{best.why}</p>
+              </>
+            )}
 
-        {shown && (
-          <>
-            <ul
-              aria-label="How each kind of post does"
-              className="m-0 mt-5 flex list-none items-end gap-3 p-0"
-            >
-              {rows.map((r) => {
-                const win = T?.id === r.id
-                const on = shown.id === r.id
-                const short = likesVs(r.relative).short
-                return (
-                  <li key={r.id} className="flex max-w-20 min-w-0 flex-1">
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      aria-label={`${r.label}, ${short} likes${win ? ', works best' : ''}`}
-                      onClick={() => setPicked(r.id)}
-                      className="group flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-[10px] text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-                    >
-                      {win && (
-                        <span aria-hidden className="text-[18px] leading-none">
-                          👑
-                        </span>
-                      )}
-                      <span
-                        className={cn(
-                          'text-[12px] leading-none tabular-nums',
-                          on ? 'font-bold text-primary-ink' : 'text-muted',
-                        )}
-                      >
-                        {short}
-                      </span>
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'block w-full rounded-t-[8px] transition-colors duration-200',
-                          on
-                            ? 'bg-linear-to-t from-primary to-rose shadow-card'
-                            : 'bg-primary-soft ring-1 ring-primary/10 group-hover:bg-primary/25',
-                        )}
-                        style={{ height: `${Math.round(24 + (r.relative / most) * 84)}px` }}
-                      />
-                      <span
-                        className={cn(
-                          'flex items-center gap-1 border-b-2 pb-0.5 text-[12px]',
-                          on
-                            ? 'border-primary font-semibold text-ink'
-                            : 'border-transparent text-ink-soft',
-                        )}
-                      >
-                        <span aria-hidden>{KIND_EMOJI[r.id]}</span>
-                        {r.label}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-            <p className="m-0 mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-muted">
-              <span>
-                {shown.count} {shown.label.toLowerCase()} of their {posts(t.posts)}
-              </span>
-              <span>Tap a bar to see their best one</span>
-            </p>
+            {shown && (
+              <>
+                <ul
+                  aria-label="How each kind of post does"
+                  className="m-0 mt-5 flex list-none items-end gap-3 p-0 [--bar:84px] @xl/hero:mt-6 @xl/hero:[--bar:190px]"
+                >
+                  {rows.map((r) => {
+                    const win = T?.id === r.id
+                    const on = shown.id === r.id
+                    const short = likesVs(r.relative).short
+                    return (
+                      <li key={r.id} className="flex max-w-20 min-w-0 flex-1 @xl/hero:max-w-24">
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={`${r.label}, ${short} likes${win ? ', works best' : ''}`}
+                          onClick={() => setPicked(r.id)}
+                          className="group flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-[10px] text-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                        >
+                          {win && (
+                            <span aria-hidden className="text-[18px] leading-none">
+                              👑
+                            </span>
+                          )}
+                          <span
+                            className={cn(
+                              'text-[12px] leading-none tabular-nums',
+                              on ? 'font-bold text-primary-ink' : 'text-muted',
+                            )}
+                          >
+                            {short}
+                          </span>
+                          <span
+                            aria-hidden
+                            className={cn(
+                              'block w-full rounded-t-[8px] transition-colors duration-200',
+                              on
+                                ? 'bg-linear-to-t from-primary to-rose shadow-card'
+                                : 'bg-primary-soft ring-1 ring-primary/10 group-hover:bg-primary/25',
+                            )}
+                            style={{
+                              height: `calc(24px + ${(r.relative / most).toFixed(3)} * var(--bar))`,
+                            }}
+                          />
+                          <span
+                            className={cn(
+                              'flex items-center gap-1 border-b-2 pb-0.5 text-[12px]',
+                              on
+                                ? 'border-primary font-semibold text-ink'
+                                : 'border-transparent text-ink-soft',
+                            )}
+                          >
+                            <span aria-hidden>{KIND_EMOJI[r.id]}</span>
+                            {r.label}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p className="m-0 mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-[11.5px] text-muted">
+                  <span>
+                    {shown.count} {shown.label.toLowerCase()} of their {posts(t.posts)}
+                  </span>
+                  <span>Tap a bar to see their best one</span>
+                </p>
+              </>
+            )}
+          </div>
 
-            <div aria-live="polite" className="mt-4">
+          {shown && (
+            <div aria-live="polite" className="mt-4 min-w-0 @xl/hero:mt-0">
               {p ? (
                 <figure
                   aria-label={`Their best ${shown.one}`}
-                  className="m-0 grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-[14px] border border-line bg-paper/90 p-2.5 shadow-card"
+                  className="m-0 grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-[14px] border border-line bg-paper/90 p-2.5 shadow-card @xl/hero:grid-cols-1 @xl/hero:p-3"
                 >
-                  <BestKindThumb p={p} label={`${them.name}’s best ${shown.one}`} />
+                  <BestKindThumb
+                    p={p}
+                    label={`${them.name}’s best ${shown.one}`}
+                    className="@xl/hero:aspect-[4/3]"
+                  />
                   <figcaption className="min-w-0 self-center">
                     <span className="block text-[11.5px] text-muted">
                       Their best {shown.one}
@@ -1337,8 +1324,8 @@ function BestKindHero({
                 </p>
               )}
             </div>
-          </>
-        )}
+          )}
+        </div>
       </div>
     </section>
   )
@@ -1346,7 +1333,7 @@ function BestKindHero({
 
 /** A small square of their post, linked to Instagram; its kind's icon when no picture was
  * saved, and a play sign on a reel. */
-function BestKindThumb({ p, label }: { p: TopPost; label: string }) {
+function BestKindThumb({ p, label, className }: { p: TopPost; label: string; className?: string }) {
   const f = p.format as Format
   const Icon = FORMAT_ICON[f] ?? FORMAT_ICON.photo
   return (
@@ -1355,7 +1342,10 @@ function BestKindThumb({ p, label }: { p: TopPost; label: string }) {
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Open ${label} on Instagram`}
-      className="group relative block aspect-square overflow-hidden rounded-[10px] bg-subtle"
+      className={cn(
+        'group relative block aspect-square overflow-hidden rounded-[10px] bg-subtle',
+        className,
+      )}
     >
       {p.image_url ? (
         <img
@@ -1666,28 +1656,66 @@ function NextPosts({
   ideas: Idea[]
   onCreate?: (i: Idea, caption: string, look: string) => void
 }) {
+  const { hex, accent } = useBrandStyle()
+  const [shown, setShown] = useState<string | null>(null)
   if (!ideas.length) {
     return <Later>Your next posts show after the next analysis.</Later>
   }
+  const at = ideas.findIndex((i) => i.id === shown)
+  const open = at >= 0 ? ideas[at]! : null
   return (
     <div className="grid gap-4">
-      {/* Wide screens: every idea side by side, one column each, so none sits alone. */}
-      <ul
-        aria-label="Post ideas"
-        className={cn(
-          'm-0 grid list-none gap-3 p-0',
-          ideas.length === 2 && '@4xl:grid-cols-2',
-          ideas.length >= 3 && '@5xl:grid-cols-3',
-        )}
+      {/* One row of cards that slides sideways; a card opens the whole idea. */}
+      <ScrollRow
+        label="Post ideas"
+        head={
+          <p className="m-0 text-[12.5px] text-muted">
+            {ideas.length} idea{ideas.length === 1 ? '' : 's'} for your brand. Tap one to see it as
+            a post and make a draft.
+          </p>
+        }
       >
-        {ideas.map((i, n) =>
-          i.format === 'reel' ? (
-            <ReelIdeaCard key={i.id} i={i} n={n} them={them} canCreate={!!onCreate} />
+        {ideas.map((i, n) => {
+          const reel = i.format === 'reel'
+          const carousel = i.format === 'carousel_outline'
+          const source =
+            i.evidence.find((e) => e.username === them.handle.slice(1)) ?? i.evidence[0]
+          return (
+            <RowCard
+              key={i.id}
+              label={i.title}
+              title={i.title}
+              line={[reel ? 'Reel' : carousel ? 'Carousel' : 'Photo', i.product_name]
+                .filter(Boolean)
+                .join(' · ')}
+              onOpen={() => setShown(i.id)}
+              picture={reel ? null : i.picture_url}
+              background={
+                reel
+                  ? 'linear-gradient(160deg, #2b2433, #4f4359)'
+                  : `linear-gradient(140deg, ${hex}, ${accent})`
+              }
+              words={reel ? i.title : i.hook || i.title}
+              icon={FORMAT_ICON[reel ? 'reel' : carousel ? 'carousel' : 'photo']}
+              corner={n + 1}
+              chip={source && `Learned from @${source.username}`}
+            />
+          )
+        })}
+      </ScrollRow>
+      <Modal
+        open={!!open}
+        onOpenChange={(v) => !v && setShown(null)}
+        title={open?.title ?? ''}
+        className="max-w-3xl"
+      >
+        {open &&
+          (open.format === 'reel' ? (
+            <ReelIdeaCard i={open} n={at} them={them} canCreate={!!onCreate} />
           ) : (
-            <NextPostCard key={i.id} i={i} n={n} them={them} onCreate={onCreate} />
-          ),
-        )}
-      </ul>
+            <NextPostCard i={open} n={at} them={them} onCreate={onCreate} />
+          ))}
+      </Modal>
       <p className="m-0 flex items-start gap-1.5 text-[12px] text-muted">
         <Info aria-hidden className="mt-0.5 size-3.5 shrink-0" />
         Written and drawn by AI in your voice. Check what it says about your product before you
@@ -1717,11 +1745,8 @@ function ReelIdeaCard({
   const vibe = i.look?.vibe ?? ''
   const source = i.evidence.find((e) => e.username === them.handle.slice(1)) ?? i.evidence[0]
   return (
-    <li
-      aria-label={i.title}
-      className="@container overflow-hidden rounded-[18px] border border-line bg-paper"
-    >
-      <div className="grid h-full gap-4 p-4 @lg:grid-cols-[minmax(0,150px)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,190px)_minmax(0,1fr)]">
+    <div className="@container">
+      <div className="grid h-full gap-4 @lg:grid-cols-[minmax(0,150px)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,190px)_minmax(0,1fr)]">
         <div
           aria-hidden
           className="relative mx-auto grid aspect-[9/16] w-full max-w-[190px] content-between overflow-hidden rounded-[18px] bg-linear-to-b from-ink to-ink-soft p-3 text-paper shadow-card"
@@ -1750,11 +1775,8 @@ function ReelIdeaCard({
             >
               {n + 1}
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="m-0 text-[17px] leading-snug font-semibold tracking-[-0.01em]">
-                {i.title}
-              </h3>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="min-w-0 flex-1 self-center">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-2.5 py-0.5 text-[12px] font-semibold text-sage-ink">
                   <Reel aria-hidden className="size-3.5" />
                   Reel
@@ -1841,7 +1863,7 @@ function ReelIdeaCard({
           </div>
         </div>
       </div>
-    </li>
+    </div>
   )
 }
 
@@ -1870,11 +1892,8 @@ function NextPostCard({
   const caption = i.caption || i.hook
   const post = [caption, tags.join(' ')].filter(Boolean).join('\n\n')
   return (
-    <li
-      aria-label={i.title}
-      className="@container overflow-hidden rounded-[18px] border border-line bg-paper"
-    >
-      <div className="grid h-full gap-4 p-4 @lg:grid-cols-[minmax(0,190px)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,250px)_minmax(0,1fr)]">
+    <div className="@container">
+      <div className="grid h-full gap-4 @lg:grid-cols-[minmax(0,190px)_minmax(0,1fr)] @2xl:grid-cols-[minmax(0,250px)_minmax(0,1fr)]">
         <figure aria-label="Post preview" className="m-0 w-full max-w-[280px] justify-self-center">
           <InstagramFrame
             brandId={brand?.id ?? ''}
@@ -1904,11 +1923,8 @@ function NextPostCard({
             >
               {n + 1}
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="m-0 text-[17px] leading-snug font-semibold tracking-[-0.01em]">
-                {i.title}
-              </h3>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <div className="min-w-0 flex-1 self-center">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full bg-sage-soft px-2.5 py-0.5 text-[12px] font-semibold text-sage-ink">
                   <Icon aria-hidden className="size-3.5" />
                   {carousel ? 'Carousel' : 'Photo'}
@@ -1996,7 +2012,7 @@ function NextPostCard({
           </div>
         </div>
       </div>
-    </li>
+    </div>
   )
 }
 
