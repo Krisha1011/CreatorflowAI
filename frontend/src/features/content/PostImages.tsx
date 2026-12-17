@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button, Modal, Tag, buttonClass, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { useRestoreImage } from '@/lib/queries'
+import { useBrandAssets, useRestoreImage } from '@/lib/queries'
 import type { ContentItem, PostImage } from '@/lib/types'
 import { FormatIcon } from '@/components/ui/FormatIcon'
 import { formatDateTime } from '@/lib/format'
@@ -143,6 +143,9 @@ function ImagesCard({ item, canChange }: { item: ContentItem; canChange: boolean
   const allowed = canChange && CHANGEABLE.includes(item.status) && !item.image_pending
   const carousel = images.length > 1
   const notes = !carousel ? images[0]?.feedback : null
+  // Say only what really happened: a product photo and a logo are used only when they exist.
+  const usedProduct = images.some((im) => !!im.product_id)
+  const hasLogo = (useBrandAssets(item.brand_id).data ?? []).some((a) => a.kind === 'logo')
 
   return (
     <section aria-label="Images" className="mb-3 rounded-md border border-line p-3">
@@ -169,7 +172,14 @@ function ImagesCard({ item, canChange }: { item: ContentItem; canChange: boolean
         <ul aria-label="Post images" className="m-0 flex list-none gap-2 overflow-x-auto p-0 pb-1">
           {images.map((im) => (
             <li key={im.id} className="w-[96px] shrink-0">
-              <a href={im.url} target="_blank" rel="noreferrer">
+              <a
+                href={im.url}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={
+                  carousel ? `Open slide ${im.slot + 1} full size` : 'Open the image full size'
+                }
+              >
                 <img
                   src={im.url}
                   alt={carousel ? `Slide ${im.slot + 1}` : 'Post image'}
@@ -214,10 +224,26 @@ function ImagesCard({ item, canChange }: { item: ContentItem; canChange: boolean
           </span>
         </p>
       )}
-      <p className="mt-2 mb-0 text-[11.5px] text-muted">
-        Made by AI around your real product photo; the app adds your logo
-        {carousel ? ' and the slide text' : ''}. A person approves it with the post.
-      </p>
+      {images.length > 0 && (
+        <p className="mt-2 mb-0 text-[11.5px] text-muted">
+          {usedProduct ? 'Made by AI around your real product photo' : 'An AI-made scene'}
+          {hasLogo ? '; the app adds your logo' : ''}
+          {carousel ? ' and the slide text' : ''}. A person approves it with the post.
+          {(!usedProduct || !hasLogo) && (
+            <>
+              {' '}
+              <Link to="/brands?tab=visual" className="font-semibold text-primary-ink">
+                {!usedProduct && !hasLogo
+                  ? 'Add product photos and your logo'
+                  : !usedProduct
+                    ? 'Add product photos'
+                    : 'Add your logo'}
+              </Link>{' '}
+              so images show your real brand.
+            </>
+          )}
+        </p>
+      )}
       {regen && (
         <RegenerateImageDialog
           item={item}

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { db, mockImages } from '@/mocks/db'
-import { renderRoute, signInAsDemo } from '@/test/utils'
+import { renderRoute, signInAsDemo, typeBrief } from '@/test/utils'
 
 const file = (name: string) => new File(['png-bytes'], name, { type: 'image/png' })
 
@@ -200,6 +200,7 @@ describe('Studio product picker', () => {
     })
     signInAsDemo('ws_violet', 'u_raj')
     renderRoute('/studio')
+    await typeBrief()
     await userEvent.selectOptions(await screen.findByLabelText('Product'), 'Brand kit template')
     await userEvent.click(screen.getByRole('button', { name: 'Generate content' }))
     await waitFor(() => expect(db.lastBrief?.product_id).toBe('ba_kit'))

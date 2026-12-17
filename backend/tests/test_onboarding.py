@@ -493,3 +493,33 @@ async def test_skip_and_restart_rules(
         await s.delete(row)
         await s.commit()
     assert (await get(client, alice))["status"] == "not_started"
+
+
+# ---------- the brand's name ----------
+def test_generic_names_are_not_names() -> None:
+    for name in ("Brand", "brand", "My brand", "Creator", "AGENCY", "Shop", "a brand or shop", ""):
+        assert onboarding.is_generic_name(name), name
+    for name in ("Loopy Knots", "Brandy's Bakes", "The Shop on 5th"):
+        assert not onboarding.is_generic_name(name), name
+
+
+async def test_a_placeholder_name_falls_back_to_the_brand_name(
+    client: AsyncClient, alice: Account, fakes: FakePool, web: Any
+) -> None:
+    """A brand with no name in its answers isn't called "Brand": it keeps the name it
+    got at sign-up (the workspace name)."""
+    llm = AgentLLM(
+        draft={**DRAFT, "name": "Brand", "evidence": [{"field": "name", "source": "answer"}]}
+    )
+    provider.set_llm(llm)
+    await post(client, alice, "start", {**ANSWERS, "kind": "brand"})
+    assert await drain(fakes) == "awaiting_input"
+    ob = await get(client, alice)
+    if ob["status"] == "needs_input":
+        await post(client, alice, "answers", {"answers": {"voice": "Chatty", "audience": "All"}})
+        assert await drain(fakes) == "awaiting_input"
+        ob = await get(client, alice)
+    assert ob["status"] == "draft_ready"
+    assert ob["draft"]["name"] == "Alice Studio"
+    assert ob["evidence"]["name"] == "your workspace name"
+    assert "Never use the 'creator or brand' answer" in onboarding.DRAFT_SYSTEM

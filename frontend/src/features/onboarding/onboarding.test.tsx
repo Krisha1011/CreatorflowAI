@@ -72,7 +72,7 @@ describe('Onboarding wizard', () => {
     const before = latest('b_violet').version
     expect(screen.getByText(/isn’t in your posts, bio or site/)).toBeInTheDocument()
     expect(screen.getByText(/From your answer about what you post/)).toBeInTheDocument()
-    const brandName = screen.getByLabelText('Name')
+    const brandName = screen.getByLabelText('Brand name')
     await userEvent.clear(brandName)
     await userEvent.type(brandName, 'Violet Crochet')
     await userEvent.click(screen.getByRole('button', { name: 'Looks right, save it' }))
@@ -177,13 +177,13 @@ describe('Onboarding wizard', () => {
     renderRoute('/onboarding')
     expect(await screen.findByRole('button', { name: 'Connect Instagram' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Skip, I'll answer/ }))
-    expect(screen.getByRole('button', { name: 'Skip and find my brand' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue without answers' })).toBeInTheDocument()
   })
 
   it('Home offers to resume, and the wizard opens where it paused', async () => {
     signInAsDemo()
     const { router } = renderRoute('/onboarding')
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip and find my brand' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue without answers' }))
     expect(await screen.findByRole('heading', { name: 'Two quick questions' })).toBeInTheDocument()
 
     await router.navigate('/')

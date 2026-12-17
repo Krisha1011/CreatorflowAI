@@ -1,4 +1,6 @@
+import { FileText } from 'lucide-react'
 import { forwardRef, useId, type InputHTMLAttributes } from 'react'
+import { Link } from 'react-router'
 import { cn } from '@/lib/cn'
 
 export interface DocumentsSwitchProps extends Omit<
@@ -12,6 +14,10 @@ export interface DocumentsSwitchProps extends Omit<
   /** Lines under the title, when the default ones don't fit what is made. */
   onText?: string
   offText?: string
+  /** Uploaded brand documents. 0: there is nothing to read, so say how to add some instead. */
+  documentCount?: number
+  /** Where Brand → Knowledge lives (defaults to the brand index). */
+  uploadHref?: string
 }
 
 /**
@@ -20,8 +26,50 @@ export interface DocumentsSwitchProps extends Omit<
  * Works with react-hook-form's register() or as a plain controlled checkbox.
  */
 export const DocumentsSwitch = forwardRef<HTMLInputElement, DocumentsSwitchProps>(
-  function DocumentsSwitch({ on, what, onText, offText, className, ...rest }, ref) {
+  function DocumentsSwitch(
+    {
+      on,
+      what,
+      onText,
+      offText,
+      documentCount,
+      uploadHref = '/brands?tab=knowledge',
+      className,
+      ...rest
+    },
+    ref,
+  ) {
     const id = useId()
+    if (documentCount === 0) {
+      return (
+        <div
+          className={cn(
+            'flex items-start gap-3 rounded-[14px] border border-dashed border-line bg-subtle/40 p-3.5',
+            className,
+          )}
+        >
+          {/* Keeps the form field registered; with no documents its value changes nothing. */}
+          <input
+            ref={ref}
+            type="checkbox"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            {...rest}
+          />
+          <FileText aria-hidden className="mt-0.5 size-5 shrink-0 text-muted" />
+          <span className="min-w-0 text-[12.5px] text-muted">
+            <span className="block text-[13.5px] font-semibold text-ink">
+              No brand documents yet
+            </span>
+            Upload your guidelines or product facts and the AI will use them in every {what}.{' '}
+            <Link to={uploadHref} className="font-semibold text-primary-ink">
+              Upload documents
+            </Link>
+          </span>
+        </div>
+      )
+    }
     return (
       <label
         className={cn(

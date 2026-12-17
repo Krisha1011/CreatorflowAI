@@ -4,10 +4,10 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import { useAuth } from '@/app/auth'
-import { Button, Field, Input } from '@/components/ui'
-import { ApiError } from '@/lib/api'
+import { Button, Field, Input, PasswordInput } from '@/components/ui'
+import { applyApiError } from '@/lib/formErrors'
 import { AuthCard } from './AuthCard'
-import { newPassword } from './password'
+import { passwordError, newPassword } from './password'
 import { PasswordChecklist } from './PasswordChecklist'
 
 const schema = z.object({
@@ -39,11 +39,15 @@ export function SignupPage() {
         workspace_name: values.workspace_name.trim(),
       })
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'email_taken') {
-        setError('email', { message: e.message })
-      } else {
-        setFormError(e instanceof ApiError ? e.message : 'Could not create your account.')
-      }
+      // Server problems with one field (taken or unusable email, weak password) go under it.
+      setFormError(
+        applyApiError(
+          e,
+          ['name', 'email', 'password', 'workspace_name'] as const,
+          setError,
+          'Could not create your account.',
+        ),
+      )
     }
   })
 
@@ -59,10 +63,10 @@ export function SignupPage() {
         <Field label="Email" error={errors.email?.message}>
           <Input type="email" autoComplete="email" {...register('email')} />
         </Field>
-        <Field label="Password" error={errors.password?.message}>
-          <Input type="password" autoComplete="new-password" {...register('password')} />
+        <Field label="Password" error={passwordError(errors.password?.message)}>
+          <PasswordInput autoComplete="new-password" {...register('password')} />
         </Field>
-        <PasswordChecklist value={typed} />
+        <PasswordChecklist value={typed} invalid={!!errors.password} />
         <Field
           label="Workspace name"
           hint="Usually your brand or agency"

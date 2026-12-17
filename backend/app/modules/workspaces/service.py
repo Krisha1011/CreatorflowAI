@@ -58,3 +58,28 @@ async def list_members(session: AsyncSession, workspace_id: uuid.UUID) -> list[M
         MemberRead(user=MemberUser.model_validate(u), role=m.role, joined_at=m.created_at)
         for u, m in rows.all()
     ]
+
+
+async def rename_workspace(
+    session: AsyncSession, workspace: Workspace, actor: User, role: Role, name: str
+) -> WorkspaceSummary:
+    before = workspace.name
+    workspace.name = name
+    audit(
+        session,
+        actor_id=actor.id,
+        workspace_id=workspace.id,
+        action="rename",
+        entity="workspace",
+        entity_id=workspace.id,
+        diff={"name": {"from": before, "to": name}},
+    )
+    await session.commit()
+    await session.refresh(workspace)
+    return WorkspaceSummary(
+        id=workspace.id,
+        name=workspace.name,
+        slug=workspace.slug,
+        role=role,
+        timezone=workspace.timezone,
+    )

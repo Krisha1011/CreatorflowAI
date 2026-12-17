@@ -2,8 +2,8 @@ import { Gauge, Settings, ShieldCheck, UserRound } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { useActiveWorkspace, useAuth } from '@/app/auth'
 import {
   Button,
@@ -30,6 +30,7 @@ import {
   useUpdateProfile,
   useUsage,
 } from '@/lib/queries'
+import { PasswordCard, WorkspaceCard } from './AccountCards'
 import { ConnectedAccountsCard } from './ConnectedAccountsCard'
 import { PhoneNotificationsCard } from './PhoneNotificationsCard'
 import { TeamCard } from './TeamCard'
@@ -136,7 +137,7 @@ function UsageCard() {
   return (
     <Card>
       <CardTitle
-        title="API usage"
+        title="AI usage"
         icon={<Gauge />}
         tone="sage"
         action={data && <span className="text-[11.5px] text-muted">{data.period}</span>}
@@ -147,9 +148,9 @@ function UsageCard() {
         <>
           <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ['Generations', formatNumber(data.generations)],
-              ['LLM calls', formatNumber(data.llm_calls)],
-              ['Tokens', formatNumber(data.tokens)],
+              ['Posts made', formatNumber(data.generations)],
+              ['AI requests', formatNumber(data.llm_calls)],
+              ['Words processed', `~${formatNumber(Math.round(data.tokens * 0.75))}`],
               ['Images', formatNumber(data.images_generated)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-md bg-bg p-3">
@@ -251,6 +252,11 @@ function YourRoleCard() {
 
 export function SettingsPage() {
   const ws = useActiveWorkspace()
+  const { hash } = useLocation()
+  // Links like /settings#connected (from Competitors, Insights) land on that card.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [hash])
   const isOwner = can(ws?.role, 'team.manage')
   return (
     <>
@@ -265,17 +271,24 @@ export function SettingsPage() {
       />
       {/* Columns that pack the cards tightly: no gap under a short card. */}
       <div className="columns-1 gap-3 min-[950px]:columns-2 min-[1500px]:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
+        {/* Most-needed first: Instagram unlocks publishing, Competitors and Insights. */}
+        {isOwner && (
+          <div id="connected" className="scroll-mt-24">
+            <ConnectedAccountsCard />
+          </div>
+        )}
         <ProfileCard />
-        <PhoneNotificationsCard />
         {isOwner ? (
           <>
-            <UsageCard />
+            <WorkspaceCard />
             <TeamCard />
-            <ConnectedAccountsCard />
           </>
         ) : (
           <YourRoleCard />
         )}
+        <PasswordCard />
+        <PhoneNotificationsCard />
+        {isOwner && <UsageCard />}
       </div>
     </>
   )

@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 
 from app.modules.workspaces.models import Role
 
@@ -13,6 +13,10 @@ class WorkspaceSummary(BaseModel):
     slug: str
     role: Role
     timezone: str
+
+
+class WorkspaceUpdate(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 
 
 class MemberUser(BaseModel):

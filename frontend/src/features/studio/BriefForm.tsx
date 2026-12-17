@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { Button, DocumentsSwitch, Field, FormGrid, Input, Select, Textarea } from '@/components/ui'
+import { Button, DocumentsSwitch, Field, Input, Select, Textarea } from '@/components/ui'
 import { FORMAT_LABEL, PLATFORM_LABEL } from '@/lib/format'
 import {
   FORMATS,
@@ -34,7 +34,8 @@ export const briefSchema = z.object({
 export type BriefValues = z.infer<typeof briefSchema>
 
 export const DEFAULT_BRIEF: BriefValues = {
-  brief: '5 practical tips to make product photography look more professional',
+  // Empty on purpose: a filled-in example gets generated as-is by people who just press Generate.
+  brief: '',
   format: 'social_caption',
   platform: 'instagram',
   tone: TONES[0],
@@ -49,7 +50,17 @@ export interface BriefFormProps {
   defaultValues?: Partial<BriefValues>
   /** The brand's product photos: the image is built around the chosen one. */
   products?: { id: string; name: string }[]
+  /** How many brand documents are uploaded; 0 swaps the switch for an upload hint. */
+  documentCount?: number
 }
+
+/** One-tap starting points for an empty brief; each is a sentence the person then edits. */
+const BRIEF_STARTERS = [
+  'Introduce our best-selling product and who it is for',
+  '3 tips our customers often ask us about',
+  'A behind-the-scenes look at how we make it',
+  'Answer a common question about our product',
+]
 
 export function BriefForm({
   onSubmit,
@@ -57,12 +68,14 @@ export function BriefForm({
   disabled,
   defaultValues,
   products = [],
+  documentCount,
 }: BriefFormProps) {
   const {
     register,
     handleSubmit,
     watch,
     setValue,
+    setFocus,
     formState: { errors },
   } = useForm<BriefValues>({
     resolver: zodResolver(briefSchema),
@@ -71,6 +84,7 @@ export function BriefForm({
 
   const format = watch('format')
   const useDocuments = watch('use_documents')
+  const brief = watch('brief')
   // Big catalogs: type to narrow the list; the chosen product always stays in it.
   const [productQuery, setProductQuery] = useState('')
   const chosen = watch('product_id')
@@ -91,77 +105,98 @@ export function BriefForm({
           {...register('brief')}
         />
       </Field>
-      <FormGrid>
-        <Field label="Content format">
-          <Select {...register('format')}>
-            {FORMATS.map((f: ContentFormat) => {
-              const mvp = MVP_FORMATS.includes(f)
-              return (
-                <option key={f} value={f} disabled={!mvp}>
-                  {FORMAT_LABEL[f]}
-                  {mvp ? '' : ' (soon)'}
-                </option>
-              )
-            })}
-          </Select>
-        </Field>
-        <Field
-          label="Platform"
-          hint={format === 'linkedin_post' ? 'LinkedIn posts publish to LinkedIn' : undefined}
-        >
-          <Select {...register('platform')}>
-            {PLATFORMS.map((p: Platform) => (
-              <option key={p} value={p}>
-                {PLATFORM_LABEL[p]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Tone">
-          <Select {...register('tone')}>
-            {TONES.map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Primary goal">
-          <Select {...register('goal')}>
-            {GOALS.map((g) => (
-              <option key={g}>{g}</option>
-            ))}
-          </Select>
-        </Field>
-        {products.length > 0 && (
-          <div className="grid content-start gap-1.5">
-            <Field
-              label="Product"
-              hint="The image is built around this product's photo. With no photo, the AI draws it from your brief."
+      {!brief?.trim() && (
+        <div className="-mt-1 mb-2 flex flex-wrap gap-1.5" aria-label="Ideas to start from">
+          {BRIEF_STARTERS.map((idea) => (
+            <button
+              key={idea}
+              type="button"
+              className="rounded-full border border-line bg-subtle/60 px-2.5 py-1 text-[12px] text-ink-soft transition-colors hover:border-primary/40 hover:text-ink"
+              onClick={() => {
+                setValue('brief', idea)
+                setFocus('brief')
+              }}
             >
-              <Select {...register('product_id')}>
-                <option value="">Pick from the brief automatically</option>
-                {shownProducts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+              {idea}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Container query, not viewport: this form sits in a narrow card beside the preview. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-x-4 @[26rem]:grid-cols-2">
+          <Field label="Content format">
+            <Select {...register('format')}>
+              {FORMATS.map((f: ContentFormat) => {
+                const mvp = MVP_FORMATS.includes(f)
+                return (
+                  <option key={f} value={f} disabled={!mvp}>
+                    {FORMAT_LABEL[f]}
+                    {mvp ? '' : ' (soon)'}
                   </option>
-                ))}
-              </Select>
-            </Field>
-            {products.length > 8 && (
-              <Input
-                type="search"
-                aria-label="Search products"
-                placeholder={`Search ${products.length} products`}
-                value={productQuery}
-                onChange={(e) => setProductQuery(e.target.value)}
-              />
-            )}
-          </div>
-        )}
-      </FormGrid>
+                )
+              })}
+            </Select>
+          </Field>
+          <Field
+            label="Platform"
+            hint={format === 'linkedin_post' ? 'LinkedIn posts publish to LinkedIn' : undefined}
+          >
+            <Select {...register('platform')}>
+              {PLATFORMS.map((p: Platform) => (
+                <option key={p} value={p}>
+                  {PLATFORM_LABEL[p]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Tone">
+            <Select {...register('tone')}>
+              {TONES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Primary goal">
+            <Select {...register('goal')}>
+              {GOALS.map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </Select>
+          </Field>
+          {products.length > 0 && (
+            <div className="grid content-start gap-1.5">
+              <Field
+                label="Product"
+                hint="The image is built around this product's photo. With no photo, the AI draws it from your brief."
+              >
+                <Select {...register('product_id')}>
+                  <option value="">Pick from the brief automatically</option>
+                  {shownProducts.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {products.length > 8 && (
+                <Input
+                  type="search"
+                  aria-label="Search products"
+                  placeholder={`Search ${products.length} products`}
+                  value={productQuery}
+                  onChange={(e) => setProductQuery(e.target.value)}
+                />
+              )}
+            </div>
+          )}
+        </div>
+      </div>
       <DocumentsSwitch
         className="mb-3"
         on={useDocuments}
         what="post"
+        documentCount={documentCount}
         {...register('use_documents')}
       />
       <Button type="submit" loading={submitting} disabled={disabled}>

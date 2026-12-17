@@ -1,8 +1,10 @@
+import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from '@/app/auth'
 import { AmbientBackground, LogoMark } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { useSidebarClosed } from '@/lib/sidebar'
+import { useNarrow, useSidebarClosed } from '@/lib/sidebar'
+import { BottomNav } from './BottomNav'
 import { Sidebar } from './Sidebar'
 import { TopBar } from './TopBar'
 
@@ -23,6 +25,11 @@ export function AppLayout() {
   const { status } = useAuth()
   const location = useLocation()
   const [closed] = useSidebarClosed()
+  const narrow = useNarrow()
+  // A new page starts at its top (links with #section scroll there themselves).
+  useEffect(() => {
+    if (!location.hash) window.scrollTo(0, 0)
+  }, [location.pathname, location.hash])
 
   if (status === 'loading') return <FullPageSpinner />
   if (status === 'anonymous') {
@@ -39,16 +46,20 @@ export function AppLayout() {
         Skip to content
       </a>
       <Sidebar />
+      {narrow && <BottomNav />}
       <div
         className={cn(
-          'relative z-[1] ml-16 transition-[margin] duration-300 ease-out-soft',
+          // Phones: no side rail (the tab bar is at the bottom), so the page gets the full width.
+          // Padding, not the header's own margin: a top margin collapsed through this box and made
+          // every page 12px taller than the window (a scrollbar on short pages).
+          'relative z-[1] ml-0 transition-[margin] duration-300 ease-out-soft min-[650px]:pt-3',
           closed ? 'min-[650px]:ml-[96px]' : 'min-[650px]:ml-[224px] min-[950px]:ml-[240px]',
         )}
       >
         <TopBar />
         <main
           id="main"
-          className="px-3 pt-3 pb-8 min-[650px]:px-5 min-[650px]:pt-4 min-[950px]:px-6"
+          className="px-3 pt-3 pb-28 min-[650px]:px-5 min-[650px]:pt-4 min-[650px]:pb-8 min-[950px]:px-6"
         >
           <div key={location.pathname} className="mx-auto max-w-[1680px] animate-rise">
             <Outlet />

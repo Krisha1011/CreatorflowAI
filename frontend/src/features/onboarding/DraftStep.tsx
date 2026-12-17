@@ -9,6 +9,7 @@ import {
   FormGrid,
   Input,
   Select,
+  StickyActions,
   Textarea,
 } from '@/components/ui'
 import { VOICE_OPTIONS } from '@/features/brand/helpers'
@@ -39,6 +40,17 @@ const FIELD_NAME: Record<string, string> = {
   notes: 'Anything else',
 }
 
+/**
+ * Where a drafted field came from, in the owner's words: the agent records sources like
+ * "answer: creator or brand" or "follow-up: voice", which read like log lines.
+ */
+function sourceLabel(evidence: string): string {
+  const e = evidence.trim()
+  if (/^answer:/i.test(e)) return 'Based on your answers'
+  if (/^follow-?up:/i.test(e)) return 'Based on what you told us'
+  return `From ${e}`
+}
+
 /** "We found your brand": the agent's draft, every field editable. Nothing is saved
  * until the owner confirms. */
 export function DraftStep({
@@ -62,7 +74,7 @@ export function DraftStep({
     data.evidence[k] ? (
       <span className="inline-flex items-start gap-1">
         <Info aria-hidden className="mt-px size-3.5 shrink-0" />
-        <span>From {data.evidence[k]}</span>
+        <span>{sourceLabel(data.evidence[k])}</span>
       </span>
     ) : undefined
   const voices = VOICE_OPTIONS.includes(d.voice_tone)
@@ -105,9 +117,10 @@ export function DraftStep({
             />
           )}
           <FormGrid className="flex-1">
-            <Field label="Name" hint={from('name')}>
+            <Field label="Brand name" hint={from('name')}>
               <Input
                 value={d.name}
+                placeholder="Your brand or business name"
                 maxLength={120}
                 disabled={busy}
                 onChange={(e) => set('name', e.target.value)}
@@ -289,11 +302,14 @@ export function DraftStep({
         </Card>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <StickyActions>
+        <span className="mr-auto text-[12.5px] text-muted">
+          Nothing is saved until you press this.
+        </span>
         <Button type="submit" disabled={busy}>
           {busy ? 'Saving…' : 'Looks right, save it'}
         </Button>
-      </div>
+      </StickyActions>
     </form>
   )
 }

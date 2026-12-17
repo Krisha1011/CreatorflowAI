@@ -2,12 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/mocks/db'
-import { renderRoute, signInAsDemo } from '@/test/utils'
+import { renderRoute, signInAsDemo, typeBrief } from '@/test/utils'
 
 describe('Create: one post', () => {
   it('generates a draft through the agent run and sends it for review', async () => {
     signInAsDemo('ws_violet', 'u_raj') // an editor sends drafts to a reviewer
     renderRoute('/studio')
+    await typeBrief()
 
     const generate = await screen.findByRole('button', { name: /Generate content/ })
     expect(screen.getByRole('main')).toHaveTextContent('Brand: Violet Atelier')
@@ -41,6 +42,7 @@ describe('Create: one post', () => {
   it('an owner approves the new draft and goes straight to scheduling', async () => {
     signInAsDemo()
     renderRoute('/studio')
+    await typeBrief()
     await userEvent.click(await screen.findByRole('button', { name: /Generate content/ }))
     const result = await screen.findByRole('region', { name: 'Generated draft' })
     expect(
@@ -55,6 +57,7 @@ describe('Create: one post', () => {
   it('saves a manual edit as a new version', async () => {
     signInAsDemo()
     renderRoute('/studio')
+    await typeBrief()
     await userEvent.click(await screen.findByRole('button', { name: /Generate content/ }))
     const result = await screen.findByRole('region', { name: 'Generated draft' })
     // Save only shows up once there is something to save.

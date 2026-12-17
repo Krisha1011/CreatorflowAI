@@ -35,6 +35,28 @@ function useLoginResult() {
   }, [params, setParams])
 }
 
+/** Starts Meta's login right away, from any page that needs Instagram (no detour via Settings). */
+export function ConnectInstagramButton({ size = 'sm' }: { size?: 'sm' | 'md' }) {
+  const connect = useConnectInstagram()
+  return (
+    <Button
+      size={size === 'sm' ? 'sm' : undefined}
+      loading={connect.isPending}
+      onClick={async () => {
+        try {
+          const { url } = await connect.mutateAsync()
+          window.location.assign(url)
+        } catch (e) {
+          toast.error(e instanceof ApiError ? e.message : 'Could not start connecting')
+        }
+      }}
+    >
+      <Camera aria-hidden />
+      Connect Instagram
+    </Button>
+  )
+}
+
 export function ConnectedAccountsCard() {
   useLoginResult()
   const ws = useActiveWorkspace()

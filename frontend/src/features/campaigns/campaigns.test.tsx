@@ -132,7 +132,7 @@ describe('CampaignDetailPage', () => {
   it('shows the empty strategy state', async () => {
     signInAsDemo()
     renderRoute('/campaigns/cp_education')
-    expect(await screen.findByText("Strategy Agent hasn't run yet")).toBeInTheDocument()
+    expect(await screen.findByText('No AI plan yet')).toBeInTheDocument()
   })
 
   it('shows not-found for an unknown or foreign campaign', async () => {

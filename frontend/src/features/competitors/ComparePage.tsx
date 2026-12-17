@@ -772,7 +772,7 @@ function PostVsPost({
       : {
           title: 'Connect your account',
           text: 'We read your posts through your Instagram account.',
-          link: { to: '/settings', label: 'Go to Settings' },
+          link: { to: '/settings#connected', label: 'Connect Instagram' },
         }
     : !mine.length
       ? {

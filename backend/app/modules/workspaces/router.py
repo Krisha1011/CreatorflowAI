@@ -18,6 +18,7 @@ from app.modules.workspaces.schemas import (
     MemberUpdate,
     MemberUser,
     WorkspaceSummary,
+    WorkspaceUpdate,
 )
 
 router = APIRouter(tags=["workspaces"])
@@ -25,12 +26,24 @@ router = APIRouter(tags=["workspaces"])
 Owner = Annotated[
     WorkspaceCtx, Depends(require_role(OWNER_ONLY, "Only workspace owners can manage the team"))
 ]
+OwnerSettings = Annotated[
+    WorkspaceCtx,
+    Depends(require_role(OWNER_ONLY, "Only workspace owners can change workspace settings")),
+]
 limited = [Depends(auth_rate_limit)]
 
 
 @router.get("/workspaces", response_model=list[WorkspaceSummary])
 async def my_workspaces(session: SessionDep, user: CurrentUser) -> list[WorkspaceSummary]:
     return await service.list_for_user(session, user.id)
+
+
+@router.patch("/workspace", response_model=WorkspaceSummary)
+async def rename_workspace(
+    data: WorkspaceUpdate, session: SessionDep, ctx: OwnerSettings
+) -> WorkspaceSummary:
+    """Rename the current workspace (owner only)."""
+    return await service.rename_workspace(session, ctx.workspace, ctx.user, ctx.role, data.name)
 
 
 # ---------- members ----------

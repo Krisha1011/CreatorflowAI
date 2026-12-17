@@ -9,6 +9,7 @@ import {
   FileText,
   Send,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react'
 import { Arrow } from '@/components/ui/Arrow'
 import { useState } from 'react'
@@ -20,7 +21,6 @@ import {
   Drawer,
   ErrorState,
   Field,
-  Input,
   MoreMenu,
   ProgressStrip,
   SkeletonCard,
@@ -46,6 +46,7 @@ import {
   useCampaign,
   useContent,
   useContentAction,
+  useDeleteContent,
   useEditContent,
   useInstagramAccount,
   type ContentAction,
@@ -127,6 +128,42 @@ export function SourceChips({ sources }: { sources: ContentDetail['sources'] }) 
 }
 
 /** Editable draft fields. Hashtags are edited as a space-separated string. */
+/** Grows with its text (no inner scrollbar that traps the mouse wheel) where supported. */
+const GROW = '[field-sizing:content] resize-none'
+
+/** Hashtags typed freely; the list is parsed from the text, but the text is what you see,
+ * so the space you type between two tags stays put. */
+function HashtagsField({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: string[]
+  disabled?: boolean
+  onChange: (tags: string[]) => void
+}) {
+  const [text, setText] = useState(() => value.join(' '))
+  return (
+    <Field label="Hashtags" hint="Separate with spaces">
+      <Textarea
+        value={text}
+        disabled={disabled}
+        rows={1}
+        className={cn(GROW, 'min-h-0')}
+        onChange={(e) => {
+          setText(e.target.value)
+          onChange(
+            e.target.value
+              .split(/\s+/)
+              .filter(Boolean)
+              .map((t) => (t.startsWith('#') ? t : `#${t}`)),
+          )
+        }}
+      />
+    </Field>
+  )
+}
+
 export function DraftFields({
   value,
   onChange,
@@ -140,9 +177,11 @@ export function DraftFields({
   return (
     <>
       <Field label="Hook">
-        <Input
+        <Textarea
           value={value.hook}
           disabled={disabled}
+          rows={1}
+          className={cn(GROW, 'min-h-0')}
           onChange={(e) => set({ hook: e.target.value })}
         />
       </Field>
@@ -151,36 +190,30 @@ export function DraftFields({
           value={value.body}
           disabled={disabled}
           rows={7}
+          className={cn(GROW, 'max-h-[70vh]')}
           onChange={(e) => set({ body: e.target.value })}
         />
       </Field>
       <Field label="Call to action">
-        <Input
+        <Textarea
           value={value.cta}
           disabled={disabled}
+          rows={1}
+          className={cn(GROW, 'min-h-0')}
           onChange={(e) => set({ cta: e.target.value })}
         />
       </Field>
-      <Field label="Hashtags" hint="Separate with spaces">
-        <Input
-          value={value.hashtags.join(' ')}
-          disabled={disabled}
-          onChange={(e) =>
-            set({
-              hashtags: e.target.value
-                .split(/\s+/)
-                .filter(Boolean)
-                .map((t) => (t.startsWith('#') ? t : `#${t}`)),
-            })
-          }
-        />
-      </Field>
+      <HashtagsField
+        value={value.hashtags}
+        disabled={disabled}
+        onChange={(hashtags) => set({ hashtags })}
+      />
       <Field label="Visual brief">
         <Textarea
           value={value.visual_brief}
           disabled={disabled}
           rows={3}
-          className="min-h-0"
+          className={cn(GROW, 'min-h-0')}
           onChange={(e) => set({ visual_brief: e.target.value })}
         />
       </Field>
@@ -283,6 +316,8 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
   const tab = tabState.id === contentId && tabState.from === initialTab ? tabState.tab : initialTab
   const setTab = (t: DrawerTab) => setTabState({ id: contentId, from: initialTab, tab: t })
   const [changesOpen, setChangesOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const del = useDeleteContent()
   const [comment, setComment] = useState('')
   // "Post it now instead": the phone hand-off before (or instead of) the scheduled time.
   const [postNow, setPostNow] = useState<string | null>(null)
@@ -353,6 +388,17 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
                 icon: <Send aria-hidden />,
                 disabled: dirty || item.validation.errors.length > 0,
                 onSelect: () => void run('submit'),
+              },
+            ]
+          : []),
+        // Anything not out yet can go; a published post stays as the record of what went out.
+        ...(can(ws?.role, 'content.create') && item.status !== 'published'
+          ? [
+              {
+                label: 'Delete post',
+                icon: <Trash2 aria-hidden />,
+                destructive: true,
+                onSelect: () => setDeleting(true),
               },
             ]
           : []),
@@ -636,6 +682,28 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
         </>
       )}
 
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title="Delete this post?"
+        description={
+          item?.status === 'scheduled'
+            ? "It is taken off the calendar and won't go out. This can't be undone."
+            : "The post, its images and its versions are deleted. This can't be undone."
+        }
+        confirmLabel="Delete post"
+        destructive
+        onConfirm={async () => {
+          if (!item) return
+          try {
+            await del.mutateAsync(item.id)
+            toast.success('Post deleted')
+            onClose()
+          } catch (e) {
+            toast.error(e instanceof ApiError ? e.message : 'Could not delete the post')
+          }
+        }}
+      />
       <ConfirmDialog
         open={changesOpen}
         onOpenChange={setChangesOpen}

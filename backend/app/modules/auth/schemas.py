@@ -1,7 +1,15 @@
 import uuid
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.modules.workspaces.schemas import WorkspaceSummary
 
@@ -89,3 +97,27 @@ class MeOut(BaseModel):
 
 class ProfileUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
+
+
+def _check_strength(v: str) -> str:
+    if needs := password_problems(v):
+        raise ValueError("Password needs " + ", ".join(needs))
+    return v
+
+
+# A new password: the same rules as sign-up.
+NewPassword = Annotated[str, Field(min_length=8, max_length=128), AfterValidator(_check_strength)]
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=10, max_length=2000)
+    password: NewPassword
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: NewPassword

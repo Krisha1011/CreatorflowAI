@@ -327,6 +327,21 @@ export function useInvalidateContent() {
   }
 }
 
+/** Delete a post that hasn't gone out yet (drafts, sent-back, scheduled). */
+export function useDeleteContent() {
+  const ws = useWs()
+  const qc = useQueryClient()
+  const invalidate = useInvalidateContent()
+  return useMutation({
+    mutationFn: (id: string) => api.delete(`/content/${id}`),
+    onSuccess: (_void, id) => {
+      qc.removeQueries({ queryKey: keys.contentItem(ws, id) })
+      // Lists, the calendar (under content), Home and campaigns refetch.
+      invalidate()
+    },
+  })
+}
+
 export function useEditContent(id: string) {
   const invalidate = useInvalidateContent()
   return useMutation({

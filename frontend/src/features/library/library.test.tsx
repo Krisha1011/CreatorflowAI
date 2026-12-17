@@ -45,7 +45,7 @@ describe('Content', () => {
   it('copies a post as ready-to-paste text from the More menu', async () => {
     renderRoute('/content?open=c11')
     const drawer = within(await screen.findByRole('dialog'))
-    await drawer.findByText('Client spotlight')
+    await drawer.findByRole('heading', { name: 'Client spotlight' })
     await userEvent.click(drawer.getByRole('button', { name: 'More actions' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy post' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledOnce())

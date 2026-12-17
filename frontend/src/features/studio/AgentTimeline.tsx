@@ -4,15 +4,15 @@ import { ONBOARDING_NODES } from '@/features/agents/runStatus'
 import type { JobEvent } from '@/lib/types'
 
 export const NODE_LABEL: Record<string, string> = {
-  supervisor: 'Intake / Supervisor',
-  brand_intelligence: 'Brand Intelligence',
-  content_strategy: 'Content Strategy',
-  content_creation: 'Content Creation',
-  creative_asset: 'Creative Asset',
-  validation: 'Validation',
-  save_drafts: 'Save drafts',
-  human_approval: 'Human approval',
-  calendar: 'Calendar & Campaign',
+  supervisor: 'Reading your brief',
+  brand_intelligence: 'Checking your brand',
+  content_strategy: 'Planning the content',
+  content_creation: 'Writing',
+  creative_asset: 'Making the image',
+  validation: 'Checking the rules',
+  save_drafts: 'Saving drafts',
+  human_approval: 'Ready for a person to approve',
+  calendar: 'Planning the calendar',
   ...ONBOARDING_NODES,
   end: 'Result',
 }

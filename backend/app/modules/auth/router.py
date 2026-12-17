@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 
 from app.api.deps import CurrentUser, SessionDep
 from app.core.ratelimit import auth_rate_limit, refresh_rate_limit
@@ -8,6 +8,9 @@ from app.modules.auth.schemas import (
     LoginOut,
     LogoutIn,
     MeOut,
+    PasswordChangeIn,
+    PasswordResetConfirmIn,
+    PasswordResetRequestIn,
     ProfileUpdate,
     RefreshIn,
     SignupIn,
@@ -51,3 +54,32 @@ async def me(session: SessionDep, user: CurrentUser) -> MeOut:
 @router.patch("/me", response_model=UserRead)
 async def update_me(data: ProfileUpdate, session: SessionDep, user: CurrentUser) -> UserRead:
     return UserRead.model_validate(await service.update_profile(session, user, data.name))
+
+
+@router.post("/me/password", status_code=204, dependencies=limited)
+async def change_password(
+    data: PasswordChangeIn, session: SessionDep, user: CurrentUser
+) -> Response:
+    """Change your password; the current one is required. 400 wrong_password otherwise."""
+    await service.change_password(session, user, data.current_password, data.new_password)
+    return Response(status_code=204)
+
+
+@router.post("/auth/password-reset/request", status_code=204, dependencies=limited)
+async def request_password_reset(
+    data: PasswordResetRequestIn, session: SessionDep, background: BackgroundTasks
+) -> Response:
+    """Email a reset link (valid 1 hour) if the account exists. Always 204, so the
+    answer never reveals whether an email has an account."""
+    email = await service.password_reset_email(session, str(data.email))
+    if email:
+        background.add_task(service.send_email, email)
+    return Response(status_code=204)
+
+
+@router.post("/auth/password-reset/confirm", status_code=204, dependencies=limited)
+async def confirm_password_reset(data: PasswordResetConfirmIn, session: SessionDep) -> Response:
+    """Set a new password from a reset link; signs the account out everywhere.
+    400 invalid_reset_token when the link is expired, used or not valid."""
+    await service.confirm_password_reset(session, data.token, data.password)
+    return Response(status_code=204)

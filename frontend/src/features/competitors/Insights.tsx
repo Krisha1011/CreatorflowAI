@@ -5,10 +5,13 @@ import {
   Bookmark,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Crown,
   Heart,
-  Lightbulb,
   MessageCircle,
+  Image as ImageIcon,
+  Images,
   Play,
   RefreshCw,
   Send,
@@ -18,10 +21,10 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
-import { Button, SkeletonCard, Tag, buttonClass, toast } from '@/components/ui'
+import { Button, Modal, SkeletonCard, Tag, buttonClass, toast } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
@@ -87,7 +90,7 @@ export function InsightsSection({ brandId }: { brandId: string }) {
   const summary = !!data.competitors.length && !!data.analysed_at
   if (!summary && !data.ideas.length) return null
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       {summary && <Overview data={data} />}
       {!!data.ideas.length && (
         <SuggestedPosts ideas={data.ideas} brandId={brandId} data={data} onOpen={setOpen} />
@@ -104,9 +107,9 @@ const GLANCE_ICON: Record<Glance['id'], LucideIcon> = {
 }
 
 /** The overview: a few lines on what we found across the brands you follow, each with
- * something to try, and a way into Compare. Every number sits behind "See all the numbers". */
+ * something to try, and a way into Compare. Every number sits under "See all the numbers", open from the start. */
 function Overview({ data }: { data: CompetitorInsights }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const rows = glance(
     data.competitors.map((c) => ({ name: c.name || `@${c.username}`, s: c.stats })),
     data.own?.stats ?? null,
@@ -149,6 +152,15 @@ function Overview({ data }: { data: CompetitorInsights }) {
     return { ...k, brands, n: brands.length }
   })
   const won = wins.reduce((n, w) => n + w.n, 0)
+  // Each finding sits under the tile it is about, with its icon, instead of in a card of its own.
+  const finding = (id: Glance['id']) => {
+    const r = rows.find((x) => x.id === id)
+    if (!r) return null
+    const icon = id === 'kind' && kind ? FORMAT_ICON[kind.formats[0]!] : GLANCE_ICON[id]
+    return { ...r, icon }
+  }
+  const likesNotes = [finding('rhythm'), finding('reactions')].filter((r) => r != null)
+  const winsNotes = [finding('kind')].filter((r) => r != null)
   return (
     <section aria-label="At a glance" className="@container grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -167,7 +179,12 @@ function Overview({ data }: { data: CompetitorInsights }) {
       </div>
 
       <div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Tile icon={Heart} title="Likes on a post" hint="On average, from the posts we read">
+        <Tile
+          icon={Heart}
+          title="Likes on a post"
+          hint="On average, from the posts we read"
+          notes={likesNotes}
+        >
           {likes.length ? (
             <ul aria-label="Likes on a post" className="m-0 grid list-none gap-3 p-0">
               {likes.map((r) => (
@@ -213,6 +230,7 @@ function Overview({ data }: { data: CompetitorInsights }) {
             icon={Crown}
             title="What wins for them"
             hint="The kind of post that gets each brand the most"
+            notes={winsNotes}
           >
             {won ? (
               <>
@@ -258,37 +276,6 @@ function Overview({ data }: { data: CompetitorInsights }) {
           </Tile>
         </div>
       </div>
-
-      {rows.length > 0 && (
-        <Tile icon={Lightbulb} title="What we found" hint="Each with something to try">
-          <ul
-            aria-label="What we found"
-            className={cn(
-              'm-0 grid list-none gap-4',
-              rows.length === 2 && '@3xl:grid-cols-2',
-              rows.length >= 3 && '@3xl:grid-cols-3',
-            )}
-          >
-            {rows.map((r) => {
-              const Icon =
-                r.id === 'kind' && kind ? FORMAT_ICON[kind.formats[0]!] : GLANCE_ICON[r.id]
-              return (
-                <li key={r.id} className="flex gap-3 rounded-[14px] bg-subtle/60 p-3.5">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-paper text-amber-ink ring-1 ring-line">
-                    <Icon aria-hidden className="size-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="m-0 text-[13.5px] leading-snug font-semibold">{r.fact}</p>
-                    {r.tip && (
-                      <p className="m-0 mt-1 text-[12.5px] leading-snug text-sage-ink">{r.tip}</p>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </Tile>
-      )}
 
       <div className="overflow-hidden rounded-[20px] border border-line bg-paper shadow-card">
         <button
@@ -337,14 +324,17 @@ function Tile({
   title,
   hint,
   children,
+  notes = [],
 }: {
   icon: LucideIcon
   title: string
   hint: string
   children: ReactNode
+  /** What we found about this tile's numbers, each with something to try. */
+  notes?: (Glance & { icon: LucideIcon })[]
 }) {
   return (
-    <div className="grid min-w-0 content-start gap-5 rounded-[20px] border border-line bg-paper p-5 shadow-card sm:p-6">
+    <div className="flex min-w-0 flex-col gap-5 rounded-[20px] border border-line bg-paper p-5 shadow-card sm:p-6">
       <div className="flex items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle text-ink-soft">
           <Icon aria-hidden className="size-4" />
@@ -355,6 +345,22 @@ function Tile({
         </div>
       </div>
       {children}
+      {notes.length > 0 && (
+        <ul
+          aria-label={`What we found: ${title}`}
+          className="m-0 mt-auto grid list-none gap-3 border-t border-line p-0 pt-4"
+        >
+          {notes.map((n) => (
+            <li key={n.id} className="flex gap-2.5">
+              <n.icon aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-ink" />
+              <div className="min-w-0">
+                <p className="m-0 text-[13px] leading-snug font-semibold">{n.fact}</p>
+                <p className="m-0 mt-0.5 text-[12.5px] leading-snug text-sage-ink">{n.tip}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -890,18 +896,8 @@ function SuggestedPosts({
   data: CompetitorInsights
   onOpen: (contentId: string) => void
 }) {
-  const ws = useActiveWorkspace()
   const { brand } = useActiveBrand()
-  const navigate = useNavigate()
-  const update = useUpdateIdea(brandId)
-  const canCreate = can(ws?.role, 'content.create')
-  // Folded until asked for. Each visit to a #ideas link (from another page, or the podium's
-  // "See post ideas") opens it; the button toggles it after that.
   const { hash, key } = useLocation()
-  const [toggled, setToggled] = useState({ open: false, key: '' })
-  const linked = hash === '#ideas' && toggled.key !== key
-  const open = linked || toggled.open
-  const setOpen = (v: boolean) => setToggled({ open: v, key })
   useEffect(() => {
     if (hash === '#ideas') {
       document.getElementById('ideas')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
@@ -912,182 +908,258 @@ function SuggestedPosts({
     ours?.visual.handle?.replace(/^@/, '') ||
     data.own?.username ||
     (ours?.name ?? 'your.brand').toLowerCase().replace(/\s+/g, '')
+  const colors = ours?.visual.colors ?? []
+  // One row of big cards that slides sideways on its own (the page never does); a card opens
+  // the whole idea. The arrows move the row a screenful at a time for mouse users.
+  const row = useRef<HTMLUListElement>(null)
+  const slide = (dir: 1 | -1) =>
+    row.current?.scrollBy?.({ left: dir * row.current.clientWidth * 0.85, behavior: 'smooth' })
+  const [shown, setShown] = useState<string | null>(null)
+  const idea = ideas.find((i) => i.id === shown) ?? null
+  const n = ideas.length
+  return (
+    <section id="ideas" aria-label="Suggested posts" className="min-w-0 [contain:inline-size]">
+      <div className="flex items-end gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 font-display text-[20px] leading-tight font-bold tracking-[-0.01em]">
+            Suggested posts for you
+          </h2>
+          <p className="m-0 mt-0.5 text-[12.5px] text-muted">
+            {n} idea{n === 1 ? '' : 's'} learned from what works for your competitors. Tap one to
+            see how to make it.
+          </p>
+        </div>
+        {n > 1 && (
+          <span className="hidden shrink-0 gap-1.5 sm:flex">
+            <Button size="sm" variant="light" aria-label="Earlier ideas" onClick={() => slide(-1)}>
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button size="sm" variant="light" aria-label="More ideas" onClick={() => slide(1)}>
+              <ChevronRight aria-hidden />
+            </Button>
+          </span>
+        )}
+      </div>
+      <ul
+        ref={row}
+        aria-label="Post ideas"
+        className="m-0 mt-3 flex list-none snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain p-0 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {ideas.map((i) => (
+          <li key={i.id} aria-label={i.title} className="w-[min(80%,19rem)] shrink-0 snap-start">
+            <button
+              type="button"
+              onClick={() => setShown(i.id)}
+              className="group block w-full cursor-pointer rounded-[16px] border-0 bg-transparent p-0 text-left text-ink"
+            >
+              <IdeaCover idea={i} colors={colors} />
+              <span className="mt-2.5 block truncate text-[15px] font-semibold group-hover:underline">
+                {i.title}
+              </span>
+              <span className="mt-0.5 block truncate text-[12.5px] text-muted">
+                {[IDEA_FORMAT[i.format], i.product_name, i.status === 'used' && 'Used']
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Modal
+        open={!!idea}
+        onOpenChange={(v) => !v && setShown(null)}
+        title={idea?.title ?? ''}
+        description={
+          idea
+            ? [IDEA_FORMAT[idea.format], idea.product_name].filter(Boolean).join(' · ')
+            : undefined
+        }
+        className="max-w-2xl"
+      >
+        {idea && (
+          <IdeaDetails
+            idea={idea}
+            brandId={brandId}
+            handle={handle}
+            colors={colors}
+            data={data}
+            onOpen={(id) => {
+              setShown(null)
+              onOpen(id)
+            }}
+            onDone={() => setShown(null)}
+          />
+        )}
+      </Modal>
+    </section>
+  )
+}
+
+/** The card's picture: the opening line on the brand's colours, with how well the idea did
+ * for them in a chip, like the stats on a travel card. */
+function IdeaCover({ idea, colors }: { idea: ContentIdea; colors: string[] }) {
+  const { c1, c2, dark } = brandColors(colors)
+  const lift = idea.evidence.map((e) => /(\d[\d.,]*%) more likes/.exec(e.text)?.[1]).find(Boolean)
+  const Icon =
+    idea.format === 'reel' ? Play : idea.format === 'carousel_outline' ? Images : ImageIcon
+  return (
+    <span
+      className="relative grid aspect-[16/10] place-items-center overflow-hidden rounded-[16px] p-5 text-center shadow-sm transition-transform duration-200 group-hover:scale-[1.015]"
+      style={{ background: `linear-gradient(140deg, ${c1}, ${c2})` }}
+    >
+      <span
+        className={cn(
+          'line-clamp-3 font-display text-[17px] leading-snug font-semibold',
+          dark ? 'text-[#1f1f1f]' : 'text-white drop-shadow-sm',
+        )}
+      >
+        {idea.hook || idea.title}
+      </span>
+      <span className="absolute top-2.5 left-2.5 grid size-7 place-items-center rounded-full bg-black/45 text-white">
+        <Icon aria-hidden className="size-3.5" />
+      </span>
+      {lift && (
+        <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-semibold text-[#1f1f1f]">
+          <TrendingUp aria-hidden className="size-3.5" />
+          {lift} more likes for them
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Everything about one idea, in the window a card opens: how it looks, why, how to film it,
+ * what it was learned from, and the buttons to make it or hide it. */
+function IdeaDetails({
+  idea: i,
+  brandId,
+  handle,
+  colors,
+  data,
+  onOpen,
+  onDone,
+}: {
+  idea: ContentIdea
+  brandId: string
+  handle: string
+  colors: string[]
+  data: CompetitorInsights
+  onOpen: (contentId: string) => void
+  onDone: () => void
+}) {
+  const ws = useActiveWorkspace()
+  const navigate = useNavigate()
+  const update = useUpdateIdea(brandId)
+  const canCreate = can(ws?.role, 'content.create')
+  const used = i.status === 'used'
   // Their posts an idea comes from, with pictures where we kept one.
   const tops = new Map(
     data.competitors.flatMap((c) => c.stats.top.map((p) => [p.permalink, p] as const)),
   )
-  const n = ideas.length
-  const colors = ours?.visual.colors ?? []
-  const { c1, c2 } = brandColors(colors)
   return (
-    <section
-      id="ideas"
-      aria-label="Suggested posts"
-      className="rounded-[16px] border border-line bg-paper p-4"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-amber-soft text-amber-ink">
-          <Lightbulb aria-hidden className="size-5" />
-        </span>
-        <div className="min-w-[180px] flex-1">
-          <h2 className="m-0 text-[14px] font-semibold">Suggested posts for you</h2>
-          <p className="m-0 text-[12.5px] text-muted">
-            {n} post idea{n === 1 ? '' : 's'} of your own, learned from what works for your
-            competitors, each with a preview.
-          </p>
-        </div>
-        {!open && (
-          <span aria-hidden className="flex -space-x-3">
-            {ideas.slice(0, 3).map((i, k) => (
-              <span
-                key={i.id}
-                className="h-11 w-9 rounded-[8px] shadow-sm ring-2 ring-paper"
-                style={{
-                  background: `linear-gradient(140deg, ${c1}, ${c2})`,
-                  transform: `rotate(${(k - 1) * 6}deg)`,
-                }}
-              />
-            ))}
-          </span>
+    <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
+      <IdeaPreview idea={i} handle={handle} colors={colors} />
+      <div className="flex min-w-0 flex-col">
+        {used && (
+          <div className="mb-1.5">
+            <Tag tone="gray">Used</Tag>
+          </div>
         )}
-        <Button
-          size="sm"
-          variant={open ? 'light' : undefined}
-          aria-expanded={open}
-          aria-controls="ideas-list"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? 'Hide ideas' : `See ${n} post idea${n === 1 ? '' : 's'}`}
-          <ChevronDown aria-hidden className={cn('transition-transform', open && 'rotate-180')} />
-        </Button>
+        {i.why && <p className="m-0 text-[13px] text-muted">{i.why}</p>}
+        {i.format === 'reel' && (
+          <dl className="m-0 mt-2 grid gap-1 text-[12.5px] leading-snug">
+            {!!i.shots?.length && (
+              <div>
+                <dt className="inline font-semibold">Film: </dt>
+                <dd className="m-0 inline">{i.shots.join(' · ')}</dd>
+              </div>
+            )}
+            {i.look?.scene && (
+              <div>
+                <dt className="inline font-semibold">Where: </dt>
+                <dd className="m-0 inline">{i.look.scene}</dd>
+              </div>
+            )}
+            {i.look?.vibe && (
+              <div>
+                <dt className="inline font-semibold">Style: </dt>
+                <dd className="m-0 inline">{i.look.vibe}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+        <FitsBrand text={i.fits_brand} className="mt-2" />
+        {!!i.evidence.length && (
+          <div className="mt-3">
+            <div className="mb-1 text-[11.5px] font-semibold text-ink-soft">Learned from</div>
+            <ul aria-label="Based on" className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+              {i.evidence.map((e) => {
+                const pic = tops.get(e.permalink)?.image_url
+                return (
+                  <li key={e.permalink}>
+                    <a
+                      href={e.permalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft py-0.5 pr-2.5 pl-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
+                    >
+                      {pic ? (
+                        <img src={pic} alt="" className="size-6 rounded-full object-cover" />
+                      ) : (
+                        <span className="grid size-6 place-items-center rounded-full bg-paper">
+                          <TrendingUp aria-hidden className="size-3" />
+                        </span>
+                      )}
+                      {e.text}
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        )}
+        <div className="mt-auto flex flex-wrap gap-2 pt-4">
+          {used && i.content_id && (
+            <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
+              Open post
+            </Button>
+          )}
+          {canCreate && !used && i.format === 'reel' && (
+            <Button size="sm" onClick={() => void navigate('/studio/reel')}>
+              Make this reel
+            </Button>
+          )}
+          {canCreate && !used && i.format !== 'reel' && (
+            <Button
+              size="sm"
+              onClick={() => void navigate('/studio', { state: { idea: ideaToStudio(i) } })}
+            >
+              Create post
+            </Button>
+          )}
+          {canCreate && !used && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={update.isPending}
+              onClick={() =>
+                update.mutate(
+                  { id: i.id, status: 'dismissed' },
+                  {
+                    onSuccess: () => {
+                      onDone()
+                      toast.success('Idea hidden')
+                    },
+                  },
+                )
+              }
+            >
+              Not for us
+            </Button>
+          )}
+        </div>
       </div>
-      {open && (
-        <ul
-          id="ideas-list"
-          className="m-0 mt-4 grid animate-fade list-none gap-4 p-0 min-[1000px]:grid-cols-2"
-        >
-          {ideas.map((i) => {
-            const used = i.status === 'used'
-            return (
-              <li
-                key={i.id}
-                aria-label={i.title}
-                className="grid gap-3 rounded-[14px] border border-line bg-paper p-3 min-[480px]:grid-cols-[170px_1fr]"
-              >
-                <IdeaPreview idea={i} handle={handle} colors={ours?.visual.colors ?? []} />
-                <div className="flex min-w-0 flex-col">
-                  <div className="mb-1.5 flex flex-wrap gap-1">
-                    <Tag tone="teal">{IDEA_FORMAT[i.format]}</Tag>
-                    {i.product_name && <Tag tone="amber">{i.product_name}</Tag>}
-                    {used && <Tag tone="gray">Used</Tag>}
-                  </div>
-                  <b className="text-[14px] leading-snug">{i.title}</b>
-                  {i.why && <p className="m-0 mt-1 text-[12.5px] text-muted">{i.why}</p>}
-                  {i.format === 'reel' && (
-                    <dl className="m-0 mt-2 grid gap-1 text-[12.5px] leading-snug">
-                      {!!i.shots?.length && (
-                        <div>
-                          <dt className="inline font-semibold">Film: </dt>
-                          <dd className="m-0 inline">{i.shots.join(' · ')}</dd>
-                        </div>
-                      )}
-                      {i.look?.scene && (
-                        <div>
-                          <dt className="inline font-semibold">Where: </dt>
-                          <dd className="m-0 inline">{i.look.scene}</dd>
-                        </div>
-                      )}
-                      {i.look?.vibe && (
-                        <div>
-                          <dt className="inline font-semibold">Style: </dt>
-                          <dd className="m-0 inline">{i.look.vibe}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  )}
-                  <FitsBrand text={i.fits_brand} className="mt-1.5" />
-                  {!!i.evidence.length && (
-                    <div className="mt-2.5">
-                      <div className="mb-1 text-[11.5px] font-semibold text-ink-soft">
-                        Learned from
-                      </div>
-                      <ul
-                        aria-label="Based on"
-                        className="m-0 flex list-none flex-wrap gap-1.5 p-0"
-                      >
-                        {i.evidence.map((e) => {
-                          const pic = tops.get(e.permalink)?.image_url
-                          return (
-                            <li key={e.permalink}>
-                              <a
-                                href={e.permalink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft py-0.5 pr-2.5 pl-0.5 text-[11.5px] text-primary-ink no-underline hover:underline"
-                              >
-                                {pic ? (
-                                  <img
-                                    src={pic}
-                                    alt=""
-                                    className="size-6 rounded-full object-cover"
-                                  />
-                                ) : (
-                                  <span className="grid size-6 place-items-center rounded-full bg-paper">
-                                    <TrendingUp aria-hidden className="size-3" />
-                                  </span>
-                                )}
-                                {e.text}
-                              </a>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </div>
-                  )}
-                  <div className="mt-auto flex flex-wrap gap-2 pt-3">
-                    {used && i.content_id && (
-                      <Button size="sm" variant="light" onClick={() => onOpen(i.content_id!)}>
-                        Open post
-                      </Button>
-                    )}
-                    {canCreate && !used && i.format === 'reel' && (
-                      <Button size="sm" onClick={() => void navigate('/studio/reel')}>
-                        Make this reel
-                      </Button>
-                    )}
-                    {canCreate && !used && i.format !== 'reel' && (
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          void navigate('/studio', { state: { idea: ideaToStudio(i) } })
-                        }
-                      >
-                        Create post
-                      </Button>
-                    )}
-                    {canCreate && !used && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={update.isPending}
-                        onClick={() =>
-                          update.mutate(
-                            { id: i.id, status: 'dismissed' },
-                            { onSuccess: () => toast.success('Idea hidden') },
-                          )
-                        }
-                      >
-                        Not for us
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </section>
+    </div>
   )
 }
 

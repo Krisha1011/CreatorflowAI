@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { typeBrief } from '@/test/utils'
 import { BriefForm } from './BriefForm'
 
 describe('BriefForm', () => {
@@ -19,6 +20,7 @@ describe('BriefForm', () => {
   it('submits the chosen values', async () => {
     const onSubmit = vi.fn()
     render(<BriefForm onSubmit={onSubmit} />)
+    await typeBrief()
     await userEvent.selectOptions(screen.getByLabelText('Content format'), 'carousel_outline')
     await userEvent.selectOptions(screen.getByLabelText('Tone'), 'Educational')
     await userEvent.selectOptions(screen.getByLabelText('Primary goal'), 'Brand awareness')
@@ -37,6 +39,7 @@ describe('BriefForm', () => {
   it('can leave the brand documents out of one post', async () => {
     const onSubmit = vi.fn()
     render(<BriefForm onSubmit={onSubmit} />)
+    await typeBrief()
     const docs = screen.getByRole('switch', { name: 'Use my brand documents' })
     expect(docs).toBeChecked()
     expect(docs).toHaveAccessibleDescription(/reads the files you uploaded/)
@@ -58,6 +61,7 @@ describe('BriefForm', () => {
   it('switches the platform to LinkedIn for a LinkedIn post', async () => {
     const onSubmit = vi.fn()
     render(<BriefForm onSubmit={onSubmit} />)
+    await typeBrief()
     await userEvent.selectOptions(screen.getByLabelText('Content format'), 'linkedin_post')
     expect(screen.getByLabelText('Platform')).toHaveValue('linkedin')
     await userEvent.click(screen.getByRole('button', { name: /Generate content/ }))

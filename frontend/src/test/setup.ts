@@ -19,6 +19,10 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 }
 
+// jsdom doesn't scroll: pages scroll to the top on navigation and to the agent run on Generate.
+window.scrollTo = () => {}
+Element.prototype.scrollIntoView ??= () => {}
+
 // Freeze "now" (Date only — real timers keep running) to the seeded demo week,
 // so tests don't start failing once Nov 2026 is in the past.
 export const TEST_NOW = new Date('2026-11-24T06:00:00Z')

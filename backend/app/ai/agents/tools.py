@@ -45,6 +45,8 @@ ALLOWLIST: dict[str, frozenset[str]] = {
     "read_instagram": frozenset({"instagram_feed", "fetch_image"}),
     "read_website": frozenset({"read_website", "fetch_image"}),
     "look_at_photos": frozenset({"fetch_image"}),
+    "draft_profile": frozenset({"current_brand_name"}),
+    "check_draft": frozenset({"current_brand_name"}),
     "human_confirm": frozenset({"save_brand_profile"}),
     # After onboarding: proposals only, never a direct change.
     "brand_update": frozenset({"get_brand_profile", "brand_material", "store_proposals"}),

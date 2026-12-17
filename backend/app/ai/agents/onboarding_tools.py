@@ -16,7 +16,7 @@ from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.core.storage import get_store
 from app.modules.brands import autofill
-from app.modules.brands.models import BrandAsset
+from app.modules.brands.models import Brand, BrandAsset
 from app.modules.brands.schemas import GuidelinesIn, GuidelinesRead
 from app.modules.brands.service import save_guidelines
 from app.modules.integrations import instagram
@@ -77,6 +77,16 @@ async def fetch_image(node: str, url: str) -> bytes | None:
     except AppError:
         return None
     return data
+
+
+async def current_brand_name(node: str, workspace_id: uuid.UUID, brand_id: uuid.UUID) -> str:
+    """The brand's name as it is now (sign-up names the first brand after the workspace)."""
+    check(node, "current_brand_name")
+    async with get_sessionmaker()() as s:
+        name = await s.scalar(
+            select(Brand.name).where(Brand.id == brand_id, Brand.workspace_id == workspace_id)
+        )
+    return (name or "").strip()
 
 
 async def save_brand_profile(

@@ -88,7 +88,7 @@ export function FollowUpStep({
         icon={<MessageCircleQuestion />}
         tone="amber"
         title={questions.length === 1 ? 'One quick question' : 'Two quick questions'}
-        subtitle="We couldn't tell this from what we read. Skip any you like."
+        subtitle="We couldn't tell this from what we read. Leave any box empty to skip it."
       />
       <form
         onSubmit={(e) => {

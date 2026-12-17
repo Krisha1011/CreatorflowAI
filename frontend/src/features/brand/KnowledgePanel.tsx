@@ -4,6 +4,7 @@ import {
   BookOpen,
   CloudUpload,
   FileText,
+  FileUp,
   History,
   Info,
   Lock,
@@ -21,8 +22,6 @@ import {
   EmptyState,
   ErrorState,
   Field,
-  FormGrid,
-  Input,
   RowItem,
   Select,
   SkeletonCard,
@@ -30,6 +29,7 @@ import {
   toast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
+import { cn } from '@/lib/cn'
 import { useDeleteKnowledge, useKnowledge, useUploadKnowledge } from '@/lib/queries'
 import type { DocType, KnowledgeDocument } from '@/lib/types'
 import { checkFile, formatBytes } from './helpers'
@@ -60,6 +60,11 @@ function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean 
   const [file, setFile] = useState<File | null>(null)
   const [docType, setDocType] = useState<DocType>('guideline')
   const [error, setError] = useState<string | null>(null)
+  const [over, setOver] = useState(false)
+  const pick = (f: File | null) => {
+    setFile(f)
+    setError(f ? checkFile(f) : null)
+  }
 
   async function onUpload() {
     if (!file) return setError('Choose a file first.')
@@ -67,7 +72,7 @@ function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean 
     if (problem) return setError(problem)
     try {
       await upload.mutateAsync({ file, docType })
-      toast.success(`${file.name} uploaded — indexing started`)
+      toast.success(`${file.name} uploaded. The AI can use it in a minute.`)
       setFile(null)
       if (inputRef.current) inputRef.current.value = ''
     } catch (e) {
@@ -79,40 +84,62 @@ function UploadCard({ brandId, readOnly }: { brandId: string; readOnly: boolean 
     <Card>
       <CardTitle title="Upload knowledge" icon={<CloudUpload />} tone="sage" />
       <p className="mt-0 text-[12.5px] text-muted">
-        Guidelines, product facts, FAQs and past posts are chunked, embedded and searchable only for
-        this brand.
+        Guidelines, product facts, FAQs and past posts. The AI looks things up in them when it
+        writes for this brand, and nobody outside your workspace can see them.
       </p>
-      <FormGrid>
-        <Field label="File" hint="PDF, DOCX, TXT or MD · up to 10 MB" error={error ?? undefined}>
-          <Input
-            ref={inputRef}
-            type="file"
-            accept=".pdf,.docx,.txt,.md"
-            disabled={readOnly}
-            className="py-2"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null
-              setFile(f)
-              setError(f ? checkFile(f) : null)
-            }}
-          />
-        </Field>
-        <Field label="Document type">
-          <Select
-            value={docType}
-            disabled={readOnly}
-            onChange={(e) => setDocType(e.target.value as DocType)}
-          >
-            {(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((t) => (
-              <option key={t} value={t}>
-                {DOC_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </FormGrid>
+      {/* A real drop zone instead of the browser's own file box (which cut off its text). */}
+      <label
+        onDragOver={(e) => {
+          if (readOnly) return
+          e.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setOver(false)
+          if (!readOnly) pick(e.dataTransfer.files?.[0] ?? null)
+        }}
+        className={cn(
+          'mt-1 flex cursor-pointer flex-col items-center gap-1.5 rounded-[14px] border border-dashed border-field bg-subtle/40 px-4 py-5 text-center transition-colors hover:border-primary/40',
+          over && 'border-primary bg-primary-wash',
+          readOnly && 'cursor-not-allowed opacity-60',
+        )}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdf,.docx,.txt,.md"
+          disabled={readOnly}
+          className="sr-only"
+          onChange={(e) => pick(e.target.files?.[0] ?? null)}
+        />
+        <FileUp aria-hidden className="size-6 text-muted" />
+        <span className="text-[13.5px] font-semibold text-ink">
+          {file ? file.name : 'Choose a file or drop it here'}
+        </span>
+        <span className="text-[12px] text-muted">PDF, DOCX, TXT or MD · up to 10 MB</span>
+      </label>
+      {error && (
+        <p role="alert" className="mt-1.5 mb-0 text-[12px] font-medium text-red-ink">
+          {error}
+        </p>
+      )}
+      <Field label="What is it?">
+        <Select
+          value={docType}
+          disabled={readOnly}
+          onChange={(e) => setDocType(e.target.value as DocType)}
+        >
+          {(Object.keys(DOC_TYPE_LABEL) as DocType[]).map((t) => (
+            <option key={t} value={t}>
+              {DOC_TYPE_LABEL[t]}
+            </option>
+          ))}
+        </Select>
+      </Field>
       <Button onClick={onUpload} loading={upload.isPending} disabled={readOnly || !file}>
-        Upload &amp; index
+        Upload
       </Button>
     </Card>
   )

@@ -60,7 +60,7 @@ function BriefBuilder({ onStart }: { onStart: (prefill: Partial<CampaignWizardVa
     <Card>
       <CardTitle
         title="Start your first campaign"
-        subtitle="Group your posts around one goal. The Strategy Agent proposes themes and drafts."
+        subtitle="Group your posts around one goal. The AI proposes themes and drafts the posts."
         icon={<Megaphone />}
       />
       <form

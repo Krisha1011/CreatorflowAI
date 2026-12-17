@@ -1,5 +1,7 @@
 import { ChartLine, Plug } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { Arrow } from '@/components/ui/Arrow'
 import {
   Area,
   AreaChart,
@@ -299,7 +301,12 @@ function EngagementCard() {
       <EmptyState
         icon={<Plug />}
         title="Connect your accounts to see this"
-        description="Publishing is simulated for now, so nothing is measured on Instagram or LinkedIn yet. Reach, interactions and engagement appear here once real accounts are connected."
+        description="Connect Instagram and the reach, likes, comments and saves of your posts show up here."
+        action={
+          <Link to="/settings#connected" className="text-[13px] font-semibold text-primary-ink">
+            Connect Instagram <Arrow />
+          </Link>
+        }
       />
     </Card>
   )

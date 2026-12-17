@@ -41,10 +41,12 @@ function ApiPill() {
     staleTime: 60_000,
   })
   const mock = data?.env === 'mock'
+  // "All fine" is the normal state and needs no badge; only speak up when something is off.
+  if (!isError && !mock) return null
   return (
     <span
       className={cn(
-        'hidden items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap min-[950px]:inline-flex',
+        'inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[12px] font-medium whitespace-nowrap',
         isError ? 'bg-red-soft text-red-ink' : 'bg-sage-soft text-sage-ink',
       )}
       title={mock ? 'Using mock data (MSW) until the backend is wired up' : undefined}
@@ -53,7 +55,7 @@ function ApiPill() {
         <span className="absolute inset-0 animate-ping-soft rounded-full bg-current" />
         <span className="size-2 rounded-full bg-current" />
       </span>
-      {isError ? 'API offline' : mock ? 'Mock data' : 'Workspace active'}
+      {isError ? "Can't reach the server" : 'Mock data'}
     </span>
   )
 }
@@ -108,7 +110,7 @@ function NotificationsMenu() {
     <DM.Root onOpenChange={(open) => !open && unread && markRead.mutate()}>
       <DM.Trigger
         aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}
-        className="relative grid size-9 place-items-center rounded-[11px] text-muted transition-[color,background-color,transform] duration-200 hover:-translate-y-px hover:bg-paper hover:text-ink"
+        className="relative grid size-9 place-items-center rounded-[11px] text-muted pointer-coarse:size-11 transition-[color,background-color,transform] duration-200 hover:-translate-y-px hover:bg-paper hover:text-ink"
       >
         <Bell aria-hidden className="size-[18px]" strokeWidth={1.8} />
         {unread > 0 && (
@@ -160,7 +162,7 @@ function UserMenu() {
     <DM.Root>
       <DM.Trigger
         aria-label="Account menu"
-        className="grid size-9 place-items-center rounded-full bg-linear-135 from-primary to-sage text-[12.5px] font-semibold text-on-primary ring-2 ring-paper transition-transform duration-200 hover:scale-105"
+        className="grid size-9 place-items-center rounded-full pointer-coarse:size-10 bg-linear-135 from-primary to-sage text-[12.5px] font-semibold text-on-primary ring-2 ring-paper transition-transform duration-200 hover:scale-105"
       >
         {initials(me.user.name)}
       </DM.Trigger>
@@ -202,7 +204,7 @@ const THEMES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ]
 
-/** Theme choices inside the account menu (the only switch on small screens). */
+/** Theme choices inside the account menu (the one place to change it). */
 function ThemeItems() {
   const [theme, setTheme] = useTheme()
   return (
@@ -217,42 +219,6 @@ function ThemeItems() {
         </DM.RadioItem>
       ))}
     </DM.RadioGroup>
-  )
-}
-
-/** Light / dark / follow the system, as a small segmented switch. */
-function ThemeSwitch() {
-  const [theme, setTheme] = useTheme()
-  const index = THEMES.findIndex((t) => t.value === theme)
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      className="relative hidden h-9 grid-cols-3 rounded-[11px] border border-line bg-paper/60 p-[3px] min-[650px]:grid"
-    >
-      <span
-        aria-hidden
-        className="absolute top-[3px] bottom-[3px] left-[3px] w-[30px] rounded-[8px] bg-paper shadow-card transition-transform duration-300 ease-out-soft"
-        style={{ transform: `translateX(${index * 30}px)` }}
-      />
-      {THEMES.map(({ value, label, icon: Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={theme === value}
-          aria-label={`${label} theme`}
-          title={`${label} theme`}
-          onClick={() => setTheme(value)}
-          className={cn(
-            'relative grid w-[30px] place-items-center text-muted transition-colors hover:text-ink',
-            theme === value && 'text-ink',
-          )}
-        >
-          <Icon aria-hidden className="size-[15px]" strokeWidth={1.9} />
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -282,14 +248,13 @@ export function TopBar() {
       // Tabbing into it brings it back.
       onFocus={() => setHidden(false)}
       className={cn(
-        'sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line bg-paper/70 px-3 backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out-soft min-[650px]:top-3 min-[650px]:mx-5 min-[650px]:mt-3 min-[650px]:rounded-[16px] min-[650px]:border min-[650px]:px-4 min-[650px]:shadow-card min-[950px]:mx-6',
+        'sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-line bg-paper/70 px-3 backdrop-blur-xl backdrop-saturate-150 transition-transform duration-300 ease-out-soft min-[650px]:top-3 min-[650px]:mx-5 min-[650px]:rounded-[16px] min-[650px]:border min-[650px]:px-4 min-[650px]:shadow-card min-[950px]:mx-6',
         hidden && '-translate-y-[calc(100%+1rem)]',
       )}
     >
       <Breadcrumb />
       <div className="flex items-center gap-2 min-[650px]:gap-2.5">
         <ApiPill />
-        <ThemeSwitch />
         <WorkspaceSwitcher />
         <NotificationsMenu />
         <UserMenu />

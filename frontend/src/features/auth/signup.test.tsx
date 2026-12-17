@@ -15,11 +15,7 @@ describe('SignupPage', () => {
   it('rejects a weak password before calling the API', async () => {
     const { router } = renderRoute('/signup')
     await fill('mira@example.com', 'short')
-    expect(
-      await screen.findByText(
-        'Password needs at least 8 characters, a capital letter, a number, a special character such as ! @ # $',
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Your password needs every rule below')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/signup')
   })
 
@@ -49,7 +45,7 @@ describe('SignupPage', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/onboarding'))
     expect(await screen.findByRole('heading', { name: 'Set up your brand' })).toBeInTheDocument()
     expect(
-      await screen.findByRole('button', { name: 'Skip and find my brand' }),
+      await screen.findByRole('button', { name: 'Continue without answers' }),
     ).toBeInTheDocument()
   })
 })

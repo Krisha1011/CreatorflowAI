@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import { useAuth } from '@/app/auth'
-import { Button, Field, Input } from '@/components/ui'
+import { Button, Field, Input, PasswordInput } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { AuthCard } from './AuthCard'
 
@@ -39,8 +39,13 @@ export function LoginPage() {
           <Input type="email" autoComplete="email" {...register('email')} />
         </Field>
         <Field label="Password" error={errors.password?.message}>
-          <Input type="password" autoComplete="current-password" {...register('password')} />
+          <PasswordInput autoComplete="current-password" {...register('password')} />
         </Field>
+        <div className="-mt-1 mb-3 text-right">
+          <Link to="/forgot-password" className="text-[12.5px] font-semibold text-primary-ink">
+            Forgot password?
+          </Link>
+        </div>
         {formError && (
           <p
             role="alert"

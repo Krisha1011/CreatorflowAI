@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button, Field, FormGrid, Input, Modal, Select, toast } from '@/components/ui'
@@ -23,9 +23,11 @@ export interface AddContentModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   tz: string
+  /** Civil day (ms) to pre-fill, e.g. from the + on an empty day. Defaults to tomorrow. */
+  day?: number | null
 }
 
-export function AddContentModal({ open, onOpenChange, tz }: AddContentModalProps) {
+export function AddContentModal({ open, onOpenChange, tz, day }: AddContentModalProps) {
   const { brand } = useActiveBrand()
   const campaigns = useCampaigns()
   const add = useAddCalendarItem()
@@ -34,6 +36,7 @@ export function AddContentModal({ open, onOpenChange, tz }: AddContentModalProps
     register,
     handleSubmit,
     reset,
+    setValue,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<Values>({
@@ -47,6 +50,11 @@ export function AddContentModal({ open, onOpenChange, tz }: AddContentModalProps
       campaign_id: '',
     },
   })
+
+  // Opening from a day cell picks that day.
+  useEffect(() => {
+    if (open) setValue('date', day != null ? civilDayToInput(day) : tomorrow)
+  }, [open, day, tomorrow, setValue])
 
   const onSubmit = handleSubmit(async (v) => {
     if (!brand) return
@@ -76,8 +84,8 @@ export function AddContentModal({ open, onOpenChange, tz }: AddContentModalProps
     <Modal
       open={open}
       onOpenChange={onOpenChange}
-      title="Add content"
-      description={`Plan a draft slot. Times are in ${tz}.`}
+      title="Plan a post"
+      description={`Hold a slot in the calendar and write the post later. Times are in ${tz}.`}
     >
       <form onSubmit={onSubmit} noValidate>
         <Field label="Title" error={errors.title?.message}>

@@ -80,7 +80,7 @@ describe('RunDetailPage', () => {
       await screen.findByRole('heading', { name: 'Draft: Moodboard Monday' }),
     ).toBeInTheDocument()
     expect(screen.getByText('tr_run_4')).toBeInTheDocument()
-    expect(screen.getByText('Intake / Supervisor')).toBeInTheDocument()
+    expect(screen.getByText('Reading your brief')).toBeInTheDocument()
     const alerts = screen.getAllByRole('alert')
     expect(alerts.every((a) => a.textContent?.includes('LLM timeout'))).toBe(true)
     expect(screen.getByRole('img', { name: 'Failed' })).toBeInTheDocument()

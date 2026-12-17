@@ -4,14 +4,14 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { useAuth } from '@/app/auth'
-import { Button, Field, Input, SkeletonCard, Tag, toast } from '@/components/ui'
+import { Button, Field, Input, PasswordInput, SkeletonCard, Tag, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import { ROLE_DESCRIPTION, ROLE_LABEL } from '@/lib/permissions'
 import { useInvitePreview } from '@/lib/queries'
 import type { InvitationPreview } from '@/lib/types'
 import { AuthCard } from './AuthCard'
-import { newPassword } from './password'
+import { passwordError, newPassword } from './password'
 import { PasswordChecklist } from './PasswordChecklist'
 import { Arrow } from '@/components/ui/Arrow'
 
@@ -79,10 +79,10 @@ function JoinForm({ token, invite }: { token: string; invite: InvitationPreview 
       <Field label="Your name" error={errors.name?.message}>
         <Input autoComplete="name" {...register('name')} />
       </Field>
-      <Field label="Password" error={errors.password?.message}>
-        <Input type="password" autoComplete="new-password" {...register('password')} />
+      <Field label="Password" error={passwordError(errors.password?.message)}>
+        <PasswordInput autoComplete="new-password" {...register('password')} />
       </Field>
-      <PasswordChecklist value={typed} />
+      <PasswordChecklist value={typed} invalid={!!errors.password} />
       <FormError>{formError}</FormError>
       <Button type="submit" className="mt-1 w-full" loading={isSubmitting}>
         Create account &amp; join

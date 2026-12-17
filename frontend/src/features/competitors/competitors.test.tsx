@@ -166,11 +166,8 @@ describe('Competitors', () => {
     expect(screen.queryByRole('button', { name: 'Find competitors' })).not.toBeInTheDocument()
     expect(
       within(screen.getByRole('list', { name: 'Getting started' })).getAllByRole('listitem')[0],
-    ).toHaveTextContent('connect its Instagram account first')
-    expect(screen.getByRole('link', { name: 'Go to Settings' })).toHaveAttribute(
-      'href',
-      '/settings',
-    )
+    ).toHaveTextContent('Connect the Instagram account')
+    expect(screen.getByRole('button', { name: 'Connect Instagram' })).toBeInTheDocument()
   })
 
   it('editors can look but not change the list', async () => {

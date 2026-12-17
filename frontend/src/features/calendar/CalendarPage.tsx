@@ -124,6 +124,11 @@ export function CalendarPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const [moving, setMoving] = useState<ContentItem | null>(null)
   const [adding, setAdding] = useState(false)
+  const [addDay, setAddDay] = useState<number | null>(null)
+  // Dragging is a mouse habit; on touch screens point at the date picker instead.
+  const [touch] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches,
+  )
   const [dropDay, setDropDay] = useState<number | null>(null)
   // Reviewers see the schedule; owners and editors plan it.
   const canPlan = can(ws?.role, 'calendar.plan')
@@ -181,14 +186,21 @@ export function CalendarPage() {
         icon={<CalendarDays />}
         subtitle={
           canPlan
-            ? 'Move a post by dragging it to another day, or open it and pick a new date.'
+            ? touch
+              ? 'Open a post to pick a new date, or tap + on a day to plan one.'
+              : 'Drag a post to another day, or press + on a day to plan one.'
             : undefined
         }
         action={
           canPlan ? (
-            <Button onClick={() => setAdding(true)}>
+            <Button
+              onClick={() => {
+                setAddDay(null)
+                setAdding(true)
+              }}
+            >
               <Plus aria-hidden />
-              Add content
+              Plan a post
             </Button>
           ) : undefined
         }
@@ -298,6 +310,20 @@ export function CalendarPage() {
                       Nothing planned
                     </span>
                   )}
+                  {canPlan && day >= today && (
+                    <button
+                      type="button"
+                      aria-label={`Plan a post on ${dayLabel(day)}`}
+                      title="Plan a post on this day"
+                      onClick={() => {
+                        setAddDay(day)
+                        setAdding(true)
+                      }}
+                      className="mt-1.5 flex h-8 w-full items-center justify-center rounded-[10px] border border-dashed border-line text-muted transition-colors hover:border-primary/40 hover:bg-paper/60 hover:text-primary-ink"
+                    >
+                      <Plus aria-hidden className="size-4" />
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -322,46 +348,61 @@ export function CalendarPage() {
             title="Publishing checklist"
             action={<span className="text-[11.5px] text-muted">This week</span>}
           />
-          <RowItem
-            icon={invalid ? <Circle /> : <CircleCheck />}
-            title="All items passed validation"
-            subtitle={
-              invalid
-                ? `${invalid} item${invalid === 1 ? '' : 's'} with validation errors.`
-                : 'No banned claims or platform-limit errors.'
-            }
-          />
-          <RowItem
-            icon={unapproved ? <Circle /> : <CircleCheck />}
-            title="Approved by a reviewer"
-            subtitle={
-              unapproved
-                ? `${unapproved} item${unapproved === 1 ? '' : 's'} still in draft or review. Human approval is required before publishing.`
-                : 'Every item has been approved.'
-            }
-          />
-          <RowItem
-            icon={failed ? <Circle /> : <CircleCheck />}
-            title="Nothing failed to publish"
-            subtitle={
-              failed
-                ? `${failed} item${failed === 1 ? '' : 's'} failed — open it to retry.`
-                : 'No failed posts this week.'
-            }
-          />
+          {items.length === 0 ? (
+            // Nothing planned: green checks here would claim the week is ready when it is empty.
+            <p className="m-0 text-[13px] text-muted">
+              Nothing planned this week. Each post you schedule is checked here for rule problems,
+              approval and publishing.
+            </p>
+          ) : (
+            <>
+              <RowItem
+                icon={invalid ? <Circle /> : <CircleCheck />}
+                title={
+                  invalid
+                    ? `${invalid} post${invalid === 1 ? '' : 's'} need fixes`
+                    : 'Every post passed the checks'
+                }
+                subtitle={
+                  invalid
+                    ? 'Banned claims or platform limits. Open them to fix.'
+                    : 'No banned claims or platform-limit problems.'
+                }
+              />
+              <RowItem
+                icon={unapproved ? <Circle /> : <CircleCheck />}
+                title={
+                  unapproved
+                    ? `${unapproved} post${unapproved === 1 ? '' : 's'} waiting for approval`
+                    : 'Every post is approved'
+                }
+                subtitle={
+                  unapproved
+                    ? 'Still a draft or in review. Posts go out only once a person approves them.'
+                    : 'All set to go out on time.'
+                }
+              />
+              <RowItem
+                icon={failed ? <Circle /> : <CircleCheck />}
+                title={
+                  failed
+                    ? `${failed} post${failed === 1 ? '' : 's'} failed to publish`
+                    : 'Nothing failed to publish'
+                }
+                subtitle={failed ? 'Open it to try again.' : 'No failed posts this week.'}
+              />
+            </>
+          )}
         </Card>
         <Card>
-          <CardTitle title="AI scheduling suggestions" />
-          <p className="m-0 text-[12.5px] text-muted">
-            Suggestions from the Calendar Agent (rules-based for now; analytics-informed later).
-          </p>
+          <CardTitle title="Scheduling tips" />
           <AIHighlight title="Suggested experiment:">
             Compare two posting windows for similar content over multiple weeks.
           </AIHighlight>
           <AIHighlight title="Content balance:">
             {formatCounts.length
               ? `This week: ${formatCounts.map(([f, n]) => `${n} × ${FORMAT_LABEL[f as ContentItem['format']].toLowerCase()}`).join(', ')}. Mix educational, behind-the-scenes, community and promotional posts.`
-              : 'Nothing planned yet — aim for a mix of educational, behind-the-scenes, community and promotional posts.'}
+              : 'Nothing planned yet. Aim for a mix of tips, behind-the-scenes, community and promotional posts.'}
           </AIHighlight>
           {items.length > 0 && byDay.size < 5 && (
             <AIHighlight title="Spread it out:">
@@ -371,7 +412,7 @@ export function CalendarPage() {
         </Card>
       </div>
 
-      <AddContentModal open={adding} onOpenChange={setAdding} tz={tz} />
+      <AddContentModal open={adding} onOpenChange={setAdding} tz={tz} day={addDay} />
       <MoveModal item={moving} tz={tz} onClose={() => setMoving(null)} />
       <ContentDrawer contentId={openId} onClose={() => setOpenId(null)} />
     </>

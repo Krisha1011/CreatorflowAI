@@ -15,9 +15,10 @@ const variants: Record<ButtonVariant, string> = {
   danger: 'bg-red-ink text-paper hover:-translate-y-px hover:brightness-110',
 }
 
+// Touch screens get finger-sized targets (40px / 44px); a mouse keeps the compact sizes.
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[12.5px] rounded-[10px]',
-  md: 'h-10 px-4 text-[13.5px] rounded-[12px]',
+  sm: 'h-8 px-3 text-[12.5px] rounded-[10px] pointer-coarse:h-10 pointer-coarse:px-3.5',
+  md: 'h-10 px-4 text-[13.5px] rounded-[12px] pointer-coarse:h-11',
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

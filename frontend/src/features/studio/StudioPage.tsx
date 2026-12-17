@@ -1,5 +1,14 @@
-import { Bot, CircleCheck, Eye, ImageIcon, Lightbulb, PenLine, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import {
+  Bot,
+  CircleCheck,
+  Eye,
+  ImageIcon,
+  Lightbulb,
+  Loader2,
+  PenLine,
+  Sparkles,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import {
   Button,
@@ -10,6 +19,7 @@ import {
   PageHeader,
   SkeletonCard,
   StatusBadge,
+  StickyActions,
   buttonClass,
   toast,
 } from '@/components/ui'
@@ -29,6 +39,7 @@ import {
   useContentAction,
   useEditContent,
   useGenerate,
+  useKnowledge,
   useUpdateIdea,
 } from '@/lib/queries'
 import type { ContentDetail, DraftPayload, JobRef } from '@/lib/types'
@@ -47,23 +58,39 @@ const PREVIEW_STEPS = [
   'Check it here, change anything, then approve or send it for review.',
 ]
 
-function CreativePreview({ item }: { item: ContentDetail | null | undefined }) {
+function CreativePreview({
+  item,
+  running,
+}: {
+  item: ContentDetail | null | undefined
+  running: boolean
+}) {
   return (
     <Card>
       <CardTitle title="Preview" icon={<Eye />} tone="rose" />
       {item ? (
         // The real thing: how the finished post looks on its platform.
         <PostPreview item={item} />
+      ) : running ? (
+        // While the agents work, say so here: this is where the eye goes after Generate.
+        <div role="status" className="grid gap-3">
+          <div className="flex items-center gap-3 rounded-md bg-subtle px-4 py-3">
+            <Loader2 aria-hidden className="size-6 shrink-0 animate-spin text-primary" />
+            <div>
+              <p className="m-0 text-[13px] font-semibold text-ink">Writing your post…</p>
+              <p className="m-0 text-[12px] text-muted">
+                Usually about 20 seconds. Each step shows under the form.
+              </p>
+            </div>
+          </div>
+          <div aria-hidden className="aspect-square w-full animate-pulse rounded-md bg-subtle" />
+        </div>
       ) : (
         // Until there's a post, say what will happen instead of showing an empty frame.
         <>
           <div className="flex items-center gap-3 rounded-md bg-[radial-gradient(120%_90%_at_20%_15%,var(--color-glow-3),transparent_60%),radial-gradient(90%_80%_at_85%_90%,var(--color-glow-1),transparent_60%),var(--color-glow-2)] px-4 py-3">
-            <ImageIcon
-              aria-hidden
-              className="size-7 shrink-0 text-on-primary/90"
-              strokeWidth={1.5}
-            />
-            <p className="m-0 text-[13px] font-medium text-on-primary">Your post appears here.</p>
+            <ImageIcon aria-hidden className="size-7 shrink-0 text-ink/80" strokeWidth={1.5} />
+            <p className="m-0 text-[13px] font-semibold text-ink">Your post appears here.</p>
           </div>
           <ol className="m-0 mt-3 grid list-none gap-2 p-0 text-[13px] text-ink-soft">
             {PREVIEW_STEPS.map((step, i) => (
@@ -190,7 +217,11 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
         <div className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Sources used</div>
         <SourceChips sources={item.sources} />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Same order as the post drawer: other options left, the next step on the right. */}
+      <StickyActions>
+        <Button variant="ghost" className="mr-auto" onClick={() => setDrawerOpen(true)}>
+          Open in editor
+        </Button>
         {dirty && (
           <Button
             variant="light"
@@ -219,10 +250,7 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
             {approvesOwn ? 'Approve & schedule' : 'Send for review'}
           </Button>
         )}
-        <Button variant="ghost" onClick={() => setDrawerOpen(true)}>
-          Open in editor
-        </Button>
-      </div>
+      </StickyActions>
       {drawer}
     </section>
   )
@@ -231,6 +259,7 @@ function DraftEditor({ item, runId }: { item: ContentDetail; runId: string | nul
 export function StudioPage() {
   const { brand, isPending: brandsPending, error: brandsError, refetch } = useActiveBrand()
   const products = (useBrandAssets(brand?.id).data ?? []).filter((a) => a.kind === 'product')
+  const documentCount = useKnowledge(brand?.id).data?.length
   const generate = useGenerate()
   const [lastBrief, setLastBrief] = useState<BriefValues | null>(null)
   const [job, setJob] = useState<JobRef | null>(null)
@@ -266,11 +295,18 @@ export function StudioPage() {
 
   const running = generate.isPending || stream.running
 
+  // Bring the agent steps into view when a run starts: on smaller screens they sit below the fold.
+  const runRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (job) runRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [job])
+
   return (
     <>
       <PageHeader title="AI create" icon={<Sparkles />} />
       <CreateTabs />
-      <div className="grid grid-cols-1 gap-3 min-[950px]:grid-cols-[1.25fr_1fr]">
+      {/* minmax(0, …): a long post title in Recent posts must not widen the column. */}
+      <div className="grid grid-cols-1 gap-3 min-[950px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <Card className="min-w-0">
           <CardTitle title="What should the post be about?" icon={<PenLine />} />
           {brandsPending ? (
@@ -319,12 +355,13 @@ export function StudioPage() {
                 onSubmit={start}
                 submitting={running}
                 products={products.map((p) => ({ id: p.id, name: p.name }))}
+                documentCount={documentCount}
               />
             </>
           )}
 
           {job && (
-            <div className="mt-4">
+            <div ref={runRef} className="mt-4 scroll-mt-24">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <b className="inline-flex items-center gap-2 text-[14px] font-semibold">
                   <Bot aria-hidden className="size-4 text-primary" />
@@ -356,8 +393,8 @@ export function StudioPage() {
             <ResultPanel contentId={stream.done.content_id} runId={job?.run_id ?? null} />
           )}
         </Card>
-        <div className="grid min-w-0 gap-3 min-[950px]:sticky min-[950px]:top-20 min-[950px]:self-start">
-          <CreativePreview item={generated} />
+        <div className="grid min-w-0 grid-cols-1 gap-3 min-[950px]:sticky min-[950px]:top-20 min-[950px]:self-start">
+          <CreativePreview item={generated} running={running} />
           {!generated && <RecentPosts />}
         </div>
       </div>

@@ -1,48 +1,20 @@
-import {
-  BadgeCheck,
-  CalendarDays,
-  ChartLine,
-  House,
-  Library,
-  Palette,
-  Radar,
-  Settings,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { LogoMark } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { useSolo } from '@/lib/flow'
-import { ROLE_LABEL, can, canSee, type Area } from '@/lib/permissions'
+import { ROLE_LABEL } from '@/lib/permissions'
 import { initials } from '@/lib/format'
-import { useActiveBrand, useCampaigns, useContentList } from '@/lib/queries'
+import { useActiveBrand } from '@/lib/queries'
 import { useNarrow, useSidebarClosed } from '@/lib/sidebar'
-
-interface NavItem {
-  area: Area
-  to: string
-  label: string
-  icon: LucideIcon
-  /** Other pages that belong to this item (Create: Studio and Campaigns). */
-  also?: string[]
-  badge?: number
-}
+import { isCurrent, useNavItems, type NavItem } from './navItems'
 
 /** A label shown next to an icon while the sidebar shows icons only. */
 interface Tip {
   text: string
   x: number
   y: number
-}
-
-/** The item is the current page when the path is its own, or one of its sub-pages. */
-function isCurrent(item: NavItem, path: string): boolean {
-  const roots = [item.to.split('?')[0]!, ...(item.also ?? [])]
-  return roots.some((r) => (r === '/' ? path === '/' : path === r || path.startsWith(`${r}/`)))
 }
 
 function tipFor(el: HTMLElement, text: string): Tip {
@@ -109,11 +81,8 @@ function NavButton({
 export function Sidebar() {
   const { brand } = useActiveBrand()
   const ws = useActiveWorkspace()
-  const solo = useSolo()
-  const review = useContentList({ status: ['in_review'] })
-  const drafts = useContentList({ status: ['draft'] })
-  const sentBack = drafts.data?.filter((d) => !!d.review_comment).length ?? 0
-  const campaigns = useCampaigns()
+  const role = ws?.role
+  const items = useNavItems()
   const [closed, setClosed] = useSidebarClosed()
   const narrow = useNarrow()
   // Small screens always show icons; bigger ones only when closed.
@@ -124,64 +93,6 @@ export function Sidebar() {
   const [shown, setShown] = useState<{ tip: Tip; place: string } | null>(null)
   const tip = shown?.place === tipPlace ? shown.tip : null
   const setTip = (t: Tip | null) => setShown(t && { tip: t, place: tipPlace })
-  // A campaign counts once; its posts aren't reviewed one by one.
-  const toReview =
-    (review.data?.filter((i) => !i.campaign_id).length ?? 0) +
-    (campaigns.data?.filter((c) => c.review_state === 'in_review').length ?? 0)
-  const role = ws?.role
-  // Reviewers' whole job is reviewing, so it gets its own place; owners review from Content.
-  const reviewer = role === 'reviewer'
-  const contentBadge =
-    (can(role, 'content.review') && !reviewer && !solo ? toReview : 0) +
-    (can(role, 'content.submit') ? sentBack : 0)
-
-  const items: NavItem[] = [
-    { area: 'overview' as Area, to: '/', label: 'Home', icon: House },
-    {
-      area: 'brand' as Area,
-      to: brand ? `/brands/${brand.id}` : '/brands',
-      label: 'Brand',
-      icon: Palette,
-      also: ['/brands'],
-    },
-    {
-      area: 'studio' as Area,
-      to: '/studio',
-      label: 'AI create',
-      icon: Sparkles,
-      also: ['/campaigns'],
-    },
-    ...(reviewer
-      ? [
-          {
-            area: 'approvals' as Area,
-            to: '/approvals',
-            label: 'To review',
-            icon: BadgeCheck,
-            badge: toReview,
-          },
-        ]
-      : []),
-    {
-      area: 'library' as Area,
-      to: '/content',
-      label: 'Content',
-      icon: Library,
-      // Owners review campaigns from Content, so a campaign review stays under it.
-      also: reviewer ? [] : ['/approvals'],
-      badge: contentBadge,
-    },
-    { area: 'calendar' as Area, to: '/calendar', label: 'Calendar', icon: CalendarDays },
-    { area: 'competitors' as Area, to: '/competitors', label: 'Competitors', icon: Radar },
-    {
-      area: 'analytics' as Area,
-      to: '/analytics',
-      label: 'Insights',
-      icon: ChartLine,
-      also: ['/agents'],
-    },
-    { area: 'settings' as Area, to: '/settings', label: 'Settings', icon: Settings },
-  ].filter((i) => canSee(role, i.area))
 
   // A soft highlight glides to the hovered item and settles back on the current page.
   const navRef = useRef<HTMLElement>(null)
@@ -202,6 +113,9 @@ export function Sidebar() {
   }
   const toggleLabel = closed ? 'Open sidebar' : 'Close sidebar'
   const workspace = `${ws?.name ?? '—'} · ${brand ? brand.name : 'No brand yet'}`
+
+  // Phones get the labelled tab bar at the bottom instead (BottomNav).
+  if (narrow) return null
 
   return (
     <aside
@@ -285,9 +199,13 @@ export function Sidebar() {
           {initials(ws?.name ?? 'CF')}
         </div>
         <div className={cn('min-w-0', iconsOnly && 'sr-only')}>
-          <b className="block truncate text-[13px] font-semibold">{ws?.name ?? '—'}</b>
+          {/* Brand on top (what you work on), then the workspace and your role in it.
+              "Brand · Owner" used to read like a role called "Brand owner". */}
+          <b className="block truncate text-[13px] font-semibold">
+            {brand ? brand.name : (ws?.name ?? '—')}
+          </b>
           <small className="block truncate text-[11.5px] text-muted">
-            {brand ? brand.name : 'No brand yet'}
+            {brand && ws && brand.name !== ws.name ? `${ws.name} workspace` : 'Workspace'}
             {role ? ` · ${ROLE_LABEL[role]}` : ''}
           </small>
         </div>

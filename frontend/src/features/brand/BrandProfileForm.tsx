@@ -9,6 +9,7 @@ import {
   FormGrid,
   Input,
   Select,
+  StickyActions,
   Textarea,
   toast,
 } from '@/components/ui'
@@ -195,8 +196,8 @@ export function BrandProfileForm({
         </Card>
       </fieldset>
 
-      <div className="sticky bottom-0 z-[5] -mx-1 mt-3 flex flex-wrap items-center justify-end gap-3 rounded-[14px] bg-bg/85 px-1 py-2 backdrop-blur">
-        <span className="text-[12.5px] text-muted">
+      <StickyActions>
+        <span className="mr-auto text-[12.5px] text-muted">
           Version {guidelines.version} · {formatDate(guidelines.created_at)}
         </span>
         {readOnly ? (
@@ -206,7 +207,7 @@ export function BrandProfileForm({
             Save brand profile
           </Button>
         )}
-      </div>
+      </StickyActions>
     </form>
   )
 }

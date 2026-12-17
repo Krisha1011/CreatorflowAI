@@ -179,10 +179,7 @@ export function CampaignDetailPage() {
         </div>
         <div className="grid min-w-0 gap-3">
           <Card>
-            <CardTitle
-              title="Strategy"
-              action={c.strategy && <Tag tone="rose">Strategy Agent</Tag>}
-            />
+            <CardTitle title="Strategy" action={c.strategy && <Tag tone="rose">AI plan</Tag>} />
             {c.strategy ? (
               <>
                 {c.strategy.theme && (
@@ -207,7 +204,7 @@ export function CampaignDetailPage() {
             ) : (
               <EmptyState
                 icon={<Bot />}
-                title="Strategy Agent hasn't run yet"
+                title="No AI plan yet"
                 description="Pillars and a content mix appear here once the campaign outline is generated."
               />
             )}

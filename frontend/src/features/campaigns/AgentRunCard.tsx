@@ -5,12 +5,13 @@ import { AIHighlight, Button, DocumentsSwitch, toast } from '@/components/ui'
 import { RunStatusTag } from '@/features/agents/RunStatusTag'
 import { ApiError } from '@/lib/api'
 import { can } from '@/lib/permissions'
-import { useGenerateOutline } from '@/lib/queries'
+import { useGenerateOutline, useKnowledge } from '@/lib/queries'
 import type { Campaign, RunStatus } from '@/lib/types'
 import { Arrow, Spark } from '@/components/ui/Arrow'
 
 /** The campaign's "AI outline" agent run: its status, a link, or a button to start one. */
 export function AgentRunCard({ campaign }: { campaign: Campaign }) {
+  const documentCount = useKnowledge(campaign.brand_id).data?.length
   const ws = useActiveWorkspace()
   const generate = useGenerateOutline()
   const canCreate = can(ws?.role, 'content.create')
@@ -29,8 +30,7 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
   if (!campaign.run_id) {
     return (
       <AIHighlight title="AI campaign outline:" className="mt-4">
-        The Strategy agent can plan pillars and a content mix, then the Content Creation agent
-        drafts the posts for review.{' '}
+        The AI can plan the themes and the mix of posts, then write the drafts for you to review.{' '}
         {canCreate && (
           <Button size="sm" className="ml-1" loading={generate.isPending} onClick={start}>
             <Spark />
@@ -42,6 +42,7 @@ export function AgentRunCard({ campaign }: { campaign: Campaign }) {
             className="mt-2.5"
             on={useDocuments}
             what="campaign"
+            documentCount={documentCount}
             checked={useDocuments}
             onChange={(e) => setUseDocuments(e.target.checked)}
           />

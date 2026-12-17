@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated, get_args
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.deps import Ctx, SessionDep, WorkspaceCtx, require_role
 from app.core.errors import AppError
@@ -27,6 +27,9 @@ router = APIRouter(prefix="/content", tags=["content"])
 
 Editor = Annotated[
     WorkspaceCtx, Depends(require_role(CAN_EDIT, "Only owners and editors can create content"))
+]
+Remover = Annotated[
+    WorkspaceCtx, Depends(require_role(CAN_EDIT, "Only owners and editors can delete posts"))
 ]
 # Sharing to the brand's social accounts (hand-off) is the owner's job.
 Poster = Annotated[
@@ -87,6 +90,14 @@ async def edit_content(
 ) -> ContentDetail:
     asset = await service.edit(session, ctx.workspace_id, ctx.user, content_id, data, role=ctx.role)
     return await _detail(session, asset)
+
+
+@router.delete("/{content_id}", status_code=204)
+async def delete_content(content_id: uuid.UUID, session: SessionDep, ctx: Remover) -> Response:
+    """Delete a post that isn't published yet (owners and editors).
+    409 already_published for a post that went out."""
+    await service.delete_content(session, ctx.workspace_id, ctx.user, content_id)
+    return Response(status_code=204)
 
 
 @router.post("/{content_id}/revise", response_model=JobRef, status_code=202)

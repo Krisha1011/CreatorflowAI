@@ -137,7 +137,8 @@ function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () 
         <span className="flex min-w-0 items-center gap-3">
           <PostThumb item={item} size={36} />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-[13.5px] text-ink">{item.title}</b>
+            {/* Two lines on narrow screens, so a phone shows more than the first few words. */}
+            <b className="line-clamp-2 block text-[13.5px] text-ink @3xl:truncate">{item.title}</b>
             {/* Narrow: one line under the title. Wide: the same facts get their own columns. */}
             <span className="mt-0.5 block truncate text-[12px] text-muted @3xl:hidden">
               {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
@@ -202,7 +203,7 @@ export function ContentLibraryPage() {
           canCreate ? (
             <Link to="/studio" className={buttonClass('primary')}>
               <Spark />
-              Create
+              Create post
             </Link>
           ) : undefined
         }

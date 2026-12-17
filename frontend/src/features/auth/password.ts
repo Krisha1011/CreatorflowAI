@@ -7,11 +7,14 @@ export const RULES: { label: string; need: string; ok: (p: string) => boolean }[
   { label: 'A small letter', need: 'a small letter', ok: (p) => /\p{Ll}/u.test(p) },
   { label: 'A number', need: 'a number', ok: (p) => /\p{N}/u.test(p) },
   {
-    label: 'A special character (!@#)',
+    label: 'A special character (! @ # $)',
     need: 'a special character such as ! @ # $',
     ok: (p) => /[^\p{L}\p{N}\s]/u.test(p),
   },
 ]
+
+/** The one message the rules produce; forms show the checklist instead of repeating it. */
+export const RULES_MESSAGE_PREFIX = 'Password needs '
 
 export const newPassword = z
   .string()
@@ -19,5 +22,15 @@ export const newPassword = z
   .superRefine((p, ctx) => {
     const needs = RULES.filter((r) => !r.ok(p)).map((r) => r.need)
     if (needs.length)
-      ctx.addIssue({ code: 'custom', message: `Password needs ${needs.join(', ')}` })
+      ctx.addIssue({ code: 'custom', message: `${RULES_MESSAGE_PREFIX}${needs.join(', ')}` })
   })
+
+/**
+ * The error to show under a password field. The rules message becomes a short pointer to the
+ * checklist, so the field still reads as invalid without repeating every rule.
+ */
+export function passwordError(message: string | undefined) {
+  return message?.startsWith(RULES_MESSAGE_PREFIX)
+    ? 'Your password needs every rule below'
+    : message
+}

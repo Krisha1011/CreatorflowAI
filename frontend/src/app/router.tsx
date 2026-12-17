@@ -1,5 +1,5 @@
 import { Compass } from 'lucide-react'
-import { createBrowserRouter, Link, Navigate } from 'react-router'
+import { createBrowserRouter, Link, Navigate, useLocation } from 'react-router'
 import { EmptyState, PageHeader } from '@/components/ui'
 import { AgentsPage } from '@/features/agents/AgentsPage'
 import { RunDetailPage } from '@/features/agents/RunDetailPage'
@@ -8,6 +8,7 @@ import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
 import { CampaignReviewPage } from '@/features/approvals/CampaignReviewPage'
 import { InvitePage } from '@/features/auth/InvitePage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { ForgotPasswordPage, ResetPasswordPage } from '@/features/auth/PasswordResetPages'
 import { ContentLibraryPage } from '@/features/library/ContentLibraryPage'
 import { SignupPage } from '@/features/auth/SignupPage'
 import { BrandStudioPage } from '@/features/brand/BrandStudioPage'
@@ -31,6 +32,7 @@ import { Arrow } from '@/components/ui/Arrow'
 /** /brands → the active brand's studio. */
 function BrandsIndex() {
   const { brand, isPending } = useActiveBrand()
+  const { search } = useLocation()
   if (isPending) return null
   if (!brand) {
     return (
@@ -43,7 +45,8 @@ function BrandsIndex() {
       </>
     )
   }
-  return <Navigate to={`/brands/${brand.id}`} replace />
+  // Keep ?tab=… so links like /brands?tab=knowledge land on the right section.
+  return <Navigate to={`/brands/${brand.id}${search}`} replace />
 }
 
 /** Reviewers have a page for reviewing; owners review from Content → To review. */
@@ -93,6 +96,16 @@ export const routes = [
       </PublicOnly>
     ),
   },
+  {
+    path: '/forgot-password',
+    element: (
+      <PublicOnly>
+        <ForgotPasswordPage />
+      </PublicOnly>
+    ),
+  },
+  // The link from the reset email; works signed in or out.
+  { path: '/reset-password', element: <ResetPasswordPage /> },
   // Works signed in or out: shows the invite, then sign up / log in / accept.
   { path: '/invite/:token', element: <InvitePage /> },
   {

@@ -9,6 +9,7 @@ Editing an approved/scheduled item sends it back to in_review. Anything else: 40
 Every change is written to content_status_history and audit_logs.
 """
 
+import logging
 import uuid
 from datetime import UTC, datetime
 
@@ -18,9 +19,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.guardrails.content_checks import BrandRules, validate_draft
 from app.core.audit import audit
 from app.core.errors import AppError
+from app.core.storage import get_store
 from app.modules.auth.models import User
 from app.modules.brands.service import latest_guidelines
 from app.modules.competitors import insight_service
+from app.modules.competitors.models import ContentIdea
 from app.modules.content.models import ContentAsset, ContentStatusHistory, ContentVersion
 from app.modules.content.schemas import (
     ContentPatch,
@@ -30,6 +33,7 @@ from app.modules.notifications import service as notifications
 from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW, Role
 
+log = logging.getLogger(__name__)
 NOT_FOUND = AppError(404, "not_found", "Content not found")
 # Image-first platforms: a post can't be scheduled there without its image(s).
 NEEDS_IMAGE = {"instagram": "Instagram", "facebook": "Facebook"}
@@ -502,3 +506,52 @@ async def mark_posted(
     await session.commit()
     await session.refresh(asset)
     return asset
+
+
+async def delete_content(
+    session: AsyncSession, workspace_id: uuid.UUID, user: User, content_id: uuid.UUID
+) -> None:
+    """Delete a post that hasn't gone out yet, with its history and image files.
+
+    Versions and status history go with it (ON DELETE CASCADE); a reel project or a
+    competitor idea that pointed at it is unlinked (SET NULL), and the idea can be
+    picked again. Published posts stay: they are the record of what went out."""
+    asset = await get_content(session, workspace_id, content_id)
+    if asset.status == "published" or asset.published_at or asset.external_id:
+        raise AppError(
+            409,
+            "already_published",
+            "This post is already published, so it can't be deleted. It stays in your history.",
+        )
+    ideas = await session.scalars(
+        select(ContentIdea).where(
+            ContentIdea.workspace_id == workspace_id, ContentIdea.content_id == asset.id
+        )
+    )
+    for idea in ideas:
+        idea.content_id = None
+        if idea.status == "used":
+            idea.status = "new"
+    audit(
+        session,
+        actor_id=user.id,
+        workspace_id=workspace_id,
+        action="delete",
+        entity="content",
+        entity_id=asset.id,
+        diff={"title": asset.title, "status": asset.status, "format": asset.format},
+    )
+    prefix = f"content/{workspace_id}/{asset.id}/"
+    await session.delete(asset)
+    await session.commit()
+    store = get_store()
+    try:
+        keys = [key for key, _ in await store.listing(prefix)]
+    except Exception:  # the post is gone; leftover files must not fail the request
+        log.warning("could not list a deleted post's images", extra={"prefix": prefix})
+        return
+    for key in keys:
+        try:
+            await store.delete(key)
+        except Exception:
+            log.warning("could not delete a stored image", extra={"key": key})

@@ -25,7 +25,6 @@ import {
   PageHeader,
   SkeletonCard,
   Tag,
-  buttonClass,
   toast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
@@ -34,6 +33,7 @@ import { formatCompact, initials } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import {
   useActiveBrand,
+  useBrands,
   useAddCompetitor,
   useCompetitorInsights,
   useCompetitors,
@@ -44,6 +44,7 @@ import {
 import type { Competitor, CompetitorList } from '@/lib/types'
 import { LABEL, parseEntry } from './entries'
 import { AnalyseBar, InsightsSection } from './Insights'
+import { ConnectInstagramButton } from '@/features/settings/ConnectedAccountsCard'
 
 /** The followed accounts' list: "Manage the list" opens it and scrolls to it. */
 const LIST_ID = 'your-competitors'
@@ -129,11 +130,7 @@ export function CompetitorsPage() {
                   subtitle="We check every competitor through Instagram, so the numbers are real."
                   className={owner ? 'mb-3' : ''}
                 />
-                {owner && (
-                  <Link to="/settings" className={buttonClass('primary', 'sm')}>
-                    Go to Settings
-                  </Link>
-                )}
+                {owner && <ConnectInstagramButton />}
               </Card>
             )}
             {owner && connected && !tracked.length && (
@@ -246,6 +243,7 @@ function FirstSteps({
   onManage: () => void
 }) {
   const { data } = useCompetitorInsights(brandId, connected && tracked > 0)
+  const manyBrands = (useBrands().data?.length ?? 0) > 1
   const analysed = tracked > 0 && !!data?.analysed_at
   const link = 'inline-flex items-center gap-1 text-[12.5px] font-semibold text-primary-ink'
   const steps: { title: string; done: boolean; text: ReactNode; action?: ReactNode }[] = [
@@ -258,9 +256,10 @@ function FirstSteps({
           {handle && ` · @${handle}`}
         </>
       ) : (
-        `${brandName}: connect its Instagram account first.`
+        `Connect the Instagram account of ${brandName} first.`
       ),
-      action: (
+      // Only offer a switch when there is something to switch to.
+      action: manyBrands && (
         <Link to="/brands" className={link}>
           Switch brand
         </Link>

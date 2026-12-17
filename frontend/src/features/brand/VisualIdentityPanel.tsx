@@ -201,7 +201,7 @@ function ProductsCard({ brandId, products }: { brandId: string; products: BrandA
 function LookCard({ brand }: { brand: Brand }) {
   const update = useUpdateBrand(brand.id)
   const v = brand.visual
-  const [colors, setColors] = useState<string[]>(v.colors.length ? v.colors : ['#7657e8'])
+  const [colors, setColors] = useState<string[]>(v.colors)
   const [position, setPosition] = useState(v.logo_position)
   const [size, setSize] = useState(v.logo_size)
   const [handle, setHandle] = useState(v.handle)
@@ -237,6 +237,12 @@ function LookCard({ brand }: { brand: Brand }) {
         hint="Used for carousel text accents and to guide the image style (up to 4)."
       >
         <div className="flex flex-wrap items-center gap-2">
+          {/* No made-up default: an unchosen colour would steer every image. */}
+          {!colors.length && (
+            <span className="text-[12.5px] text-muted">
+              No colours yet. Add your main brand colour.
+            </span>
+          )}
           {colors.map((c, i) => (
             <span
               key={i}
@@ -250,22 +256,20 @@ function LookCard({ brand }: { brand: Brand }) {
                 className="size-6 cursor-pointer border-0 bg-transparent p-0"
               />
               <code className="text-[12.5px]">{c}</code>
-              {colors.length > 1 && (
-                <button
-                  type="button"
-                  aria-label={`Remove colour ${i + 1}`}
-                  className="grid size-6 place-items-center rounded-[8px] text-muted transition-colors hover:bg-red-soft hover:text-red-ink"
-                  onClick={() => setColors(colors.filter((_, j) => j !== i))}
-                >
-                  <X aria-hidden className="size-3.5" />
-                </button>
-              )}
+              <button
+                type="button"
+                aria-label={`Remove colour ${i + 1}`}
+                className="grid size-6 place-items-center rounded-[8px] text-muted transition-colors hover:bg-red-soft hover:text-red-ink"
+                onClick={() => setColors(colors.filter((_, j) => j !== i))}
+              >
+                <X aria-hidden className="size-3.5" />
+              </button>
             </span>
           ))}
           {colors.length < 4 && (
-            <Button size="sm" variant="ghost" onClick={() => setColors([...colors, '#8a3442'])}>
+            <Button size="sm" variant="light" onClick={() => setColors([...colors, '#8a3442'])}>
               <Plus aria-hidden />
-              Colour
+              {colors.length ? 'Colour' : 'Add colour'}
             </Button>
           )}
         </div>

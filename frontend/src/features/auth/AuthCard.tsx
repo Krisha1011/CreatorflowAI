@@ -50,11 +50,17 @@ export function AuthCard({
         </section>
 
         <div className="w-full animate-rise rounded-xl border border-line bg-paper/90 p-7 shadow-pop backdrop-blur-xl sm:p-8">
-          <div className="mb-6 flex items-center gap-2.5 min-[900px]:hidden">
-            <LogoMark />
-            <div className="font-display text-[17px] font-semibold tracking-tight">
-              CreatorFlow AI
+          <div className="mb-6 min-[900px]:hidden">
+            <div className="flex items-center gap-2.5">
+              <LogoMark />
+              <div className="font-display text-[17px] font-semibold tracking-tight">
+                CreatorFlow AI
+              </div>
             </div>
+            {/* Phones don't get the story column, so keep the one-line promise. */}
+            <p className="mt-2 mb-0 text-[13px] text-muted">
+              Content that sounds like your brand, every time.
+            </p>
           </div>
           <h1 className="m-0 text-[26px] leading-tight font-semibold">{title}</h1>
           <p className="mt-1.5 mb-3 text-[14px] text-muted">{subtitle}</p>

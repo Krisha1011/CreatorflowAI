@@ -239,7 +239,14 @@ function Wizard({ data }: { data: Onboarding }) {
 
   return (
     <>
-      <ProgressStrip steps={steps} current={current} labels={STAGE_LABEL} label="Setup steps" />
+      <ProgressStrip
+        steps={steps}
+        current={current}
+        labels={STAGE_LABEL}
+        label="Setup steps"
+        // Skipping Instagram is not connecting it: no tick for that step.
+        skipped={data.instagram.username && !data.instagram.needs_reconnect ? [] : ['connect']}
+      />
       {status === 'failed' && data.error && (
         <div
           role="alert"

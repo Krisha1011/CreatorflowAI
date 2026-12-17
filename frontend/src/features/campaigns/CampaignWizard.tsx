@@ -24,7 +24,7 @@ import {
 } from '@/features/calendar/tz'
 import { ApiError } from '@/lib/api'
 import { DEFAULT_TZ, PLATFORM_LABEL } from '@/lib/format'
-import { useActiveBrand, useCreateCampaign } from '@/lib/queries'
+import { useActiveBrand, useCreateCampaign, useKnowledge } from '@/lib/queries'
 import { CAMPAIGN_OBJECTIVES, PLATFORMS, TONES } from '@/lib/types'
 import { Arrow, ArrowBack } from '@/components/ui/Arrow'
 
@@ -99,7 +99,7 @@ export function CampaignWizard({ open, onOpenChange, prefill }: CampaignWizardPr
       open={open}
       onOpenChange={onOpenChange}
       title="New campaign"
-      description="The Strategy Agent turns your brief into pillars, a content mix and draft pieces."
+      description="The AI turns your brief into themes, a mix of posts and first drafts."
     >
       {open && <WizardForm prefill={prefill} onDone={() => onOpenChange(false)} />}
     </Modal>
@@ -116,6 +116,7 @@ function WizardForm({
   const ws = useActiveWorkspace()
   const tz = ws?.timezone ?? DEFAULT_TZ
   const { brand } = useActiveBrand()
+  const documentCount = useKnowledge(brand?.id).data?.length
   const create = useCreateCampaign()
   const navigate = useNavigate()
   const [step, setStep] = useState<1 | 2>(1)
@@ -243,6 +244,7 @@ function WizardForm({
             className="mt-2"
             on={watch('use_documents')}
             what="campaign"
+            documentCount={documentCount}
             {...register('use_documents')}
           />
         )}

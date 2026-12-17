@@ -1,7 +1,7 @@
 import { BookOpen, Lock, Palette, ShieldCheck, Sparkles } from 'lucide-react'
 import * as Tabs from '@radix-ui/react-tabs'
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { useActiveWorkspace } from '@/app/auth'
 import { useWorkspaceStore } from '@/app/workspace'
 import { Button, EmptyState, ErrorState, PageHeader, SkeletonCard, Tag } from '@/components/ui'
@@ -18,8 +18,13 @@ import { Arrow } from '@/components/ui/Arrow'
 const tabClass =
   'inline-flex items-center gap-2 rounded-[10px] px-3.5 py-1.5 text-[13.5px] font-medium text-muted transition-[background-color,color,box-shadow] duration-200 hover:text-ink data-[state=active]:bg-paper data-[state=active]:text-ink data-[state=active]:shadow-card'
 
+const TABS = ['profile', 'knowledge', 'visual']
+
 export function BrandStudioPage() {
   const { id = '' } = useParams()
+  // ?tab=knowledge|visual opens that section (links from AI create and post images).
+  const tabParam = useSearchParams()[0].get('tab') ?? ''
+  const startTab = TABS.includes(tabParam) ? tabParam : 'profile'
   const ws = useActiveWorkspace()
   const setBrand = useWorkspaceStore((s) => s.setBrand)
   const brand = useBrand(id)
@@ -78,7 +83,7 @@ export function BrandStudioPage() {
   return (
     <>
       {header}
-      <Tabs.Root defaultValue="profile">
+      <Tabs.Root defaultValue={startTab}>
         <Tabs.List
           aria-label="Brand sections"
           className="mb-3 inline-flex flex-wrap gap-1 rounded-[14px] border border-line bg-ink/[0.04] p-1"

@@ -1,4 +1,5 @@
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient, Providers } from '@/app/providers'
 import { routes } from '@/app/router'
@@ -26,4 +27,10 @@ export function renderRoute(path: string) {
     </Providers>,
   )
   return { ...utils, router, client }
+}
+
+/** The Studio brief starts empty: type the example brief the tests used to get prefilled. */
+export const EXAMPLE_BRIEF = '5 practical tips to make product photography look more professional'
+export async function typeBrief(text = EXAMPLE_BRIEF) {
+  await userEvent.type(await screen.findByLabelText('What do you want to create?'), text)
 }

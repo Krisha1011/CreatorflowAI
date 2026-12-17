@@ -27,25 +27,27 @@ async function followFromAddBrand(name: string) {
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
 
-/** Analyse, then open the suggested posts (folded behind a button). */
+/** Analyse, then find the suggested posts: one row of cards. */
 async function analyse() {
   await userEvent.click(await screen.findByRole('button', { name: 'Analyse their posts' }))
   return openIdeas()
 }
 
 async function openIdeas() {
-  const ideas = await screen.findByRole('region', { name: 'Suggested posts' })
-  const button = within(ideas).getByRole('button', { name: /^See \d+ post ideas?/ })
-  expect(button).toHaveAttribute('aria-expanded', 'false')
-  expect(within(ideas).queryByRole('listitem')).not.toBeInTheDocument()
-  await userEvent.click(button)
-  return ideas
+  return screen.findByRole('region', { name: 'Suggested posts' })
+}
+
+/** Tap an idea's card: its whole story opens in a window. */
+async function openIdea(ideas: HTMLElement, title: string) {
+  const card = within(ideas).getByRole('listitem', { name: title })
+  await userEvent.click(within(card).getByRole('button'))
+  return screen.findByRole('dialog', { name: title })
 }
 
 const MAKING = 'Show a toy being made, start to finish'
 
 describe('Competitor insights', () => {
-  it('sums up what we found first, with every number behind a button', async () => {
+  it('sums up what we found first, with every number open below', async () => {
     await followOne()
     expect(await screen.findByText(/get post ideas for your brand/)).toBeInTheDocument()
     // "Add competitors" and the Analyse button sit at the top, beside the page title.
@@ -71,13 +73,15 @@ describe('Competitor insights', () => {
     expect(
       within(glance).getByText(/From each brand’s last 25 posts · Updated/),
     ).toBeInTheDocument()
-    const found = within(glance).getByRole('list', { name: 'What we found' })
-    expect(
-      within(found)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual([
+    // What we found sits under the tile each finding is about, not in a card of its own.
+    const found = (tile: string) =>
+      within(glance)
+        .getByRole('list', { name: `What we found: ${tile}` })
+        .querySelectorAll('li')
+    expect([...found('What wins for them')].map((li) => li.textContent)).toEqual([
       'Reels work best for Knotty Tales.Try a few reels this week.',
+    ])
+    expect([...found('Likes on a post')].map((li) => li.textContent)).toEqual([
       'Knotty Tales posts about 5 times a week. You post 5 times a week.You keep up with them.',
       'Your followers react as much as theirs, or more (3.1 in 100).Keep doing what gets people talking.',
     ])
@@ -85,12 +89,13 @@ describe('Competitor insights', () => {
       'href',
       '/competitors/compare',
     )
-    // Every number: folded until asked for.
-    expect(screen.queryByRole('tablist', { name: 'Rank brands by' })).not.toBeInTheDocument()
+    // Every number: open from the start, and it folds away with the same button.
     const more = within(glance).getByRole('button', { name: /See all the numbers/ })
-    expect(more).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(more)
     expect(more).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('tablist', { name: 'Rank brands by' })).not.toBeInTheDocument()
+    await userEvent.click(more)
 
     // One number at a time, the brands ranked on it; a crown on the leader.
     const by = screen.getByRole('tablist', { name: 'Rank brands by' })
@@ -126,7 +131,10 @@ describe('Competitor insights', () => {
 
     // Suggested posts: each with its opening line and what it's based on. No ready-made posts.
     expect(by.compareDocumentPosition(ideas) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const post = within(ideas).getByRole('listitem', { name: MAKING })
+    // The card shows the opening line; the window it opens has the rest.
+    const card = within(ideas).getByRole('listitem', { name: MAKING })
+    expect(within(card).getByText('Watch one ball of yarn become a bunny')).toBeInTheDocument()
+    const post = await openIdea(ideas, MAKING)
     // A preview of how the post could look: the opening line on the picture.
     const preview = within(post).getByRole('figure', { name: `Preview: ${MAKING}` })
     expect(within(preview).getByText('Watch one ball of yarn become a bunny')).toBeInTheDocument()
@@ -163,7 +171,7 @@ describe('Competitor insights', () => {
   it('Not for us hides a suggested post', async () => {
     await followOne()
     const ideas = await analyse()
-    const post = within(ideas).getByRole('listitem', { name: MAKING })
+    const post = await openIdea(ideas, MAKING)
     await userEvent.click(within(post).getByRole('button', { name: 'Not for us' }))
     await waitFor(() =>
       expect(within(ideas).queryByRole('listitem', { name: MAKING })).not.toBeInTheDocument(),
@@ -174,7 +182,7 @@ describe('Competitor insights', () => {
   it('Create post on an idea opens the Studio filled in and marks it used', async () => {
     const page = await followOne()
     const ideas = await analyse()
-    const care = within(ideas).getByRole('listitem', { name: '5 ways to care for a crochet toy' })
+    const care = await openIdea(ideas, '5 ways to care for a crochet toy')
     await userEvent.click(within(care).getByRole('button', { name: 'Create post' }))
 
     await waitFor(() => expect(page.router.state.location.pathname).toBe('/studio'))
@@ -194,7 +202,7 @@ describe('Competitor insights', () => {
     )
   })
 
-  it('a #ideas link opens the suggested posts; editors use them but the owner analyses', async () => {
+  it('a #ideas link goes to the suggested posts; editors use them but the owner analyses', async () => {
     const page = await followOne()
     await analyse()
     page.unmount()
@@ -209,11 +217,9 @@ describe('Competitor insights', () => {
     // A link to #ideas opens the suggested posts straight away.
     renderRoute('/competitors#ideas')
     const ideas = await screen.findByRole('region', { name: 'Suggested posts' })
-    expect(within(ideas).getByRole('button', { name: 'Hide ideas' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    )
-    expect(within(ideas).getAllByRole('button', { name: 'Create post' }).length).toBe(2)
+    expect(within(ideas).getAllByRole('listitem').length).toBeGreaterThan(1)
+    const care = await openIdea(ideas, '5 ways to care for a crochet toy')
+    expect(within(care).getByRole('button', { name: 'Create post' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Analyse/ })).not.toBeInTheDocument()
   })
 

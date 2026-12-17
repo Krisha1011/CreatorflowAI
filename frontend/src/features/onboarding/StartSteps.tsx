@@ -234,7 +234,7 @@ export function QuestionsStep({
         </Field>
         <Field
           label="Who do your customers compare you with?"
-          hint="Optional. Instagram names or websites, e.g. @puma, nike.com. We'll find more for you."
+          hint="Optional. Instagram names or websites, e.g. @puma, nike.com. Once Instagram is connected, Competitors compares you with them and finds more."
         >
           <Input
             maxLength={300}
@@ -247,7 +247,7 @@ export function QuestionsStep({
         <div className="mt-5 flex flex-wrap gap-2">
           <Button type="submit" disabled={busy}>
             <Globe aria-hidden />
-            {busy ? 'Starting…' : empty ? 'Skip and find my brand' : 'Find my brand'}
+            {busy ? 'Starting…' : empty ? 'Continue without answers' : 'Find my brand'}
           </Button>
           {onBack && (
             <Button type="button" variant="ghost" onClick={onBack} disabled={busy}>

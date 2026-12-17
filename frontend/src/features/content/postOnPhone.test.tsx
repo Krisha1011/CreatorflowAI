@@ -92,7 +92,7 @@ describe('Post to Instagram from the phone (hand-off)', () => {
       signInAsDemo('ws_violet', user)
       const { unmount } = renderRoute(`/content?open=${c.id}`)
       const drawer = within(await screen.findByRole('dialog'))
-      await drawer.findByText(c.title)
+      await drawer.findByRole('heading', { name: c.title })
       expect(drawer.queryByRole('region', { name: /^Post to / })).not.toBeInTheDocument()
       unmount()
     }

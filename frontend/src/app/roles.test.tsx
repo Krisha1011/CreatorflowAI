@@ -89,7 +89,7 @@ describe('Role-based workspace', () => {
     signInAsDemo('ws_violet', 'u_ana')
     renderRoute('/calendar')
     expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Add content/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Plan a post/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument()
   })
 

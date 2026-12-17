@@ -20,7 +20,7 @@ function CloseX() {
   return (
     <RD.Close
       aria-label="Close"
-      className="-mt-1 -mr-2 grid size-9 shrink-0 place-items-center rounded-[11px] text-muted transition-colors hover:bg-ink/[0.06] hover:text-ink"
+      className="-mt-1 -mr-2 grid size-9 shrink-0 place-items-center rounded-[11px] pointer-coarse:size-11 text-muted transition-colors hover:bg-ink/[0.06] hover:text-ink"
     >
       <X aria-hidden className="size-[18px]" />
     </RD.Close>

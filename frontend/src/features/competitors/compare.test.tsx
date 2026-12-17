@@ -754,7 +754,6 @@ describe('Compare page', () => {
 
   it('a brand in the ranked numbers opens its own tab', async () => {
     await analyseTwo()
-    await userEvent.click(screen.getByRole('button', { name: /See all the numbers/ }))
     const ranked = screen.getByRole('list', { name: 'Ranked by followers' })
     await userEvent.click(
       within(ranked).getByRole('link', { name: 'Compare Yarn Friends with you' }),
