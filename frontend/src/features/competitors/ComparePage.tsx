@@ -1195,7 +1195,7 @@ function BestKindHero({
       />
       <div className="relative">
         <BoardTitle n="01" emoji="🏆" title="Best kind of post" tint="amber" />
-        <div className="grid gap-x-6 @xl/hero:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @xl/hero:items-center">
+        <div className="grid gap-x-6 @[30rem]/hero:grid-cols-[minmax(256px,1fr)_minmax(0,1fr)] @[30rem]/hero:items-center">
           <div className="min-w-0">
             {T ? (
               <p className="m-0 mt-3 text-[13.5px] leading-snug text-ink-soft">
@@ -1223,14 +1223,17 @@ function BestKindHero({
               <>
                 <ul
                   aria-label="How each kind of post does"
-                  className="m-0 mt-5 flex list-none items-end gap-3 p-0 [--bar:84px] @xl/hero:mt-6 @xl/hero:[--bar:190px]"
+                  className="m-0 mt-5 flex list-none items-end gap-2.5 p-0 [--bar:84px] @[30rem]/hero:mt-6 @[30rem]/hero:[--bar:190px]"
                 >
                   {rows.map((r) => {
                     const win = T?.id === r.id
                     const on = shown.id === r.id
                     const short = likesVs(r.relative).short
                     return (
-                      <li key={r.id} className="flex max-w-20 min-w-0 flex-1 @xl/hero:max-w-24">
+                      <li
+                        key={r.id}
+                        className="flex max-w-20 min-w-0 flex-1 @[30rem]/hero:max-w-24"
+                      >
                         <button
                           type="button"
                           aria-pressed={on}
@@ -1290,16 +1293,16 @@ function BestKindHero({
           </div>
 
           {shown && (
-            <div aria-live="polite" className="mt-4 min-w-0 @xl/hero:mt-0">
+            <div aria-live="polite" className="mt-4 min-w-0 @[30rem]/hero:mt-0">
               {p ? (
                 <figure
                   aria-label={`Their best ${shown.one}`}
-                  className="m-0 grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-[14px] border border-line bg-paper/90 p-2.5 shadow-card @xl/hero:grid-cols-1 @xl/hero:p-3"
+                  className="m-0 grid grid-cols-[88px_minmax(0,1fr)] gap-3 rounded-[14px] border border-line bg-paper/90 p-2.5 shadow-card @[30rem]/hero:grid-cols-1 @[30rem]/hero:p-3"
                 >
                   <BestKindThumb
                     p={p}
                     label={`${them.name}’s best ${shown.one}`}
-                    className="@xl/hero:aspect-[4/3]"
+                    className="@[30rem]/hero:aspect-[4/3]"
                   />
                   <figcaption className="min-w-0 self-center">
                     <span className="block text-[11.5px] text-muted">
