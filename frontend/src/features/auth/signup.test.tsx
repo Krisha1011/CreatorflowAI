@@ -7,7 +7,7 @@ async function fill(email: string, password: string) {
   await userEvent.type(await screen.findByLabelText('Your name'), 'Mira Shah')
   await userEvent.type(screen.getByLabelText('Email'), email)
   await userEvent.type(screen.getByLabelText('Password'), password)
-  await userEvent.type(screen.getByLabelText('Workspace name'), 'Mira Studio')
+  await userEvent.type(screen.getByLabelText('Brand or business name'), 'Mira Studio')
   await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
 }
 
