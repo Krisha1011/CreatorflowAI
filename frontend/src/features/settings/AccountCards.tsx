@@ -63,7 +63,11 @@ export function PasswordCard() {
 }
 
 const workspaceSchema = z.object({
-  name: z.string().trim().min(1, 'Name your workspace').max(80, 'Use 80 characters or fewer'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter your brand or business name')
+    .max(80, 'Use 80 characters or fewer'),
 })
 
 /** Owner: rename the workspace (shown in the sidebar, invites and emails). */
@@ -98,8 +102,8 @@ export function WorkspaceCard() {
       <CardTitle title="Workspace" icon={<Building2 />} tone="sage" />
       <form onSubmit={onSubmit} noValidate>
         <Field
-          label="Workspace name"
-          hint="Shown to your team and in invitations. Usually your brand or agency."
+          label="Brand or business name"
+          hint="Shown to your team and in invitations."
           error={errors.name?.message}
         >
           <Input autoComplete="organization" {...register('name')} />
