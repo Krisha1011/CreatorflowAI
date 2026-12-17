@@ -25,7 +25,9 @@ function Breadcrumb() {
   const matches = useMatches()
   const crumb = [...matches].reverse().find((m) => (m.handle as RouteHandle | undefined)?.crumb)
   return (
-    <div className="min-w-0 truncate text-[13.5px] text-muted">
+    // On phones the page's own heading sits right below and there is no room
+    // beside the buttons, so the crumb is only shown from 650px up.
+    <div className="hidden min-w-0 truncate text-[13.5px] text-muted min-[650px]:block">
       <span className="hidden sm:inline">CreatorFlow / </span>
       <b className="font-semibold text-ink">
         {(crumb?.handle as RouteHandle)?.crumb ?? 'Overview'}
@@ -253,7 +255,7 @@ export function TopBar() {
       )}
     >
       <Breadcrumb />
-      <div className="flex items-center gap-2 min-[650px]:gap-2.5">
+      <div className="ml-auto flex items-center gap-2 min-[650px]:gap-2.5">
         <ApiPill />
         <WorkspaceSwitcher />
         <NotificationsMenu />
