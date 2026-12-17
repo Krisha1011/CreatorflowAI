@@ -106,6 +106,13 @@ async def reel_ai_job(_ctx: dict[str, Any], project_id: str) -> str:
     return await reels.run_ai(uuid.UUID(project_id))
 
 
+async def reel_add_clips_job(_ctx: dict[str, Any], project_id: str) -> str:
+    """Reel editor: clips added while editing get previews and join the timeline."""
+    from app.modules.reels import jobs as reels
+
+    return await reels.add_clips(uuid.UUID(project_id))
+
+
 async def reel_subtitles_job(_ctx: dict[str, Any], project_id: str) -> str:
     """Reel editor: the AI writes timed subtitles for what is said."""
     from app.modules.reels import jobs as reels
@@ -180,7 +187,7 @@ async def startup(ctx: dict[str, Any]) -> None:
                 select(WorkflowRun).where(WorkflowRun.status.in_(["queued", "running"]))
             )
         ).all()
-    from app.modules.reels.jobs import recover
+    from app.modules.reels.jobs import adding, recover
 
     preparing = await recover()  # renders cut off by the restart are marked failed
     redis = ctx.get("redis")
@@ -189,6 +196,10 @@ async def startup(ctx: dict[str, Any]) -> None:
     for project_id in preparing:
         await redis.enqueue_job(
             "reel_prepare_job", str(project_id), _job_id=f"reel-prepare:{project_id}:restart"
+        )
+    for project_id in await adding():
+        await redis.enqueue_job(
+            "reel_add_clips_job", str(project_id), _job_id=f"reel-add:{project_id}:restart"
         )
     for run in stuck:
         if run.approval_status in ("approved", "changes_requested"):
@@ -215,6 +226,7 @@ class WorkerSettings:
         reel_prepare_job,
         reel_ai_job,
         reel_subtitles_job,
+        reel_add_clips_job,
         # Waiting for another reel to finish counts toward the timeout, so it is long.
         func(reel_render_job, timeout=3600, max_tries=1),
     ]

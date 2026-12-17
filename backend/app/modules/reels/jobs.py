@@ -91,6 +91,28 @@ async def _update(project_id: uuid.UUID, **fields: Any) -> None:
 
 
 # ---------------- preview copies + thumbnails ----------------
+async def _make_preview(c: dict[str, Any], base: str, tmp: str) -> None:
+    """The small preview copy and the timeline thumbnails of one clip (sets preview_key
+    and thumbs on `c`)."""
+    store = get_store()
+    raw = os.path.join(tmp, f"raw-{c['id']}{_ext(c['key'])}")
+    await store.download(c["key"], raw)
+    info = info_of(c)
+    prev = os.path.join(tmp, f"preview-{c['id']}.mp4")
+    await ff.run(ff.preview_command(raw, info, prev))
+    os.remove(raw)
+    await store.put_file(f"{base}/preview-{c['id']}.mp4", prev, "video/mp4")
+    pattern = os.path.join(tmp, f"th-{c['id']}-%02d.jpg")
+    await ff.run(ff.thumbs_command(prev, info.duration, pattern))
+    names = sorted(n for n in os.listdir(tmp) if n.startswith(f"th-{c['id']}-"))
+    for i, n in enumerate(names):
+        await store.put_file(f"{base}/thumb-{c['id']}-{i}.jpg", os.path.join(tmp, n), "image/jpeg")
+        os.remove(os.path.join(tmp, n))
+    os.remove(prev)
+    c["preview_key"] = f"{base}/preview-{c['id']}.mp4"
+    c["thumbs"] = len(names)
+
+
 async def prepare(project_id: uuid.UUID) -> str:
     async with get_sessionmaker()() as s:
         p = await s.get(VideoProject, project_id)
@@ -98,30 +120,11 @@ async def prepare(project_id: uuid.UUID) -> str:
             return "gone"
         clips = [dict(c) for c in p.clips or []]
         base = f"reels/{p.workspace_id}/{p.id}"
-    store = get_store()
     try:
         with tempfile.TemporaryDirectory(prefix="reel-prep-") as tmp:
             for c in clips:
-                if c.get("preview_key"):
-                    continue
-                raw = os.path.join(tmp, f"raw-{c['id']}{_ext(c['key'])}")
-                await store.download(c["key"], raw)
-                info = info_of(c)
-                prev = os.path.join(tmp, f"preview-{c['id']}.mp4")
-                await ff.run(ff.preview_command(raw, info, prev))
-                os.remove(raw)
-                await store.put_file(f"{base}/preview-{c['id']}.mp4", prev, "video/mp4")
-                pattern = os.path.join(tmp, f"th-{c['id']}-%02d.jpg")
-                await ff.run(ff.thumbs_command(prev, info.duration, pattern))
-                names = sorted(n for n in os.listdir(tmp) if n.startswith(f"th-{c['id']}-"))
-                for i, n in enumerate(names):
-                    await store.put_file(
-                        f"{base}/thumb-{c['id']}-{i}.jpg", os.path.join(tmp, n), "image/jpeg"
-                    )
-                    os.remove(os.path.join(tmp, n))
-                os.remove(prev)
-                c["preview_key"] = f"{base}/preview-{c['id']}.mp4"
-                c["thumbs"] = len(names)
+                if not c.get("preview_key"):
+                    await _make_preview(c, base, tmp)
     except VideoError as exc:
         await _update(project_id, status="failed", error=str(exc))
         return "failed"
@@ -146,6 +149,60 @@ async def prepare(project_id: uuid.UUID) -> str:
         await s.commit()
     await run_ai(project_id)
     return "ready"
+
+
+ADD_FAILED = "{name} couldn't be added. Try again, or try another video."
+
+
+async def add_clips(project_id: uuid.UUID) -> str:
+    """Clips uploaded while editing: make their previews, then put each one, whole, at
+    the end of the timeline. The reel stays open; a clip that can't be read is taken
+    out again and `error` says which (the edit and the other clips are kept)."""
+    async with get_sessionmaker()() as s:
+        p = await s.get(VideoProject, project_id)
+        if p is None or p.deleted_at is not None or p.status != "ready":
+            return "skipped"
+        new = [dict(c) for c in p.clips or [] if not c.get("preview_key")]
+        base = f"reels/{p.workspace_id}/{p.id}"
+    done: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="reel-add-") as tmp:
+        for c in new:
+            try:
+                await _make_preview(c, base, tmp)
+                done.append(c)
+            except Exception:
+                log.exception("adding a clip to a reel failed")
+                failed.append(c)
+    async with get_sessionmaker()() as s:
+        # Under a lock: the person keeps editing (and saving) meanwhile.
+        p = await s.get(VideoProject, project_id, with_for_update=True)
+        if p is None:
+            return "gone"
+        made = {c["id"]: c for c in done}
+        gone = {c["id"] for c in failed}
+        p.clips = [made.get(c["id"], c) for c in p.clips or [] if c["id"] not in gone]
+        edit = EditList.model_validate(p.edit or {})
+        room = 60 - len(edit.segments)  # EditList.segments holds 60 at most
+        added = [
+            Segment(id=f"seg-{c['id']}", clip_id=c["id"], start=0, end=float(c["duration"]))
+            for c in done[: max(0, room)]
+            if float(c.get("duration") or 0) >= 0.2
+        ]
+        p.edit = edit.model_copy(update={"segments": [*edit.segments, *added]}).model_dump(
+            mode="json"
+        )
+        p.error = (
+            ADD_FAILED.format(name=", ".join(c.get("name") or "A clip" for c in failed))
+            if failed
+            else None
+        )
+        p.updated_at = datetime.now(UTC)
+        await s.commit()
+    for c in failed:
+        with contextlib.suppress(Exception):
+            await get_store().delete(c["key"])
+    return "failed" if failed and not done else "done"
 
 
 # ---------------- AI suggestions ----------------
@@ -627,6 +684,20 @@ async def recover() -> list[uuid.UUID]:
         ).all()
         await s.commit()
     return list(preparing)
+
+
+async def adding() -> list[uuid.UUID]:
+    """Worker start: open reels with clips still waiting for their preview (added while
+    editing, cut off by a restart), to be added again."""
+    async with get_sessionmaker()() as s:
+        rows = (
+            await s.execute(
+                select(VideoProject.id, VideoProject.clips).where(
+                    VideoProject.status == "ready", VideoProject.deleted_at.is_(None)
+                )
+            )
+        ).all()
+    return [pid for pid, clips in rows if any(not c.get("preview_key") for c in clips or [])]
 
 
 async def purge_raw(now: datetime | None = None) -> int:

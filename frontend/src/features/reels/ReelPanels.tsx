@@ -1017,14 +1017,18 @@ export function ClipsTool({
   edit,
   onChange,
   selected,
+  addClips,
 }: EditProps & {
   /** The piece picked on the timeline. */
   selected: string | null
+  /** "Add clips" (uploads more videos into the reel). */
+  addClips?: ReactNode
 }) {
   const set = (patch: Partial<EditList>) => onChange({ ...edit, ...patch })
   const piece = edit.segments.find((s) => s.id === selected)
   return (
     <div className={cardClass}>
+      {addClips}
       <ul className="m-0 mb-3 grid list-none gap-1 rounded-md bg-subtle p-2.5 text-[12.5px] text-ink-soft">
         <li className="flex items-center gap-2">
           <Scissors aria-hidden className="size-3.5 shrink-0 text-muted" />

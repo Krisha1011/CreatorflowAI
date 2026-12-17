@@ -18,6 +18,8 @@ export function isBusy(r: Reel | undefined): boolean {
     r.ai_status === 'waiting' ||
     r.ai_status === 'running' ||
     r.subs_status === 'running' ||
+    // Clips added while editing, getting ready.
+    (r.status === 'ready' && r.clips.some((c) => !c.ready)) ||
     r.render_status === 'queued' ||
     r.render_status === 'rendering'
   )
