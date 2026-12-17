@@ -827,46 +827,6 @@ function PostVsPost({
               VS
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="grid min-w-0 gap-1 text-[12px] font-medium text-muted">
-              Their post
-              <Select
-                aria-label="Their post"
-                value={t.n}
-                onChange={(e) => setPick({ t: Number(e.target.value) })}
-                className="h-9 text-[12.5px]"
-              >
-                {byDate(theirs).map((p) => (
-                  <option key={p.n} value={p.n}>
-                    {option(p)}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="grid min-w-0 gap-1 text-[12px] font-medium text-muted">
-              Your post
-              <Select
-                aria-label="Your post"
-                value={m?.n ?? ''}
-                disabled={!mine.length}
-                onChange={(e) =>
-                  setPick((x) => ({
-                    t: x.t ?? t.n,
-                    m: e.target.value === '' ? undefined : Number(e.target.value),
-                  }))
-                }
-                className="h-9 text-[12.5px]"
-              >
-                {!m && <option value="">{mine.length ? 'Pick one of yours' : 'None yet'}</option>}
-                {byDate(mine).map((p) => (
-                  <option key={p.n} value={p.n}>
-                    {option(p)}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
-          {m && rm && <HowTheyDid them={them} t={t} m={m} rt={rt} rm={rm} lead={lead} />}
         </div>
         <div className="grid content-start gap-3">
           {read && (read.why_it_works || read.their_shows) && (
@@ -933,6 +893,46 @@ function PostVsPost({
                 </p>
               )
             ))}
+          {m && rm && <HowTheyDid them={them} t={t} m={m} rt={rt} rm={rm} lead={lead} />}
+          <div className="grid grid-cols-2 gap-3">
+            <label className="grid min-w-0 gap-1 text-[12px] font-medium text-muted">
+              Their post
+              <Select
+                aria-label="Their post"
+                value={t.n}
+                onChange={(e) => setPick({ t: Number(e.target.value) })}
+                className="h-9 text-[12.5px]"
+              >
+                {byDate(theirs).map((p) => (
+                  <option key={p.n} value={p.n}>
+                    {option(p)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="grid min-w-0 gap-1 text-[12px] font-medium text-muted">
+              Your post
+              <Select
+                aria-label="Your post"
+                value={m?.n ?? ''}
+                disabled={!mine.length}
+                onChange={(e) =>
+                  setPick((x) => ({
+                    t: x.t ?? t.n,
+                    m: e.target.value === '' ? undefined : Number(e.target.value),
+                  }))
+                }
+                className="h-9 text-[12.5px]"
+              >
+                {!m && <option value="">{mine.length ? 'Pick one of yours' : 'None yet'}</option>}
+                {byDate(mine).map((p) => (
+                  <option key={p.n} value={p.n}>
+                    {option(p)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
         </div>
       </div>
     </div>
