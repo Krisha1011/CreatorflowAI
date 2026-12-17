@@ -224,18 +224,14 @@ function ThemeItems() {
   )
 }
 
-/** True while the page scrolls down (past the top), false as soon as it scrolls back up. */
+/** How near the top (px) the bar still shows. */
+const TOP_ZONE = 24
+
+/** True once the page is scrolled away from the top; the bar comes back only at the top. */
 function useHiddenOnScroll() {
-  const [hidden, setHidden] = useState(false)
+  const [hidden, setHidden] = useState(() => window.scrollY > TOP_ZONE)
   useEffect(() => {
-    let last = window.scrollY
-    const onScroll = () => {
-      const y = window.scrollY
-      // Small wobbles (a trackpad settling) change nothing.
-      if (Math.abs(y - last) < 8) return
-      setHidden(y > last && y > 80)
-      last = y
-    }
+    const onScroll = () => setHidden(window.scrollY > TOP_ZONE)
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
@@ -243,7 +239,7 @@ function useHiddenOnScroll() {
 }
 
 export function TopBar() {
-  // Out of the way while you scroll down; back when you scroll up.
+  // Out of the way once you scroll down; back only when you reach the top again.
   const [hidden, setHidden] = useHiddenOnScroll()
   return (
     <header
