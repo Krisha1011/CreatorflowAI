@@ -198,6 +198,17 @@ button {
   cursor: pointer;
 }
 
+/* A grid with no columns set gets one column the browser sizes to its widest unbreakable
+   content (a long brand name, a nowrap label), so on a phone the page grew wider than the
+   screen. Columns made this way may now shrink to the space there is; set columns
+   (grid-cols-*) are unchanged, and an auto-cols-* utility still wins. */
+@layer base {
+  .grid,
+  .inline-grid {
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------- the living background: three slow glows and a little grain ---------- */
 .cf-field {
   position: fixed;
