@@ -14,7 +14,7 @@ const schema = z.object({
   name: z.string().trim().min(1, 'Enter your name').max(80),
   email: z.email('Enter a valid email'),
   password: newPassword,
-  workspace_name: z.string().trim().min(1, 'Name your workspace').max(80),
+  workspace_name: z.string().trim().min(1, 'Enter your brand or business name').max(80),
 })
 type Values = z.infer<typeof schema>
 
@@ -52,10 +52,7 @@ export function SignupPage() {
   })
 
   return (
-    <AuthCard
-      title="Create your account"
-      subtitle="Set up a workspace for your brand and start creating."
-    >
+    <AuthCard title="Create your account" subtitle="Set up your brand and start creating.">
       <form onSubmit={onSubmit} noValidate>
         <Field label="Your name" error={errors.name?.message}>
           <Input autoComplete="name" {...register('name')} />
@@ -67,11 +64,7 @@ export function SignupPage() {
           <PasswordInput autoComplete="new-password" {...register('password')} />
         </Field>
         <PasswordChecklist value={typed} invalid={!!errors.password} />
-        <Field
-          label="Workspace name"
-          hint="Usually your brand or agency"
-          error={errors.workspace_name?.message}
-        >
+        <Field label="Brand or business name" error={errors.workspace_name?.message}>
           <Input autoComplete="organization" {...register('workspace_name')} />
         </Field>
         {formError && (
