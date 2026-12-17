@@ -152,6 +152,36 @@ class Cutaway(BaseModel):
     length: float = Field(default=2.0, ge=0.3, le=30)
 
 
+class SubLine(BaseModel):
+    """One subtitle line: what is said from `start` to `end` seconds into a clip. Kept in
+    clip time, so trimming, reordering or speeding up a piece keeps it in step."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(min_length=1, max_length=40)
+    clip_id: str = Field(min_length=1, max_length=40)
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+    text: str = Field(default="", max_length=90)
+
+    @field_validator("text")
+    @classmethod
+    def _one_line(cls, v: str) -> str:
+        return " ".join(v.split())
+
+
+class Subtitles(TextLook):
+    """The words people say, shown along the bottom while they say them. `shift` moves
+    every line earlier (-) or later (+) in seconds, for when they feel a little off."""
+
+    on: bool = False
+    y: float = Field(default=0.78, ge=0.05, le=0.95)
+    size: Literal["s", "m", "l"] = "s"
+    anim: HookAnim = "none"
+    shift: float = Field(default=0.0, ge=-2, le=2)
+    lines: list[SubLine] = Field(default_factory=list, max_length=300)
+
+
 class Audio(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -171,6 +201,7 @@ class EditList(BaseModel):
     hook: Hook = Field(default_factory=Hook)
     cutaways: list[Cutaway] = Field(default_factory=list, max_length=30)
     texts: list[TextItem] = Field(default_factory=list, max_length=30)
+    subtitles: Subtitles = Field(default_factory=Subtitles)
     audio: Audio = Field(default_factory=Audio)
     cover_time: float | None = Field(default=None, ge=0)  # seconds into the finished reel
 
@@ -255,6 +286,47 @@ def cutaway_windows(edit: EditList) -> list[tuple[float, float, Cutaway]]:
         b = min(on_frame(c.at + c.length), total)
         if b - a >= MIN_WINDOW:
             out.append((a, b, c))
+    return out
+
+
+def subtitle_windows(edit: EditList) -> list[tuple[float, float, str]]:
+    """Where each subtitle line shows (reel seconds, on whole frames), in time order. A line
+    shows wherever the part of its clip it covers is in the reel (twice if that part is
+    used twice); a line that starts before the one before it ends pushes that one's end back
+    (lines never stack); one left shorter than MIN_WINDOW is dropped. Empty when off."""
+    subs = edit.subtitles
+    if not subs.on:
+        return []
+    starts: list[tuple[float, Segment]] = []
+    t = 0.0
+    for seg in edit.segments:
+        starts.append((t, seg))
+        t += seg.length
+    total = on_frame(t)
+    found: list[tuple[float, float, str]] = []
+    for line in subs.lines:
+        if not line.text:
+            continue
+        lo_c, hi_c = line.start + subs.shift, line.end + subs.shift
+        for at, seg in starts:
+            if seg.clip_id != line.clip_id:
+                continue
+            lo, hi = max(lo_c, seg.start), min(hi_c, seg.end)
+            if hi - lo <= 0:
+                continue
+            a = on_frame(at + (lo - seg.start) / seg.speed)
+            b = min(on_frame(at + (hi - seg.start) / seg.speed), total)
+            found.append((a, b, line.text))
+    found.sort(key=lambda w: (w[0], w[1]))
+    out: list[tuple[float, float, str]] = []
+    for a, b, text in found:
+        if out and out[-1][1] > a:
+            pa, _pb, ptext = out[-1]
+            out[-1] = (pa, a, ptext)
+            if a - pa < MIN_WINDOW:
+                out.pop()
+        if b - a >= MIN_WINDOW:
+            out.append((a, b, text))
     return out
 
 

@@ -106,6 +106,13 @@ async def reel_ai_job(_ctx: dict[str, Any], project_id: str) -> str:
     return await reels.run_ai(uuid.UUID(project_id))
 
 
+async def reel_subtitles_job(_ctx: dict[str, Any], project_id: str) -> str:
+    """Reel editor: the AI writes timed subtitles for what is said."""
+    from app.modules.reels import jobs as reels
+
+    return await reels.run_subtitles(uuid.UUID(project_id))
+
+
 async def reel_render_job(ctx: dict[str, Any], project_id: str, user_id: str | None = None) -> str:
     """Reel editor: make the finished MP4, one reel at a time."""
     from app.modules.reels import jobs as reels
@@ -207,6 +214,7 @@ class WorkerSettings:
         illustrate_job,
         reel_prepare_job,
         reel_ai_job,
+        reel_subtitles_job,
         # Waiting for another reel to finish counts toward the timeout, so it is long.
         func(reel_render_job, timeout=3600, max_tries=1),
     ]

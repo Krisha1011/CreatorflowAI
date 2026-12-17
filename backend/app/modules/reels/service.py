@@ -253,6 +253,24 @@ async def retry_ai(
     return p
 
 
+async def request_subtitles(
+    session: AsyncSession, workspace_id: uuid.UUID, project_id: uuid.UUID
+) -> VideoProject:
+    """Have the AI write subtitles for what is said (replacing any made before)."""
+    p = await get_project(session, workspace_id, project_id)
+    if p.status != "ready":
+        raise AppError(409, "not_ready", "The videos are still being prepared")
+    if p.raw_deleted_at is not None:
+        raise AppError(409, "raw_deleted", "This reel's original clips were cleared after posting")
+    if p.subs_status == "running":
+        return p
+    p.subs_status, p.subs_error = "running", None
+    await session.commit()
+    await _enqueue("reel_subtitles_job", str(p.id))
+    await session.refresh(p)
+    return p
+
+
 def check_edit(edit: EditList, clips: list[dict[str, Any]]) -> EditList:
     """Every piece points at an uploaded clip and stays inside it."""
     by_id = {c["id"]: c for c in clips}
@@ -275,7 +293,16 @@ def check_edit(edit: EditList, clips: list[dict[str, Any]]) -> EditList:
         if left < 0.3:
             raise AppError(422, "bad_edit", "A cutaway starts too close to the end of its clip")
         cutaways.append(c.model_copy(update={"length": round(min(c.length, left), 3)}))
-    return edit.model_copy(update={"segments": fixed, "cutaways": cutaways})
+    # Subtitle lines of a clip that is gone are dropped.
+    subs = edit.subtitles
+    lines = [line for line in subs.lines if line.clip_id in by_id]
+    return edit.model_copy(
+        update={
+            "segments": fixed,
+            "cutaways": cutaways,
+            "subtitles": subs.model_copy(update={"lines": lines}),
+        }
+    )
 
 
 async def save(

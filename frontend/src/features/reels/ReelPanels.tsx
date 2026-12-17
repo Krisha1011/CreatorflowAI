@@ -29,11 +29,16 @@ import {
   placeInsert,
   reelLength,
   removeCutaway,
+  removeSubLine,
   removeText,
   setAllTransitions,
   setSpeed,
   setTransition,
+  subtitleAt,
+  subtitleWindows,
   updateCutaway,
+  updateSubLine,
+  updateSubtitles,
   updateText,
 } from './editList'
 import {
@@ -321,8 +326,11 @@ export function HookTool({
 function LookRows({
   look,
   onChange,
+  motion = true,
 }: {
   look: TextLook
+  /** Off: no "Comes in" row (subtitles change too often to animate). */
+  motion?: boolean
   /** `replay`: the change is worth seeing move (the hook plays its start again). */
   onChange: (patch: Partial<TextLook>, replay?: boolean) => void
 }) {
@@ -399,14 +407,187 @@ function LookRows({
         ))}
       </Row>
 
-      <Row label="Comes in">
-        {HOOK_ANIM_NAMES.map((a) => (
-          <Chip key={a} on={look.anim === a} onClick={() => onChange({ anim: a }, true)}>
-            {HOOK_ANIM_LABEL[a]}
-          </Chip>
-        ))}
-      </Row>
+      {motion && (
+        <Row label="Comes in">
+          {HOOK_ANIM_NAMES.map((a) => (
+            <Chip key={a} on={look.anim === a} onClick={() => onChange({ anim: a }, true)}>
+              {HOOK_ANIM_LABEL[a]}
+            </Chip>
+          ))}
+        </Row>
+      )}
     </>
+  )
+}
+
+/**
+ * Subtitles: the AI writes what is said as short timed lines (in the language spoken),
+ * kept per clip so trims and reordering stay in step. Fix a word, drop a line, nudge them
+ * all earlier or later, and pick how they look; they are burned into the finished reel.
+ */
+export function SubtitlesTool({
+  edit,
+  onChange,
+  reel,
+  time,
+  onSeek,
+  onMake,
+  making,
+}: EditProps & {
+  reel: Reel
+  /** The playhead, seconds into the reel. */
+  time: number
+  onSeek: (t: number) => void
+  /** Ask the AI for subtitles (replacing the lines there are). */
+  onMake: () => void
+  making: boolean
+}) {
+  const subs = edit.subtitles
+  const lines = subs.lines
+  const running = making || reel.subs_status === 'running'
+  const set = (patch: Partial<typeof subs>) => onChange(updateSubtitles(edit, patch))
+  // Where each line shows in the reel (worked out as if on, so it lists while off too).
+  const shown = subtitleWindows({ ...edit, subtitles: { ...subs, on: true } })
+  const firstAt = new Map<string, number>()
+  for (const w of shown) if (!firstAt.has(w.line.id)) firstAt.set(w.line.id, w.a)
+  const now = subtitleAt(edit, time)?.line.id
+  const rows = [...lines].sort(
+    (x, y) => (firstAt.get(x.id) ?? Infinity) - (firstAt.get(y.id) ?? Infinity),
+  )
+  const [confirming, setConfirming] = useState(false)
+
+  return (
+    <div className={cardClass}>
+      {lines.length > 0 && (
+        <div className="mb-3">
+          <Switch label="Show subtitles" on={subs.on} onChange={(on) => set({ on })} />
+        </div>
+      )}
+      {lines.length === 0 && !running && (
+        <Help>
+          The AI listens to your clips and writes what is said, word for word, in the language
+          spoken. Most people watch reels with the sound off, so this keeps them watching.
+        </Help>
+      )}
+      {reel.ai_status === 'done' && !reel.ai.has_speech && lines.length === 0 && !running && (
+        <p className="mt-0 mb-2 text-[12.5px] text-amber-ink">
+          The AI didn't hear anyone speaking in these clips, so there may be nothing to show.
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        {running ? (
+          <span role="status" className="flex items-center gap-1.5 text-[12.5px] text-muted">
+            <span
+              aria-hidden
+              className="size-3 animate-spin rounded-full border-2 border-primary border-t-transparent"
+            />
+            The AI is listening and writing subtitles…
+          </span>
+        ) : lines.length === 0 ? (
+          <Button size="sm" onClick={onMake} disabled={!edit.segments.length || reel.raw_deleted}>
+            <Wand2 aria-hidden /> Make subtitles
+          </Button>
+        ) : confirming ? (
+          <span className="flex flex-wrap items-center gap-2 text-[12.5px]">
+            Your changes to the lines will be replaced.
+            <Button
+              size="sm"
+              onClick={() => {
+                setConfirming(false)
+                onMake()
+              }}
+            >
+              Make them again
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              Keep mine
+            </Button>
+          </span>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setConfirming(true)}
+            disabled={reel.raw_deleted}
+          >
+            <Wand2 aria-hidden /> Make again
+          </Button>
+        )}
+      </div>
+      {reel.subs_status === 'failed' && !running && reel.subs_error && (
+        <p role="alert" className="mt-2 mb-0 text-[12.5px] text-red-ink">
+          {reel.subs_error}
+        </p>
+      )}
+
+      {lines.length > 0 && (
+        <>
+          <LookRows look={subs} onChange={(patch) => set(patch)} motion={false} />
+          <Slider
+            label="Timing"
+            value={subs.shift}
+            min={-2}
+            max={2}
+            step={0.1}
+            show={
+              subs.shift === 0
+                ? 'In step'
+                : `${subs.shift > 0 ? '+' : ''}${subs.shift.toFixed(1)} s ${subs.shift > 0 ? 'later' : 'earlier'}`
+            }
+            onChange={(n) => set({ shift: Math.round(n * 10) / 10 })}
+          />
+          <p className="mt-0 mb-2 text-[12px] text-muted">
+            Drag the subtitle in the preview to move it up or down.
+          </p>
+          <ul
+            aria-label="Subtitle lines"
+            className="m-0 max-h-[340px] list-none space-y-1 overflow-y-auto p-0 pr-1"
+          >
+            {rows.map((l) => {
+              const at = firstAt.get(l.id)
+              return (
+                <li
+                  key={l.id}
+                  className={cn(
+                    'flex items-center gap-1.5 rounded-md border px-1.5 py-1',
+                    now === l.id ? 'border-primary bg-primary-wash' : 'border-line',
+                    at === undefined && 'opacity-55',
+                  )}
+                >
+                  <button
+                    type="button"
+                    disabled={at === undefined}
+                    onClick={() => at !== undefined && onSeek(at)}
+                    title={
+                      at === undefined ? 'This part was cut out of the reel' : 'Play from here'
+                    }
+                    className="w-[46px] shrink-0 text-left text-[12px] text-muted tabular-nums hover:text-ink disabled:hover:text-muted"
+                  >
+                    {at === undefined ? 'Cut' : clock(at, true)}
+                  </button>
+                  <Input
+                    aria-label={`Subtitle at ${at === undefined ? 'a cut part' : clock(at, true)}`}
+                    value={l.text}
+                    maxLength={90}
+                    onChange={(e) => onChange(updateSubLine(edit, l.id, e.target.value))}
+                    className="h-8 min-w-0 flex-1 text-[12.5px]"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Delete "${l.text}"`}
+                    onClick={() => onChange(removeSubLine(edit, l.id))}
+                    className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-subtle hover:text-red-ink"
+                  >
+                    <Trash2 aria-hidden className="size-3.5" />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </div>
   )
 }
 

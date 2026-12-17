@@ -1,4 +1,14 @@
-import type { Clip, Cutaway, EditList, Segment, Speed, TextItem, Transition } from './types'
+import type {
+  Clip,
+  Cutaway,
+  EditList,
+  Segment,
+  Speed,
+  SubLine,
+  Subtitles,
+  TextItem,
+  Transition,
+} from './types'
 
 /** Shortest piece the timeline allows (the server refuses shorter ones). */
 export const MIN_PIECE = 0.3
@@ -344,3 +354,87 @@ export function clock(seconds: number, tenths = false): string {
   const sec = tenths ? rest.toFixed(1).padStart(4, '0') : String(Math.floor(rest)).padStart(2, '0')
   return `${m}:${sec}`
 }
+
+// ---------------- subtitles ----------------
+/** Subtitles as a reel saved before they existed has them: off, small, low on screen. */
+export const DEFAULT_SUBTITLES: Subtitles = {
+  on: false,
+  text: '',
+  y: 0.78,
+  font: 'clean',
+  style: 'box',
+  color: '#ffffff',
+  size: 's',
+  anim: 'none',
+  shift: 0,
+  lines: [],
+}
+
+/** A subtitle squeezed shorter than this is left out (as edit.MIN_WINDOW). */
+const MIN_SUB = 0.2
+
+export interface SubWindow {
+  a: number
+  b: number
+  text: string
+  line: SubLine
+}
+
+/**
+ * Where each subtitle line shows (reel seconds), in time order: the same placing as the
+ * server (app/video/edit.py subtitle_windows), so the preview matches the finished reel.
+ */
+export function subtitleWindows(edit: EditList): SubWindow[] {
+  const subs = edit.subtitles
+  if (!subs?.on) return []
+  const starts = pieceStarts(edit)
+  const total = onFrame(reelLength(edit))
+  const found: SubWindow[] = []
+  for (const line of subs.lines) {
+    if (!line.text.trim()) continue
+    const lo0 = line.start + subs.shift
+    const hi0 = line.end + subs.shift
+    edit.segments.forEach((seg, i) => {
+      if (seg.clip_id !== line.clip_id) return
+      const lo = Math.max(lo0, seg.start)
+      const hi = Math.min(hi0, seg.end)
+      if (hi - lo <= 0) return
+      const at = starts[i]!
+      found.push({
+        a: onFrame(at + (lo - seg.start) / seg.speed),
+        b: Math.min(onFrame(at + (hi - seg.start) / seg.speed), total),
+        text: line.text,
+        line,
+      })
+    })
+  }
+  found.sort((x, y) => x.a - y.a || x.b - y.b)
+  const out: SubWindow[] = []
+  for (const w of found) {
+    const prev = out[out.length - 1]
+    if (prev && prev.b > w.a) {
+      prev.b = w.a
+      if (prev.b - prev.a < MIN_SUB) out.pop()
+    }
+    if (w.b - w.a >= MIN_SUB) out.push({ ...w })
+  }
+  return out
+}
+
+/** The subtitle showing at reel time `t`, if any. */
+export function subtitleAt(edit: EditList, t: number): SubWindow | null {
+  return subtitleWindows(edit).find((w) => t >= w.a && t < w.b) ?? null
+}
+
+export function updateSubtitles(edit: EditList, patch: Partial<Subtitles>): EditList {
+  return { ...edit, subtitles: { ...edit.subtitles, ...patch } }
+}
+
+export function updateSubLine(edit: EditList, id: string, text: string): EditList {
+  return updateSubtitles(edit, {
+    lines: edit.subtitles.lines.map((l) => (l.id === id ? { ...l, text } : l)),
+  })
+}
+
+export const removeSubLine = (edit: EditList, id: string): EditList =>
+  updateSubtitles(edit, { lines: edit.subtitles.lines.filter((l) => l.id !== id) })

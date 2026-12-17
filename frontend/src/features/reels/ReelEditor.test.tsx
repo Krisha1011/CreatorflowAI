@@ -28,7 +28,7 @@ async function openEditor(reel = makeReel()) {
 }
 
 /** Opens one of the editing tools in the side bar. */
-async function tool(name: 'Clips' | 'Hook' | 'Overlays' | 'Look' | 'Sound' | 'Post') {
+async function tool(name: 'Clips' | 'Hook' | 'Subtitles' | 'Overlays' | 'Look' | 'Sound' | 'Post') {
   const tab = screen.getByRole('tab', { name: new RegExp(`^${name}`) })
   await userEvent.click(tab)
   expect(tab).toHaveAttribute('aria-selected', 'true')
@@ -206,6 +206,49 @@ describe('Reel editor', () => {
     await waitFor(() => expect(api.state.rewrites).toBe(1))
     expect(api.state.patches).toContainEqual(expect.objectContaining({ use_documents: false }))
     expect(api.state.reel.use_documents).toBe(false)
+  })
+
+  it('makes subtitles, shows them in the preview and saves a fixed word', async () => {
+    const { api, saved } = await openEditor()
+    await tool('Subtitles')
+    await userEvent.click(screen.getByRole('button', { name: /Make subtitles/ }))
+    await waitFor(() => expect(api.state.subtitles).toBe(1))
+    expect(await screen.findByText(/The AI is listening/)).toBeInTheDocument()
+
+    // The worker finishes: the lines arrive in the reel's edit.
+    const edit = api.state.reel.edit
+    api.state.reel = {
+      ...api.state.reel,
+      subs_status: 'done',
+      edit: {
+        ...edit,
+        subtitles: {
+          ...edit.subtitles,
+          on: true,
+          lines: [
+            { id: 'l1', clip_id: 'c1', start: 0, end: 2, text: 'Good morning bakers' },
+            { id: 'l2', clip_id: 'c2', start: 1, end: 2, text: 'Look at that crust' },
+          ],
+        },
+      },
+    }
+    const first = await screen.findByRole(
+      'textbox',
+      { name: 'Subtitle at 0:00.0' },
+      { timeout: 5000 },
+    )
+    expect(first).toHaveValue('Good morning bakers')
+    expect(screen.getByRole('switch', { name: 'Show subtitles' })).toBeChecked()
+    // The line playing at the playhead (0 s) is in the preview.
+    expect(screen.getByTestId('subtitle-overlay')).toHaveTextContent('Good morning bakers')
+
+    await userEvent.clear(first)
+    await userEvent.type(first, 'Good morning, bakers')
+    await userEvent.click(screen.getByRole('button', { name: 'Delete "Look at that crust"' }))
+    await waitFor(async () =>
+      expect((await saved()).subtitles.lines.map((l) => l.text)).toEqual(['Good morning, bakers']),
+    )
+    expect(screen.getByTestId('subtitle-overlay')).toHaveTextContent('Good morning, bakers')
   })
 
   it('turns on auto-enhance and asks the server to make the reel', async () => {

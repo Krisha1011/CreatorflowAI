@@ -7210,6 +7210,71 @@
         }
       }
     },
+    "/api/v1/reels/{reel_id}/subtitles": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Make Subtitles",
+        "description": "Have the AI write timed subtitles for what is said (poll the reel for subs_status);\nthey replace any made before and turn subtitles on.",
+        "operationId": "make_subtitles_api_v1_reels__reel_id__subtitles_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reels/{reel_id}/render": {
       "post": {
         "tags": [
@@ -11263,6 +11328,9 @@
             "maxItems": 30,
             "title": "Texts"
           },
+          "subtitles": {
+            "$ref": "#/components/schemas/Subtitles"
+          },
           "audio": {
             "$ref": "#/components/schemas/Audio"
           },
@@ -14256,6 +14324,28 @@
             ],
             "title": "Ai Error"
           },
+          "subs_status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Subs Status",
+            "default": "idle"
+          },
+          "subs_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subs Error"
+          },
           "render_status": {
             "type": "string",
             "enum": [
@@ -14357,6 +14447,8 @@
           "ai_status",
           "ai",
           "ai_error",
+          "subs_status",
+          "subs_error",
           "render_status",
           "render_progress",
           "render_error",
@@ -15439,6 +15531,142 @@
         },
         "type": "object",
         "title": "Strategy"
+      },
+      "SubLine": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "clip_id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Clip Id"
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "end": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "End"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 90,
+            "title": "Text",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clip_id",
+          "start",
+          "end"
+        ],
+        "title": "SubLine",
+        "description": "One subtitle line: what is said from `start` to `end` seconds into a clip. Kept in\nclip time, so trimming, reordering or speeding up a piece keeps it in step."
+      },
+      "Subtitles": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 90,
+            "title": "Text",
+            "default": ""
+          },
+          "y": {
+            "type": "number",
+            "maximum": 0.95,
+            "minimum": 0.05,
+            "title": "Y",
+            "default": 0.78
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "clean",
+              "marker",
+              "brush",
+              "scribble",
+              "doodle",
+              "comic",
+              "bold",
+              "tall",
+              "script"
+            ],
+            "title": "Font",
+            "default": "clean"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "box",
+              "pop",
+              "outline",
+              "shadow",
+              "neon",
+              "plain"
+            ],
+            "title": "Style",
+            "default": "box"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color",
+            "default": "#ffffff"
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "s",
+              "m",
+              "l"
+            ],
+            "title": "Size",
+            "default": "s"
+          },
+          "anim": {
+            "type": "string",
+            "enum": [
+              "none",
+              "fade",
+              "slide",
+              "bounce"
+            ],
+            "title": "Anim",
+            "default": "none"
+          },
+          "on": {
+            "type": "boolean",
+            "title": "On",
+            "default": false
+          },
+          "shift": {
+            "type": "number",
+            "maximum": 2.0,
+            "minimum": -2.0,
+            "title": "Shift",
+            "default": 0.0
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/SubLine"
+            },
+            "type": "array",
+            "maxItems": 300,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "title": "Subtitles",
+        "description": "The words people say, shown along the bottom while they say them. `shift` moves\nevery line earlier (-) or later (+) in seconds, for when they feel a little off."
       },
       "TextItem": {
         "properties": {

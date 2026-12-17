@@ -15,7 +15,8 @@ class VideoProject(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
 
     `clips`: the uploaded videos [{id, name, key, size, preview_key, thumb_keys, ...info}];
     `edit`: the edit list (app.video.edit.EditList); `ai`: hooks, caption, hashtags, best
-    moments and cover time (never a transcript). The finished MP4 and cover are attached
+    moments and cover time (never a transcript). Subtitle lines, when the person asks for
+    them, live in `edit` (edit.subtitles) so they can be fixed by hand. The finished MP4 and cover are attached
     to the content item (`content_id`) when the reel is made.
     """
 
@@ -42,6 +43,9 @@ class VideoProject(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     ai_status: Mapped[str] = mapped_column(String(16), default="waiting")
     ai: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
     ai_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # idle -> running -> done | failed (making subtitles, when the person asks)
+    subs_status: Mapped[str] = mapped_column(String(16), default="idle", server_default="idle")
+    subs_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     # idle -> queued -> rendering -> done | failed
     render_status: Mapped[str] = mapped_column(String(16), default="idle")
     render_progress: Mapped[int] = mapped_column(Integer, default=0)

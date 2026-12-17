@@ -76,6 +76,26 @@ export interface Cutaway {
   length: number
 }
 
+/**
+ * One subtitle line: what is said from `start` to `end` seconds into a clip. Kept in clip
+ * time, so trims, reordering and speed keep it in step with the voice.
+ */
+export interface SubLine {
+  id: string
+  clip_id: string
+  start: number
+  end: number
+  text: string
+}
+
+/** The words people say, shown while they say them (backend: edit.Subtitles). */
+export interface Subtitles extends TextLook {
+  on: boolean
+  /** Moves every line earlier (-) or later (+), in seconds (-2..2). */
+  shift: number
+  lines: SubLine[]
+}
+
 export interface EditList {
   version: 1
   segments: Segment[]
@@ -86,6 +106,7 @@ export interface EditList {
   hook: HookSettings
   cutaways: Cutaway[]
   texts: TextItem[]
+  subtitles: Subtitles
   audio: { volume: number; clean_voice: boolean }
   /** Seconds into the finished reel. */
   cover_time: number | null
@@ -146,6 +167,9 @@ export interface Reel {
   ai_status: 'waiting' | 'running' | 'done' | 'failed' | 'off'
   ai: ReelAI
   ai_error: string | null
+  /** Making subtitles, when the person asks for them. */
+  subs_status: 'idle' | 'running' | 'done' | 'failed'
+  subs_error: string | null
   render_status: RenderStatus
   render_progress: number
   render_error: string | null

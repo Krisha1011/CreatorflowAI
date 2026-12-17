@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from app.video.edit import Crop, Cut, EditList, Segment, TextLook, combined
+from app.video.edit import Crop, Cut, EditList, Segment, TextLook, combined, subtitle_windows
 from app.video.probe import ClipInfo, VideoError
 
 log = logging.getLogger(__name__)
@@ -281,19 +281,26 @@ def hook_filter(edit: EditList, text_file: str) -> str | None:
     return text_filter(hook, text_file, 0.0, hook.seconds)
 
 
-def text_filter(look: TextLook, text_file: str, at: float, seconds: float) -> str:
-    """drawtext for words shown from `at` for `seconds` (seconds into the reel)."""
+def text_filter(
+    look: TextLook, text_file: str, at: float, seconds: float, *, still: bool = False
+) -> str:
+    """drawtext for words shown from `at` for `seconds` (seconds into the reel). `still`:
+    no entry or fade (subtitles, which change many times a second)."""
     font = HOOK_FONTS[look.font][0]
     size = round(HOOK_FONT_SIZE * hook_scale(look))
     k = HOOK_SIZES[look.size]  # boxes, outlines and shadows grow with the chosen size
-    if at > 0:
+    if still:
+        alpha, dy = "1", "0"
+        enable = f"between(t,{_num(at)},{_num(at + seconds)})"
+    elif at > 0:
         alpha, dy = hook_motion(look.anim, seconds, f"(t-{_num(at)})")
         enable = f"between(t,{_num(at)},{_num(at + seconds)})"
     else:
         alpha, dy = hook_motion(look.anim, seconds)
         enable = f"lt(t,{_num(seconds)})"
     base = (
-        f"drawtext=fontfile={font}:textfile={text_file}:fontsize={size}"
+        # expansion=none: the words are drawn as typed ("50%", "%{n}" and "\\" too).
+        f"drawtext=fontfile={font}:textfile={text_file}:expansion=none:fontsize={size}"
         f":line_spacing={round(14 * k)}:text_align=C"
         f":x=(w-text_w)/2:y='h*{_num(look.y)}-text_h/2+{dy}'"
         f":alpha='{alpha}':enable='{enable}'"
@@ -341,11 +348,16 @@ def final_command(
     *,
     audio_list: str | None = None,
     text_files: Sequence[str | None] = (),
+    subtitle_files: Sequence[str] = (),
 ) -> list[str]:
-    """Step 2: join the pieces, colour, hook and timed text, audio, H.264 High + AAC +
-    faststart. With `audio_list` the picture pieces (list_file) and the sound pieces are
-    joined apart; `text_files` has one file per edit.texts item (None: nothing to draw)."""
+    """Step 2: join the pieces, colour, subtitles, hook and timed text, audio, H.264 High +
+    AAC + faststart. With `audio_list` the picture pieces (list_file) and the sound pieces
+    are joined apart; `text_files` has one file per edit.texts item (None: nothing to
+    draw); `subtitle_files` one per edit.subtitle_windows(edit) window, in that order."""
     video = color_filters(edit)
+    # Subtitles go under the hook and timed text, which sit on top where they meet.
+    for (a, b, _text), sub_file in zip(subtitle_windows(edit), subtitle_files, strict=False):
+        video.append(text_filter(edit.subtitles, sub_file, a, b - a, still=True))
     drawtext = hook_filter(edit, hook_file) if hook_file else None
     if drawtext:
         video.append(drawtext)

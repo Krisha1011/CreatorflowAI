@@ -2,9 +2,11 @@
 returns 3 on-screen hooks, a caption and hashtags in the brand voice, best moments and a
 cover frame, as strict JSON.
 
-The speech is only used to write; no transcript is asked for, returned or stored, and
-nothing is put on the video as subtitles. Videos go up through Gemini's Files API (the
-preview copies are too big to send inline) and are deleted from Google after the call.
+For the caption the speech is only used to write: no transcript is asked for there.
+Subtitles are a separate step the person starts (transcribe): Gemini writes what is said
+as short timed lines, which are kept in the reel's edit list so the person can fix them.
+Videos go up through Gemini's Files API (the preview copies are too big to send inline)
+and are deleted from Google after the call.
 """
 
 import asyncio
@@ -150,7 +152,14 @@ class VideoAI(Protocol):
     model_name: str
 
     async def analyse(
-        self, *, system: str, user: str, videos: list[VideoInput], schema: dict[str, Any]
+        self,
+        *,
+        system: str,
+        user: str,
+        videos: list[VideoInput],
+        schema: dict[str, Any],
+        temperature: float = 0.6,
+        max_tokens: int = 2048,
     ) -> LLMResult: ...
 
 
@@ -214,7 +223,14 @@ class GeminiVideoAI:
             log.warning("couldn't delete an uploaded video from Gemini")
 
     async def analyse(
-        self, *, system: str, user: str, videos: list[VideoInput], schema: dict[str, Any]
+        self,
+        *,
+        system: str,
+        user: str,
+        videos: list[VideoInput],
+        schema: dict[str, Any],
+        temperature: float = 0.6,
+        max_tokens: int = 2048,
     ) -> LLMResult:
         t0 = time.perf_counter()
         uploaded: list[dict[str, Any]] = []
@@ -235,8 +251,8 @@ class GeminiVideoAI:
                     "systemInstruction": {"parts": [{"text": system}]},
                     "contents": [{"role": "user", "parts": [*parts, {"text": user}]}],
                     "generationConfig": {
-                        "temperature": 0.6,
-                        "maxOutputTokens": 2048,
+                        "temperature": temperature,
+                        "maxOutputTokens": max_tokens,
                         "thinkingConfig": {"thinkingBudget": 0},
                         # Fewer tokens per frame: plenty for captions, much cheaper.
                         "mediaResolution": "MEDIA_RESOLUTION_LOW",
@@ -276,9 +292,16 @@ class FakeVideoAI:
         self.calls: list[dict[str, Any]] = []
 
     async def analyse(
-        self, *, system: str, user: str, videos: list[VideoInput], schema: dict[str, Any]
+        self,
+        *,
+        system: str,
+        user: str,
+        videos: list[VideoInput],
+        schema: dict[str, Any],
+        temperature: float = 0.6,
+        max_tokens: int = 2048,
     ) -> LLMResult:
-        self.calls.append({"system": system, "user": user, "videos": len(videos)})
+        self.calls.append({"system": system, "user": user, "videos": len(videos), "schema": schema})
         if self.error:
             raise LLMError(self.error)
         return LLMResult(
@@ -423,6 +446,9 @@ async def _log(
     model: str,
     res: LLMResult | None,
     error: str | None = None,
+    *,
+    purpose: str = PURPOSE,
+    prompt_version: str = PROMPT_VERSION,
 ) -> None:
     s = get_settings()
     cost = (
@@ -439,9 +465,9 @@ async def _log(
             LLMCall(
                 workspace_id=workspace_id,
                 node="reel_editor",
-                purpose=PURPOSE,
+                purpose=purpose,
                 model=res.model if res else model,
-                prompt_version=PROMPT_VERSION,
+                prompt_version=prompt_version,
                 tokens_in=res.tokens_in if res else 0,
                 tokens_out=res.tokens_out if res else 0,
                 cost_usd=cost,
@@ -515,3 +541,109 @@ async def analyse(
     out["sources"] = [{"chunk_id": str(p.chunk_id), "label": source_label(p)} for p in used]
     out["model"] = res.model
     return out
+
+
+# ---------------- subtitles ----------------
+SUBS_PURPOSE = "reel_subtitles"
+SUBS_PROMPT_VERSION = "reel_subtitles/v1"
+SUB_CHARS = 42  # per line, so a line fits on a phone in two short rows at most
+MAX_SUB_LINES = 300
+SUBS_SCHEMA: dict[str, Any] = {
+    "type": "OBJECT",
+    "properties": {
+        "lines": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {"clip": _INT, "start": _NUM, "end": _NUM, "text": _STR},
+                "required": ["clip", "start", "end", "text"],
+                "propertyOrdering": ["clip", "start", "end", "text"],
+            },
+        }
+    },
+    "required": ["lines"],
+}
+SUBS_SYSTEM = """You write subtitles for short videos. You write down exactly what people
+say, in the language they say it, with correct spelling and light punctuation. You never
+add, translate, summarise or describe sounds. Reply with JSON only."""
+SUBS_RULES = """The attached videos are the clips of ONE Instagram Reel, in this order:
+$clips
+Write subtitles for everything that is said, clip by clip:
+- lines: one entry per short subtitle line: the clip number, start and end in seconds from
+  the start of THAT clip (when the words are heard), and the words.
+- Each line at most $chars characters: split long sentences into several lines at natural
+  pauses. Lines follow each other in time and never overlap.
+- Exactly the words said, in the spoken language and its usual script. No speaker names,
+  no sound descriptions such as [music], no emoji.
+- Song lyrics or background music are not subtitled.
+- If nobody speaks in a clip, write no lines for it. If nobody speaks at all, lines is []."""
+
+
+def parse_subtitles(data: Any, clips: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The model's lines -> SubLine dicts (clip time, rounded), in order. Lines with no
+    words, an unknown clip or no length are dropped; times are clamped into the clip."""
+    if not isinstance(data, dict):
+        raise ReelAIError("The AI's answer couldn't be read. Try again.")
+    out: list[dict[str, Any]] = []
+    for item in data.get("lines") or []:
+        if not isinstance(item, dict):
+            continue
+        text = _clean(item.get("text"), 90)
+        a = _clip_at(clips, item.get("clip"), item.get("start"))
+        b = _clip_at(clips, item.get("clip"), item.get("end"))
+        if not text or not a or not b or b[1] - a[1] < 0.2:
+            continue
+        out.append(
+            {
+                "id": f"sub-{uuid.uuid4().hex[:8]}",
+                "clip_id": a[0]["id"],
+                "start": round(a[1], 2),
+                "end": round(b[1], 2),
+                "text": text,
+            }
+        )
+    order = {c["id"]: i for i, c in enumerate(clips)}
+    out.sort(key=lambda x: (order[x["clip_id"]], x["start"]))
+    return out[:MAX_SUB_LINES]
+
+
+async def transcribe(
+    *, workspace_id: uuid.UUID, clips: list[dict[str, Any]], videos: list[VideoInput]
+) -> list[dict[str, Any]]:
+    """Timed subtitle lines for the reel's clips (clip time), in the spoken language.
+    An empty list when nobody speaks; raises ReelAIError with a plain message."""
+    lines = "\n".join(
+        f"Clip {i}: {float(c.get('duration') or 0):.1f} seconds" for i, c in enumerate(clips, 1)
+    )
+    user = Template(SUBS_RULES).safe_substitute(clips=lines, chars=SUB_CHARS)
+    ai = get_video_ai()
+    try:
+        res = await ai.analyse(
+            system=SUBS_SYSTEM,
+            user=user,
+            videos=videos,
+            schema=SUBS_SCHEMA,
+            temperature=0.0,
+            max_tokens=8192,
+        )
+    except LLMError as exc:
+        await _log(
+            workspace_id,
+            ai.model_name,
+            None,
+            str(exc),
+            purpose=SUBS_PURPOSE,
+            prompt_version=SUBS_PROMPT_VERSION,
+        )
+        log.warning("reel subtitles failed: %s", exc)
+        raise ReelAIError(
+            "The AI couldn't listen to the video right now. Try making subtitles again in a minute."
+        ) from exc
+    await _log(
+        workspace_id,
+        ai.model_name,
+        res,
+        purpose=SUBS_PURPOSE,
+        prompt_version=SUBS_PROMPT_VERSION,
+    )
+    return parse_subtitles(res.data, clips)
