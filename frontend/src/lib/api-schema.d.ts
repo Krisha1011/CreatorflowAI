@@ -1772,6 +1772,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reels/{reel_id}/subtitles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Subtitles
+         * @description Have the AI write timed subtitles for what is said (poll the reel for subs_status);
+         *     they replace any made before and turn subtitles on.
+         */
+        post: operations["make_subtitles_api_v1_reels__reel_id__subtitles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reels/{reel_id}/render": {
         parameters: {
             query?: never;
@@ -3302,6 +3323,7 @@ export interface components {
             cutaways?: components["schemas"]["Cutaway"][];
             /** Texts */
             texts?: components["schemas"]["TextItem"][];
+            subtitles?: components["schemas"]["Subtitles"];
             audio?: components["schemas"]["Audio"];
             /** Cover Time */
             cover_time?: number | null;
@@ -4541,6 +4563,14 @@ export interface components {
             /** Ai Error */
             ai_error: string | null;
             /**
+             * Subs Status
+             * @default idle
+             * @enum {string}
+             */
+            subs_status: "idle" | "running" | "done" | "failed";
+            /** Subs Error */
+            subs_error: string | null;
+            /**
              * Render Status
              * @enum {string}
              */
@@ -5005,6 +5035,84 @@ export interface components {
             posts?: {
                 [key: string]: unknown;
             }[];
+        };
+        /**
+         * SubLine
+         * @description One subtitle line: what is said from `start` to `end` seconds into a clip. Kept in
+         *     clip time, so trimming, reordering or speeding up a piece keeps it in step.
+         */
+        SubLine: {
+            /** Id */
+            id: string;
+            /** Clip Id */
+            clip_id: string;
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+        };
+        /**
+         * Subtitles
+         * @description The words people say, shown along the bottom while they say them. `shift` moves
+         *     every line earlier (-) or later (+) in seconds, for when they feel a little off.
+         */
+        Subtitles: {
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Y
+             * @default 0.78
+             */
+            y: number;
+            /**
+             * Font
+             * @default clean
+             * @enum {string}
+             */
+            font: "clean" | "marker" | "brush" | "scribble" | "doodle" | "comic" | "bold" | "tall" | "script";
+            /**
+             * Style
+             * @default box
+             * @enum {string}
+             */
+            style: "box" | "pop" | "outline" | "shadow" | "neon" | "plain";
+            /**
+             * Color
+             * @default #ffffff
+             */
+            color: string;
+            /**
+             * Size
+             * @default s
+             * @enum {string}
+             */
+            size: "s" | "m" | "l";
+            /**
+             * Anim
+             * @default none
+             * @enum {string}
+             */
+            anim: "none" | "fade" | "slide" | "bounce";
+            /**
+             * On
+             * @default false
+             */
+            on: boolean;
+            /**
+             * Shift
+             * @default 0
+             */
+            shift: number;
+            /** Lines */
+            lines?: components["schemas"]["SubLine"][];
         };
         /**
          * TextItem
@@ -8973,6 +9081,39 @@ export interface operations {
         };
     };
     retry_ai_api_v1_reels__reel_id__ai_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_subtitles_api_v1_reels__reel_id__subtitles_post: {
         parameters: {
             query?: never;
             header?: {

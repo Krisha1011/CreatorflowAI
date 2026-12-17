@@ -49,6 +49,18 @@ export function editFor(clips: Clip[]): EditList {
     },
     cutaways: [],
     texts: [],
+    subtitles: {
+      on: false,
+      text: '',
+      y: 0.78,
+      font: 'clean',
+      style: 'box',
+      color: '#ffffff',
+      size: 's',
+      anim: 'none',
+      shift: 0,
+      lines: [],
+    },
     audio: { volume: 100, clean_voice: false },
     cover_time: null,
   }
@@ -81,6 +93,8 @@ export function makeReel(extra: Partial<Reel> = {}): Reel {
       has_speech: false,
     },
     ai_error: null,
+    subs_status: 'idle',
+    subs_error: null,
     render_status: 'idle',
     render_progress: 0,
     render_error: null,
@@ -104,6 +118,7 @@ export function reelsApi(start: Reel = makeReel()) {
     created: [] as { use_documents?: boolean }[],
     renders: 0,
     rewrites: 0,
+    subtitles: 0,
   }
   const handlers = [
     // The upload uses XMLHttpRequest, which asks first (CORS preflight) in jsdom.
@@ -182,6 +197,14 @@ export function reelsApi(start: Reel = makeReel()) {
       guarded(() => {
         state.rewrites++
         state.reel = { ...state.reel, ai_status: 'waiting' }
+        return HttpResponse.json(state.reel)
+      }),
+    ),
+    http.post(
+      `${API}/reels/:id/subtitles`,
+      guarded(() => {
+        state.subtitles++
+        state.reel = { ...state.reel, subs_status: 'running', subs_error: null }
         return HttpResponse.json(state.reel)
       }),
     ),

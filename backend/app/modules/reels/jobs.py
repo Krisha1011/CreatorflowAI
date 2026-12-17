@@ -26,7 +26,14 @@ from app.modules.content.service import set_status
 from app.modules.reels.models import VideoProject
 from app.modules.reels.schemas import Caption, caption_payload
 from app.video import render as ff
-from app.video.edit import Cut, EditList, Segment, cutaway_windows, picture_plan
+from app.video.edit import (
+    Cut,
+    EditList,
+    Segment,
+    cutaway_windows,
+    picture_plan,
+    subtitle_windows,
+)
 from app.video.probe import ClipInfo, VideoError, probe
 
 log = logging.getLogger(__name__)
@@ -202,6 +209,56 @@ async def run_ai(project_id: uuid.UUID) -> str:
     return "done"
 
 
+# ---------------- subtitles ----------------
+SUBS_FAILED = "The AI couldn't listen to the video right now. Try again in a minute."
+
+
+async def run_subtitles(project_id: uuid.UUID) -> str:
+    """The AI writes what is said as timed lines (clip time). They replace any lines made
+    before and turn subtitles on; the look the person picked is kept."""
+    async with get_sessionmaker()() as s:
+        p = await s.get(VideoProject, project_id)
+        if p is None or p.deleted_at is not None or p.status != "ready":
+            return "skipped"
+        clips = [dict(c) for c in p.clips or []]
+        ws = p.workspace_id
+    store = get_store()
+    try:
+        with tempfile.TemporaryDirectory(prefix="reel-subs-") as tmp:
+            videos = []
+            for i, c in enumerate(clips, 1):
+                path = os.path.join(tmp, f"clip-{i}.mp4")
+                await store.download(c["preview_key"], path)
+                videos.append(reels_ai.VideoInput(path=path, mime="video/mp4", label=f"Clip {i}"))
+            lines = await reels_ai.transcribe(workspace_id=ws, clips=clips, videos=videos)
+    except reels_ai.ReelAIError as exc:
+        await _update(project_id, subs_status="failed", subs_error=str(exc))
+        return "failed"
+    except Exception:
+        log.exception("reel subtitles failed")
+        await _update(project_id, subs_status="failed", subs_error=SUBS_FAILED)
+        return "failed"
+    async with get_sessionmaker()() as s:
+        # Re-read under a lock: the person may have saved edits meanwhile.
+        p = await s.get(VideoProject, project_id, with_for_update=True)
+        if p is None:
+            return "gone"
+        if not lines:
+            p.subs_status = "failed"
+            p.subs_error = "No speech was heard in these clips, so there is nothing to subtitle."
+            await s.commit()
+            return "empty"
+        edit = EditList.model_validate(p.edit or {})
+        subs = {**edit.subtitles.model_dump(mode="json"), "on": True, "lines": lines}
+        p.edit = EditList.model_validate(
+            {**edit.model_dump(mode="json"), "subtitles": subs}
+        ).model_dump(mode="json")
+        p.subs_status, p.subs_error = "done", None
+        p.updated_at = datetime.now(UTC)
+        await s.commit()
+    return "done"
+
+
 # ---------------- the final render ----------------
 class _Progress:
     """Writes progress to the project now and then (not on every ffmpeg line)."""
@@ -335,6 +392,15 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                 await asyncio.to_thread(
                     Path(text_file).write_text, ff.wrap_hook(item.text, item), encoding="utf-8"
                 )
+            subtitle_files: list[str] = []
+            for i, (_a, _b, words) in enumerate(subtitle_windows(edit)):
+                sub_file = os.path.join(tmp, f"sub-{i:03d}.txt")
+                subtitle_files.append(sub_file)
+                await asyncio.to_thread(
+                    Path(sub_file).write_text,
+                    ff.wrap_hook(words, edit.subtitles),
+                    encoding="utf-8",
+                )
             final = os.path.join(tmp, "reel.mp4")
 
             async def last(f: float) -> None:
@@ -349,6 +415,7 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     s_.reel_render_threads,
                     audio_list=audio_list,
                     text_files=text_files,
+                    subtitle_files=subtitle_files,
                 ),
                 seconds=total,
                 on_progress=last,
@@ -551,6 +618,10 @@ async def recover() -> list[uuid.UUID]:
             await s.scalars(select(VideoProject).where(VideoProject.ai_status == "running"))
         ).all():
             p.ai_status, p.ai_error = "failed", "The AI was interrupted. Try again."
+        for p in (
+            await s.scalars(select(VideoProject).where(VideoProject.subs_status == "running"))
+        ).all():
+            p.subs_status, p.subs_error = "failed", "Making subtitles was interrupted. Try again."
         preparing = (
             await s.scalars(select(VideoProject.id).where(VideoProject.status == "preparing"))
         ).all()

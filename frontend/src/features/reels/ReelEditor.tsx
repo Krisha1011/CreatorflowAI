@@ -1,4 +1,5 @@
 import {
+  Captions,
   CircleCheck,
   Clapperboard,
   Download,
@@ -31,10 +32,24 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { useApproveNow, useApprovesOwnDrafts } from '@/lib/flow'
 import { useContent, useContentAction } from '@/lib/queries'
-import { useRefreshAfterRender, useRenderReel, useRetryAi, useSaveReel } from './api'
-import { clock, reelLength } from './editList'
+import {
+  useMakeSubtitles,
+  useRefreshAfterRender,
+  useRenderReel,
+  useRetryAi,
+  useSaveReel,
+} from './api'
+import { DEFAULT_SUBTITLES, clock, reelLength } from './editList'
 import { DEFAULT_HOOK_LOOK } from './hookStyles'
-import { ClipsTool, HookTool, OverlaysTool, LookTool, PostTool, SoundTool } from './ReelPanels'
+import {
+  ClipsTool,
+  HookTool,
+  LookTool,
+  OverlaysTool,
+  PostTool,
+  SoundTool,
+  SubtitlesTool,
+} from './ReelPanels'
 import { ReelPreview } from './ReelPreview'
 import { ReelTimeline, type InsertPick } from './ReelTimeline'
 import type { Caption, EditList, Reel, ReelPatch } from './types'
@@ -45,6 +60,8 @@ const withHookLook = (e: EditList): EditList => ({
   // Reels saved before cutaways and timed text existed have none.
   cutaways: e.cutaways ?? [],
   texts: e.texts ?? [],
+  // Reels saved before subtitles existed have them off and empty.
+  subtitles: { ...DEFAULT_SUBTITLES, ...e.subtitles },
   // Added after the saved fields, so an unchanged edit still compares equal.
   hook: {
     ...e.hook,
@@ -71,6 +88,14 @@ const TOOLS = [
     tone: 'rose',
     title: 'Hook',
     hint: 'Big words over the first seconds, so people stop scrolling.',
+  },
+  {
+    id: 'subtitles',
+    label: 'Subtitles',
+    icon: Captions,
+    tone: 'teal',
+    title: 'Subtitles',
+    hint: 'What people say, written on screen while they say it.',
   },
   {
     id: 'overlays',
@@ -234,6 +259,7 @@ export function ReelEditor({ reel }: { reel: Reel }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastRender = useRef(reel.render_status)
   const lastAi = useRef(reel.ai_status)
+  const lastSubs = useRef(reel.subs_status)
   const captionTouched = useRef(false)
 
   async function flush(): Promise<boolean> {
@@ -319,6 +345,34 @@ export function ReelEditor({ reel }: { reel: Reel }) {
     })
     if (!title.trim() || title === 'Reel') setTitle(reel.title)
   }, [reel.ai_status])
+
+  // Subtitles: save what is waiting first, then ask; the lines arrive in the reel's edit.
+  const makeSubs = useMakeSubtitles()
+  async function makeSubtitles() {
+    if (!(await flush())) return
+    try {
+      await makeSubs.mutateAsync(reel.id)
+      lastSubs.current = 'running'
+    } catch (e) {
+      toast.error(errorText(e, 'Could not ask the AI. Try again.'))
+    }
+  }
+  useEffect(() => {
+    if (lastSubs.current === reel.subs_status) return
+    const was = lastSubs.current
+    lastSubs.current = reel.subs_status
+    if (reel.subs_status !== 'done' || was !== 'running') return
+    // Take the new lines (the look the person picked stays theirs).
+    setEditState((cur) => {
+      const next = {
+        ...cur,
+        subtitles: { ...cur.subtitles, on: true, lines: reel.edit.subtitles?.lines ?? [] },
+      }
+      queue({ edit: next })
+      return next
+    })
+    toast.success('Subtitles are ready')
+  }, [reel.subs_status])
 
   // The render finished (or failed) on the server.
   useEffect(() => {
@@ -567,6 +621,17 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                 setShowFinished(false)
                 setReplay((n) => n + 1)
               }}
+            />
+          )}
+          {toolId === 'subtitles' && (
+            <SubtitlesTool
+              edit={edit}
+              onChange={setEdit}
+              reel={reel}
+              time={time}
+              onSeek={seekTo}
+              onMake={() => void makeSubtitles()}
+              making={makeSubs.isPending}
             />
           )}
           {toolId === 'overlays' && (

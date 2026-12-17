@@ -13,15 +13,20 @@ import {
   reelTime,
   remove,
   removeCutaway,
+  removeSubLine,
   removeText,
   setAllTransitions,
   setSpeed,
   setTransition,
   splitAt,
+  subtitleAt,
+  subtitleWindows,
   trim,
   transitionAt,
   transitionLook,
   transitions,
+  updateSubLine,
+  updateSubtitles,
   updateText,
   wipeClip,
 } from './editList'
@@ -181,5 +186,58 @@ describe('looks', () => {
       scale: 1,
       incomingScale: 1,
     })
+  })
+})
+
+describe('subtitles', () => {
+  const line = (id: string, clip_id: string, start: number, end: number, text = id) => ({
+    id,
+    clip_id,
+    start,
+    end,
+    text,
+  })
+  // Clip 1 from 2 s to 6 s, then clip 2 at 2x (a 6 s reel), as the server test does.
+  const withLines = (lines: ReturnType<typeof line>[], shift = 0) => {
+    let e = base()
+    e = { ...e, segments: [{ ...e.segments[0]!, start: 2 }, e.segments[1]!] }
+    e = setSpeed(e, 'seg2', 2)
+    return updateSubtitles(e, { on: true, lines, shift })
+  }
+
+  it('places lines where their part of the clip plays, after trims and speed', () => {
+    const e = withLines([
+      line('cut', 'c1', 0, 1),
+      line('first', 'c1', 3, 4),
+      line('fast', 'c2', 1, 3),
+      line('short', 'c1', 5.5, 9),
+    ])
+    expect(subtitleWindows(e).map((w) => [w.a, w.b, w.text])).toEqual([
+      [1, 2, 'first'],
+      [3.5, 4, 'short'],
+      [4.5, 5.5, 'fast'],
+    ])
+    expect(subtitleAt(e, 1.5)?.text).toBe('first')
+    expect(subtitleAt(e, 2.5)).toBeNull()
+  })
+
+  it('never stacks lines, shifts them all, and shows none when off', () => {
+    const e = withLines([line('one', 'c1', 3, 5), line('two', 'c1', 4, 6)])
+    expect(subtitleWindows(e).map((w) => [w.a, w.b])).toEqual([
+      [1, 2],
+      [2, 4],
+    ])
+    expect(subtitleWindows(withLines([line('one', 'c1', 3, 4)], 0.5))[0]).toMatchObject({
+      a: 1.5,
+      b: 2.5,
+    })
+    expect(subtitleWindows(updateSubtitles(e, { on: false }))).toEqual([])
+  })
+
+  it('edits and removes a line', () => {
+    let e = withLines([line('one', 'c1', 3, 4), line('two', 'c1', 4, 5)])
+    e = updateSubLine(e, 'one', 'Namaste')
+    e = removeSubLine(e, 'two')
+    expect(e.subtitles.lines.map((l) => l.text)).toEqual(['Namaste'])
   })
 })

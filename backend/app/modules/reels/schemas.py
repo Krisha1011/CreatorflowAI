@@ -98,6 +98,8 @@ class ReelRead(BaseModel):
     ai_status: Literal["waiting", "running", "done", "failed", "off"]
     ai: ReelAI
     ai_error: str | None
+    subs_status: Literal["idle", "running", "done", "failed"] = "idle"
+    subs_error: str | None = None
     render_status: RenderStatus
     render_progress: int
     render_error: str | None
@@ -158,6 +160,8 @@ def to_read(p: Any) -> ReelRead:
             }
         ),
         ai_error=p.ai_error,
+        subs_status=p.subs_status or "idle",
+        subs_error=p.subs_error,
         render_status=p.render_status,
         render_progress=p.render_progress,
         render_error=p.render_error,

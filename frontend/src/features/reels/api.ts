@@ -17,6 +17,7 @@ export function isBusy(r: Reel | undefined): boolean {
     r.status === 'preparing' ||
     r.ai_status === 'waiting' ||
     r.ai_status === 'running' ||
+    r.subs_status === 'running' ||
     r.render_status === 'queued' ||
     r.render_status === 'rendering'
   )
@@ -95,6 +96,15 @@ export function useRetryAi() {
   const store = useStore()
   return useMutation({
     mutationFn: (id: string) => api.post<Reel>(`/reels/${id}/ai`),
+    onSuccess: store,
+  })
+}
+
+/** Have the AI write subtitles for what is said (they replace any made before). */
+export function useMakeSubtitles() {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (id: string) => api.post<Reel>(`/reels/${id}/subtitles`),
     onSuccess: store,
   })
 }

@@ -7,6 +7,8 @@ import {
   locate,
   pieceStarts,
   reelLength,
+  subtitleAt,
+  updateSubtitles,
   updateText,
   transitionAt,
   transitionLook,
@@ -317,6 +319,7 @@ export function ReelPreview({
     transformOrigin: `${crop.x * 100}% ${crop.y * 100}%`,
     filter: cssFilter(edit),
   } as const
+  const subtitle = empty ? null : subtitleAt(edit, time)
   const showHook = Boolean(edit.hook.on && edit.hook.text.trim() && time < edit.hook.seconds)
   const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n))
 
@@ -422,6 +425,29 @@ export function ReelPreview({
               style={picture}
             />
           </>
+        )}
+        {/* Under the timed text and the hook, as in the finished reel. Still: no motion. */}
+        {subtitle && (
+          <div
+            role="presentation"
+            data-testid="subtitle-overlay"
+            onPointerDown={(e) => {
+              const y = edit.subtitles.y
+              drag(e, (_dx, dy, _w, h) =>
+                onChange(
+                  updateSubtitles(edit, {
+                    y: Math.round(clamp(y + dy / h, 0.05, 0.95) * 100) / 100,
+                  }),
+                ),
+              )
+            }}
+            style={{ top: `${edit.subtitles.y * 100}%` }}
+            className="absolute inset-x-0 flex -translate-y-1/2 cursor-ns-resize justify-center select-none"
+          >
+            <span className="inline-block" style={hookTextStyle(edit.subtitles)}>
+              {wrapHook(subtitle.text, lineChars(edit.subtitles)).join('\n')}
+            </span>
+          </div>
         )}
         {!empty &&
           edit.texts

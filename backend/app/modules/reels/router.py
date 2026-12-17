@@ -74,6 +74,13 @@ async def retry_ai(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> Reel
     return to_read(await service.retry_ai(session, ctx.workspace_id, reel_id))
 
 
+@router.post("/{reel_id}/subtitles", response_model=ReelRead, status_code=202)
+async def make_subtitles(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> ReelRead:
+    """Have the AI write timed subtitles for what is said (poll the reel for subs_status);
+    they replace any made before and turn subtitles on."""
+    return to_read(await service.request_subtitles(session, ctx.workspace_id, reel_id))
+
+
 @router.post("/{reel_id}/render", response_model=ReelRead, status_code=202)
 async def render_reel(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> ReelRead:
     """Create reel: the server makes the final MP4 (poll the reel for progress)."""
