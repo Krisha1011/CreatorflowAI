@@ -105,6 +105,18 @@ async def read_page(url: str) -> dict[str, Any]:
 
 
 # ---------------- 1. the script ----------------
+async def photo_images(plan: dict[str, Any]) -> list[tuple[bytes, str]]:
+    """The uploaded product photos (their small copies) for the AI to look at."""
+    store = get_store()
+    out: list[tuple[bytes, str]] = []
+    for ph in plan.get("photos") or []:
+        try:
+            out.append((await store.get(ph.get("thumb") or ph["key"]), "image/jpeg"))
+        except Exception:
+            log.warning("an AI reel's product photo couldn't be read", exc_info=True)
+    return out
+
+
 async def write_script(project_id: uuid.UUID) -> str:
     p = await _load(project_id)
     if p is None:
@@ -139,9 +151,15 @@ async def write_script(project_id: uuid.UUID) -> str:
             if p.use_documents is not False
             else []
         )
+    images = await photo_images(plan)
     try:
         script, cost = await maker.write_script(
-            workspace_id=p.workspace_id, brand=brand, g=g, plan=plan, passages=passages
+            workspace_id=p.workspace_id,
+            brand=brand,
+            g=g,
+            plan=plan,
+            passages=passages,
+            images=images,
         )
     except maker.ScriptError as exc:
         await _set_plan(project_id, script_status="failed", script_error=str(exc))
@@ -173,23 +191,35 @@ async def write_script(project_id: uuid.UUID) -> str:
 
 
 # ---------------- 2. the build ----------------
+def _turn(items: list[Any], index: int) -> list[Any]:
+    """The items starting at a different one for each scene, so scenes vary."""
+    n = len(items)
+    return [items[(index + k) % n] for k in range(n)]
+
+
 def candidates(
     scene: dict[str, Any],
     index: int,
     products: list[BrandAsset],
     page_image: str | None,
     stock_videos: list[dict[str, Any]],
+    photos: list[dict[str, Any]] | None = None,
 ) -> list[tuple[str, Any]]:
-    """Where a scene's picture can come from, best first: the brand's own product photos
-    (for scenes about the product), the linked page's picture, free stock videos, a new
-    AI picture, and a plain card in the brand's colours (always there)."""
+    """Where a scene's picture can come from, best first. A scene about the product: the
+    photos uploaded with this reel, the brand's own product photos, the linked page's
+    picture. Then free stock videos; then (other scenes) the uploaded photos again, as
+    they cost nothing; then a new AI picture, and a plain card in the brand's colours
+    (always there)."""
+    photos = photos or []
     out: list[tuple[str, Any]] = []
     if scene.get("product"):
-        n = len(products)
-        out += [("product", products[(index + k) % n]) for k in range(n)]
+        out += [("photo", ph) for ph in _turn(photos, index)]
+        out += [("product", a) for a in _turn(products, index)]
         if page_image:
             out.append(("page", page_image))
     out += [("stock", v) for v in stock_videos]
+    if not scene.get("product"):
+        out += [("photo", ph) for ph in _turn(photos, index)]
     out.append(("ai", None))
     out.append(("card", None))
     return out
@@ -343,12 +373,16 @@ class Builder:
         if "stock" not in scene:
             scene["stock"] = [v.as_dict() for v in await stock.search(scene.get("search") or "")]
         page = (self.plan.get("page") or {}).get("image")
-        options = candidates(scene, index, products, page, scene["stock"])
+        photos = self.plan.get("photos") or []
+        options = candidates(scene, index, products, page, scene["stock"], photos)
         start = int(scene.get("pick") or 0) % len(options)
         for k in range(len(options)):
             kind, ref = options[(start + k) % len(options)]
             path = os.path.join(self.tmp, f"src-{scene['id']}-{k}")
             try:
+                if kind == "photo":
+                    await self.store.download(ref["key"], path)
+                    return kind, path, {"name": ref.get("name") or "Your product photo"}
                 if kind == "product":
                     await self.store.download(ref.storage_key, path)
                     return kind, path, {"name": ref.name or "Product photo"}
@@ -398,7 +432,8 @@ class Builder:
             await ff.run(ff.video_scene_command(src, length, out))
         else:
             motion = ff.MOTIONS[index % len(ff.MOTIONS)]
-            await ff.run(ff.image_scene_command(src, length, out, motion))
+            fit = kind in ("photo", "product")  # show the whole product, not a crop
+            await ff.run(ff.image_scene_command(src, length, out, motion, fit))
         with contextlib.suppress(FileNotFoundError):
             os.remove(src)
         key = f"{self.base}/raw-{clip_id}.mp4"

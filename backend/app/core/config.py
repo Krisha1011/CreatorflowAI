@@ -98,6 +98,8 @@ class Settings(BaseSettings):
     pexels_api_key: str = ""
     # AI pictures one AI reel may make (each costs image_price_usd).
     ai_reel_max_images: int = 6
+    # Product photos the person can upload with an AI reel (each up to image_max_bytes).
+    ai_reel_max_photos: int = 6
 
     # --- agent workflow (Phase 5) ---
     # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.

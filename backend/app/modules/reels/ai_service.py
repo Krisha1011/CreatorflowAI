@@ -1,19 +1,25 @@
 """AI reel maker rules: the on/off switch, the monthly limits, checking the script the
 person changed, and asking the worker for the script and the build."""
 
+import contextlib
+import io
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import reel_maker as maker
 from app.ai import stock, tts
+from app.ai.images.compose import BadImage, clean_upload
 from app.core.audit import audit
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.storage import get_store
 from app.modules.brands.models import Brand
 from app.modules.content.models import LLMCall
 from app.modules.reels.models import VideoProject
@@ -37,6 +43,45 @@ STYLES = [
     Choice(id="clean", label="Clean"),
     Choice(id="playful", label="Playful"),
 ]
+
+
+PHOTO_SIDE = 1920  # a photo's longest side once saved (the reel is 1080x1920)
+THUMB_SIDE = 480
+
+
+@dataclass(frozen=True)
+class Photo:
+    """An uploaded product photo, checked and ready to save."""
+
+    name: str
+    data: bytes
+    thumb: bytes
+
+
+def _jpeg(img: Image.Image, side: int) -> bytes:
+    img = img.copy()
+    img.thumbnail((side, side), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=88, optimize=True)
+    return buf.getvalue()
+
+
+def clean_photo(name: str, data: bytes) -> Photo:
+    """Check a product photo's real type, turn it the right way up, drop its metadata
+    (EXIF can carry where it was taken) and save it as a JPEG; a see-through background
+    becomes white, the way product photos usually look."""
+    try:
+        img: Image.Image = Image.open(io.BytesIO(clean_upload(data).data))
+        img.load()
+    except BadImage as exc:
+        raise AppError(415, "unsupported_file", f"{name}: {exc}") from exc
+    if img.mode in ("RGBA", "LA", "P"):
+        rgba = img.convert("RGBA")
+        flat = Image.new("RGB", rgba.size, (255, 255, 255))
+        flat.paste(rgba, mask=rgba.getchannel("A"))
+        img = flat
+    img = img.convert("RGB")
+    return Photo(name=name, data=_jpeg(img, PHOTO_SIDE), thumb=_jpeg(img, THUMB_SIDE))
 
 
 def _check_on() -> None:
@@ -93,6 +138,7 @@ async def settings_read(session: AsyncSession, workspace_id: uuid.UUID) -> AIRee
     return AIReelSettings(
         enabled=s.ai_reel_enabled,
         stock_videos=stock.available(),
+        max_photos=s.ai_reel_max_photos,
         monthly_limit=s.ai_reel_monthly_limit,
         used_this_month=await used_this_month(session, workspace_id),
         voices=[Choice(id=k, label=v[1]) for k, v in tts.VOICES.items()],
@@ -124,9 +170,20 @@ def _busy(p: VideoProject) -> None:
 
 
 async def create(
-    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, data: AIReelCreate
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    data: AIReelCreate,
+    photos: list[Photo] | None = None,
 ) -> VideoProject:
+    """A new AI reel from the person's description and (optionally) photos of their
+    product: the AI looks at the photos while writing, and the product scenes show them."""
     _check_on()
+    photos = photos or []
+    if len(photos) > get_settings().ai_reel_max_photos:
+        raise AppError(
+            422, "too_many_photos", f"Add up to {get_settings().ai_reel_max_photos} photos"
+        )
     brand = await session.scalar(
         select(Brand).where(Brand.id == data.brand_id, Brand.workspace_id == workspace_id)
     )
@@ -153,6 +210,7 @@ async def create(
         plan={
             "prompt": data.prompt.strip(),
             "link": link,
+            "photos": [],
             "seconds": data.seconds,
             "voice": data.voice,
             "language": data.language,
@@ -164,6 +222,24 @@ async def create(
     )
     session.add(p)
     await session.flush()
+    store = get_store()
+    saved: list[dict[str, Any]] = []
+    try:
+        for ph in photos:
+            photo_id = uuid.uuid4().hex[:12]
+            base = f"reels/{workspace_id}/{p.id}/photo-{photo_id}"
+            await store.put(f"{base}.jpg", ph.data, "image/jpeg")
+            saved.append({"id": photo_id, "name": ph.name, "key": f"{base}.jpg"})
+            await store.put(f"{base}-thumb.jpg", ph.thumb, "image/jpeg")
+            saved[-1]["thumb"] = f"{base}-thumb.jpg"
+    except Exception:
+        for item in saved:
+            for key in (item.get("key"), item.get("thumb")):
+                if key:
+                    with contextlib.suppress(Exception):
+                        await store.delete(key)
+        raise
+    p.plan = {**(p.plan or {}), "photos": saved}
     audit(
         session,
         actor_id=user_id,
@@ -171,7 +247,7 @@ async def create(
         action="create",
         entity="ai_reel",
         entity_id=p.id,
-        diff={"seconds": data.seconds, "link": bool(link)},
+        diff={"seconds": data.seconds, "link": bool(link), "photos": len(saved)},
     )
     await session.commit()
     await _enqueue("ai_reel_script_job", str(p.id))

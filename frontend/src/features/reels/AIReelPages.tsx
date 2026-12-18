@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Clapperboard,
   Film,
+  ImagePlus,
   Pencil,
   Plus,
   RefreshCw,
@@ -10,8 +11,9 @@ import {
   Sparkles,
   Trash2,
   Wand2,
+  X,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import {
   Button,
@@ -67,6 +69,7 @@ function oops(e: unknown, fallback: string) {
 }
 
 const SOURCE_LABEL: Record<SceneSource['kind'], string> = {
+  photo: 'Your product photo',
   product: 'Your product photo',
   page: 'From your link',
   stock: 'Stock video',
@@ -74,12 +77,122 @@ const SOURCE_LABEL: Record<SceneSource['kind'], string> = {
   card: 'Plain card',
 }
 
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const PHOTO_MAX_BYTES = 10 * 1024 * 1024
+
+interface Picked {
+  key: number
+  file: File
+  url: string
+}
+
+let pickedCount = 0
+
+/** Photos of the product, picked from the device (shown small, removable). */
+function PhotoPicker({
+  photos,
+  onChange,
+  max,
+  disabled,
+  id,
+  'aria-describedby': describedBy,
+}: {
+  photos: Picked[]
+  onChange: (next: Picked[]) => void
+  max: number
+  disabled: boolean
+  id?: string
+  'aria-describedby'?: string
+}) {
+  const input = useRef<HTMLInputElement>(null)
+
+  function add(files: FileList | null) {
+    const next = [...photos]
+    for (const file of Array.from(files ?? [])) {
+      if (!PHOTO_TYPES.includes(file.type)) {
+        toast.error(`${file.name}: pick a JPEG, PNG or WebP photo.`)
+      } else if (file.size > PHOTO_MAX_BYTES) {
+        toast.error(`${file.name}: photos must be 10 MB or smaller.`)
+      } else if (next.length >= max) {
+        toast.error(`Add up to ${max} photos.`)
+        break
+      } else {
+        pickedCount += 1
+        next.push({ key: pickedCount, file, url: URL.createObjectURL(file) })
+      }
+    }
+    onChange(next)
+    if (input.current) input.current.value = ''
+  }
+
+  function remove(i: number) {
+    URL.revokeObjectURL(photos[i].url)
+    onChange(photos.filter((_, k) => k !== i))
+  }
+
+  return (
+    <div>
+      <input
+        ref={input}
+        type="file"
+        accept={PHOTO_TYPES.join(',')}
+        multiple
+        hidden
+        id={id}
+        aria-describedby={describedBy}
+        onChange={(e) => add(e.target.files)}
+        disabled={disabled}
+      />
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+        {photos.map((p, i) => (
+          <li key={p.key} className="relative">
+            <img
+              src={p.url}
+              alt={p.file.name}
+              className="h-20 w-20 rounded-lg border border-line object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => remove(i)}
+              aria-label={`Remove ${p.file.name}`}
+              className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full border border-line bg-bg text-ink shadow-sm hover:text-red-ink"
+            >
+              <X size={13} />
+            </button>
+          </li>
+        ))}
+        {photos.length < max && (
+          <li>
+            <button
+              type="button"
+              onClick={() => input.current?.click()}
+              disabled={disabled}
+              className="grid h-20 w-20 place-items-center rounded-lg border border-dashed border-line text-[11.5px] font-semibold text-muted hover:border-primary hover:text-primary-ink disabled:opacity-50"
+            >
+              <span className="grid place-items-center gap-1">
+                <ImagePlus size={18} />
+                Add photo
+              </span>
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  )
+}
+
 // ---------------- the start page: describe it ----------------
 function AIReelForm({ brandId, settings }: { brandId: string; settings: AIReelSettings }) {
   const navigate = useNavigate()
   const create = useCreateAIReel()
   const [prompt, setPrompt] = useState('')
-  const [link, setLink] = useState('')
+  const [photos, setPhotos] = useState<Picked[]>([])
+  const kept = useRef(photos)
+  useEffect(() => {
+    kept.current = photos
+  }, [photos])
+  // The picked photos' preview links are freed when the form goes away.
+  useEffect(() => () => kept.current.forEach((p) => URL.revokeObjectURL(p.url)), [])
   const [seconds, setSeconds] = useState(30)
   const [voice, setVoice] = useState<AIVoice>('female_clear')
   const [language, setLanguage] = useState<AILanguage>('en')
@@ -96,14 +209,16 @@ function AIReelForm({ brandId, settings }: { brandId: string; settings: AIReelSe
     }
     create.mutate(
       {
-        brand_id: brandId,
-        prompt: prompt.trim(),
-        link: link.trim() || null,
-        seconds,
-        voice,
-        language,
-        style,
-        use_documents: docs,
+        body: {
+          brand_id: brandId,
+          prompt: prompt.trim(),
+          seconds,
+          voice,
+          language,
+          style,
+          use_documents: docs,
+        },
+        photos: photos.map((p) => p.file),
       },
       {
         onSuccess: (r) => void navigate(`/studio/ai-reel/${r.id}`),
@@ -128,16 +243,13 @@ function AIReelForm({ brandId, settings }: { brandId: string; settings: AIReelSe
         />
       </Field>
       <Field
-        label="Product page or blog link (optional)"
-        hint="The AI reads it for the facts, and can use its picture."
+        label="Product photos (optional)"
+        hint={`Up to ${settings.max_photos} clear photos of your product. The AI looks at them to write the script, and the reel shows them.`}
       >
-        <Input
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          value={link}
-          maxLength={500}
-          onChange={(e) => setLink(e.target.value)}
+        <PhotoPicker
+          photos={photos}
+          onChange={setPhotos}
+          max={settings.max_photos}
           disabled={off}
         />
       </Field>
@@ -286,7 +398,7 @@ function AIReelList({ brandId }: { brandId: string }) {
 }
 
 const STEPS = [
-  'Describe the reel, or paste a product or blog link.',
+  'Describe the reel and add photos of your product.',
   'Check the script: change any line before anything is made.',
   'The AI finds a picture for every scene and records the voice.',
   'Subtitles are added and a 1080p 9:16 video is made, ready to post.',
@@ -425,6 +537,24 @@ function ScriptEditor({
       {plan.page_error && <Note className="mb-2">{plan.page_error}</Note>}
       {plan.page_title && (
         <p className="mt-0 text-[12.5px] text-muted">Read from your link: {plan.page_title}</p>
+      )}
+      {plan.photos.length > 0 && (
+        <div className="mb-3">
+          <p className="mb-1.5 mt-0 text-[12.5px] text-muted">
+            Your product photos (shown in the scenes about the product)
+          </p>
+          <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+            {plan.photos.map((p) => (
+              <li key={p.id}>
+                <img
+                  src={p.url}
+                  alt={p.name || 'Product photo'}
+                  className="h-14 w-14 rounded-md border border-line object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Field label="Hook (on screen in the first seconds)">
         <Input value={hook} maxLength={50} onChange={(e) => setHook(e.target.value)} />
@@ -733,9 +863,11 @@ export function AIReelPage() {
       <Waiting
         title="Writing your script…"
         text={
-          reel.plan.link
-            ? 'Reading your link and writing the scenes in your brand voice.'
-            : 'Writing the scenes in your brand voice.'
+          reel.plan.photos.length
+            ? 'Looking at your product photos and writing the scenes in your brand voice.'
+            : reel.plan.link
+              ? 'Reading your link and writing the scenes in your brand voice.'
+              : 'Writing the scenes in your brand voice.'
         }
       />
     )

@@ -111,7 +111,7 @@ class SceneSource(BaseModel):
 
     model_config = _REQUIRED
 
-    kind: Literal["product", "page", "stock", "ai", "card"]
+    kind: Literal["photo", "product", "page", "stock", "ai", "card"]
     name: str = ""
     page: str | None = None  # a stock video's Pexels page
 
@@ -131,6 +131,16 @@ class SceneRead(BaseModel):
     source: SceneSource | None = None
 
 
+class PhotoRead(BaseModel):
+    """A product photo the person uploaded with an AI reel."""
+
+    model_config = _REQUIRED
+
+    id: str
+    name: str = ""
+    url: str
+
+
 class PlanRead(BaseModel):
     """An AI reel: what was asked for, its script and how far making it has got."""
 
@@ -138,6 +148,7 @@ class PlanRead(BaseModel):
 
     prompt: str
     link: str | None = None
+    photos: list[PhotoRead] = Field(default_factory=list)
     seconds: int
     voice: str
     language: str
@@ -245,6 +256,14 @@ def _plan(p: Any) -> PlanRead | None:
         {
             **{k: v for k, v in plan.items() if k in PlanRead.model_fields},
             "page_title": page.get("title"),
+            "photos": [
+                {
+                    "id": ph["id"],
+                    "name": ph.get("name") or "",
+                    "url": reel_file_url(p.id, f"photo-{ph['id']}"),
+                }
+                for ph in plan.get("photos") or []
+            ],
             "build_progress": int(plan.get("build_progress") or 0),
             "cost_usd": round(float(plan.get("cost_usd") or 0), 4),
         }
@@ -356,6 +375,7 @@ class AIReelSettings(BaseModel):
 
     enabled: bool
     stock_videos: bool
+    max_photos: int
     monthly_limit: int
     used_this_month: int
     voices: list[Choice]

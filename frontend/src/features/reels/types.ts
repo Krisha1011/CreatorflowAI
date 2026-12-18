@@ -260,7 +260,7 @@ export interface ReelPatch {
 
 /** Where an AI reel scene's picture came from. */
 export interface SceneSource {
-  kind: 'product' | 'page' | 'stock' | 'ai' | 'card'
+  kind: 'photo' | 'product' | 'page' | 'stock' | 'ai' | 'card'
   name: string
   page: string | null
 }
@@ -288,9 +288,17 @@ export type AILanguage = 'en' | 'hi' | 'hinglish'
 export type AIStyle = 'bold' | 'clean' | 'playful'
 
 /** An AI reel: what was asked for, its script and how far making it has got. */
+/** A product photo uploaded with an AI reel (url: a small copy). */
+export interface AIPhoto {
+  id: string
+  name: string
+  url: string
+}
+
 export interface AIPlan {
   prompt: string
   link: string | null
+  photos: AIPhoto[]
   seconds: number
   voice: AIVoice
   language: AILanguage
@@ -318,6 +326,7 @@ export interface Choice {
 export interface AIReelSettings {
   enabled: boolean
   stock_videos: boolean
+  max_photos: number
   monthly_limit: number
   used_this_month: number
   voices: Choice[]
