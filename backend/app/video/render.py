@@ -137,10 +137,15 @@ def transition_of(piece: Piece) -> tuple[str, float, Piece] | None:
     return seg.transition, seg.transition_seconds, piece.tail
 
 
+# Our transition names -> ffmpeg xfade's (the rest only lose their underscore).
+XFADE = {"zoom_in": "zoomin", "dissolve": "fade", "fade_black": "fadeblack"}
+
+
 def transition_graph(kind: str, d: float, tail: str, video: str) -> str:
     """The filter graph that joins the tail ([1:v] after `tail`) into this piece ([0:v]
     after `video`) over its first `d` seconds, as [v]; the length stays this piece's.
-    Wipes and zoom in are ffmpeg's xfade (wipeleft... and zoomin). Zoom out is zoomin
+    Wipes, slides, zoom in, dissolve and fade to black are ffmpeg's xfade (wipeleft,
+    slideleft..., zoomin, fade, fadeblack). Zoom out is zoomin
     played backwards: with the pieces' roles swapped and both reversed, the outgoing
     picture dissolves into this piece close up, which then settles back to normal."""
     n = _num(d)
@@ -149,7 +154,7 @@ def transition_graph(kind: str, d: float, tail: str, video: str) -> str:
         f"setpts=PTS-STARTPTS,fps={FPS}[a];"  # xfade wants a frame rate set on both
     )
     if kind != "zoom_out":
-        xfade = "zoomin" if kind == "zoom_in" else kind.replace("_", "")
+        xfade = XFADE.get(kind, kind.replace("_", ""))
         return f"{a}[0:v]{video}[b];[a][b]xfade=transition={xfade}:duration={n}:offset=0[v]"
     return (
         f"{a}[0:v]{video},split[b0][b1];"

@@ -280,6 +280,25 @@ def test_zoom_in_and_zoom_out_graphs() -> None:
     assert picture_plan(edit)[1].transition == "zoom_out"
 
 
+@pytest.mark.parametrize(
+    ("kind", "xfade"),
+    [
+        ("dissolve", "fade"),
+        ("fade_black", "fadeblack"),
+        ("slide_left", "slideleft"),
+        ("slide_right", "slideright"),
+        ("slide_up", "slideup"),
+        ("slide_down", "slidedown"),
+    ],
+)
+def test_dissolve_fade_to_black_and_slides_are_xfades(kind: str, xfade: str) -> None:
+    joined = ff.transition_graph(kind, 0.5, "TAIL", "MAIN")
+    assert joined.endswith(f"[a][b]xfade=transition={xfade}:duration=0.5:offset=0[v]")
+    edit = two_pieces()
+    edit.segments[1] = edit.segments[1].model_copy(update={"transition": kind})
+    assert picture_plan(edit)[1].transition == kind
+
+
 def test_picture_and_sound_pieces_are_made_apart() -> None:
     cut = Cut("c2", 1, 3)
     video = ff.segment_command(

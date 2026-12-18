@@ -20,10 +20,24 @@ export interface Segment {
  * How a piece comes in after the one before. wipe_left: the edge moves to the left, so the
  * new piece shows from the right (as ffmpeg's xfade wipeleft, which makes the finished
  * reel). zoom_in: the piece before zooms into its centre, then dissolves into the new one;
- * zoom_out: the same backwards, the new piece settling from close up.
+ * zoom_out: the same backwards, the new piece settling from close up. dissolve: the piece
+ * before fades into the new one; fade_black: through black; slide_left: the new piece
+ * pushes the one before out to the left (xfade's fade, fadeblack and slideleft).
  */
 export type Transition =
-  'none' | 'wipe_left' | 'wipe_right' | 'wipe_up' | 'wipe_down' | 'zoom_in' | 'zoom_out'
+  | 'none'
+  | 'wipe_left'
+  | 'wipe_right'
+  | 'wipe_up'
+  | 'wipe_down'
+  | 'zoom_in'
+  | 'zoom_out'
+  | 'dissolve'
+  | 'fade_black'
+  | 'slide_left'
+  | 'slide_right'
+  | 'slide_up'
+  | 'slide_down'
 
 export interface Adjust {
   brightness: number

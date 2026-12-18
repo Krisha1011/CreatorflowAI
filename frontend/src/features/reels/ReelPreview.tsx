@@ -57,6 +57,12 @@ function pictureTransform(crop: EditList['crop'], k: number): string | undefined
   return `translate(${dx}%, ${dy}%) scale(${k}) translate(${-dx}%, ${-dy}%) ${own}`.trim()
 }
 
+/** The look's CSS filter, darkened to `k` (0..1) during a fade to black. */
+function withBrightness(filter: string | undefined, k: number | undefined): string {
+  if (k === undefined || k >= 1) return filter ?? ''
+  return `${filter && filter !== 'none' ? filter : ''} brightness(${Math.round(k * 1000) / 1000})`.trim()
+}
+
 /**
  * One timed text item while the playhead is inside it: the same entry animation and
  * fade-out as the hook, kept in step with the reel's clock. Drag it to move it up or down.
@@ -192,7 +198,11 @@ export function ReelPreview({
     const clip = at && byId.get(at.from.clip_id)
     const main = video.current
     if (!v || !at || !clip?.preview_url) {
-      if (main) main.style.transform = pictureTransform(edit.crop, 1) ?? ''
+      if (main) {
+        main.style.transform = pictureTransform(edit.crop, 1) ?? ''
+        main.style.translate = ''
+        main.style.filter = cssFilter(edit)
+      }
       if (v && !v.paused) v.pause()
       setJoining(null)
       return
@@ -202,7 +212,13 @@ export function ReelPreview({
     v.style.clipPath = look.clip ?? 'none'
     v.style.opacity = String(look.opacity)
     v.style.transform = pictureTransform(edit.crop, look.scale) ?? ''
-    if (main) main.style.transform = pictureTransform(edit.crop, look.incomingScale) ?? ''
+    v.style.translate = look.shift ?? ''
+    v.style.filter = withBrightness(cssFilter(edit), look.brightness)
+    if (main) {
+      main.style.transform = pictureTransform(edit.crop, look.incomingScale) ?? ''
+      main.style.translate = look.incomingShift ?? ''
+      main.style.filter = withBrightness(cssFilter(edit), look.incomingBrightness)
+    }
     if (v.dataset.clip !== clip.id) {
       v.dataset.clip = clip.id
       v.src = clip.preview_url

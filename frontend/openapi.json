@@ -15387,7 +15387,13 @@
               "wipe_up",
               "wipe_down",
               "zoom_in",
-              "zoom_out"
+              "zoom_out",
+              "dissolve",
+              "fade_black",
+              "slide_left",
+              "slide_right",
+              "slide_up",
+              "slide_down"
             ],
             "title": "Transition",
             "default": "none"

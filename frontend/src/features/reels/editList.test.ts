@@ -257,3 +257,31 @@ describe('background music in the preview', () => {
     expect(musicAt({ ...music, fade_in: false, fade_out: false }, 95, 20, 0).volume).toBe(0.5)
   })
 })
+
+describe('dissolve, fade to black and slides in the preview', () => {
+  it('dissolve fades the piece before away', () => {
+    expect(transitionLook('dissolve', 0).opacity).toBe(1)
+    expect(transitionLook('dissolve', 0.25).opacity).toBe(0.75)
+  })
+  it('fade to black is dark in the middle and bright at both ends', () => {
+    const start = transitionLook('fade_black', 0)
+    const mid = transitionLook('fade_black', 0.5)
+    const end = transitionLook('fade_black', 1)
+    expect([start.brightness, start.opacity]).toEqual([1, 1])
+    expect(mid.brightness).toBe(0)
+    // The new piece shows at half weight there, and only partly brightened.
+    expect((1 - mid.opacity) * mid.incomingBrightness!).toBeLessThan(0.4)
+    expect(end.incomingBrightness).toBe(1)
+  })
+  it('a slide pushes the piece before out as the new one comes in', () => {
+    expect(transitionLook('slide_left', 0.4)).toMatchObject({
+      shift: '-40% 0',
+      incomingShift: '60% 0',
+    })
+    expect(transitionLook('slide_up', 0.25)).toMatchObject({
+      shift: '0 -25%',
+      incomingShift: '0 75%',
+    })
+    expect(transitionLook('slide_right', 1).incomingShift).toBe('-0% 0')
+  })
+})

@@ -24,8 +24,23 @@ HookAnim = Literal["none", "fade", "slide", "bounce"]
 # the new piece shows from the right (ffmpeg xfade's wipeleft; previewed the same way).
 # zoom_in: the piece before zooms into its centre, then dissolves into the new one (xfade's
 # zoomin); zoom_out: the same played backwards, the new piece settling from close up.
+# dissolve: the piece before fades into the new one (xfade's fade); fade_black: it fades to
+# black, then the new one fades in (fadeblack); slide_left: the new piece pushes the one
+# before out to the left (slideleft), and so on.
 Transition = Literal[
-    "none", "wipe_left", "wipe_right", "wipe_up", "wipe_down", "zoom_in", "zoom_out"
+    "none",
+    "wipe_left",
+    "wipe_right",
+    "wipe_up",
+    "wipe_down",
+    "zoom_in",
+    "zoom_out",
+    "dissolve",
+    "fade_black",
+    "slide_left",
+    "slide_right",
+    "slide_up",
+    "slide_down",
 ]
 TRANSITION_SECONDS = 0.5
 SLIDER = Field(default=0, ge=-100, le=100)
