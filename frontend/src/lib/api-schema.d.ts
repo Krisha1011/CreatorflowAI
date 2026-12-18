@@ -4937,7 +4937,7 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            transition: "none" | "wipe_left" | "wipe_right" | "wipe_up" | "wipe_down" | "zoom_in" | "zoom_out";
+            transition: "none" | "wipe_left" | "wipe_right" | "wipe_up" | "wipe_down" | "zoom_in" | "zoom_out" | "dissolve" | "fade_black" | "slide_left" | "slide_right" | "slide_up" | "slide_down";
         };
         /** SignupIn */
         SignupIn: {

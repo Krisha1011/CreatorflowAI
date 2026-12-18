@@ -236,11 +236,49 @@ export const MAX_ZOOM = 50
  * outgoing picture dissolves away over the first half while the new one, under it, waits
  * close up, then settles back to normal (`scale` of the new piece).
  */
-export function transitionLook(
-  kind: Moving,
-  progress: number,
-): { clip?: string; opacity: number; scale: number; incomingScale: number } {
+export interface TransitionLook {
+  /** CSS clip-path of the outgoing picture (wipes). */
+  clip?: string
+  opacity: number
+  scale: number
+  incomingScale: number
+  /** CSS translate of each picture, in % of the frame (slides). */
+  shift?: string
+  incomingShift?: string
+  /** How bright each picture is, 0..1 (fade to black). */
+  brightness?: number
+  incomingBrightness?: number
+}
+
+/** The new piece pushes the one before out: [outgoing, incoming] CSS translate. */
+function slide(kind: Moving, q: number): [string, string] {
+  const out = Math.round(q * 1000) / 10
+  const inn = Math.round((1 - q) * 1000) / 10
+  if (kind === 'slide_left') return [`-${out}% 0`, `${inn}% 0`]
+  if (kind === 'slide_right') return [`${out}% 0`, `-${inn}% 0`]
+  if (kind === 'slide_up') return [`0 -${out}%`, `0 ${inn}%`]
+  return [`0 ${out}%`, `0 -${inn}%`]
+}
+
+export function transitionLook(kind: Moving, progress: number): TransitionLook {
   const q = clamp01(progress)
+  if (kind === 'dissolve') return { opacity: 1 - q, scale: 1, incomingScale: 1 }
+  if (kind === 'fade_black') {
+    // xfade's fadeblack: a cross-fade where the outgoing picture darkens early and the
+    // new one only brightens late, so the middle is black.
+    const p = 1 - q
+    return {
+      opacity: p,
+      scale: 1,
+      incomingScale: 1,
+      brightness: smoothstep(0.8, 1, p),
+      incomingBrightness: 1 - smoothstep(0.2, 1, p),
+    }
+  }
+  if (kind.startsWith('slide_')) {
+    const [shift, incomingShift] = slide(kind, q)
+    return { opacity: 1, scale: 1, incomingScale: 1, shift, incomingShift }
+  }
   const zoom = (zf: number) => Math.min(MAX_ZOOM, 1 / Math.max(zf, 1 / MAX_ZOOM))
   if (kind === 'zoom_in') {
     const p = 1 - q

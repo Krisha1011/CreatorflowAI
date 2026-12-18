@@ -5,8 +5,13 @@ import {
   ArrowUp,
   Blend,
   ChevronDown,
+  ChevronsDown,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronsUp,
   Film,
   Gauge,
+  Moon,
   MoveHorizontal,
   Music2,
   Scissors,
@@ -1128,6 +1133,12 @@ const TRANSITIONS: { value: Transition; label: string; text: string; icon?: Luci
   { value: 'wipe_down', label: 'Wipe down', text: 'Wipe', icon: ArrowDown },
   { value: 'zoom_in', label: 'Zoom in', text: 'Zoom in', icon: ZoomIn },
   { value: 'zoom_out', label: 'Zoom out', text: 'Zoom out', icon: ZoomOut },
+  { value: 'dissolve', label: 'Dissolve', text: 'Dissolve', icon: Blend },
+  { value: 'fade_black', label: 'Fade to black', text: 'Fade black', icon: Moon },
+  { value: 'slide_left', label: 'Slide left', text: 'Slide', icon: ChevronsLeft },
+  { value: 'slide_right', label: 'Slide right', text: 'Slide', icon: ChevronsRight },
+  { value: 'slide_up', label: 'Slide up', text: 'Slide', icon: ChevronsUp },
+  { value: 'slide_down', label: 'Slide down', text: 'Slide', icon: ChevronsDown },
 ]
 
 /**
