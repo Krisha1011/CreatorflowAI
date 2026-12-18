@@ -106,3 +106,42 @@ async def probe(path: str) -> ClipInfo:
     except json.JSONDecodeError as exc:
         raise VideoError("This video couldn't be read. Try exporting it again.") from exc
     return parse(data)
+
+
+def parse_audio(data: dict[str, Any]) -> float:
+    """ffprobe's JSON -> the song's length in seconds. Raises VideoError without sound."""
+    streams = data.get("streams") or []
+    if not any(s.get("codec_type") == "audio" for s in streams):
+        raise VideoError("This file has no sound in it. Upload an MP3, M4A or WAV song.")
+    sound = next(s for s in streams if s.get("codec_type") == "audio")
+    try:
+        duration = float(sound.get("duration") or (data.get("format") or {}).get("duration") or 0)
+    except (TypeError, ValueError):
+        duration = 0.0
+    if duration < 1:
+        raise VideoError("This song is too short or couldn't be read.")
+    return round(duration, 3)
+
+
+async def probe_audio(path: str) -> float:
+    """A song's length in seconds (MP3, M4A, WAV...)."""
+    proc = await asyncio.create_subprocess_exec(
+        "ffprobe",
+        "-v",
+        "error",
+        "-print_format",
+        "json",
+        "-show_streams",
+        "-show_format",
+        path,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    out, _ = await proc.communicate()
+    if proc.returncode != 0:
+        raise VideoError("This file isn't a song we can read. Upload an MP3, M4A or WAV.")
+    try:
+        data = json.loads(out or b"{}")
+    except json.JSONDecodeError as exc:
+        raise VideoError("This song couldn't be read. Try exporting it again.") from exc
+    return parse_audio(data)

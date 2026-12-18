@@ -7080,6 +7080,143 @@
         }
       }
     },
+    "/api/v1/reels/{reel_id}/music": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Upload Music",
+        "description": "The reel's background song (MP3, M4A, AAC, WAV or OGG; 25 MB and 15 minutes at\nmost), replacing the one before. Turn it on and set how it plays in edit.music.",
+        "operationId": "upload_music_api_v1_reels__reel_id__music_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_music_api_v1_reels__reel_id__music_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Delete Music",
+        "operationId": "delete_music_api_v1_reels__reel_id__music_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reels/{reel_id}/start": {
       "post": {
         "tags": [
@@ -8144,6 +8281,20 @@
           "file"
         ],
         "title": "Body_upload_knowledge_api_v1_brands__brand_id__knowledge_post"
+      },
+      "Body_upload_music_api_v1_reels__reel_id__music_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_music_api_v1_reels__reel_id__music_post"
       },
       "BrandAssetList": {
         "properties": {
@@ -11334,6 +11485,9 @@
           "audio": {
             "$ref": "#/components/schemas/Audio"
           },
+          "music": {
+            "$ref": "#/components/schemas/Music"
+          },
           "cover_time": {
             "anyOf": [
               {
@@ -13092,6 +13246,70 @@
         ],
         "title": "MoveSource"
       },
+      "Music": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On",
+            "default": false
+          },
+          "start": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Start",
+            "default": 0
+          },
+          "volume": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Volume",
+            "default": 40
+          },
+          "fade_in": {
+            "type": "boolean",
+            "title": "Fade In",
+            "default": true
+          },
+          "fade_out": {
+            "type": "boolean",
+            "title": "Fade Out",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "Music",
+        "description": "Background music under the reel: the reel's uploaded song (VideoProject.music),\nplayed from `start` seconds into it and looped if the reel is longer. Fades: in over\nMUSIC_FADE_IN seconds at the start, out over MUSIC_FADE_OUT at the end."
+      },
+      "MusicRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "duration": {
+            "type": "number",
+            "title": "Duration"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "duration",
+          "url"
+        ],
+        "title": "MusicRead",
+        "description": "The reel's uploaded background song (how it plays is in edit.music)."
+      },
       "NotificationList": {
         "properties": {
           "items": {
@@ -14422,6 +14640,16 @@
             "title": "Raw Deleted",
             "default": false
           },
+          "music": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -14457,6 +14685,7 @@
           "duration",
           "rendered_at",
           "raw_deleted",
+          "music",
           "created_at",
           "updated_at"
         ],

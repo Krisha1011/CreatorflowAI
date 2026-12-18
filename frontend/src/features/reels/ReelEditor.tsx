@@ -610,6 +610,7 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                 onChange={setEdit}
                 dragCrop
                 replay={replay}
+                music={reel.music}
               />
               <div className="mx-auto mt-1 flex max-w-[300px] items-center justify-between gap-2 text-[12px] text-muted">
                 <Button

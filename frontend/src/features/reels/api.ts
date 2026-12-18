@@ -76,6 +76,26 @@ export function uploadClip(
   return uploadWithProgress<Reel>(`/reels/${reelId}/clips`, form, onProgress, signal)
 }
 
+/** Upload the reel's background song (replacing the one before). */
+export function uploadMusic(reelId: string, file: File, onProgress: (fraction: number) => void) {
+  const form = new FormData()
+  form.append('file', file)
+  return uploadWithProgress<Reel>(`/reels/${reelId}/music`, form, onProgress)
+}
+
+/** Put a reel the server answered with in the cache (after an upload made outside a mutation). */
+export function useStoreReel() {
+  return useStore()
+}
+
+export function useRemoveMusic() {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (id: string) => api.delete<Reel>(`/reels/${id}/music`),
+    onSuccess: store,
+  })
+}
+
 export function useStartEditing() {
   const store = useStore()
   return useMutation({

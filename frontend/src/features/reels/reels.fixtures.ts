@@ -62,6 +62,7 @@ export function editFor(clips: Clip[]): EditList {
       lines: [],
     },
     audio: { volume: 100, clean_voice: false },
+    music: { on: false, start: 0, volume: 40, fade_in: true, fade_out: true },
     cover_time: null,
   }
 }
@@ -103,6 +104,7 @@ export function makeReel(extra: Partial<Reel> = {}): Reel {
     duration: null,
     rendered_at: null,
     raw_deleted: false,
+    music: null,
     created_at: '2026-11-24T05:00:00Z',
     updated_at: '2026-11-24T05:00:00Z',
     ...extra,
@@ -120,6 +122,7 @@ export function reelsApi(start: Reel = makeReel()) {
     rewrites: 0,
     subtitles: 0,
     starts: 0,
+    songs: [] as string[],
   }
   const handlers = [
     // The upload uses XMLHttpRequest, which asks first (CORS preflight) in jsdom.
@@ -174,6 +177,34 @@ export function reelsApi(start: Reel = makeReel()) {
             'Access-Control-Allow-Credentials': 'true',
           },
         })
+      }),
+    ),
+    http.post(
+      `${API}/reels/:id/music`,
+      guarded(async ({ request }) => {
+        const file = (await request.formData()).get('file') as File
+        state.songs.push(file.name)
+        state.reel = {
+          ...state.reel,
+          music: { id: 'song1', name: file.name, duration: 95, url: '/media/song1.mp3' },
+        }
+        return HttpResponse.json(state.reel, {
+          headers: {
+            'Access-Control-Allow-Origin': request.headers.get('Origin') ?? '*',
+            'Access-Control-Allow-Credentials': 'true',
+          },
+        })
+      }),
+    ),
+    http.delete(
+      `${API}/reels/:id/music`,
+      guarded(() => {
+        state.reel = {
+          ...state.reel,
+          music: null,
+          edit: { ...state.reel.edit, music: { ...state.reel.edit.music, on: false } },
+        }
+        return HttpResponse.json(state.reel)
       }),
     ),
     http.post(

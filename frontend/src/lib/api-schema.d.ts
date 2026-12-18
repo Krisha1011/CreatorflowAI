@@ -1732,6 +1732,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reels/{reel_id}/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Music
+         * @description The reel's background song (MP3, M4A, AAC, WAV or OGG; 25 MB and 15 minutes at
+         *     most), replacing the one before. Turn it on and set how it plays in edit.music.
+         */
+        post: operations["upload_music_api_v1_reels__reel_id__music_post"];
+        /** Delete Music */
+        delete: operations["delete_music_api_v1_reels__reel_id__music_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reels/{reel_id}/start": {
         parameters: {
             query?: never;
@@ -2121,6 +2143,11 @@ export interface components {
              * @enum {string}
              */
             doc_type: "guideline" | "product" | "faq" | "past_post";
+        };
+        /** Body_upload_music_api_v1_reels__reel_id__music_post */
+        Body_upload_music_api_v1_reels__reel_id__music_post: {
+            /** File */
+            file: string;
         };
         /** BrandAssetList */
         BrandAssetList: {
@@ -3325,6 +3352,7 @@ export interface components {
             texts?: components["schemas"]["TextItem"][];
             subtitles?: components["schemas"]["Subtitles"];
             audio?: components["schemas"]["Audio"];
+            music?: components["schemas"]["Music"];
             /** Cover Time */
             cover_time?: number | null;
         };
@@ -4072,6 +4100,53 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * Music
+         * @description Background music under the reel: the reel's uploaded song (VideoProject.music),
+         *     played from `start` seconds into it and looped if the reel is longer. Fades: in over
+         *     MUSIC_FADE_IN seconds at the start, out over MUSIC_FADE_OUT at the end.
+         */
+        Music: {
+            /**
+             * On
+             * @default false
+             */
+            on: boolean;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /**
+             * Volume
+             * @default 40
+             */
+            volume: number;
+            /**
+             * Fade In
+             * @default true
+             */
+            fade_in: boolean;
+            /**
+             * Fade Out
+             * @default true
+             */
+            fade_out: boolean;
+        };
+        /**
+         * MusicRead
+         * @description The reel's uploaded background song (how it plays is in edit.music).
+         */
+        MusicRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Duration */
+            duration: number;
+            /** Url */
+            url: string;
+        };
         /** NotificationList */
         NotificationList: {
             /** Items */
@@ -4592,6 +4667,7 @@ export interface components {
              * @default false
              */
             raw_deleted: boolean;
+            music: components["schemas"]["MusicRead"] | null;
             /**
              * Created At
              * Format: date-time
@@ -9022,6 +9098,76 @@ export interface operations {
             path: {
                 reel_id: string;
                 clip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_music_api_v1_reels__reel_id__music_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_music_api_v1_reels__reel_id__music_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_music_api_v1_reels__reel_id__music_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
             };
             cookie?: never;
         };

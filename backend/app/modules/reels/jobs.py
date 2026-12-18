@@ -361,6 +361,7 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
         base = f"reels/{p.workspace_id}/{p.id}"
         version = int((p.output_meta or {}).get("version") or 0) + 1
         old = [k for k in (p.output_key, p.cover_key) if k]
+        song = dict(p.music) if p.music and edit.music.on else None
     store = get_store()
     progress = _Progress(project_id)
     total = edit.length
@@ -458,6 +459,10 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     ff.wrap_hook(words, edit.subtitles),
                     encoding="utf-8",
                 )
+            music_file = None
+            if song:
+                music_file = os.path.join(tmp, f"music{_ext(song['key'])}")
+                await store.download(song["key"], music_file)
             final = os.path.join(tmp, "reel.mp4")
 
             async def last(f: float) -> None:
@@ -473,6 +478,8 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     audio_list=audio_list,
                     text_files=text_files,
                     subtitle_files=subtitle_files,
+                    music_file=music_file,
+                    seconds=total,
                 ),
                 seconds=total,
                 on_progress=last,
@@ -720,6 +727,9 @@ async def purge_raw(now: datetime | None = None) -> int:
             )
         ).all()
         for p in rows:
+            if song_key := (p.music or {}).get("key"):
+                with contextlib.suppress(Exception):
+                    await store.delete(song_key)
             for c in p.clips or []:
                 keys = [c.get("key"), c.get("preview_key")]
                 keys += [

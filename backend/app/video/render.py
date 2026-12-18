@@ -22,7 +22,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from app.video.edit import Crop, Cut, EditList, Segment, TextLook, combined, subtitle_windows
+from app.video.edit import (
+    MUSIC_FADE_IN,
+    MUSIC_FADE_OUT,
+    Crop,
+    Cut,
+    EditList,
+    Segment,
+    TextLook,
+    combined,
+    subtitle_windows,
+)
 from app.video.probe import ClipInfo, VideoError
 
 log = logging.getLogger(__name__)
@@ -339,6 +349,34 @@ def audio_filters(edit: EditList) -> list[str]:
     return out
 
 
+def music_graph(edit: EditList, seconds: float, voice: str, song: str) -> str:
+    """The filter graph that lays the song (input `song`, looped forever) under the reel's
+    own sound (input `voice`) as [a]: from edit.music.start seconds into the song (looping
+    back to its beginning when it ends), at its volume, faded in and out, and cut to the
+    reel's length. The reel's sound gets its own volume and clean-up first."""
+    m = edit.music
+    music = [
+        f"atrim=start={_num(m.start)}",
+        "asetpts=PTS-STARTPTS",
+        f"atrim=duration={_num(seconds)}",
+        "aresample=48000",
+        "aformat=sample_fmts=fltp:channel_layouts=stereo",
+        f"volume={_num(m.volume / 100)}",
+    ]
+    if m.fade_in:
+        music.append(f"afade=t=in:d={_num(min(MUSIC_FADE_IN, seconds / 3))}")
+    if m.fade_out:
+        d = min(MUSIC_FADE_OUT, seconds / 3)
+        music.append(f"afade=t=out:st={_num(max(0.0, seconds - d))}:d={_num(d)}")
+    own = [*audio_filters(edit)[:-1], "aformat=sample_fmts=fltp:channel_layouts=stereo"]
+    return (
+        f"[{voice}]{','.join(own)}[v0];[{song}]{','.join(music)}[m0];"
+        # normalize=0: each keeps its own volume (amix would otherwise halve both).
+        "[v0][m0]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+        "alimiter=limit=0.95,aresample=48000[a]"
+    )
+
+
 def final_command(
     list_file: str,
     edit: EditList,
@@ -349,11 +387,14 @@ def final_command(
     audio_list: str | None = None,
     text_files: Sequence[str | None] = (),
     subtitle_files: Sequence[str] = (),
+    music_file: str | None = None,
+    seconds: float = 0.0,
 ) -> list[str]:
     """Step 2: join the pieces, colour, subtitles, hook and timed text, audio, H.264 High +
     AAC + faststart. With `audio_list` the picture pieces (list_file) and the sound pieces
     are joined apart; `text_files` has one file per edit.texts item (None: nothing to
-    draw); `subtitle_files` one per edit.subtitle_windows(edit) window, in that order."""
+    draw); `subtitle_files` one per edit.subtitle_windows(edit) window, in that order.
+    `music_file`: the song to lay under the reel (edit.music), `seconds` long."""
     video = color_filters(edit)
     # Subtitles go under the hook and timed text, which sit on top where they meet.
     for (a, b, _text), sub_file in zip(subtitle_windows(edit), subtitle_files, strict=False):
@@ -367,9 +408,19 @@ def final_command(
     video.append("format=yuv420p")
     cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
     cmd += ["-f", "concat", "-safe", "0", "-i", list_file]
+    voice = "0:a:0"
     if audio_list:
-        cmd += ["-f", "concat", "-safe", "0", "-i", audio_list, "-map", "0:v:0", "-map", "1:a:0"]
-    cmd += ["-vf", ",".join(video), "-af", ",".join(audio_filters(edit))]
+        cmd += ["-f", "concat", "-safe", "0", "-i", audio_list]
+        voice = "1:a:0"
+    if music_file and seconds > 0:
+        song = "2:a:0" if audio_list else "1:a:0"
+        cmd += ["-stream_loop", "-1", "-i", music_file]
+        cmd += ["-filter_complex", music_graph(edit, seconds, voice, song)]
+        cmd += ["-map", "0:v:0", "-map", "[a]", "-vf", ",".join(video)]
+    else:
+        if audio_list:
+            cmd += ["-map", "0:v:0", "-map", voice]
+        cmd += ["-vf", ",".join(video), "-af", ",".join(audio_filters(edit))]
     cmd += ["-c:v", "libx264", "-profile:v", "high", "-level:v", "4.1", "-preset", "veryfast"]
     cmd += ["-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), "-g", str(FPS * 2)]
     cmd += ["-threads", str(threads), "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"]

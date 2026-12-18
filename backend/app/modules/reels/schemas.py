@@ -44,6 +44,17 @@ class ClipRead(BaseModel):
         return [reel_file_url(self.project_id, f"thumb-{self.id}-{i}") for i in range(self.thumbs)]
 
 
+class MusicRead(BaseModel):
+    """The reel's uploaded background song (how it plays is in edit.music)."""
+
+    model_config = _REQUIRED
+
+    id: str
+    name: str
+    duration: float
+    url: str
+
+
 class BestMoment(BaseModel):
     model_config = _REQUIRED
 
@@ -108,6 +119,7 @@ class ReelRead(BaseModel):
     duration: float | None = None
     rendered_at: datetime | None
     raw_deleted: bool = False
+    music: MusicRead | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -130,6 +142,18 @@ class ReelPatch(BaseModel):
     use_documents: bool | None = None
     edit: EditList | None = None
     caption: Caption | None = None
+
+
+def _music(p: Any) -> MusicRead | None:
+    m = getattr(p, "music", None)
+    if not m or p.raw_deleted_at is not None:
+        return None
+    return MusicRead(
+        id=m["id"],
+        name=m["name"],
+        duration=float(m["duration"]),
+        url=reel_file_url(p.id, f"music-{m['id']}"),
+    )
 
 
 def to_read(p: Any) -> ReelRead:
@@ -170,6 +194,7 @@ def to_read(p: Any) -> ReelRead:
         duration=meta.get("duration"),
         rendered_at=p.rendered_at,
         raw_deleted=p.raw_deleted_at is not None,
+        music=_music(p),
         created_at=p.created_at,
         updated_at=p.updated_at,
     )
