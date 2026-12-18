@@ -15,7 +15,35 @@ import {
 } from './editList'
 import { hookFrames, hookTextStyle, lineChars, wrapHook } from './hookStyles'
 import { cssFilter } from './looks'
-import type { Clip, EditList, TextItem } from './types'
+import {
+  MUSIC_FADE_IN,
+  MUSIC_FADE_OUT,
+  type Clip,
+  type EditList,
+  type MusicFile,
+  type TextItem,
+} from './types'
+
+/**
+ * Where the song is (seconds into it) and how loud (0..1) at reel time `t`: from
+ * music.start, looping back to the song's beginning, with the fades (as the render mixes).
+ */
+export function musicAt(
+  music: EditList['music'],
+  duration: number,
+  total: number,
+  t: number,
+): { time: number; volume: number } {
+  let gain = music.volume / 100
+  if (music.fade_in) gain *= Math.min(1, t / Math.min(MUSIC_FADE_IN, total / 3))
+  if (music.fade_out) {
+    gain *= Math.min(1, Math.max(0, (total - t) / Math.min(MUSIC_FADE_OUT, total / 3)))
+  }
+  return {
+    time: duration > 0 ? (music.start + t) % duration : 0,
+    volume: Math.max(0, Math.min(1, gain)),
+  }
+}
 
 /**
  * The picture's CSS transform: the crop's zoom (from the point the crop keeps in view),
@@ -93,6 +121,7 @@ export function ReelPreview({
   onChange,
   dragCrop,
   replay = 0,
+  music = null,
 }: {
   edit: EditList
   clips: Clip[]
@@ -104,6 +133,8 @@ export function ReelPreview({
   dragCrop: boolean
   /** Change it to play the start again (to show a new hook look). */
   replay?: number
+  /** The reel's background song, played under the video when edit.music is on. */
+  music?: MusicFile | null
 }) {
   const video = useRef<HTMLVideoElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -189,6 +220,30 @@ export function ReelPreview({
     if (v.readyState >= 1) apply()
     else v.addEventListener('loadedmetadata', apply, { once: true })
   }
+  // Background music: an <audio> kept at the song's place for the reel's time.
+  const song = useRef<HTMLAudioElement>(null)
+  function syncMusic(t: number, play: boolean) {
+    const a = song.current
+    if (!a) return
+    if (!music || !edit.music.on) {
+      if (!a.paused) a.pause()
+      return
+    }
+    if (a.dataset.src !== music.url) {
+      a.dataset.src = music.url
+      a.src = music.url
+    }
+    const at = musicAt(edit.music, music.duration, total, t)
+    a.volume = at.volume
+    const apply = () => {
+      if (!play || Math.abs(a.currentTime - at.time) > 0.3) a.currentTime = at.time
+      if (play && a.paused) void a.play().catch(() => undefined)
+      if (!play && !a.paused) a.pause()
+    }
+    if (a.readyState >= 1) apply()
+    else a.addEventListener('loadedmetadata', apply, { once: true })
+  }
+
   /** Show piece `i` at clip time `clipTime` (switching clips when needed). */
   function load(i: number, clipTime: number, play: boolean) {
     const v = video.current
@@ -256,6 +311,7 @@ export function ReelPreview({
         const t = starts[i]! + Math.max(0, v.currentTime - seg.start) / seg.speed
         syncCutaway(t, true)
         syncTransition(t, true)
+        syncMusic(t, true)
         if (now - last > 100) {
           last = now
           report(t)
@@ -265,14 +321,15 @@ export function ReelPreview({
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, edit.segments, edit.cutaways, starts, total])
+  }, [playing, edit.segments, edit.cutaways, edit.music, music, starts, total])
 
   // Paused (a timeline click, a drag, a new cutaway or transition): show that frame, if any.
   useEffect(() => {
     if (playing || empty) return
     syncCutaway(time, false)
     syncTransition(time, false)
-  }, [time, playing, edit.cutaways, edit.segments])
+    syncMusic(time, false)
+  }, [time, playing, edit.cutaways, edit.segments, edit.music, music])
 
   function toggle() {
     const v = video.current
@@ -491,6 +548,8 @@ export function ReelPreview({
           </div>
         )}
       </div>
+      {/* The song plays apart from the picture; loop: a short song starts again. */}
+      <audio ref={song} loop preload="auto" data-testid="music-audio" hidden />
       <div className="mt-2 flex items-center gap-2">
         <button
           type="button"

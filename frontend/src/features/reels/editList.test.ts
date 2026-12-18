@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { musicAt } from './ReelPreview'
 import {
   addCutaway,
   addText,
@@ -239,5 +240,20 @@ describe('subtitles', () => {
     e = updateSubLine(e, 'one', 'Namaste')
     e = removeSubLine(e, 'two')
     expect(e.subtitles.lines.map((l) => l.text)).toEqual(['Namaste'])
+  })
+})
+
+describe('background music in the preview', () => {
+  const music = { on: true, start: 30, volume: 50, fade_in: true, fade_out: true }
+  it('starts where the reel begins in the song and loops back to its beginning', () => {
+    expect(musicAt(music, 95, 20, 0).time).toBe(30)
+    expect(musicAt(music, 40, 20, 15).time).toBe(5)
+  })
+  it('fades in over a second and out over the last two', () => {
+    expect(musicAt(music, 95, 20, 0).volume).toBe(0)
+    expect(musicAt(music, 95, 20, 0.5).volume).toBeCloseTo(0.25)
+    expect(musicAt(music, 95, 20, 10).volume).toBe(0.5)
+    expect(musicAt(music, 95, 20, 19).volume).toBeCloseTo(0.25)
+    expect(musicAt({ ...music, fade_in: false, fade_out: false }, 95, 20, 0).volume).toBe(0.5)
   })
 })

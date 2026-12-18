@@ -23,10 +23,19 @@ from app.modules.reels.models import VideoProject
 from app.modules.reels.schemas import ReelPatch
 from app.modules.workspaces.models import Workspace
 from app.video.edit import Cutaway, EditList, Segment
-from app.video.probe import VideoError, probe
+from app.video.probe import VideoError, probe, probe_audio
 
 NOT_FOUND = AppError(404, "not_found", "Reel not found")
 VIDEO_TYPES = {".mp4": "video/mp4", ".mov": "video/quicktime", ".m4v": "video/mp4"}
+MUSIC_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+}
+MUSIC_MAX_BYTES = 25 * 1024 * 1024
+MUSIC_MAX_SECONDS = 15 * 60
 MIN_REEL_SECONDS = 3.0
 CHUNK = 1024 * 1024
 
@@ -198,6 +207,103 @@ async def add_clip(
     ]
     p.updated_at = datetime.now(UTC)
     await session.commit()
+    await session.refresh(p)
+    return p
+
+
+def _can_change(p: VideoProject) -> None:
+    if p.raw_deleted_at is not None:
+        raise AppError(409, "raw_deleted", "This reel's original clips were cleared after posting")
+    if p.render_status in ("queued", "rendering"):
+        raise AppError(409, "rendering", "Wait until the reel is made, then change the music")
+
+
+async def set_music(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    file: UploadFile,
+) -> VideoProject:
+    """Save the reel's background song (replacing the one before): checked for type, size
+    and length, streamed to storage in pieces. How it plays is saved with the edit."""
+    p = await get_project(session, workspace_id, project_id)
+    _can_change(p)
+    name = os.path.basename(file.filename or "song.mp3")[:120]
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in MUSIC_TYPES:
+        raise AppError(415, "unsupported_file", "Upload an MP3, M4A, AAC, WAV or OGG song")
+    fd, path = tempfile.mkstemp(suffix=ext)
+    try:
+        size = 0
+        with os.fdopen(fd, "wb") as out:
+            while block := await file.read(CHUNK):
+                size += len(block)
+                if size > MUSIC_MAX_BYTES:
+                    raise AppError(
+                        413, "file_too_large", f"A song must be {_mb(MUSIC_MAX_BYTES)} or less"
+                    )
+                out.write(block)
+        if size == 0:
+            raise AppError(422, "empty_file", "This file is empty")
+        try:
+            duration = await probe_audio(path)
+        except VideoError as exc:
+            raise AppError(422, "bad_audio", str(exc)) from exc
+        if duration > MUSIC_MAX_SECONDS + 0.5:
+            raise AppError(
+                422, "too_long", f"A song can be up to {_minutes(MUSIC_MAX_SECONDS)} long"
+            )
+        music_id = uuid.uuid4().hex[:12]
+        key = f"reels/{workspace_id}/{p.id}/music-{music_id}{ext}"
+        await get_store().put_file(key, path, MUSIC_TYPES[ext])
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
+    old = (p.music or {}).get("key")
+    p.music = {
+        "id": music_id,
+        "name": name,
+        "key": key,
+        "mime": MUSIC_TYPES[ext],
+        "size": size,
+        "duration": duration,
+    }
+    p.updated_at = datetime.now(UTC)
+    audit(
+        session,
+        actor_id=user_id,
+        workspace_id=workspace_id,
+        action="update",
+        entity="reel",
+        entity_id=p.id,
+        diff={"music": name},
+    )
+    await session.commit()
+    if old:
+        with contextlib.suppress(Exception):
+            await get_store().delete(old)
+    await session.refresh(p)
+    return p
+
+
+async def remove_music(
+    session: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID, project_id: uuid.UUID
+) -> VideoProject:
+    """Take the background song away (its settings in the edit stay, turned off)."""
+    p = await get_project(session, workspace_id, project_id)
+    _can_change(p)
+    old = (p.music or {}).get("key")
+    p.music = None
+    edit = EditList.model_validate(p.edit or {})
+    p.edit = edit.model_copy(
+        update={"music": edit.music.model_copy(update={"on": False})}
+    ).model_dump(mode="json")
+    p.updated_at = datetime.now(UTC)
+    await session.commit()
+    if old:
+        with contextlib.suppress(Exception):
+            await get_store().delete(old)
     await session.refresh(p)
     return p
 
@@ -428,6 +534,9 @@ async def delete_project(
     )
     await session.commit()
     store = get_store()
+    if song_key := (p.music or {}).get("key"):
+        with contextlib.suppress(Exception):
+            await store.delete(song_key)
     for c in p.clips or []:
         keys = [c.get("key"), c.get("preview_key")]
         keys += [

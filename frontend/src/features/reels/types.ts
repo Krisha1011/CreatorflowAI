@@ -96,6 +96,30 @@ export interface Subtitles extends TextLook {
   lines: SubLine[]
 }
 
+/**
+ * Background music: the reel's uploaded song (Reel.music), played from `start` seconds
+ * into it (looped if the reel is longer), at `volume` %, faded in over the first second
+ * and out over the last two (backend: edit.Music).
+ */
+export interface Music {
+  on: boolean
+  start: number
+  volume: number
+  fade_in: boolean
+  fade_out: boolean
+}
+
+export const MUSIC_FADE_IN = 1
+export const MUSIC_FADE_OUT = 2
+
+/** The uploaded song itself. */
+export interface MusicFile {
+  id: string
+  name: string
+  duration: number
+  url: string
+}
+
 export interface EditList {
   version: 1
   segments: Segment[]
@@ -108,6 +132,7 @@ export interface EditList {
   texts: TextItem[]
   subtitles: Subtitles
   audio: { volume: number; clean_voice: boolean }
+  music: Music
   /** Seconds into the finished reel. */
   cover_time: number | null
 }
@@ -178,6 +203,8 @@ export interface Reel {
   duration: number | null
   rendered_at: string | null
   raw_deleted: boolean
+  /** The background song, once one is uploaded. */
+  music: MusicFile | null
   created_at: string
   updated_at: string
 }

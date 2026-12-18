@@ -189,6 +189,24 @@ class Audio(BaseModel):
     clean_voice: bool = False
 
 
+MUSIC_FADE_IN = 1.0  # seconds
+MUSIC_FADE_OUT = 2.0
+
+
+class Music(BaseModel):
+    """Background music under the reel: the reel's uploaded song (VideoProject.music),
+    played from `start` seconds into it and looped if the reel is longer. Fades: in over
+    MUSIC_FADE_IN seconds at the start, out over MUSIC_FADE_OUT at the end."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    on: bool = False
+    start: float = Field(default=0, ge=0)
+    volume: float = Field(default=40, ge=0, le=100)
+    fade_in: bool = True
+    fade_out: bool = True
+
+
 class EditList(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -203,6 +221,7 @@ class EditList(BaseModel):
     texts: list[TextItem] = Field(default_factory=list, max_length=30)
     subtitles: Subtitles = Field(default_factory=Subtitles)
     audio: Audio = Field(default_factory=Audio)
+    music: Music = Field(default_factory=Music)
     cover_time: float | None = Field(default=None, ge=0)  # seconds into the finished reel
 
     @property

@@ -8,6 +8,7 @@ import {
   Film,
   Gauge,
   MoveHorizontal,
+  Music2,
   Scissors,
   SlidersHorizontal,
   Sparkles,
@@ -18,10 +19,20 @@ import {
   ZoomOut,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Button, DocumentsSwitch, Field, Input, Select, Textarea } from '@/components/ui'
+import {
+  Button,
+  DocumentsSwitch,
+  Field,
+  Input,
+  ProgressBar,
+  Select,
+  Textarea,
+} from '@/components/ui'
 import { cn } from '@/lib/cn'
+import { uploadMusic, useRemoveMusic, useStoreReel } from './api'
+import { message } from './ReelUpload'
 import {
   addCutaway,
   addText,
@@ -1168,6 +1179,153 @@ function TransitionRow({ edit, onChange, piece }: EditProps & { piece: Segment |
 }
 
 /** The clips' own sound. */
+const SONG_EXT = /\.(mp3|m4a|aac|wav|ogg)$/i
+const SONG_MAX_BYTES = 25 * 1024 * 1024
+
+/** Why this song can't be uploaded, in plain words (null = fine). */
+export function checkSong(file: File): string | null {
+  if (!SONG_EXT.test(file.name)) return 'Pick an MP3, M4A, AAC, WAV or OGG song.'
+  if (file.size > SONG_MAX_BYTES) return 'A song must be 25 MB or less.'
+  return null
+}
+
+/**
+ * Background music: upload a song, then where it starts, how loud it is and its fades.
+ * The preview plays it with the video; the finished reel mixes it under the clips' sound.
+ */
+function MusicCard({ edit, onChange, reel }: EditProps & { reel: Reel }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const store = useStoreReel()
+  const remove = useRemoveMusic()
+  const music = edit.music
+  const song = reel.music
+  const blocked =
+    reel.raw_deleted || reel.render_status === 'queued' || reel.render_status === 'rendering'
+  const set = (part: Partial<typeof music>) => onChange({ ...edit, music: { ...music, ...part } })
+
+  async function pick(file: File | undefined) {
+    if (!file) return
+    const problem = checkSong(file)
+    if (problem) return setError(problem)
+    setError(null)
+    setProgress(0)
+    try {
+      const r = await uploadMusic(reel.id, file, (f) => setProgress(f * 100))
+      store(r)
+      set({ on: true, start: 0 })
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  return (
+    <section aria-label="Background music" className="mt-4 border-t border-line pt-3">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h3 className="m-0 flex items-center gap-1.5 text-[13px] font-semibold">
+          <Music2 aria-hidden className="size-4 text-primary" /> Background music
+        </h3>
+        {song && <Switch label="Play music" on={music.on} onChange={(on) => set({ on })} />}
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg"
+        hidden
+        data-testid="music-input"
+        onChange={(e) => {
+          void pick(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+      {song ? (
+        <div className="mt-2 flex items-center gap-2 rounded-md border border-line px-2.5 py-2">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft">
+            <Music2 aria-hidden className="size-4 text-primary-ink" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span title={song.name} className="block truncate text-[12.5px] font-medium">
+              {song.name}
+            </span>
+            <span className="text-[11.5px] text-muted">{clock(song.duration)}</span>
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={blocked || progress !== null}
+            onClick={() => input.current?.click()}
+          >
+            Change
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="Remove the music"
+            disabled={blocked || remove.isPending}
+            onClick={() => remove.mutate(reel.id, { onSuccess: () => set({ on: false }) })}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Help>Add a song to play under your clips. Use music you have the rights to.</Help>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={blocked || progress !== null}
+            onClick={() => input.current?.click()}
+          >
+            <Music2 aria-hidden /> Add a song
+          </Button>
+        </>
+      )}
+      {progress !== null && <ProgressBar value={progress} label="Uploading the song…" />}
+      {error && (
+        <p role="alert" className="mt-2 mb-0 text-[12.5px] text-red-ink">
+          {error}
+        </p>
+      )}
+      {song && (
+        <div className={cn(!music.on && 'opacity-50')}>
+          <Slider
+            label="Music volume"
+            value={music.volume}
+            min={0}
+            max={100}
+            step={5}
+            show={`${music.volume}%`}
+            onChange={(volume) => set({ volume })}
+          />
+          <Slider
+            label="Song starts at"
+            value={Math.min(music.start, Math.max(0, song.duration - 1))}
+            min={0}
+            max={Math.max(0, Math.floor(song.duration - 1))}
+            step={0.5}
+            show={clock(music.start)}
+            onChange={(start) => set({ start })}
+          />
+          <p className="mt-0 mb-2 text-[11.5px] text-muted">
+            Skip a slow intro: the reel begins at this point of the song.
+          </p>
+          <div className="flex flex-wrap gap-4">
+            <Switch label="Fade in" on={music.fade_in} onChange={(fade_in) => set({ fade_in })} />
+            <Switch
+              label="Fade out"
+              on={music.fade_out}
+              onChange={(fade_out) => set({ fade_out })}
+            />
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function SoundTool({ edit, onChange, reel }: EditProps & { reel: Reel }) {
   const silent = reel.clips.every((c: Clip) => !c.has_audio)
   const audio = edit.audio
@@ -1193,6 +1351,7 @@ export function SoundTool({ edit, onChange, reel }: EditProps & { reel: Reel }) 
           Lowers hiss and evens the volume in the finished reel.
         </p>
       </div>
+      <MusicCard edit={edit} onChange={onChange} reel={reel} />
     </div>
   )
 }

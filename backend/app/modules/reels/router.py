@@ -54,6 +54,24 @@ async def delete_clip(
     return to_read(await service.remove_clip(session, ctx.workspace_id, reel_id, clip_id))
 
 
+@router.post("/{reel_id}/music", response_model=ReelRead)
+async def upload_music(
+    reel_id: uuid.UUID,
+    session: SessionDep,
+    ctx: Editor,
+    file: Annotated[UploadFile, File()],
+) -> ReelRead:
+    """The reel's background song (MP3, M4A, AAC, WAV or OGG; 25 MB and 15 minutes at
+    most), replacing the one before. Turn it on and set how it plays in edit.music."""
+    p = await service.set_music(session, ctx.workspace_id, ctx.user.id, reel_id, file)
+    return to_read(p)
+
+
+@router.delete("/{reel_id}/music", response_model=ReelRead)
+async def delete_music(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> ReelRead:
+    return to_read(await service.remove_music(session, ctx.workspace_id, ctx.user.id, reel_id))
+
+
 @router.post("/{reel_id}/start", response_model=ReelRead, status_code=202)
 async def start_editing(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> ReelRead:
     """Uploads done: make preview copies and thumbnails, then the AI suggestions."""

@@ -280,6 +280,47 @@ describe('Reel editor', () => {
     expect(screen.queryByText(/ready…/)).not.toBeInTheDocument()
   })
 
+  it('adds a song, plays it with the preview, sets how it plays and removes it', async () => {
+    const { api, saved } = await openEditor()
+    await tool('Sound')
+    const song = new File([new Uint8Array(1000)], 'sunny-day.mp3', { type: 'audio/mpeg' })
+    await userEvent.upload(screen.getByTestId('music-input'), song)
+    expect(await screen.findByText('sunny-day.mp3')).toBeInTheDocument()
+    expect(api.state.songs).toEqual(['sunny-day.mp3'])
+    expect(screen.getByRole('switch', { name: 'Play music' })).toBeChecked()
+    await waitFor(async () => expect((await saved()).music).toMatchObject({ on: true, start: 0 }))
+
+    fireEvent.change(screen.getByLabelText('Music volume'), { target: { value: '70' } })
+    fireEvent.change(screen.getByLabelText('Song starts at'), { target: { value: '12.5' } })
+    await userEvent.click(screen.getByRole('switch', { name: 'Fade out' }))
+    await waitFor(async () =>
+      expect((await saved()).music).toEqual({
+        on: true,
+        start: 12.5,
+        volume: 70,
+        fade_in: true,
+        fade_out: false,
+      }),
+    )
+
+    // Playing the preview plays the song from where the reel begins in it.
+    await userEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await waitFor(() => expect(screen.getByTestId('music-audio').dataset.src).toMatch(/song1\.mp3/))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the music' }))
+    expect(await screen.findByRole('button', { name: /Add a song/ })).toBeInTheDocument()
+    await waitFor(async () => expect((await saved()).music.on).toBe(false))
+  })
+
+  it('refuses a file that is not a song', async () => {
+    const { api } = await openEditor()
+    await tool('Sound')
+    const file = new File([new Uint8Array(10)], 'notes.pdf', { type: 'application/pdf' })
+    fireEvent.change(screen.getByTestId('music-input'), { target: { files: [file] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick an MP3')
+    expect(api.state.songs).toEqual([])
+  })
+
   it('says how many more clips fit', async () => {
     const clips = Array.from({ length: 9 }, (_, i) => clip(`c${i + 1}`, 1))
     await openEditor(makeReel({ clips, edit: editFor(clips) }))
