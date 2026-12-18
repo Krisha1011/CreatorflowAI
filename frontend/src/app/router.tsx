@@ -21,6 +21,7 @@ import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { StudioPage } from '@/features/studio/StudioPage'
+import { AIReelPage, AIReelStartPage } from '@/features/reels/AIReelPages'
 import { ReelEditPage, ReelStartPage } from '@/features/reels/ReelPages'
 import { useActiveWorkspace } from '@/app/auth'
 import { useActiveBrand } from '@/lib/queries'
@@ -163,6 +164,24 @@ export const routes = [
         element: (
           <RoleGate area="studio">
             <ReelEditPage />
+          </RoleGate>
+        ),
+        handle: h('AI create'),
+      },
+      {
+        path: 'studio/ai-reel',
+        element: (
+          <RoleGate area="studio">
+            <AIReelStartPage />
+          </RoleGate>
+        ),
+        handle: h('AI create'),
+      },
+      {
+        path: 'studio/ai-reel/:id',
+        element: (
+          <RoleGate area="studio">
+            <AIReelPage />
           </RoleGate>
         ),
         handle: h('AI create'),

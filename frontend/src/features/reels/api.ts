@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWorkspaceStore } from '@/app/workspace'
 import { api, qs, uploadWithProgress } from '@/lib/api'
 import { keys, useInvalidateContent } from '@/lib/queries'
-import type { Reel, ReelPatch } from './types'
+import type { AIReelCreate, AIReelSettings, Reel, ReelPatch, ScriptPatch } from './types'
 
 export const reelKeys = {
   all: (ws: string | null) => ['ws', ws, 'reels'] as const,
   list: (ws: string | null, brand: string) => ['ws', ws, 'reels', 'list', brand] as const,
+  aiList: (ws: string | null, brand: string) => ['ws', ws, 'reels', 'list', 'ai', brand] as const,
+  aiSettings: (ws: string | null) => ['ws', ws, 'reels', 'ai-settings'] as const,
   one: (ws: string | null, id: string) => ['ws', ws, 'reels', 'one', id] as const,
 }
 
@@ -15,6 +17,8 @@ export function isBusy(r: Reel | undefined): boolean {
   if (!r) return false
   return (
     r.status === 'preparing' ||
+    r.status === 'building' ||
+    r.plan?.script_status === 'writing' ||
     r.ai_status === 'waiting' ||
     r.ai_status === 'running' ||
     r.subs_status === 'running' ||
@@ -172,4 +176,71 @@ export function useRefreshAfterRender() {
     invalidate()
     void qc.invalidateQueries({ queryKey: keys.usage(ws) })
   }
+}
+
+// ---------------- AI reels ----------------
+export function useAIReelSettings() {
+  const ws = useWorkspaceStore((s) => s.workspaceId)
+  return useQuery({
+    queryKey: reelKeys.aiSettings(ws),
+    queryFn: () => api.get<AIReelSettings>('/ai-reels/settings'),
+    enabled: !!ws,
+  })
+}
+
+export function useAIReels(brandId: string | undefined) {
+  const ws = useWorkspaceStore((s) => s.workspaceId)
+  return useQuery({
+    queryKey: reelKeys.aiList(ws, brandId ?? ''),
+    queryFn: () =>
+      api.get<{ items: Reel[] }>(`/ai-reels${qs({ brand_id: brandId })}`).then((r) => r.items),
+    enabled: !!ws && !!brandId,
+  })
+}
+
+export function useCreateAIReel() {
+  const store = useStore()
+  const ws = useWorkspaceStore((s) => s.workspaceId)
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AIReelCreate) => api.post<Reel>('/ai-reels', body),
+    onSuccess: (r) => {
+      store(r)
+      void qc.invalidateQueries({ queryKey: reelKeys.aiSettings(ws) })
+    },
+  })
+}
+
+/** A new script for the same request. */
+export function useRewriteScript() {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (id: string) => api.post<Reel>(`/ai-reels/${id}/script`),
+    onSuccess: store,
+  })
+}
+
+export function useEditScript(id: string) {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (body: ScriptPatch) => api.patch<Reel>(`/ai-reels/${id}/script`, body),
+    onSuccess: store,
+  })
+}
+
+/** Make (or make again) the reel from its script. */
+export function useBuildAIReel() {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (id: string) => api.post<Reel>(`/ai-reels/${id}/build`),
+    onSuccess: store,
+  })
+}
+
+export function useSwapPicture(id: string) {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (sceneId: string) => api.post<Reel>(`/ai-reels/${id}/scenes/${sceneId}/swap`),
+    onSuccess: store,
+  })
 }

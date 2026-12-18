@@ -104,6 +104,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     from app.ai.images.provider import FakeImageModel, set_image_model
     from app.ai.llm.provider import FakeLLM, set_llm
     from app.ai.rag.embeddings import HashEmbedder, set_embedder
+    from app.ai.tts import FakeTTS, set_tts
     from app.core.email import MemoryMailer, set_mailer
     from app.core.events import MemoryEventBus, set_bus
     from app.core.storage import MemoryStore, set_store
@@ -119,6 +120,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     set_embedder(HashEmbedder(768))
     set_llm(FakeLLM())
     set_image_model(FakeImageModel())
+    set_tts(FakeTTS())
     set_bus(MemoryEventBus())
     set_mailer(MemoryMailer())
     set_checkpointer(InMemorySaver())
@@ -129,6 +131,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakePool]:
     set_embedder(None)
     set_llm(None)
     set_image_model(None)
+    set_tts(None)
     set_bus(None)
 
 

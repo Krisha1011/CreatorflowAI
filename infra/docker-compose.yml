@@ -17,6 +17,11 @@ x-backend-env: &backend-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-auto}
+  # AI reels (Studio -> AI reel): off unless AI_REEL_ENABLED=true in .env
+  AI_REEL_ENABLED: ${AI_REEL_ENABLED:-false}
+  AI_REEL_MONTHLY_LIMIT: ${AI_REEL_MONTHLY_LIMIT:-10}
+  GEMINI_TTS_MODEL: ${GEMINI_TTS_MODEL:-gemini-2.5-flash-preview-tts}
+  PEXELS_API_KEY: ${PEXELS_API_KEY:-}
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
   RATE_LIMIT_BACKEND: redis
   # handoff: at a post's time the team is reminded to post it from a phone (no auto-posting)

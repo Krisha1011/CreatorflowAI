@@ -21,6 +21,7 @@ from app.modules.media.router import router as media_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.onboarding.router import proposals_router
 from app.modules.onboarding.router import router as onboarding_router
+from app.modules.reels.ai_router import router as ai_reels_router
 from app.modules.reels.router import router as reels_router
 from app.modules.workflows.router import router as workflows_router
 from app.modules.workspaces.router import router as workspaces_router
@@ -62,6 +63,7 @@ def create_app() -> FastAPI:
         proposals_router,
         competitors_router,
         reels_router,
+        ai_reels_router,
     ):
         app.include_router(r, prefix=API_PREFIX)
     return app

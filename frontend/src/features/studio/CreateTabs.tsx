@@ -11,6 +11,7 @@ export function CreateTabs() {
       tabs={[
         { to: '/studio', label: 'Post', end: true },
         { to: '/studio/reel', label: 'Reel' },
+        { to: '/studio/ai-reel', label: 'AI reel' },
         ...(canSee(ws?.role, 'campaigns') ? [{ to: '/campaigns', label: 'Campaign' }] : []),
       ]}
     />

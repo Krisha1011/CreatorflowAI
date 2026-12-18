@@ -103,6 +103,58 @@ class ReelAI(BaseModel):
 
 
 RenderStatus = Literal["idle", "queued", "rendering", "done", "failed"]
+ReelStatus = Literal["uploading", "preparing", "ready", "failed", "draft", "building"]
+
+
+class SceneSource(BaseModel):
+    """Where an AI reel scene's picture came from."""
+
+    model_config = _REQUIRED
+
+    kind: Literal["product", "page", "stock", "ai", "card"]
+    name: str = ""
+    page: str | None = None  # a stock video's Pexels page
+
+
+class SceneRead(BaseModel):
+    """One scene of an AI reel's script."""
+
+    model_config = _REQUIRED
+
+    id: str
+    say: str
+    say_roman: str = ""
+    on_screen: str = ""
+    visual: str = ""
+    search: str = ""
+    product: bool = False
+    source: SceneSource | None = None
+
+
+class PlanRead(BaseModel):
+    """An AI reel: what was asked for, its script and how far making it has got."""
+
+    model_config = _REQUIRED
+
+    prompt: str
+    link: str | None = None
+    seconds: int
+    voice: str
+    language: str
+    style: str
+    script_status: Literal["writing", "ready", "failed"]
+    script_error: str | None = None
+    page_title: str | None = None
+    page_error: str | None = None
+    title: str = ""
+    hook: str = ""
+    scenes: list[SceneRead] = Field(default_factory=list)
+    caption: Caption | None = None
+    build_status: Literal["idle", "building", "done", "failed"] = "idle"
+    build_step: str = ""
+    build_progress: int = 0
+    build_error: str | None = None
+    cost_usd: float = 0.0
 
 
 class ReelRead(BaseModel):
@@ -113,8 +165,10 @@ class ReelRead(BaseModel):
     content_id: uuid.UUID | None
     title: str
     use_documents: bool
-    status: Literal["uploading", "preparing", "ready", "failed"]
+    status: ReelStatus
     error: str | None
+    kind: Literal["upload", "ai"] = "upload"
+    plan: PlanRead | None = None
     clips: list[ClipRead]
     edit: EditList
     ai_status: Literal["waiting", "running", "done", "failed", "off"]
@@ -182,6 +236,21 @@ def _voices(p: Any) -> list[VoiceRead]:
     ]
 
 
+def _plan(p: Any) -> PlanRead | None:
+    plan = getattr(p, "plan", None)
+    if getattr(p, "kind", None) != "ai" or not plan:
+        return None
+    page = plan.get("page") or {}
+    return PlanRead.model_validate(
+        {
+            **{k: v for k, v in plan.items() if k in PlanRead.model_fields},
+            "page_title": page.get("title"),
+            "build_progress": int(plan.get("build_progress") or 0),
+            "cost_usd": round(float(plan.get("cost_usd") or 0), 4),
+        }
+    )
+
+
 def to_read(p: Any) -> ReelRead:
     ai = dict(p.ai or {})
     kept = p.raw_deleted_at is None
@@ -199,6 +268,8 @@ def to_read(p: Any) -> ReelRead:
         use_documents=p.use_documents is not False,
         status=p.status,
         error=p.error,
+        kind=getattr(p, "kind", None) or "upload",
+        plan=_plan(p),
         clips=[ClipRead.model_validate(c) for c in clips],
         edit=EditList.model_validate(p.edit or {}),
         ai_status=p.ai_status,
@@ -235,3 +306,59 @@ def caption_payload(caption: Caption) -> DraftPayload:
         hashtags=caption.hashtags,
         alt_text=caption.alt_text,
     )
+
+
+# ---------------- AI reels ----------------
+class AIReelCreate(BaseModel):
+    brand_id: uuid.UUID
+    prompt: str = Field(min_length=3, max_length=1500)
+    link: str | None = Field(default=None, max_length=500)
+    seconds: Literal[15, 30, 60] = 30
+    voice: Literal["female_clear", "female_light", "male_upbeat", "male_calm"] = "female_clear"
+    language: Literal["en", "hi", "hinglish"] = "en"
+    style: Literal["bold", "clean", "playful"] = "bold"
+    # Off: written from the brand profile and the link only, not the uploaded documents.
+    use_documents: bool = True
+
+
+class SceneIn(BaseModel):
+    """A scene as the person left it. A scene without an id is a new one."""
+
+    id: str | None = Field(default=None, max_length=40)
+    say: str = Field(min_length=1, max_length=400)
+    say_roman: str = Field(default="", max_length=400)
+    on_screen: str = Field(default="", max_length=40)
+    visual: str = Field(default="", max_length=400)
+    search: str = Field(default="", max_length=60)
+    product: bool = False
+
+
+class ScriptPatch(BaseModel):
+    """Changes to an AI reel's script (and how it sounds) before it's made."""
+
+    title: str | None = Field(default=None, max_length=60)
+    hook: str | None = Field(default=None, max_length=50)
+    scenes: list[SceneIn] | None = Field(default=None, min_length=2, max_length=10)
+    caption: Caption | None = None
+    voice: Literal["female_clear", "female_light", "male_upbeat", "male_calm"] | None = None
+    style: Literal["bold", "clean", "playful"] | None = None
+
+
+class Choice(BaseModel):
+    id: str
+    label: str
+
+
+class AIReelSettings(BaseModel):
+    """Whether AI reels are on, and the choices the form offers."""
+
+    model_config = _REQUIRED
+
+    enabled: bool
+    stock_videos: bool
+    monthly_limit: int
+    used_this_month: int
+    voices: list[Choice]
+    languages: list[Choice]
+    styles: list[Choice]
+    lengths: list[int]

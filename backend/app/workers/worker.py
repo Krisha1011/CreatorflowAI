@@ -129,6 +129,22 @@ async def reel_render_job(ctx: dict[str, Any], project_id: str, user_id: str | N
     )
 
 
+async def ai_reel_script_job(_ctx: dict[str, Any], project_id: str) -> str:
+    """AI reel: the AI writes the script from the person's description."""
+    from app.modules.reels import ai_jobs
+
+    return await ai_jobs.write_script(uuid.UUID(project_id))
+
+
+async def ai_reel_build_job(
+    ctx: dict[str, Any], project_id: str, user_id: str | None = None
+) -> str:
+    """AI reel: pictures and the AI voice for every scene, then the render is queued."""
+    from app.modules.reels import ai_jobs
+
+    return await ai_jobs.build(uuid.UUID(project_id), uuid.UUID(user_id) if user_id else None)
+
+
 async def purge_reel_uploads_job(_ctx: dict[str, Any]) -> dict[str, int]:
     """Daily: clear raw uploads of reels published more than a week ago (the MP4 stays)."""
     from app.modules.reels import jobs as reels
@@ -187,9 +203,11 @@ async def startup(ctx: dict[str, Any]) -> None:
                 select(WorkflowRun).where(WorkflowRun.status.in_(["queued", "running"]))
             )
         ).all()
+    from app.modules.reels import ai_jobs
     from app.modules.reels.jobs import adding, recover
 
     preparing = await recover()  # renders cut off by the restart are marked failed
+    await ai_jobs.recover()  # AI reel scripts and builds too
     redis = ctx.get("redis")
     if redis is None:
         return
@@ -227,6 +245,8 @@ class WorkerSettings:
         reel_ai_job,
         reel_subtitles_job,
         reel_add_clips_job,
+        ai_reel_script_job,
+        func(ai_reel_build_job, timeout=1800, max_tries=1),
         # Waiting for another reel to finish counts toward the timeout, so it is long.
         func(reel_render_job, timeout=3600, max_tries=1),
     ]
