@@ -1,9 +1,14 @@
+import os
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
 from app.api.deps import Ctx, SessionDep, WorkspaceCtx, require_role
+from app.core.config import get_settings
+from app.core.errors import AppError
 from app.modules.reels import ai_service as service
 from app.modules.reels import service as reels
 from app.modules.reels.schemas import (
@@ -38,10 +43,35 @@ async def list_ai_reels(
 
 
 @router.post("", response_model=ReelRead, status_code=201)
-async def create_ai_reel(data: AIReelCreate, session: SessionDep, ctx: Editor) -> ReelRead:
-    """Describe the reel (and optionally link a product page or blog post): the AI writes
-    its script (poll the reel for plan.script_status)."""
-    return to_read(await service.create(session, ctx.workspace_id, ctx.user.id, data))
+async def create_ai_reel(
+    session: SessionDep,
+    ctx: Editor,
+    data: Annotated[str, Form(max_length=4000)],
+    photos: Annotated[list[UploadFile] | None, File()] = None,
+) -> ReelRead:
+    """Describe the reel (multipart: `data` is the AIReelCreate JSON) and optionally add
+    photos of the product (`photos`, JPEG, PNG or WebP): the AI looks at them while it
+    writes the script (poll the reel for plan.script_status) and the product scenes show
+    them."""
+    try:
+        body = AIReelCreate.model_validate_json(data)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors(include_url=False)) from exc
+    s = get_settings()
+    files = [f for f in photos or [] if f.filename]
+    if len(files) > s.ai_reel_max_photos:
+        raise AppError(422, "too_many_photos", f"Add up to {s.ai_reel_max_photos} photos")
+    cleaned: list[service.Photo] = []
+    for f in files:
+        name = os.path.basename(f.filename or "photo")[:120]
+        raw = await f.read(s.image_max_bytes + 1)
+        if len(raw) > s.image_max_bytes:
+            raise AppError(413, "file_too_large", f"{name}: photos must be 10 MB or smaller")
+        if not raw:
+            raise AppError(422, "empty_file", f"{name} is empty")
+        cleaned.append(service.clean_photo(os.path.splitext(name)[0], raw))
+    p = await service.create(session, ctx.workspace_id, ctx.user.id, body, cleaned)
+    return to_read(p)
 
 
 @router.post("/{reel_id}/script", response_model=ReelRead, status_code=202)

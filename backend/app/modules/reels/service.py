@@ -652,6 +652,11 @@ async def delete_project(
         if pic_key := (sc.get("ai_picture") or {}).get("key"):
             with contextlib.suppress(Exception):
                 await store.delete(pic_key)
+    for ph in (p.plan or {}).get("photos") or []:  # and its uploaded product photos
+        for key in (ph.get("key"), ph.get("thumb")):
+            if key:
+                with contextlib.suppress(Exception):
+                    await store.delete(key)
     for c in p.clips or []:
         keys = [c.get("key"), c.get("preview_key")]
         keys += [

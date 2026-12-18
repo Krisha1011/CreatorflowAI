@@ -1,7 +1,9 @@
 """AI reels: made from a description, behind an off switch; the script, the build (scene
 pictures, AI voice, the edit list) and the limits."""
 
+import io
 import itertools
+import json
 import uuid
 from pathlib import Path
 from typing import Any
@@ -9,6 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from httpx import AsyncClient
+from PIL import Image
 from sqlalchemy import select
 
 from app.ai import reel_maker as maker
@@ -85,12 +88,36 @@ def fake_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     return ran
 
 
-async def start(client: AsyncClient, acct: Account, **extra: Any) -> dict[str, Any]:
-    res = await client.post(
+def photo(color: str = "orange", size: tuple[int, int] = (800, 800), fmt: str = "PNG") -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGBA" if fmt == "PNG" else "RGB", size, color).save(buf, fmt)
+    return buf.getvalue()
+
+
+async def create(
+    client: AsyncClient,
+    acct: Account,
+    body: dict[str, Any],
+    photos: list[tuple[str, bytes]] | None = None,
+) -> httpx.Response:
+    """POST /ai-reels the way the form sends it: the request as JSON, plus photos."""
+    files = [("photos", (name, data, "image/png")) for name, data in photos or []]
+    return await client.post(
         f"{API}/ai-reels",
-        json={"brand_id": acct.brand_id, "prompt": "Launch reel for our mango pickle", **extra},
+        data={"data": json.dumps(body)},
+        files=files or None,
         headers=acct.headers,
     )
+
+
+async def start(
+    client: AsyncClient,
+    acct: Account,
+    photos: list[tuple[str, bytes]] | None = None,
+    **extra: Any,
+) -> dict[str, Any]:
+    body = {"brand_id": acct.brand_id, "prompt": "Launch reel for our mango pickle", **extra}
+    res = await create(client, acct, body, photos)
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -108,7 +135,11 @@ async def scripted(client: AsyncClient, acct: Account, **extra: Any) -> str:
 
 
 # ---------------- the switch and the limits ----------------
-async def test_ai_reels_are_off_until_turned_on(client: AsyncClient, alice: Account) -> None:
+async def test_ai_reels_are_off_until_turned_on(
+    client: AsyncClient, alice: Account, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "ai_reel_enabled", False)  # the default
+    monkeypatch.setattr(get_settings(), "pexels_api_key", "")
     res = await client.get(f"{API}/ai-reels/settings", headers=alice.headers)
     assert res.status_code == 200
     body = res.json()
@@ -120,11 +151,7 @@ async def test_ai_reels_are_off_until_turned_on(client: AsyncClient, alice: Acco
         "male_calm",
     ]
     assert body["lengths"] == [15, 30, 60]
-    res = await client.post(
-        f"{API}/ai-reels",
-        json={"brand_id": alice.brand_id, "prompt": "A reel"},
-        headers=alice.headers,
-    )
+    res = await create(client, alice, {"brand_id": alice.brand_id, "prompt": "A reel"})
     assert res.status_code == 403
     assert res.json()["error"]["code"] == "ai_reel_off"
 
@@ -134,11 +161,7 @@ async def test_the_monthly_limit_and_the_ai_budget_stop_new_reels(
 ) -> None:
     monkeypatch.setattr(get_settings(), "ai_reel_monthly_limit", 1)
     await start(client, alice)
-    res = await client.post(
-        f"{API}/ai-reels",
-        json={"brand_id": alice.brand_id, "prompt": "Another reel"},
-        headers=alice.headers,
-    )
+    res = await create(client, alice, {"brand_id": alice.brand_id, "prompt": "Another reel"})
     assert res.status_code == 409 and res.json()["error"]["code"] == "ai_reel_limit"
 
     monkeypatch.setattr(get_settings(), "ai_reel_monthly_limit", 10)
@@ -153,11 +176,7 @@ async def test_the_monthly_limit_and_the_ai_budget_stop_new_reels(
             )
         )
         await s.commit()
-    res = await client.post(
-        f"{API}/ai-reels",
-        json={"brand_id": alice.brand_id, "prompt": "Another reel"},
-        headers=alice.headers,
-    )
+    res = await create(client, alice, {"brand_id": alice.brand_id, "prompt": "Another reel"})
     assert res.status_code == 409 and res.json()["error"]["code"] == "ai_budget"
 
 
@@ -185,6 +204,71 @@ async def test_the_script_is_written_in_the_background(
     assert res.json()["items"] == []
     res = await client.get(f"{API}/ai-reels", headers=alice.headers)
     assert [r["id"] for r in res.json()["items"]] == [body["id"]]
+
+
+async def test_product_photos_are_seen_by_the_ai_and_shown_in_the_reel(
+    client: AsyncClient, alice: Account, on: None, fake_ffmpeg: list[list[str]]
+) -> None:
+    llm = FakeLLM(data=SCRIPT)
+    set_llm(llm)
+    set_tts(FakeTTS())
+    body = await start(
+        client, alice, photos=[("jar front.png", photo()), ("jar side.png", photo("green"))]
+    )
+    photos = body["plan"]["photos"]
+    assert [p["name"] for p in photos] == ["jar front", "jar side"]
+    res = await client.get(photos[0]["url"])
+    assert res.status_code == 200 and res.headers["content-type"] == "image/jpeg"
+    small = Image.open(io.BytesIO(res.content))
+    assert small.format == "JPEG" and max(small.size) <= ai_service.THUMB_SIDE
+    assert small.getpixel((10, 10))[0] > 200  # the see-through background became white
+
+    reel = body["id"]
+    assert await ai_jobs.write_script(uuid.UUID(reel)) == "ready"
+    call = llm.calls[-1]
+    assert call["images"] == 2
+    assert "attached 2 photos of the product" in call["user"]
+
+    await client.post(f"{API}/ai-reels/{reel}/build", headers=alice.headers)
+    assert await ai_jobs.build(uuid.UUID(reel), None) == "done"
+    plan = (await get(client, alice, reel))["plan"]
+    # No stock videos: every scene shows a product photo, so no AI picture is paid for.
+    sources = [sc["source"] for sc in plan["scenes"]]
+    assert [s["kind"] for s in sources] == ["photo", "photo", "photo"]
+    assert sources[0]["name"] == "jar front" and sources[1]["name"] == "jar side"
+    stills = [c for c in fake_ffmpeg if "-vf" in c and "zoompan" in c[c.index("-vf") + 1]]
+    assert stills and all("overlay" in c[c.index("-vf") + 1] for c in stills)
+    async with get_sessionmaker()() as s:
+        purposes = (await s.scalars(select(LLMCall.purpose))).all()
+    assert "image_generate" not in purposes
+
+    # Deleting the reel deletes its photos.
+    async with get_sessionmaker()() as s:
+        p = await s.get(VideoProject, uuid.UUID(reel))
+        assert p is not None
+        p.render_status = "done"
+        await s.commit()
+    res = await client.delete(f"{API}/reels/{reel}", headers=alice.headers)
+    assert res.status_code == 204, res.text
+    from app.core.storage import get_store
+
+    with pytest.raises(Exception):  # noqa: B017
+        await get_store().get(f"reels/{alice.workspace_id}/{reel}/photo-{photos[0]['id']}.jpg")
+
+
+async def test_bad_or_too_many_photos_are_refused(
+    client: AsyncClient, alice: Account, on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    body = {"brand_id": alice.brand_id, "prompt": "A reel"}
+    res = await create(client, alice, body, [("notes.png", b"not a picture")])
+    assert res.status_code == 415 and res.json()["error"]["code"] == "unsupported_file"
+    monkeypatch.setattr(get_settings(), "ai_reel_max_photos", 1)
+    res = await create(client, alice, body, [("a.png", photo()), ("b.png", photo())])
+    assert res.status_code == 422 and res.json()["error"]["code"] == "too_many_photos"
+    res = await create(client, alice, {"brand_id": alice.brand_id, "prompt": ""})
+    assert res.status_code == 422
+    res = await client.get(f"{API}/ai-reels", headers=alice.headers)
+    assert res.json()["items"] == []  # nothing was made
 
 
 async def test_a_script_the_ai_cant_write_says_so(
@@ -356,7 +440,7 @@ def test_hindi_subtitles_use_the_roman_letters() -> None:
     assert maker.subtitle_text({"say": "नमस्ते", "say_roman": ""}, "hi") == ""
 
 
-def test_picture_choices_put_the_brands_own_photos_first() -> None:
+def test_picture_choices_put_the_products_own_photos_first() -> None:
     a, b = object(), object()
     product = {"product": True}
     other = {"product": False}
@@ -366,6 +450,14 @@ def test_picture_choices_put_the_brands_own_photos_first() -> None:
     assert got[0][1] is b  # scenes take turns with the photos
     got = ai_jobs.candidates(other, 0, [a], "https://x/p.jpg", [])  # type: ignore[list-item]
     assert [k for k, _ in got] == ["ai", "card"]
+    # Photos uploaded with the reel come before everything for the product's scenes, and
+    # before an AI picture (which costs money) for the others.
+    up = [{"id": "p1"}, {"id": "p2"}]
+    got = ai_jobs.candidates(product, 1, [a], None, videos, up)  # type: ignore[list-item]
+    assert [k for k, _ in got] == ["photo", "photo", "product", "stock", "stock", "ai", "card"]
+    assert got[0][1]["id"] == "p2"
+    got = ai_jobs.candidates(other, 0, [a], None, videos, up)  # type: ignore[list-item]
+    assert [k for k, _ in got] == ["stock", "stock", "photo", "photo", "ai", "card"]
 
 
 def test_merging_keeps_what_was_made_for_a_kept_scene() -> None:
@@ -389,6 +481,10 @@ def test_the_still_picture_motion_commands() -> None:
     vf = cmd[cmd.index("-vf") + 1]
     assert "zoompan=z='1+0.12*on/59'" in vf and "s=1080x1920" in vf
     assert cmd[cmd.index("-frames:v") + 1] == "60" and "-an" in cmd
+    assert "overlay" not in vf
+    cmd = ff.image_scene_command("in.png", 2.0, "out.mp4", "zoom_in", fit=True)
+    vf = cmd[cmd.index("-vf") + 1]
+    assert "boxblur" in vf and "force_original_aspect_ratio=decrease" in vf and "overlay" in vf
     cmd = ff.video_scene_command("in.mp4", 3.5, "out.mp4")
     assert cmd[cmd.index("-stream_loop") + 1] == "-1" and cmd[cmd.index("-t") + 1] == "3.5"
     cmd = ff.pcm_voice_command("v.pcm", "v.m4a")

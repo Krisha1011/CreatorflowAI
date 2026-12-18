@@ -182,7 +182,7 @@ async def competitor_post_file(
 
 
 _REEL_NAME = re.compile(
-    r"^(preview|thumb|output|cover|music|voice)-([a-f0-9]{1,12})(?:-(\d{1,2}))?$"
+    r"^(preview|thumb|output|cover|music|voice|photo)-([a-f0-9]{1,12})(?:-(\d{1,2}))?$"
 )
 VIDEO_CHUNK = 2 * 1024 * 1024  # at most this much per range answer
 
@@ -206,6 +206,10 @@ def _reel_key(p: VideoProject, name: str) -> tuple[str, str] | None:
     if kind == "voice":
         voice = next((v for v in p.voices or [] if v.get("id") == ident), None)
         return (voice["key"], "audio/mp4") if voice else None
+    if kind == "photo":  # an AI reel's product photo, as a small picture
+        photos = (p.plan or {}).get("photos") or []
+        photo = next((ph for ph in photos if ph.get("id") == ident), None)
+        return (photo["thumb"], "image/jpeg") if photo and photo.get("thumb") else None
     clip = next((c for c in p.clips or [] if c.get("id") == ident), None)
     if not clip:
         return None

@@ -203,7 +203,13 @@ export function useCreateAIReel() {
   const ws = useWorkspaceStore((s) => s.workspaceId)
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: AIReelCreate) => api.post<Reel>('/ai-reels', body),
+    mutationFn: ({ body, photos }: { body: AIReelCreate; photos: File[] }) => {
+      // The request as JSON, with the product photos next to it.
+      const form = new FormData()
+      form.append('data', JSON.stringify(body))
+      photos.forEach((p) => form.append('photos', p, p.name))
+      return api.post<Reel>('/ai-reels', form)
+    },
     onSuccess: (r) => {
       store(r)
       void qc.invalidateQueries({ queryKey: reelKeys.aiSettings(ws) })

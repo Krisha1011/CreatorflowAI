@@ -538,11 +538,14 @@ def pcm_voice_command(src: str, out: str, rate: int = 24000) -> list[str]:
 Motion = Literal["zoom_in", "zoom_out", "pan_left", "pan_right"]
 MOTIONS: tuple[Motion, ...] = ("zoom_in", "pan_left", "zoom_out", "pan_right")
 MOTION_ZOOM = 0.12  # how far a still picture zooms over its scene
+FIT_WIDTH, FIT_HEIGHT = 0.9, 0.62  # a fitted product photo's largest share of the frame
 
 
-def motion_filter(motion: Motion, frames: int) -> str:
+def motion_filter(motion: Motion, frames: int, fit: bool = False) -> str:
     """A slow zoom or pan over a still picture (Ken Burns), on the 1080x1920 frame. The
-    picture is first made twice the frame's size so the movement stays smooth."""
+    picture is first made twice the frame's size so the movement stays smooth. `fit`
+    (product photos): the whole picture is shown, over a blurred copy filling the frame,
+    instead of being cropped to fill it."""
     p = f"on/{max(frames - 1, 1)}"
     centre_x, centre_y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
     z, x, y = {
@@ -551,20 +554,29 @@ def motion_filter(motion: Motion, frames: int) -> str:
         "pan_left": ("1.1", f"(iw-iw/zoom)*(1-{p})", centre_y),
         "pan_right": ("1.1", f"(iw-iw/zoom)*{p}", centre_y),
     }[motion]
+    fill = f"scale={2 * W}:{2 * H}:force_original_aspect_ratio=increase:flags=lanczos,crop={2 * W}:{2 * H}"
+    if fit:
+        fill = (
+            f"split[bg][fg];[bg]{fill},boxblur=40:2,eq=brightness=-0.06[back];"
+            f"[fg]scale={round(2 * W * FIT_WIDTH)}:{round(2 * H * FIT_HEIGHT)}:"
+            "force_original_aspect_ratio=decrease:flags=lanczos[front];"
+            "[back][front]overlay=(W-w)/2:(H-h)/2"
+        )
     return (
-        f"scale={2 * W}:{2 * H}:force_original_aspect_ratio=increase:flags=lanczos,"
-        f"crop={2 * W}:{2 * H},"
+        f"{fill},"
         f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},"
         "setsar=1,format=yuv420p"
     )
 
 
-def image_scene_command(src: str, seconds: float, out: str, motion: Motion) -> list[str]:
+def image_scene_command(
+    src: str, seconds: float, out: str, motion: Motion, fit: bool = False
+) -> list[str]:
     """One AI reel scene from a still picture: `seconds` long, moving slowly, no sound."""
     frames = max(1, round(seconds * FPS))
     return [
         "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", src,
-        "-vf", motion_filter(motion, frames), "-frames:v", str(frames),
+        "-vf", motion_filter(motion, frames, fit), "-frames:v", str(frames),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-threads", "2",
         "-an", "-movflags", "+faststart", out,
     ]  # fmt: skip

@@ -11,6 +11,7 @@ import type { AIPlan, AIReelSettings, Reel, ScriptPatch } from './types'
 const SETTINGS: AIReelSettings = {
   enabled: true,
   stock_videos: false,
+  max_photos: 2,
   monthly_limit: 10,
   used_this_month: 2,
   voices: [
@@ -32,6 +33,7 @@ function plan(extra: Partial<AIPlan> = {}): AIPlan {
   return {
     prompt: 'Launch reel for our mango pickle',
     link: null,
+    photos: [],
     seconds: 30,
     voice: 'female_clear',
     language: 'en',
@@ -107,7 +109,10 @@ function aiApi(start: Reel, settings: AIReelSettings = SETTINGS) {
     http.post(
       `${API}/ai-reels`,
       guarded(async ({ request }) => {
-        state.created.push((await request.json()) as Record<string, unknown>)
+        const form = await request.formData()
+        // (jsdom's FormData loses file names on the way, so only the count is kept.)
+        const photos = form.getAll('photos').length
+        state.created.push({ ...JSON.parse(String(form.get('data'))), photos })
         state.reel = { ...state.reel, plan: plan({ script_status: 'writing', scenes: [] }) }
         return HttpResponse.json(state.reel, { status: 201 })
       }),
@@ -171,10 +176,21 @@ describe('Create: AI reel', () => {
       await screen.findByLabelText('What should the reel be about?'),
       'Launch reel for our mango pickle',
     )
-    await userEvent.type(
-      screen.getByLabelText('Product page or blog link (optional)'),
-      'https://example.com/pickle',
-    )
+    const picker = screen.getByLabelText('Product photos (optional)')
+    const jar = new File(['a'], 'jar.png', { type: 'image/png' })
+    const side = new File(['b'], 'side.jpg', { type: 'image/jpeg' })
+    const notes = new File(['c'], 'notes.pdf', { type: 'application/pdf' })
+    await userEvent.upload(picker, [jar, notes, side], { applyAccept: false })
+    expect(
+      await screen.findByText(/notes\.pdf: pick a JPEG, PNG or WebP photo/),
+    ).toBeInTheDocument()
+    expect(screen.getByAltText('jar.png')).toBeInTheDocument()
+    expect(screen.getByAltText('side.jpg')).toBeInTheDocument()
+    // At the limit (2 here) there is no Add photo button; removing one brings it back.
+    expect(screen.queryByRole('button', { name: 'Add photo' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Remove side.jpg' }))
+    expect(screen.queryByAltText('side.jpg')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument()
     await userEvent.selectOptions(screen.getByLabelText('Length'), '15')
     await userEvent.selectOptions(screen.getByLabelText('Voice'), 'male_calm')
     expect(screen.getByText('2 of 10 AI reels this month')).toBeInTheDocument()
@@ -183,7 +199,7 @@ describe('Create: AI reel', () => {
     expect(api.state.created).toEqual([
       expect.objectContaining({
         prompt: 'Launch reel for our mango pickle',
-        link: 'https://example.com/pickle',
+        photos: 1,
         seconds: 15,
         voice: 'male_calm',
       }),
@@ -192,11 +208,13 @@ describe('Create: AI reel', () => {
   })
 
   it('lets the person change the script, then makes the reel', async () => {
-    const api = aiApi(aiReel())
+    const photos = [{ id: 'p1', name: 'jar front', url: '/media/photo-p1' }]
+    const api = aiApi(aiReel({ plan: plan({ photos }) }))
     server.use(...api.handlers)
     signInAsDemo()
     renderRoute('/studio/ai-reel/ai1')
     const hook = await screen.findByLabelText('Hook (on screen in the first seconds)')
+    expect(screen.getByAltText('jar front')).toHaveAttribute('src', '/media/photo-p1')
     await userEvent.clear(hook)
     await userEvent.type(hook, 'Back by demand')
     const scenes = screen.getByRole('list', { name: 'Scenes' })

@@ -754,6 +754,14 @@ async def purge_raw(now: datetime | None = None) -> int:
                     if k:
                         with contextlib.suppress(Exception):
                             await store.delete(k)
+            plan = p.plan or {}  # an AI reel's pictures and uploaded product photos
+            extra = [(sc.get("ai_picture") or {}).get("key") for sc in plan.get("scenes") or []]
+            for ph in plan.get("photos") or []:
+                extra += [ph.get("key"), ph.get("thumb")]
+            for k in extra:
+                if k:
+                    with contextlib.suppress(Exception):
+                        await store.delete(k)
             p.raw_deleted_at = now
             cleared += 1
         await s.commit()
