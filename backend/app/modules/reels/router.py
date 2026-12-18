@@ -72,6 +72,28 @@ async def delete_music(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> 
     return to_read(await service.remove_music(session, ctx.workspace_id, ctx.user.id, reel_id))
 
 
+@router.post("/{reel_id}/voices", response_model=ReelRead, status_code=201)
+async def upload_voice(
+    reel_id: uuid.UUID,
+    session: SessionDep,
+    ctx: Editor,
+    file: Annotated[UploadFile, File()],
+) -> ReelRead:
+    """A recorded voiceover (the browser's WebM, or MP3, M4A, WAV...; 20 MB and 3 minutes
+    at most), made into M4A. The new one is the last in `voices`: place it with
+    edit.voiceovers."""
+    p = await service.add_voice(session, ctx.workspace_id, ctx.user.id, reel_id, file)
+    return to_read(p)
+
+
+@router.delete("/{reel_id}/voices/{voice_id}", response_model=ReelRead)
+async def delete_voice(
+    reel_id: uuid.UUID, voice_id: str, session: SessionDep, ctx: Editor
+) -> ReelRead:
+    p = await service.remove_voice(session, ctx.workspace_id, ctx.user.id, reel_id, voice_id)
+    return to_read(p)
+
+
 @router.post("/{reel_id}/start", response_model=ReelRead, status_code=202)
 async def start_editing(reel_id: uuid.UUID, session: SessionDep, ctx: Editor) -> ReelRead:
     """Uploads done: make preview copies and thumbnails, then the AI suggestions."""

@@ -7217,6 +7217,154 @@
         }
       }
     },
+    "/api/v1/reels/{reel_id}/voices": {
+      "post": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Upload Voice",
+        "description": "A recorded voiceover (the browser's WebM, or MP3, M4A, WAV...; 20 MB and 3 minutes\nat most), made into M4A. The new one is the last in `voices`: place it with\nedit.voiceovers.",
+        "operationId": "upload_voice_api_v1_reels__reel_id__voices_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_voice_api_v1_reels__reel_id__voices_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reels/{reel_id}/voices/{voice_id}": {
+      "delete": {
+        "tags": [
+          "reels"
+        ],
+        "summary": "Delete Voice",
+        "operationId": "delete_voice_api_v1_reels__reel_id__voices__voice_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "voice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Voice Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reels/{reel_id}/start": {
       "post": {
         "tags": [
@@ -8144,6 +8292,11 @@
             "type": "boolean",
             "title": "Clean Voice",
             "default": false
+          },
+          "duck": {
+            "type": "boolean",
+            "title": "Duck",
+            "default": true
           }
         },
         "type": "object",
@@ -8295,6 +8448,20 @@
           "file"
         ],
         "title": "Body_upload_music_api_v1_reels__reel_id__music_post"
+      },
+      "Body_upload_voice_api_v1_reels__reel_id__voices_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_voice_api_v1_reels__reel_id__voices_post"
       },
       "BrandAssetList": {
         "properties": {
@@ -11488,6 +11655,14 @@
           "music": {
             "$ref": "#/components/schemas/Music"
           },
+          "voiceovers": {
+            "items": {
+              "$ref": "#/components/schemas/Voiceover"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Voiceovers"
+          },
           "cover_time": {
             "anyOf": [
               {
@@ -14650,6 +14825,13 @@
               }
             ]
           },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceRead"
+            },
+            "type": "array",
+            "title": "Voices"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -14686,6 +14868,7 @@
           "rendered_at",
           "raw_deleted",
           "music",
+          "voices",
           "created_at",
           "updated_at"
         ],
@@ -16332,6 +16515,64 @@
           "traits"
         ],
         "title": "Voice"
+      },
+      "VoiceRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "duration": {
+            "type": "number",
+            "title": "Duration"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "duration",
+          "url"
+        ],
+        "title": "VoiceRead",
+        "description": "A recorded voiceover (where it plays is in edit.voiceovers)."
+      },
+      "Voiceover": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "at": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "At",
+            "default": 0
+          },
+          "volume": {
+            "type": "number",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Volume",
+            "default": 100
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Voiceover",
+        "description": "A recorded voice (VideoProject.voices, by `id`) laid over the reel from `at` seconds\nuntil it ends (or the reel does)."
       },
       "VsYou": {
         "properties": {

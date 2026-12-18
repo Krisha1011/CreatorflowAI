@@ -11,6 +11,9 @@ import {
   ChevronsUp,
   Film,
   Gauge,
+  Mic,
+  Square,
+  Upload,
   Moon,
   MoveHorizontal,
   Music2,
@@ -24,7 +27,7 @@ import {
   ZoomOut,
   type LucideIcon,
 } from 'lucide-react'
-import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import {
   Button,
@@ -36,7 +39,8 @@ import {
   Textarea,
 } from '@/components/ui'
 import { cn } from '@/lib/cn'
-import { uploadMusic, useRemoveMusic, useStoreReel } from './api'
+import { uploadMusic, uploadVoice, useRemoveMusic, useRemoveVoice, useStoreReel } from './api'
+import type { PreviewControl } from './ReelPreview'
 import { message } from './ReelUpload'
 import {
   addCutaway,
@@ -1337,7 +1341,266 @@ function MusicCard({ edit, onChange, reel }: EditProps & { reel: Reel }) {
   )
 }
 
-export function SoundTool({ edit, onChange, reel }: EditProps & { reel: Reel }) {
+interface VoiceProps extends EditProps {
+  reel: Reel
+  /** The playhead: a recording starts there. */
+  time: number
+  onSeek: (t: number) => void
+  /** Play the preview muted while recording, and stop it after. */
+  onControl: (c: Omit<PreviewControl, 'n'>) => void
+}
+
+const VOICE_EXT = /\.(webm|weba|opus|mp4|m4a|mp3|aac|wav|ogg)$/i
+const round2 = (n: number) => Math.round(n * 100) / 100
+
+/** The recorder's file type, from what this browser can make (Safari: MP4). */
+function recorderType(): string | undefined {
+  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4']
+  return types.find((t) => MediaRecorder.isTypeSupported?.(t))
+}
+
+/**
+ * Voiceover: record your voice while the reel plays (muted, so only the voice is heard)
+ * from the playhead, or upload a voice file. Each recording sits on the reel from where it
+ * was started; move it, change its volume or delete it here. While one speaks the clips'
+ * sound and the music can drop (audio.duck), in the preview and the finished reel.
+ */
+function VoiceoverCard({ edit, onChange, reel, time, onSeek, onControl }: VoiceProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const recorder = useRef<MediaRecorder | null>(null)
+  const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [recording, setRecording] = useState<{ at: number; since: number } | null>(null)
+  const [now, setNow] = useState(0)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const store = useStoreReel()
+  const remove = useRemoveVoice(reel.id)
+  const total = reelLength(edit)
+  const byId = new Map(reel.voices.map((v) => [v.id, v]))
+  const blocked =
+    reel.raw_deleted || reel.render_status === 'queued' || reel.render_status === 'rendering'
+  const full = reel.voices.length >= 10
+
+  useEffect(() => {
+    if (!recording) return
+    const id = setInterval(() => setNow(Date.now()), 200)
+    return () => clearInterval(id)
+  }, [recording])
+  // Leaving the tool stops a recording (and the microphone).
+  useEffect(() => () => recorder.current?.stop(), [])
+
+  async function save(file: File, at: number, base: EditList) {
+    setProgress(0)
+    try {
+      const r = await uploadVoice(reel.id, file, (f) => setProgress(f * 100))
+      store(r)
+      const made = r.voices.at(-1)
+      if (made) {
+        onChange({
+          ...base,
+          voiceovers: [...base.voiceovers, { id: made.id, at: round2(at), volume: 100 }],
+        })
+      }
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  async function record() {
+    setError(null)
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      return setError("This browser can't record. Upload a voice file instead.")
+    }
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+      })
+    } catch {
+      return setError('Allow the microphone for this site to record a voiceover.')
+    }
+    const at = time >= total - 0.3 ? 0 : time
+    const base = edit
+    const type = recorderType()
+    const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
+    const chunks: Blob[] = []
+    r.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data)
+    }
+    r.onstop = () => {
+      if (stopTimer.current) clearTimeout(stopTimer.current)
+      stream.getTracks().forEach((t) => t.stop())
+      recorder.current = null
+      setRecording(null)
+      onControl({ play: false, t: at, muted: false })
+      const mime = r.mimeType || type || 'audio/webm'
+      const ext = mime.includes('mp4') ? 'm4a' : 'webm'
+      if (!chunks.length) return setError('Nothing was recorded. Try again.')
+      void save(
+        new File(chunks, `voiceover-${reel.voices.length + 1}.${ext}`, { type: mime }),
+        at,
+        base,
+      )
+    }
+    r.start(250)
+    recorder.current = r
+    setRecording({ at, since: Date.now() })
+    setNow(Date.now())
+    onControl({ play: true, t: at, muted: true })
+    // The reel ends: so does the recording.
+    stopTimer.current = setTimeout(
+      () => r.state !== 'inactive' && r.stop(),
+      (total - at) * 1000 + 300,
+    )
+  }
+
+  function upload(file: File | undefined) {
+    if (!file) return
+    if (!VOICE_EXT.test(file.name)) return setError('Pick an MP3, M4A, WAV or WebM voice file.')
+    if (file.size > 20 * 1024 * 1024) return setError('A voiceover must be 20 MB or less.')
+    setError(null)
+    void save(file, time >= total - 0.3 ? 0 : time, edit)
+  }
+
+  const setVo = (id: string, part: { at?: number; volume?: number }) =>
+    onChange({
+      ...edit,
+      voiceovers: edit.voiceovers.map((vo) => (vo.id === id ? { ...vo, ...part } : vo)),
+    })
+
+  return (
+    <section aria-label="Voiceover" className="mt-4 border-t border-line pt-3">
+      <h3 className="m-0 mb-1 flex items-center gap-1.5 text-[13px] font-semibold">
+        <Mic aria-hidden className="size-4 text-primary" /> Voiceover
+      </h3>
+      {recording ? (
+        <div
+          role="status"
+          className="mt-2 flex items-center gap-2 rounded-md border border-red-ink/30 bg-red-soft/40 px-2.5 py-2"
+        >
+          <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-red-ink" />
+          <span className="flex-1 text-[12.5px] font-medium tabular-nums">
+            Recording… {clock((now - recording.since) / 1000)}
+          </span>
+          <Button size="sm" variant="danger" onClick={() => recorder.current?.stop()}>
+            <Square aria-hidden /> Stop
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Help>
+            Talk while the reel plays. It records from the playhead ({clock(time, true)}); the
+            preview is muted meanwhile, so headphones aren&apos;t needed.
+          </Help>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={blocked || full || progress !== null}
+              onClick={() => void record()}
+            >
+              <Mic aria-hidden /> Record from {clock(time >= total - 0.3 ? 0 : time, true)}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={blocked || full || progress !== null}
+              onClick={() => input.current?.click()}
+            >
+              <Upload aria-hidden /> Upload a voice
+            </Button>
+          </div>
+        </>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept="audio/*,.webm,.m4a,.mp3,.wav"
+        hidden
+        data-testid="voice-input"
+        onChange={(e) => {
+          upload(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+      {progress !== null && <ProgressBar value={progress} label="Saving the voiceover…" />}
+      {error && (
+        <p role="alert" className="mt-2 mb-0 text-[12.5px] text-red-ink">
+          {error}
+        </p>
+      )}
+      {edit.voiceovers.length > 0 && (
+        <ul aria-label="Voiceovers" className="m-0 mt-3 list-none space-y-2 p-0">
+          {edit.voiceovers.map((vo, i) => {
+            const v = byId.get(vo.id)
+            if (!v) return null
+            return (
+              <li key={vo.id} className="rounded-md border border-line px-2.5 py-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSeek(vo.at)}
+                    className="min-w-0 flex-1 text-left text-[12.5px] font-medium hover:text-primary-ink"
+                  >
+                    Voice {i + 1}
+                    <span className="block text-[11.5px] font-normal text-muted tabular-nums">
+                      {clock(vo.at, true)} – {clock(Math.min(total, vo.at + v.duration), true)}
+                    </span>
+                  </button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setVo(vo.id, { at: round2(time) })}
+                  >
+                    Move here
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Delete voice ${i + 1}`}
+                    disabled={blocked || remove.isPending}
+                    onClick={() =>
+                      remove.mutate(vo.id, {
+                        onSuccess: () =>
+                          onChange({
+                            ...edit,
+                            voiceovers: edit.voiceovers.filter((x) => x.id !== vo.id),
+                          }),
+                      })
+                    }
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </div>
+                <Slider
+                  label={`Voice ${i + 1} volume`}
+                  value={vo.volume}
+                  min={0}
+                  max={200}
+                  step={5}
+                  show={`${vo.volume}%`}
+                  onChange={(volume) => setVo(vo.id, { volume })}
+                />
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {edit.voiceovers.length > 0 && (
+        <div className="mt-2">
+          <Switch
+            label="Lower other sound while speaking"
+            on={edit.audio.duck}
+            onChange={(duck) => onChange({ ...edit, audio: { ...edit.audio, duck } })}
+          />
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function SoundTool({ edit, onChange, reel, time, onSeek, onControl }: VoiceProps) {
   const silent = reel.clips.every((c: Clip) => !c.has_audio)
   const audio = edit.audio
   return (
@@ -1362,6 +1625,14 @@ export function SoundTool({ edit, onChange, reel }: EditProps & { reel: Reel }) 
           Lowers hiss and evens the volume in the finished reel.
         </p>
       </div>
+      <VoiceoverCard
+        edit={edit}
+        onChange={onChange}
+        reel={reel}
+        time={time}
+        onSeek={onSeek}
+        onControl={onControl}
+      />
       <MusicCard edit={edit} onChange={onChange} reel={reel} />
     </div>
   )

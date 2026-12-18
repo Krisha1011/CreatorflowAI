@@ -88,6 +88,21 @@ export function useStoreReel() {
   return useStore()
 }
 
+/** Upload a recorded voiceover (the new one is the last in Reel.voices). */
+export function uploadVoice(reelId: string, file: File, onProgress: (fraction: number) => void) {
+  const form = new FormData()
+  form.append('file', file)
+  return uploadWithProgress<Reel>(`/reels/${reelId}/voices`, form, onProgress)
+}
+
+export function useRemoveVoice(reelId: string) {
+  const store = useStore()
+  return useMutation({
+    mutationFn: (voiceId: string) => api.delete<Reel>(`/reels/${reelId}/voices/${voiceId}`),
+    onSuccess: store,
+  })
+}
+
 export function useRemoveMusic() {
   const store = useStore()
   return useMutation({

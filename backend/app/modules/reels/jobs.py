@@ -30,6 +30,7 @@ from app.video.edit import (
     Cut,
     EditList,
     Segment,
+    Voiceover,
     cutaway_windows,
     picture_plan,
     subtitle_windows,
@@ -362,6 +363,7 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
         version = int((p.output_meta or {}).get("version") or 0) + 1
         old = [k for k in (p.output_key, p.cover_key) if k]
         song = dict(p.music) if p.music and edit.music.on else None
+        voices = {v["id"]: dict(v) for v in p.voices or []}
     store = get_store()
     progress = _Progress(project_id)
     total = edit.length
@@ -463,6 +465,14 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
             if song:
                 music_file = os.path.join(tmp, f"music{_ext(song['key'])}")
                 await store.download(song["key"], music_file)
+            voice_files: list[tuple[str, Voiceover, float]] = []
+            for vo in edit.voiceovers:
+                v = voices.get(vo.id)
+                if v is None or vo.at >= total:
+                    continue
+                path = os.path.join(tmp, f"voice-{len(voice_files)}.m4a")
+                await store.download(v["key"], path)
+                voice_files.append((path, vo, float(v["duration"])))
             final = os.path.join(tmp, "reel.mp4")
 
             async def last(f: float) -> None:
@@ -479,6 +489,7 @@ async def _render(project_id: uuid.UUID, user_id: uuid.UUID | None) -> str:
                     text_files=text_files,
                     subtitle_files=subtitle_files,
                     music_file=music_file,
+                    voice_files=voice_files,
                     seconds=total,
                 ),
                 seconds=total,
@@ -730,6 +741,9 @@ async def purge_raw(now: datetime | None = None) -> int:
             if song_key := (p.music or {}).get("key"):
                 with contextlib.suppress(Exception):
                     await store.delete(song_key)
+            for v in p.voices or []:
+                with contextlib.suppress(Exception):
+                    await store.delete(v["key"])
             for c in p.clips or []:
                 keys = [c.get("key"), c.get("preview_key")]
                 keys += [
