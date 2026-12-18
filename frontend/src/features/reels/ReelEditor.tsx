@@ -51,7 +51,7 @@ import {
   SoundTool,
   SubtitlesTool,
 } from './ReelPanels'
-import { ReelPreview } from './ReelPreview'
+import { ReelPreview, type PreviewControl } from './ReelPreview'
 import { ReelTimeline, type InsertPick } from './ReelTimeline'
 import type { Caption, EditList, Reel, ReelPatch } from './types'
 
@@ -61,6 +61,7 @@ const withHookLook = (e: EditList): EditList => ({
   // Reels saved before cutaways and timed text existed have none.
   cutaways: e.cutaways ?? [],
   texts: e.texts ?? [],
+  voiceovers: e.voiceovers ?? [],
   // Reels saved before subtitles existed have them off and empty.
   subtitles: { ...DEFAULT_SUBTITLES, ...e.subtitles },
   // Added after the saved fields, so an unchanged edit still compares equal.
@@ -244,6 +245,13 @@ export function ReelEditor({ reel }: { reel: Reel }) {
   const [toolId, setToolId] = useState<ToolId>('clips')
   const [time, setTime] = useState(0)
   const [seek, setSeek] = useState({ t: 0, n: 0 })
+  const [control, setControl] = useState<PreviewControl>({
+    n: 0,
+    play: false,
+    t: 0,
+    muted: false,
+  })
+  const drive = (c: Omit<PreviewControl, 'n'>) => setControl((p) => ({ ...c, n: p.n + 1 }))
   const [save, setSave] = useState<SaveState>('saved')
   const [saveError, setSaveError] = useState<string | null>(null)
   const [renderError, setRenderError] = useState<string | null>(null)
@@ -611,6 +619,8 @@ export function ReelEditor({ reel }: { reel: Reel }) {
                 dragCrop
                 replay={replay}
                 music={reel.music}
+                voices={reel.voices}
+                control={control}
               />
               <div className="mx-auto mt-1 flex max-w-[300px] items-center justify-between gap-2 text-[12px] text-muted">
                 <Button
@@ -689,7 +699,16 @@ export function ReelEditor({ reel }: { reel: Reel }) {
             />
           )}
           {toolId === 'look' && <LookTool edit={edit} onChange={setEdit} reel={reel} />}
-          {toolId === 'sound' && <SoundTool edit={edit} onChange={setEdit} reel={reel} />}
+          {toolId === 'sound' && (
+            <SoundTool
+              edit={edit}
+              onChange={setEdit}
+              reel={reel}
+              time={time}
+              onSeek={seekTo}
+              onControl={drive}
+            />
+          )}
           {toolId === 'post' && (
             <PostTool
               reel={reel}

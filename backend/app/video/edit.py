@@ -202,6 +202,22 @@ class Audio(BaseModel):
 
     volume: float = Field(default=100, ge=0, le=200)
     clean_voice: bool = False
+    # While a voiceover speaks, the clips' sound and the music drop to DUCK_LEVEL.
+    duck: bool = True
+
+
+DUCK_LEVEL = 0.3
+
+
+class Voiceover(BaseModel):
+    """A recorded voice (VideoProject.voices, by `id`) laid over the reel from `at` seconds
+    until it ends (or the reel does)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(min_length=1, max_length=40)
+    at: float = Field(default=0, ge=0)
+    volume: float = Field(default=100, ge=0, le=200)
 
 
 MUSIC_FADE_IN = 1.0  # seconds
@@ -237,6 +253,7 @@ class EditList(BaseModel):
     subtitles: Subtitles = Field(default_factory=Subtitles)
     audio: Audio = Field(default_factory=Audio)
     music: Music = Field(default_factory=Music)
+    voiceovers: list[Voiceover] = Field(default_factory=list, max_length=10)
     cover_time: float | None = Field(default=None, ge=0)  # seconds into the finished reel
 
     @property

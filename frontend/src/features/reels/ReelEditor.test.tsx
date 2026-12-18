@@ -321,6 +321,80 @@ describe('Reel editor', () => {
     expect(api.state.songs).toEqual([])
   })
 
+  it('records a voiceover over the playing reel and places it at the playhead', async () => {
+    // A fake microphone and recorder (jsdom has neither).
+    const stop = vi.fn()
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] }),
+      },
+    })
+    class FakeRecorder {
+      static isTypeSupported = (t: string) => t === 'audio/webm'
+      mimeType = 'audio/webm'
+      state = 'inactive'
+      ondataavailable: ((e: { data: Blob }) => void) | null = null
+      onstop: (() => void) | null = null
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        this.state = 'inactive'
+        this.ondataavailable?.({ data: new Blob(['voice'], { type: 'audio/webm' }) })
+        this.onstop?.()
+      }
+    }
+    vi.stubGlobal('MediaRecorder', FakeRecorder)
+    try {
+      const { api, saved } = await openEditor()
+      await tool('Sound')
+      await userEvent.click(screen.getByRole('button', { name: /Record from 0:00/ }))
+      expect(await screen.findByText(/Recording…/)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /Stop/ }))
+      await waitFor(() => expect(api.state.recordings).toEqual(['voiceover-1.webm']))
+      expect(stop).toHaveBeenCalled() // the microphone is let go
+      const list = await screen.findByRole('list', { name: 'Voiceovers' })
+      expect(within(list).getByRole('button', { name: /^Voice 1/ })).toHaveTextContent(
+        '0:00.0 – 0:04.0',
+      )
+      await waitFor(async () =>
+        expect((await saved()).voiceovers).toEqual([{ id: 'voice1', at: 0, volume: 100 }]),
+      )
+      expect(screen.getByTestId('voice-audio-voice1')).toHaveAttribute('src', '/media/voice1.m4a')
+
+      // Louder, and the rest not lowered; then deleted.
+      fireEvent.change(screen.getByLabelText('Voice 1 volume'), { target: { value: '150' } })
+      await userEvent.click(
+        screen.getByRole('switch', { name: 'Lower other sound while speaking' }),
+      )
+      await waitFor(async () => {
+        const edit = await saved()
+        expect(edit.voiceovers[0]!.volume).toBe(150)
+        expect(edit.audio.duck).toBe(false)
+      })
+      await userEvent.click(screen.getByRole('button', { name: 'Delete voice 1' }))
+      await waitFor(() => expect(screen.queryByRole('list', { name: 'Voiceovers' })).toBeNull())
+      expect(api.state.reel.voices).toEqual([])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('uploads a voice file at the playhead, and says when recording is not possible', async () => {
+    const { api, saved } = await openEditor()
+    await tool('Sound')
+    // jsdom can't record: it says so.
+    await userEvent.click(screen.getByRole('button', { name: /Record from/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("This browser can't record")
+    const file = new File([new Uint8Array(100)], 'my-voice.m4a', { type: 'audio/mp4' })
+    await userEvent.upload(screen.getByTestId('voice-input'), file)
+    await waitFor(() => expect(api.state.recordings).toEqual(['my-voice.m4a']))
+    await waitFor(async () =>
+      expect((await saved()).voiceovers).toEqual([{ id: 'voice1', at: 0, volume: 100 }]),
+    )
+  })
+
   it('says how many more clips fit', async () => {
     const clips = Array.from({ length: 9 }, (_, i) => clip(`c${i + 1}`, 1))
     await openEditor(makeReel({ clips, edit: editFor(clips) }))

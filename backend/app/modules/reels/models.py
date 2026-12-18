@@ -56,6 +56,9 @@ class VideoProject(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
     # The uploaded background song {id, name, key, mime, size, duration}; how it plays
     # (on, start, volume, fades) is in `edit` (edit.music).
     music: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # Recorded voiceovers [{id, name, key, mime, size, duration}] (always M4A); where each
+    # plays is in `edit` (edit.voiceovers).
+    voices: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list, server_default="[]")
     # When it was first made: a reel counts once against the monthly limit.
     first_rendered_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, index=True

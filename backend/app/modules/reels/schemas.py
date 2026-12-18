@@ -55,6 +55,17 @@ class MusicRead(BaseModel):
     url: str
 
 
+class VoiceRead(BaseModel):
+    """A recorded voiceover (where it plays is in edit.voiceovers)."""
+
+    model_config = _REQUIRED
+
+    id: str
+    name: str
+    duration: float
+    url: str
+
+
 class BestMoment(BaseModel):
     model_config = _REQUIRED
 
@@ -120,6 +131,7 @@ class ReelRead(BaseModel):
     rendered_at: datetime | None
     raw_deleted: bool = False
     music: MusicRead | None = None
+    voices: list[VoiceRead] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 
@@ -154,6 +166,20 @@ def _music(p: Any) -> MusicRead | None:
         duration=float(m["duration"]),
         url=reel_file_url(p.id, f"music-{m['id']}"),
     )
+
+
+def _voices(p: Any) -> list[VoiceRead]:
+    if p.raw_deleted_at is not None:
+        return []
+    return [
+        VoiceRead(
+            id=v["id"],
+            name=v["name"],
+            duration=float(v["duration"]),
+            url=reel_file_url(p.id, f"voice-{v['id']}"),
+        )
+        for v in getattr(p, "voices", None) or []
+    ]
 
 
 def to_read(p: Any) -> ReelRead:
@@ -195,6 +221,7 @@ def to_read(p: Any) -> ReelRead:
         rendered_at=p.rendered_at,
         raw_deleted=p.raw_deleted_at is not None,
         music=_music(p),
+        voices=_voices(p),
         created_at=p.created_at,
         updated_at=p.updated_at,
     )

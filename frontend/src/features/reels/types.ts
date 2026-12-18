@@ -126,6 +126,26 @@ export interface Music {
 export const MUSIC_FADE_IN = 1
 export const MUSIC_FADE_OUT = 2
 
+/** A recorded voice laid over the reel from `at` seconds (backend: edit.Voiceover). */
+export interface Voiceover {
+  /** The recording's id (Reel.voices). */
+  id: string
+  at: number
+  /** % (100 = as recorded, up to 200). */
+  volume: number
+}
+
+/** While a voiceover speaks, the clips' sound and the music drop to this. */
+export const DUCK_LEVEL = 0.3
+
+/** A recording itself. */
+export interface VoiceFile {
+  id: string
+  name: string
+  duration: number
+  url: string
+}
+
 /** The uploaded song itself. */
 export interface MusicFile {
   id: string
@@ -145,8 +165,10 @@ export interface EditList {
   cutaways: Cutaway[]
   texts: TextItem[]
   subtitles: Subtitles
-  audio: { volume: number; clean_voice: boolean }
+  /** duck: lower the clips' sound and the music while a voiceover speaks. */
+  audio: { volume: number; clean_voice: boolean; duck: boolean }
   music: Music
+  voiceovers: Voiceover[]
   /** Seconds into the finished reel. */
   cover_time: number | null
 }
@@ -219,6 +241,8 @@ export interface Reel {
   raw_deleted: boolean
   /** The background song, once one is uploaded. */
   music: MusicFile | null
+  /** Recorded voiceovers (where each plays: edit.voiceovers). */
+  voices: VoiceFile[]
   created_at: string
   updated_at: string
 }

@@ -22,6 +22,7 @@ from app.modules.content.models import ContentAsset
 from app.modules.reels.models import VideoProject
 from app.modules.reels.schemas import ReelPatch
 from app.modules.workspaces.models import Workspace
+from app.video import render as ff
 from app.video.edit import Cutaway, EditList, Segment
 from app.video.probe import VideoError, probe, probe_audio
 
@@ -36,6 +37,10 @@ MUSIC_TYPES = {
 }
 MUSIC_MAX_BYTES = 25 * 1024 * 1024
 MUSIC_MAX_SECONDS = 15 * 60
+VOICE_TYPES = {*MUSIC_TYPES, ".webm", ".weba", ".opus", ".mp4"}
+VOICE_MAX_BYTES = 20 * 1024 * 1024
+VOICE_MAX_SECONDS = 3 * 60
+MAX_VOICES = 10
 MIN_REEL_SECONDS = 3.0
 CHUNK = 1024 * 1024
 
@@ -308,6 +313,98 @@ async def remove_music(
     return p
 
 
+async def add_voice(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    file: UploadFile,
+) -> VideoProject:
+    """Save a recorded voiceover (or a voice file), turned into M4A. Where it plays is
+    saved with the edit (edit.voiceovers); the new one is the last in `voices`."""
+    p = await get_project(session, workspace_id, project_id)
+    _can_change(p)
+    if len(p.voices or []) >= MAX_VOICES:
+        raise AppError(422, "too_many_voices", f"A reel can have up to {MAX_VOICES} voiceovers")
+    name = os.path.basename(file.filename or "voiceover.webm")[:120]
+    ext = os.path.splitext(name)[1].lower()
+    if ext not in VOICE_TYPES:
+        raise AppError(415, "unsupported_file", "Record a voiceover, or upload an MP3 or M4A")
+    fd, path = tempfile.mkstemp(suffix=ext)
+    out = path + ".m4a"
+    try:
+        size = 0
+        with os.fdopen(fd, "wb") as f:
+            while block := await file.read(CHUNK):
+                size += len(block)
+                if size > VOICE_MAX_BYTES:
+                    raise AppError(
+                        413, "file_too_large", f"A voiceover must be {_mb(VOICE_MAX_BYTES)} or less"
+                    )
+                f.write(block)
+        if size == 0:
+            raise AppError(422, "empty_file", "The recording is empty. Try again.")
+        try:
+            await ff.run(ff.voice_command(path, out))
+            duration = await probe_audio(out, min_seconds=0.3)
+        except VideoError as exc:
+            raise AppError(
+                422, "bad_audio", "The recording couldn't be read. Try recording again."
+            ) from exc
+        if duration > VOICE_MAX_SECONDS + 0.5:
+            raise AppError(
+                422, "too_long", f"A voiceover can be up to {_minutes(VOICE_MAX_SECONDS)} long"
+            )
+        voice_id = uuid.uuid4().hex[:12]
+        key = f"reels/{workspace_id}/{p.id}/voice-{voice_id}.m4a"
+        await get_store().put_file(key, out, "audio/mp4")
+    finally:
+        for f_ in (path, out):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(f_)
+    p.voices = [
+        *(p.voices or []),
+        {
+            "id": voice_id,
+            "name": name,
+            "key": key,
+            "mime": "audio/mp4",
+            "size": size,
+            "duration": duration,
+        },
+    ]
+    p.updated_at = datetime.now(UTC)
+    await session.commit()
+    await session.refresh(p)
+    return p
+
+
+async def remove_voice(
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    project_id: uuid.UUID,
+    voice_id: str,
+) -> VideoProject:
+    """Delete a voiceover, and take it off the edit."""
+    p = await get_project(session, workspace_id, project_id)
+    _can_change(p)
+    voice = next((v for v in p.voices or [] if v["id"] == voice_id), None)
+    if voice is None:
+        raise AppError(404, "not_found", "Voiceover not found")
+    p.voices = [v for v in p.voices if v["id"] != voice_id]
+    edit = EditList.model_validate(p.edit or {})
+    p.edit = edit.model_copy(
+        update={"voiceovers": [vo for vo in edit.voiceovers if vo.id != voice_id]}
+    ).model_dump(mode="json")
+    p.updated_at = datetime.now(UTC)
+    await session.commit()
+    with contextlib.suppress(Exception):
+        await get_store().delete(voice["key"])
+    await session.refresh(p)
+    return p
+
+
 async def remove_clip(
     session: AsyncSession, workspace_id: uuid.UUID, project_id: uuid.UUID, clip_id: str
 ) -> VideoProject:
@@ -395,8 +492,11 @@ async def request_subtitles(
     return p
 
 
-def check_edit(edit: EditList, clips: list[dict[str, Any]]) -> EditList:
-    """Every piece points at an uploaded clip and stays inside it."""
+def check_edit(
+    edit: EditList, clips: list[dict[str, Any]], voices: list[dict[str, Any]] | None = None
+) -> EditList:
+    """Every piece points at an uploaded clip and stays inside it; every voiceover at a
+    recorded voice (others are dropped)."""
     by_id = {c["id"]: c for c in clips}
     fixed: list[Segment] = []
     for seg in edit.segments:
@@ -420,8 +520,10 @@ def check_edit(edit: EditList, clips: list[dict[str, Any]]) -> EditList:
     # Subtitle lines of a clip that is gone are dropped.
     subs = edit.subtitles
     lines = [line for line in subs.lines if line.clip_id in by_id]
+    have = {v["id"] for v in voices or []}
     return edit.model_copy(
         update={
+            "voiceovers": [vo for vo in edit.voiceovers if vo.id in have],
             "segments": fixed,
             "cutaways": cutaways,
             "subtitles": subs.model_copy(update={"lines": lines}),
@@ -444,7 +546,7 @@ async def save(
     if data.use_documents is not None:
         p.use_documents = data.use_documents
     if data.edit is not None:
-        p.edit = check_edit(data.edit, p.clips).model_dump(mode="json")
+        p.edit = check_edit(data.edit, p.clips, p.voices).model_dump(mode="json")
     if data.caption is not None:
         p.ai = {**(p.ai or {}), "caption": data.caption.model_dump(mode="json")}
     p.updated_at = datetime.now(UTC)
@@ -537,6 +639,9 @@ async def delete_project(
     if song_key := (p.music or {}).get("key"):
         with contextlib.suppress(Exception):
             await store.delete(song_key)
+    for v in p.voices or []:
+        with contextlib.suppress(Exception):
+            await store.delete(v["key"])
     for c in p.clips or []:
         keys = [c.get("key"), c.get("preview_key")]
         keys += [

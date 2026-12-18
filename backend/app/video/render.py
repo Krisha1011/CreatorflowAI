@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Literal
 
 from app.video.edit import (
+    DUCK_LEVEL,
     MUSIC_FADE_IN,
     MUSIC_FADE_OUT,
     Crop,
@@ -30,6 +31,7 @@ from app.video.edit import (
     EditList,
     Segment,
     TextLook,
+    Voiceover,
     combined,
     subtitle_windows,
 )
@@ -354,11 +356,59 @@ def audio_filters(edit: EditList) -> list[str]:
     return out
 
 
-def music_graph(edit: EditList, seconds: float, voice: str, song: str) -> str:
-    """The filter graph that lays the song (input `song`, looped forever) under the reel's
-    own sound (input `voice`) as [a]: from edit.music.start seconds into the song (looping
-    back to its beginning when it ends), at its volume, faded in and out, and cut to the
-    reel's length. The reel's sound gets its own volume and clean-up first."""
+# A recorded voiceover to lay over the reel: (ffmpeg input, its place, its length in s).
+VoiceInput = tuple[str, Voiceover, float]
+
+
+def duck_filter(seconds: float, voices: Sequence[VoiceInput]) -> str | None:
+    """Lower a sound to DUCK_LEVEL while any voiceover speaks (None: no voiceover)."""
+    spans = [
+        f"between(t,{_num(vo.at)},{_num(min(seconds, vo.at + length))})"
+        for _inp, vo, length in voices
+        if vo.at < seconds
+    ]
+    return f"volume={_num(DUCK_LEVEL)}:enable='{'+'.join(spans)}'" if spans else None
+
+
+def mix_graph(
+    edit: EditList,
+    seconds: float,
+    voice: str,
+    song: str | None,
+    voices: Sequence[VoiceInput] = (),
+) -> str:
+    """The filter graph that mixes the reel's own sound (input `voice`) with the song
+    (input `song`, looped forever) and the voiceovers, as [a], `seconds` long.
+    The reel's sound gets its own volume and clean-up first. The song plays from
+    edit.music.start seconds into it (looping back to its beginning when it ends), at its
+    volume, faded in and out. Each voiceover starts at its place, at its volume; while one
+    speaks the rest drop to DUCK_LEVEL (edit.audio.duck)."""
+    duck = duck_filter(seconds, voices) if edit.audio.duck else None
+    fmt = "aformat=sample_fmts=fltp:channel_layouts=stereo"
+    own = [*audio_filters(edit)[:-1], fmt, *([duck] if duck else [])]
+    parts = [f"[{voice}]{','.join(own)}[v0]"]
+    names = ["[v0]"]
+    if song:
+        parts.append(f"[{song}]{','.join(music_filters(edit, seconds, duck))}[m0]")
+        names.append("[m0]")
+    for i, (inp, vo, _length) in enumerate(voices):
+        ms = round(vo.at * 1000)
+        parts.append(
+            f"[{inp}]aresample=48000,{fmt},volume={_num(vo.volume / 100)},adelay={ms}:all=1[o{i}]"
+        )
+        names.append(f"[o{i}]")
+    return (
+        ";".join(parts)
+        + ";"
+        + "".join(names)
+        # normalize=0: each keeps its own volume (amix would otherwise lower them all).
+        + f"amix=inputs={len(names)}:duration=first:dropout_transition=0:normalize=0,"
+        "alimiter=limit=0.95,aresample=48000[a]"
+    )
+
+
+def music_filters(edit: EditList, seconds: float, duck: str | None = None) -> list[str]:
+    """The song's chain: its start, length, volume, fades (and the duck under voices)."""
     m = edit.music
     music = [
         f"atrim=start={_num(m.start)}",
@@ -373,13 +423,9 @@ def music_graph(edit: EditList, seconds: float, voice: str, song: str) -> str:
     if m.fade_out:
         d = min(MUSIC_FADE_OUT, seconds / 3)
         music.append(f"afade=t=out:st={_num(max(0.0, seconds - d))}:d={_num(d)}")
-    own = [*audio_filters(edit)[:-1], "aformat=sample_fmts=fltp:channel_layouts=stereo"]
-    return (
-        f"[{voice}]{','.join(own)}[v0];[{song}]{','.join(music)}[m0];"
-        # normalize=0: each keeps its own volume (amix would otherwise halve both).
-        "[v0][m0]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
-        "alimiter=limit=0.95,aresample=48000[a]"
-    )
+    if duck:
+        music.append(duck)
+    return music
 
 
 def final_command(
@@ -393,13 +439,15 @@ def final_command(
     text_files: Sequence[str | None] = (),
     subtitle_files: Sequence[str] = (),
     music_file: str | None = None,
+    voice_files: Sequence[tuple[str, Voiceover, float]] = (),
     seconds: float = 0.0,
 ) -> list[str]:
     """Step 2: join the pieces, colour, subtitles, hook and timed text, audio, H.264 High +
     AAC + faststart. With `audio_list` the picture pieces (list_file) and the sound pieces
     are joined apart; `text_files` has one file per edit.texts item (None: nothing to
     draw); `subtitle_files` one per edit.subtitle_windows(edit) window, in that order.
-    `music_file`: the song to lay under the reel (edit.music), `seconds` long."""
+    `music_file`: the song to lay under the reel (edit.music); `voice_files`: (file, its
+    place, its length) for each voiceover; the reel is `seconds` long."""
     video = color_filters(edit)
     # Subtitles go under the hook and timed text, which sit on top where they meet.
     for (a, b, _text), sub_file in zip(subtitle_windows(edit), subtitle_files, strict=False):
@@ -417,10 +465,20 @@ def final_command(
     if audio_list:
         cmd += ["-f", "concat", "-safe", "0", "-i", audio_list]
         voice = "1:a:0"
+    n = 2 if audio_list else 1  # the next input's number
+    song = None
     if music_file and seconds > 0:
-        song = "2:a:0" if audio_list else "1:a:0"
+        song = f"{n}:a:0"
         cmd += ["-stream_loop", "-1", "-i", music_file]
-        cmd += ["-filter_complex", music_graph(edit, seconds, voice, song)]
+        n += 1
+    voices: list[VoiceInput] = []
+    if seconds > 0:
+        for path, vo, length in voice_files:
+            voices.append((f"{n}:a:0", vo, length))
+            cmd += ["-i", path]
+            n += 1
+    if song or voices:
+        cmd += ["-filter_complex", mix_graph(edit, seconds, voice, song, voices)]
         cmd += ["-map", "0:v:0", "-map", "[a]", "-vf", ",".join(video)]
     else:
         if audio_list:
@@ -455,6 +513,16 @@ def preview_command(src: str, info: ClipInfo, out: str) -> list[str]:
         cmd += ["-an"]
     cmd += ["-movflags", "+faststart", out]
     return cmd
+
+
+def voice_command(src: str, out: str) -> list[str]:
+    """A recorded voice (the browser's WebM/Opus, or any sound file) as M4A: every
+    browser can play it, and its length can be read (recordings often don't say)."""
+    return [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", src,
+        "-vn", "-ac", "1", "-ar", "48000", "-c:a", "aac", "-b:a", "128k",
+        "-movflags", "+faststart", out,
+    ]  # fmt: skip
 
 
 def thumb_count(duration: float) -> int:

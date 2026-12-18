@@ -181,7 +181,9 @@ async def competitor_post_file(
     return _file(data, "image/jpeg")
 
 
-_REEL_NAME = re.compile(r"^(preview|thumb|output|cover|music)-([a-f0-9]{1,12})(?:-(\d{1,2}))?$")
+_REEL_NAME = re.compile(
+    r"^(preview|thumb|output|cover|music|voice)-([a-f0-9]{1,12})(?:-(\d{1,2}))?$"
+)
 VIDEO_CHUNK = 2 * 1024 * 1024  # at most this much per range answer
 
 
@@ -201,6 +203,9 @@ def _reel_key(p: VideoProject, name: str) -> tuple[str, str] | None:
         song = p.music or {}
         found = song.get("id") == ident
         return (song["key"], song.get("mime") or "audio/mpeg") if found else None
+    if kind == "voice":
+        voice = next((v for v in p.voices or [] if v.get("id") == ident), None)
+        return (voice["key"], "audio/mp4") if voice else None
     clip = next((c for c in p.clips or [] if c.get("id") == ident), None)
     if not clip:
         return None

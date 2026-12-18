@@ -1754,6 +1754,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reels/{reel_id}/voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Voice
+         * @description A recorded voiceover (the browser's WebM, or MP3, M4A, WAV...; 20 MB and 3 minutes
+         *     at most), made into M4A. The new one is the last in `voices`: place it with
+         *     edit.voiceovers.
+         */
+        post: operations["upload_voice_api_v1_reels__reel_id__voices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reels/{reel_id}/voices/{voice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Voice */
+        delete: operations["delete_voice_api_v1_reels__reel_id__voices__voice_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reels/{reel_id}/start": {
         parameters: {
             query?: never;
@@ -2083,6 +2122,11 @@ export interface components {
              * @default false
              */
             clean_voice: boolean;
+            /**
+             * Duck
+             * @default true
+             */
+            duck: boolean;
         };
         /**
          * AutofillIn
@@ -2146,6 +2190,11 @@ export interface components {
         };
         /** Body_upload_music_api_v1_reels__reel_id__music_post */
         Body_upload_music_api_v1_reels__reel_id__music_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_voice_api_v1_reels__reel_id__voices_post */
+        Body_upload_voice_api_v1_reels__reel_id__voices_post: {
             /** File */
             file: string;
         };
@@ -3353,6 +3402,8 @@ export interface components {
             subtitles?: components["schemas"]["Subtitles"];
             audio?: components["schemas"]["Audio"];
             music?: components["schemas"]["Music"];
+            /** Voiceovers */
+            voiceovers?: components["schemas"]["Voiceover"][];
             /** Cover Time */
             cover_time?: number | null;
         };
@@ -4668,6 +4719,8 @@ export interface components {
              */
             raw_deleted: boolean;
             music: components["schemas"]["MusicRead"] | null;
+            /** Voices */
+            voices: components["schemas"]["VoiceRead"][];
             /**
              * Created At
              * Format: date-time
@@ -5367,6 +5420,39 @@ export interface components {
             tone: string;
             /** Traits */
             traits: string[];
+        };
+        /**
+         * VoiceRead
+         * @description A recorded voiceover (where it plays is in edit.voiceovers).
+         */
+        VoiceRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Duration */
+            duration: number;
+            /** Url */
+            url: string;
+        };
+        /**
+         * Voiceover
+         * @description A recorded voice (VideoProject.voices, by `id`) laid over the reel from `at` seconds
+         *     until it ends (or the reel does).
+         */
+        Voiceover: {
+            /** Id */
+            id: string;
+            /**
+             * At
+             * @default 0
+             */
+            at: number;
+            /**
+             * Volume
+             * @default 100
+             */
+            volume: number;
         };
         /**
          * VsYou
@@ -9168,6 +9254,77 @@ export interface operations {
             };
             path: {
                 reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_voice_api_v1_reels__reel_id__voices_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_voice_api_v1_reels__reel_id__voices_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_voice_api_v1_reels__reel_id__voices__voice_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+                voice_id: string;
             };
             cookie?: never;
         };

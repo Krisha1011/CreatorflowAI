@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { musicAt } from './ReelPreview'
+import { musicAt, voiceSpeaking } from './ReelPreview'
 import {
   addCutaway,
   addText,
@@ -283,5 +283,19 @@ describe('dissolve, fade to black and slides in the preview', () => {
       incomingShift: '0 75%',
     })
     expect(transitionLook('slide_right', 1).incomingShift).toBe('-0% 0')
+  })
+})
+
+describe('voiceovers in the preview', () => {
+  it('a voice speaks from its place for its length', () => {
+    const edit = { ...editFor([clip('c1', 10)]), voiceovers: [{ id: 'v1', at: 2, volume: 100 }] }
+    const voices = [{ id: 'v1', name: 'v.webm', duration: 3, url: '/v1.m4a' }]
+    expect([1.9, 2, 4.9, 5].map((t) => voiceSpeaking(edit, voices, t))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ])
+    expect(voiceSpeaking(edit, [], 3)).toBe(false)
   })
 })

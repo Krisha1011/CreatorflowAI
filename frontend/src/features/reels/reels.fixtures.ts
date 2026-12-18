@@ -61,8 +61,9 @@ export function editFor(clips: Clip[]): EditList {
       shift: 0,
       lines: [],
     },
-    audio: { volume: 100, clean_voice: false },
+    audio: { volume: 100, clean_voice: false, duck: true },
     music: { on: false, start: 0, volume: 40, fade_in: true, fade_out: true },
+    voiceovers: [],
     cover_time: null,
   }
 }
@@ -105,6 +106,7 @@ export function makeReel(extra: Partial<Reel> = {}): Reel {
     rendered_at: null,
     raw_deleted: false,
     music: null,
+    voices: [],
     created_at: '2026-11-24T05:00:00Z',
     updated_at: '2026-11-24T05:00:00Z',
     ...extra,
@@ -123,6 +125,7 @@ export function reelsApi(start: Reel = makeReel()) {
     subtitles: 0,
     starts: 0,
     songs: [] as string[],
+    recordings: [] as string[],
   }
   const handlers = [
     // The upload uses XMLHttpRequest, which asks first (CORS preflight) in jsdom.
@@ -194,6 +197,38 @@ export function reelsApi(start: Reel = makeReel()) {
             'Access-Control-Allow-Credentials': 'true',
           },
         })
+      }),
+    ),
+    http.post(
+      `${API}/reels/:id/voices`,
+      guarded(async ({ request }) => {
+        const file = (await request.formData()).get('file') as File
+        state.recordings.push(file.name)
+        const id = `voice${state.recordings.length}`
+        const voice = { id, name: file.name, duration: 4, url: `/media/${id}.m4a` }
+        state.reel = { ...state.reel, voices: [...state.reel.voices, voice] }
+        return HttpResponse.json(state.reel, {
+          status: 201,
+          headers: {
+            'Access-Control-Allow-Origin': request.headers.get('Origin') ?? '*',
+            'Access-Control-Allow-Credentials': 'true',
+          },
+        })
+      }),
+    ),
+    http.delete(
+      `${API}/reels/:id/voices/:voice`,
+      guarded(({ params }) => {
+        const gone = String(params.voice)
+        state.reel = {
+          ...state.reel,
+          voices: state.reel.voices.filter((v) => v.id !== gone),
+          edit: {
+            ...state.reel.edit,
+            voiceovers: state.reel.edit.voiceovers.filter((v) => v.id !== gone),
+          },
+        }
+        return HttpResponse.json(state.reel)
       }),
     ),
     http.delete(
