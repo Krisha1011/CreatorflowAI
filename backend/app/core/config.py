@@ -78,6 +78,27 @@ class Settings(BaseSettings):
     # Raw uploads are deleted this many days after the reel is published (the MP4 stays).
     reel_keep_raw_days: int = 7
 
+    # --- AI reels (a reel made from a description: script, scenes, AI voice) ---
+    # Off by default: nothing is spent until the owner turns it on (AI_REEL_ENABLED=true).
+    ai_reel_enabled: bool = False
+    # AI reels a workspace may start per month.
+    ai_reel_monthly_limit: int = 10
+    # AI reels also stop once the month's AI spend (llm_calls) reaches
+    # monthly_llm_budget_usd, so a busy month can't run up a bill.
+    ai_reel_respect_budget: bool = True
+    # Text-to-speech: a Gemini TTS model (check the current model name and price).
+    tts_provider: Literal["gemini", "fake"] = "gemini"
+    gemini_tts_model: str = "gemini-2.5-flash-preview-tts"
+    tts_timeout_s: int = 60
+    # USD per 1M tokens: text in, audio out (25 audio tokens per second of speech).
+    tts_price_in_per_m: float = 0.50
+    tts_price_out_per_m: float = 10.0
+    # Free stock videos for scenes (https://www.pexels.com/api/). Empty = no stock clips:
+    # scenes use the brand's product photos, AI pictures or a plain card instead.
+    pexels_api_key: str = ""
+    # AI pictures one AI reel may make (each costs image_price_usd).
+    ai_reel_max_images: int = 6
+
     # --- agent workflow (Phase 5) ---
     # LangGraph checkpoints: postgres = runs survive restarts and resume on approval.
     checkpointer: Literal["postgres", "memory"] = "postgres"

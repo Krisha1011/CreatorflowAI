@@ -525,6 +525,63 @@ def voice_command(src: str, out: str) -> list[str]:
     ]  # fmt: skip
 
 
+def pcm_voice_command(src: str, out: str, rate: int = 24000) -> list[str]:
+    """The AI voice's raw 16-bit mono PCM as M4A, like a recorded voiceover."""
+    return [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+        "-f", "s16le", "-ar", str(rate), "-ac", "1", "-i", src,
+        "-vn", "-ac", "1", "-ar", "48000", "-c:a", "aac", "-b:a", "128k",
+        "-movflags", "+faststart", out,
+    ]  # fmt: skip
+
+
+Motion = Literal["zoom_in", "zoom_out", "pan_left", "pan_right"]
+MOTIONS: tuple[Motion, ...] = ("zoom_in", "pan_left", "zoom_out", "pan_right")
+MOTION_ZOOM = 0.12  # how far a still picture zooms over its scene
+
+
+def motion_filter(motion: Motion, frames: int) -> str:
+    """A slow zoom or pan over a still picture (Ken Burns), on the 1080x1920 frame. The
+    picture is first made twice the frame's size so the movement stays smooth."""
+    p = f"on/{max(frames - 1, 1)}"
+    centre_x, centre_y = "iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"
+    z, x, y = {
+        "zoom_in": (f"1+{MOTION_ZOOM}*{p}", centre_x, centre_y),
+        "zoom_out": (f"{1 + MOTION_ZOOM}-{MOTION_ZOOM}*{p}", centre_x, centre_y),
+        "pan_left": ("1.1", f"(iw-iw/zoom)*(1-{p})", centre_y),
+        "pan_right": ("1.1", f"(iw-iw/zoom)*{p}", centre_y),
+    }[motion]
+    return (
+        f"scale={2 * W}:{2 * H}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={2 * W}:{2 * H},"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},"
+        "setsar=1,format=yuv420p"
+    )
+
+
+def image_scene_command(src: str, seconds: float, out: str, motion: Motion) -> list[str]:
+    """One AI reel scene from a still picture: `seconds` long, moving slowly, no sound."""
+    frames = max(1, round(seconds * FPS))
+    return [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", "-i", src,
+        "-vf", motion_filter(motion, frames), "-frames:v", str(frames),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-threads", "2",
+        "-an", "-movflags", "+faststart", out,
+    ]  # fmt: skip
+
+
+def video_scene_command(src: str, seconds: float, out: str) -> list[str]:
+    """One AI reel scene from a stock video: filling the 9:16 frame, looped if the video
+    is shorter than the scene, `seconds` long, no sound."""
+    return [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+        "-stream_loop", "-1", "-i", src, "-t", _num(seconds),
+        "-vf", f"{frame_filter(Crop())},setsar=1,fps={FPS},format=yuv420p",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-threads", "2",
+        "-an", "-movflags", "+faststart", out,
+    ]  # fmt: skip
+
+
 def thumb_count(duration: float) -> int:
     return max(1, min(MAX_THUMBS, int(duration // 1.5) + 1))
 

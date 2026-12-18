@@ -32,10 +32,17 @@ class VideoProject(UUIDPk, Timestamps, SoftDelete, WorkspaceScoped, Base):
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     title: Mapped[str] = mapped_column(String(200), default="")
+    # upload: made from the person's own clips; ai: made by the AI reel maker from a
+    # description (its script, settings and progress are in `plan`, see app.ai.reel_maker).
+    kind: Mapped[str] = mapped_column(
+        String(8), default="upload", server_default="upload", index=True
+    )
+    plan: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     # Off: the AI writes from the brand profile only, without reading the uploaded files.
     use_documents: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     clips: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
-    # uploading -> preparing -> ready | failed (making the preview copies)
+    # uploading -> preparing -> ready | failed (making the preview copies). AI reels:
+    # draft (the script) -> building (scenes, voice) -> ready | draft again if it failed.
     status: Mapped[str] = mapped_column(String(16), default="uploading")
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     edit: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)

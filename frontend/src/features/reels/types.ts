@@ -221,8 +221,12 @@ export interface Reel {
   title: string
   /** Off: the AI writes from the brand profile only, without the uploaded files. */
   use_documents: boolean
-  status: 'uploading' | 'preparing' | 'ready' | 'failed'
+  /** AI reels: draft (the script), building (scenes and voice), then ready like any reel. */
+  status: 'uploading' | 'preparing' | 'ready' | 'failed' | 'draft' | 'building'
   error: string | null
+  /** upload: made from the person's own clips; ai: made by the AI reel maker. */
+  kind?: 'upload' | 'ai'
+  plan?: AIPlan | null
   clips: Clip[]
   edit: EditList
   ai_status: 'waiting' | 'running' | 'done' | 'failed' | 'off'
@@ -252,4 +256,102 @@ export interface ReelPatch {
   use_documents?: boolean
   edit?: EditList
   caption?: Caption
+}
+
+/** Where an AI reel scene's picture came from. */
+export interface SceneSource {
+  kind: 'product' | 'page' | 'stock' | 'ai' | 'card'
+  name: string
+  page: string | null
+}
+
+/** One scene of an AI reel's script (backend: schemas.SceneRead). */
+export interface AIScene {
+  id: string
+  /** What the AI voice says. */
+  say: string
+  /** Hindi reels: the same words in Roman letters (used for subtitles). */
+  say_roman: string
+  /** A few words on screen (not on the first scene: the hook shows there). */
+  on_screen: string
+  /** What the scene shows (for an AI picture). */
+  visual: string
+  /** Words to find a stock video. */
+  search: string
+  /** Show the brand's own product photo. */
+  product: boolean
+  source: SceneSource | null
+}
+
+export type AIVoice = 'female_clear' | 'female_light' | 'male_upbeat' | 'male_calm'
+export type AILanguage = 'en' | 'hi' | 'hinglish'
+export type AIStyle = 'bold' | 'clean' | 'playful'
+
+/** An AI reel: what was asked for, its script and how far making it has got. */
+export interface AIPlan {
+  prompt: string
+  link: string | null
+  seconds: number
+  voice: AIVoice
+  language: AILanguage
+  style: AIStyle
+  script_status: 'writing' | 'ready' | 'failed'
+  script_error: string | null
+  page_title: string | null
+  page_error: string | null
+  title: string
+  hook: string
+  scenes: AIScene[]
+  caption: Caption | null
+  build_status: 'idle' | 'building' | 'done' | 'failed'
+  build_step: string
+  build_progress: number
+  build_error: string | null
+  cost_usd: number
+}
+
+export interface Choice {
+  id: string
+  label: string
+}
+
+export interface AIReelSettings {
+  enabled: boolean
+  stock_videos: boolean
+  monthly_limit: number
+  used_this_month: number
+  voices: Choice[]
+  languages: Choice[]
+  styles: Choice[]
+  lengths: number[]
+}
+
+export interface AIReelCreate {
+  brand_id: string
+  prompt: string
+  link?: string | null
+  seconds: number
+  voice: AIVoice
+  language: AILanguage
+  style: AIStyle
+  use_documents: boolean
+}
+
+export interface SceneIn {
+  id?: string | null
+  say: string
+  say_roman?: string
+  on_screen?: string
+  visual?: string
+  search?: string
+  product?: boolean
+}
+
+export interface ScriptPatch {
+  title?: string
+  hook?: string
+  scenes?: SceneIn[]
+  caption?: Caption
+  voice?: AIVoice
+  style?: AIStyle
 }

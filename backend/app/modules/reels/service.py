@@ -91,10 +91,16 @@ async def get_project(
 
 
 async def list_projects(
-    session: AsyncSession, workspace_id: uuid.UUID, brand_id: uuid.UUID | None, limit: int = 20
+    session: AsyncSession,
+    workspace_id: uuid.UUID,
+    brand_id: uuid.UUID | None,
+    limit: int = 20,
+    kind: str = "upload",
 ) -> list[VideoProject]:
     stmt = select(VideoProject).where(
-        VideoProject.workspace_id == workspace_id, VideoProject.deleted_at.is_(None)
+        VideoProject.workspace_id == workspace_id,
+        VideoProject.deleted_at.is_(None),
+        VideoProject.kind == kind,
     )
     if brand_id:
         stmt = stmt.where(VideoProject.brand_id == brand_id)
@@ -642,6 +648,10 @@ async def delete_project(
     for v in p.voices or []:
         with contextlib.suppress(Exception):
             await store.delete(v["key"])
+    for sc in (p.plan or {}).get("scenes") or []:  # an AI reel's pictures
+        if pic_key := (sc.get("ai_picture") or {}).get("key"):
+            with contextlib.suppress(Exception):
+                await store.delete(pic_key)
     for c in p.clips or []:
         keys = [c.get("key"), c.get("preview_key")]
         keys += [

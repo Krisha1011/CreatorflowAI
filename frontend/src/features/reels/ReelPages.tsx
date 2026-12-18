@@ -1,5 +1,5 @@
 import { Check, Clapperboard, Film, Lightbulb, Sparkles, Trash2, Upload } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import {
   Button,
   Card,
@@ -175,6 +175,9 @@ export function ReelEditPage() {
         <SkeletonCard lines={6} />
       ) : error ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : reel.kind === 'ai' && reel.status !== 'ready' ? (
+        // An AI reel still being written or made opens on its own page.
+        <Navigate to={`/studio/ai-reel/${reel.id}`} replace />
       ) : reel.status === 'failed' ? (
         <EmptyState
           title="We couldn't open these videos"
