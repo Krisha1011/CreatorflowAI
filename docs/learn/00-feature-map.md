@@ -94,7 +94,7 @@ Files: `frontend/src/features/settings/ConnectedAccountsCard.tsx`, `frontend/src
 
 ---
 
-## 2. Onboarding (the AI interviews the owner and drafts the brand)
+## 2. Onboarding (the AI interviews the owner and drafts the brand)  → chapter `02-onboarding.md`
 
 ```
 OnboardingPage.tsx (+ StartSteps.tsx, FollowUpStep.tsx, DraftStep.tsx)
@@ -250,7 +250,7 @@ CompetitorsPage.tsx
 ## Order of the chapters
 
 1. `01-instagram-connection.md` ✅
-2. `02-onboarding.md`
+2. `02-onboarding.md` ✅
 3. `03-brand-profile.md`
 4. `04-brand-documents.md`
 5. `05-create-one-post.md`
