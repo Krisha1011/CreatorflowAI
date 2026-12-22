@@ -259,3 +259,5 @@ CompetitorsPage.tsx
 8. `08-ai-reels.md`
 9. `09-competitors.md`
 10. `10-everything-else.md`
+
+Also: `functions-reference.md` — the 80 main functions with their code, inputs, output and step-by-step explanation (⭐ = learn first).
