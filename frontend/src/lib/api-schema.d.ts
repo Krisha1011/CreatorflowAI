@@ -1874,10 +1874,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai-reels/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ai Reel Settings
+         * @description Whether AI reels are turned on, and the choices for the form.
+         */
+        get: operations["ai_reel_settings_api_v1_ai_reels_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-reels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Ai Reels */
+        get: operations["list_ai_reels_api_v1_ai_reels_get"];
+        put?: never;
+        /**
+         * Create Ai Reel
+         * @description Describe the reel (multipart: `data` is the AIReelCreate JSON) and optionally add
+         *     photos of the product (`photos`, JPEG, PNG or WebP): the AI looks at them while it
+         *     writes the script (poll the reel for plan.script_status) and the product scenes show
+         *     them.
+         */
+        post: operations["create_ai_reel_api_v1_ai_reels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-reels/{reel_id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rewrite Script
+         * @description Write a new script for the same request.
+         */
+        post: operations["rewrite_script_api_v1_ai_reels__reel_id__script_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Script
+         * @description Change the script's lines, the voice or the style before making the reel.
+         */
+        patch: operations["edit_script_api_v1_ai_reels__reel_id__script_patch"];
+        trace?: never;
+    };
+    "/api/v1/ai-reels/{reel_id}/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build Reel
+         * @description Make the reel from its script: pictures, AI voice, subtitles, then the MP4 (poll
+         *     the reel for plan.build_status, then render_status).
+         */
+        post: operations["build_reel_api_v1_ai_reels__reel_id__build_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai-reels/{reel_id}/scenes/{scene_id}/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap Picture
+         * @description Give one scene another picture and make the reel again.
+         */
+        post: operations["swap_picture_api_v1_ai_reels__reel_id__scenes__scene_id__swap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AIReelSettings
+         * @description Whether AI reels are on, and the choices the form offers.
+         */
+        AIReelSettings: {
+            /** Enabled */
+            enabled: boolean;
+            /** Stock Videos */
+            stock_videos: boolean;
+            /** Max Photos */
+            max_photos: number;
+            /** Monthly Limit */
+            monthly_limit: number;
+            /** Used This Month */
+            used_this_month: number;
+            /** Voices */
+            voices: components["schemas"]["Choice"][];
+            /** Languages */
+            languages: components["schemas"]["Choice"][];
+            /** Styles */
+            styles: components["schemas"]["Choice"][];
+            /** Lengths */
+            lengths: number[];
+        };
         /**
          * AIRevision
          * @description The AI rewrote this draft from a reviewer's request; the editor still checks it.
@@ -2156,6 +2289,13 @@ export interface components {
              * @default
              */
             why: string;
+        };
+        /** Body_create_ai_reel_api_v1_ai_reels_post */
+        Body_create_ai_reel_api_v1_ai_reels_post: {
+            /** Data */
+            data: string;
+            /** Photos */
+            photos?: string[] | null;
         };
         /** Body_upload_asset_api_v1_brands__brand_id__assets_post */
         Body_upload_asset_api_v1_brands__brand_id__assets_post: {
@@ -2687,6 +2827,13 @@ export interface components {
             scheduled: number;
             /** Published */
             published: number;
+        };
+        /** Choice */
+        Choice: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** ClipRead */
         ClipRead: {
@@ -4344,6 +4491,88 @@ export interface components {
              */
             suggested: boolean;
         };
+        /**
+         * PhotoRead
+         * @description A product photo the person uploaded with an AI reel.
+         */
+        PhotoRead: {
+            /** Id */
+            id: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * PlanRead
+         * @description An AI reel: what was asked for, its script and how far making it has got.
+         */
+        PlanRead: {
+            /** Prompt */
+            prompt: string;
+            /** Link */
+            link: string | null;
+            /** Photos */
+            photos: components["schemas"]["PhotoRead"][];
+            /** Seconds */
+            seconds: number;
+            /** Voice */
+            voice: string;
+            /** Language */
+            language: string;
+            /** Style */
+            style: string;
+            /**
+             * Script Status
+             * @enum {string}
+             */
+            script_status: "writing" | "ready" | "failed";
+            /** Script Error */
+            script_error: string | null;
+            /** Page Title */
+            page_title: string | null;
+            /** Page Error */
+            page_error: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Hook
+             * @default
+             */
+            hook: string;
+            /** Scenes */
+            scenes: components["schemas"]["SceneRead"][];
+            caption: components["schemas"]["Caption-Output"] | null;
+            /**
+             * Build Status
+             * @default idle
+             * @enum {string}
+             */
+            build_status: "idle" | "building" | "done" | "failed";
+            /**
+             * Build Step
+             * @default
+             */
+            build_step: string;
+            /**
+             * Build Progress
+             * @default 0
+             */
+            build_progress: number;
+            /** Build Error */
+            build_error: string | null;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+        };
         /** PlannedItemIn */
         PlannedItemIn: {
             /**
@@ -4674,9 +4903,16 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "uploading" | "preparing" | "ready" | "failed";
+            status: "uploading" | "preparing" | "ready" | "failed" | "draft" | "building";
             /** Error */
             error: string | null;
+            /**
+             * Kind
+             * @default upload
+             * @enum {string}
+             */
+            kind: "upload" | "ai";
+            plan: components["schemas"]["PlanRead"] | null;
             /** Clips */
             clips: components["schemas"]["ClipRead"][];
             edit: components["schemas"]["EditList"];
@@ -4949,6 +5185,112 @@ export interface components {
         RunReviewIn: {
             /** Comment */
             comment?: string | null;
+        };
+        /**
+         * SceneIn
+         * @description A scene as the person left it. A scene without an id is a new one.
+         */
+        SceneIn: {
+            /** Id */
+            id?: string | null;
+            /** Say */
+            say: string;
+            /**
+             * Say Roman
+             * @default
+             */
+            say_roman: string;
+            /**
+             * On Screen
+             * @default
+             */
+            on_screen: string;
+            /**
+             * Visual
+             * @default
+             */
+            visual: string;
+            /**
+             * Search
+             * @default
+             */
+            search: string;
+            /**
+             * Product
+             * @default false
+             */
+            product: boolean;
+        };
+        /**
+         * SceneRead
+         * @description One scene of an AI reel's script.
+         */
+        SceneRead: {
+            /** Id */
+            id: string;
+            /** Say */
+            say: string;
+            /**
+             * Say Roman
+             * @default
+             */
+            say_roman: string;
+            /**
+             * On Screen
+             * @default
+             */
+            on_screen: string;
+            /**
+             * Visual
+             * @default
+             */
+            visual: string;
+            /**
+             * Search
+             * @default
+             */
+            search: string;
+            /**
+             * Product
+             * @default false
+             */
+            product: boolean;
+            source: components["schemas"]["SceneSource"] | null;
+        };
+        /**
+         * SceneSource
+         * @description Where an AI reel scene's picture came from.
+         */
+        SceneSource: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "product" | "page" | "stock" | "ai" | "card";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /** Page */
+            page: string | null;
+        };
+        /**
+         * ScriptPatch
+         * @description Changes to an AI reel's script (and how it sounds) before it's made.
+         */
+        ScriptPatch: {
+            /** Title */
+            title?: string | null;
+            /** Hook */
+            hook?: string | null;
+            /** Scenes */
+            scenes?: components["schemas"]["SceneIn"][] | null;
+            caption?: components["schemas"]["Caption-Input"] | null;
+            /** Voice */
+            voice?: ("female_clear" | "female_light" | "male_upbeat" | "male_calm") | null;
+            /** Style */
+            style?: ("bold" | "clean" | "playful") | null;
         };
         /** SearchIn */
         SearchIn: {
@@ -9457,6 +9799,242 @@ export interface operations {
             };
             path: {
                 reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_reel_settings_api_v1_ai_reels_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIReelSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ai_reels_api_v1_ai_reels_get: {
+        parameters: {
+            query?: {
+                brand_id?: string | null;
+            };
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ai_reel_api_v1_ai_reels_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_ai_reel_api_v1_ai_reels_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rewrite_script_api_v1_ai_reels__reel_id__script_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_script_api_v1_ai_reels__reel_id__script_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScriptPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    build_reel_api_v1_ai_reels__reel_id__build_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReelRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_picture_api_v1_ai_reels__reel_id__scenes__scene_id__swap_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                reel_id: string;
+                scene_id: string;
             };
             cookie?: never;
         };

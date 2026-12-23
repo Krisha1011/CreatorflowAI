@@ -7624,10 +7624,542 @@
           }
         }
       }
+    },
+    "/api/v1/ai-reels/settings": {
+      "get": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "Ai Reel Settings",
+        "description": "Whether AI reels are turned on, and the choices for the form.",
+        "operationId": "ai_reel_settings_api_v1_ai_reels_settings_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIReelSettings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai-reels": {
+      "get": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "List Ai Reels",
+        "operationId": "list_ai_reels_api_v1_ai_reels_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "brand_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Brand Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "Create Ai Reel",
+        "description": "Describe the reel (multipart: `data` is the AIReelCreate JSON) and optionally add\nphotos of the product (`photos`, JPEG, PNG or WebP): the AI looks at them while it\nwrites the script (poll the reel for plan.script_status) and the product scenes show\nthem.",
+        "operationId": "create_ai_reel_api_v1_ai_reels_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_ai_reel_api_v1_ai_reels_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai-reels/{reel_id}/script": {
+      "post": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "Rewrite Script",
+        "description": "Write a new script for the same request.",
+        "operationId": "rewrite_script_api_v1_ai_reels__reel_id__script_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "Edit Script",
+        "description": "Change the script's lines, the voice or the style before making the reel.",
+        "operationId": "edit_script_api_v1_ai_reels__reel_id__script_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScriptPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai-reels/{reel_id}/build": {
+      "post": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "Build Reel",
+        "description": "Make the reel from its script: pictures, AI voice, subtitles, then the MP4 (poll\nthe reel for plan.build_status, then render_status).",
+        "operationId": "build_reel_api_v1_ai_reels__reel_id__build_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ai-reels/{reel_id}/scenes/{scene_id}/swap": {
+      "post": {
+        "tags": [
+          "ai-reels"
+        ],
+        "summary": "Swap Picture",
+        "description": "Give one scene another picture and make the reel again.",
+        "operationId": "swap_picture_api_v1_ai_reels__reel_id__scenes__scene_id__swap_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reel Id"
+            }
+          },
+          {
+            "name": "scene_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scene Id"
+            }
+          },
+          {
+            "name": "x-workspace-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReelRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AIReelSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "stock_videos": {
+            "type": "boolean",
+            "title": "Stock Videos"
+          },
+          "max_photos": {
+            "type": "integer",
+            "title": "Max Photos"
+          },
+          "monthly_limit": {
+            "type": "integer",
+            "title": "Monthly Limit"
+          },
+          "used_this_month": {
+            "type": "integer",
+            "title": "Used This Month"
+          },
+          "voices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array",
+            "title": "Voices"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array",
+            "title": "Languages"
+          },
+          "styles": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array",
+            "title": "Styles"
+          },
+          "lengths": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Lengths"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "stock_videos",
+          "max_photos",
+          "monthly_limit",
+          "used_this_month",
+          "voices",
+          "languages",
+          "styles",
+          "lengths"
+        ],
+        "title": "AIReelSettings",
+        "description": "Whether AI reels are on, and the choices the form offers."
+      },
       "AIRevision": {
         "properties": {
           "run_id": {
@@ -8366,6 +8898,35 @@
           "why"
         ],
         "title": "BestMoment"
+      },
+      "Body_create_ai_reel_api_v1_ai_reels_post": {
+        "properties": {
+          "data": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Data"
+          },
+          "photos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "contentMediaType": "application/octet-stream"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Body_create_ai_reel_api_v1_ai_reels_post"
       },
       "Body_upload_asset_api_v1_brands__brand_id__assets_post": {
         "properties": {
@@ -9732,6 +10293,24 @@
           "published"
         ],
         "title": "ChannelActivity"
+      },
+      "Choice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "Choice"
       },
       "ClipRead": {
         "properties": {
@@ -13871,6 +14450,204 @@
         ],
         "title": "Photo"
       },
+      "PhotoRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url"
+        ],
+        "title": "PhotoRead",
+        "description": "A product photo the person uploaded with an AI reel."
+      },
+      "PlanRead": {
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/PhotoRead"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds"
+          },
+          "voice": {
+            "type": "string",
+            "title": "Voice"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language"
+          },
+          "style": {
+            "type": "string",
+            "title": "Style"
+          },
+          "script_status": {
+            "type": "string",
+            "enum": [
+              "writing",
+              "ready",
+              "failed"
+            ],
+            "title": "Script Status"
+          },
+          "script_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Script Error"
+          },
+          "page_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Title"
+          },
+          "page_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Error"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "hook": {
+            "type": "string",
+            "title": "Hook",
+            "default": ""
+          },
+          "scenes": {
+            "items": {
+              "$ref": "#/components/schemas/SceneRead"
+            },
+            "type": "array",
+            "title": "Scenes"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Caption-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "build_status": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "building",
+              "done",
+              "failed"
+            ],
+            "title": "Build Status",
+            "default": "idle"
+          },
+          "build_step": {
+            "type": "string",
+            "title": "Build Step",
+            "default": ""
+          },
+          "build_progress": {
+            "type": "integer",
+            "title": "Build Progress",
+            "default": 0
+          },
+          "build_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Error"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "prompt",
+          "link",
+          "photos",
+          "seconds",
+          "voice",
+          "language",
+          "style",
+          "script_status",
+          "script_error",
+          "page_title",
+          "page_error",
+          "title",
+          "hook",
+          "scenes",
+          "caption",
+          "build_status",
+          "build_step",
+          "build_progress",
+          "build_error",
+          "cost_usd"
+        ],
+        "title": "PlanRead",
+        "description": "An AI reel: what was asked for, its script and how far making it has got."
+      },
       "PlannedItemIn": {
         "properties": {
           "brand_id": {
@@ -14667,7 +15444,9 @@
               "uploading",
               "preparing",
               "ready",
-              "failed"
+              "failed",
+              "draft",
+              "building"
             ],
             "title": "Status"
           },
@@ -14681,6 +15460,25 @@
               }
             ],
             "title": "Error"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "upload",
+              "ai"
+            ],
+            "title": "Kind",
+            "default": "upload"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "clips": {
             "items": {
@@ -14852,6 +15650,8 @@
           "use_documents",
           "status",
           "error",
+          "kind",
+          "plan",
           "clips",
           "edit",
           "ai_status",
@@ -15473,6 +16273,253 @@
         },
         "type": "object",
         "title": "RunReviewIn"
+      },
+      "SceneIn": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "say": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Say"
+          },
+          "say_roman": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Say Roman",
+            "default": ""
+          },
+          "on_screen": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "On Screen",
+            "default": ""
+          },
+          "visual": {
+            "type": "string",
+            "maxLength": 400,
+            "title": "Visual",
+            "default": ""
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Search",
+            "default": ""
+          },
+          "product": {
+            "type": "boolean",
+            "title": "Product",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "say"
+        ],
+        "title": "SceneIn",
+        "description": "A scene as the person left it. A scene without an id is a new one."
+      },
+      "SceneRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "say": {
+            "type": "string",
+            "title": "Say"
+          },
+          "say_roman": {
+            "type": "string",
+            "title": "Say Roman",
+            "default": ""
+          },
+          "on_screen": {
+            "type": "string",
+            "title": "On Screen",
+            "default": ""
+          },
+          "visual": {
+            "type": "string",
+            "title": "Visual",
+            "default": ""
+          },
+          "search": {
+            "type": "string",
+            "title": "Search",
+            "default": ""
+          },
+          "product": {
+            "type": "boolean",
+            "title": "Product",
+            "default": false
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SceneSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "say",
+          "say_roman",
+          "on_screen",
+          "visual",
+          "search",
+          "product",
+          "source"
+        ],
+        "title": "SceneRead",
+        "description": "One scene of an AI reel's script."
+      },
+      "SceneSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "product",
+              "page",
+              "stock",
+              "ai",
+              "card"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "page"
+        ],
+        "title": "SceneSource",
+        "description": "Where an AI reel scene's picture came from."
+      },
+      "ScriptPatch": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "hook": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hook"
+          },
+          "scenes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SceneIn"
+                },
+                "type": "array",
+                "maxItems": 10,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenes"
+          },
+          "caption": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Caption-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "female_clear",
+                  "female_light",
+                  "male_upbeat",
+                  "male_calm"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "bold",
+                  "clean",
+                  "playful"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style"
+          }
+        },
+        "type": "object",
+        "title": "ScriptPatch",
+        "description": "Changes to an AI reel's script (and how it sounds) before it's made."
       },
       "SearchIn": {
         "properties": {
