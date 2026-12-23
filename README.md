@@ -1,8 +1,16 @@
 # CreatorFlow AI
 
-An AI content command center for creators and brands. A multi-agent LangGraph workflow turns a brief into on-brand drafts, using the brand's own documents (RAG). A human approves every draft before it can be scheduled.
+An AI Instagram assistant for small brands and creators. It learns the brand, writes posts and images in the brand's voice, edits reels, studies competitors for post ideas, plans a calendar and publishes to Instagram. The AI runs on Google Gemini, and a person approves every post before it can be scheduled.
 
-> Status: **Phase 6 done — campaigns, review, calendar, simulated publishing.** Every screen uses the real backend and your own data; there are no demo accounts (sign up to start). Overview and AI Analytics show real counts from your workspace; reach and engagement wait for real social accounts (publishing is simulated). The MSW mock API is only used by the frontend tests, or on request with `VITE_USE_MOCKS=true`.
+What it does:
+- **Brand onboarding:** an AI interview (plus the brand's website, Instagram and photos) builds the brand profile. Uploaded documents become a searchable knowledge base (RAG), so posts only state facts the brand gave.
+- **Posts and campaigns:** a LangGraph workflow turns a brief into drafts with captions, hashtags and AI images, checked against the brand's rules. Drafts go through review, approval and the calendar.
+- **Reel editor:** cut, trim and reorder the owner's own clips, then add text, subtitles, music, voiceover, transitions and colour looks. The AI suggests the edit, and ffmpeg renders the final 1080×1920 video.
+- **AI reel maker:** turns a topic and product photos into a short reel with a script, voice and pictures. It is switched on with `AI_REEL_ENABLED`.
+- **Competitors:** finds similar Instagram accounts, analyses their best posts and suggests original post ideas for the brand.
+- **Instagram publishing:** posts and reels go out through Meta's official API to a connected Instagram business account. Without one, the team is reminded to post from a phone.
+
+> Status: every screen uses the real backend and your own data; there are no demo accounts (sign up to start). Overview and AI Analytics show real counts and AI costs from your workspace; reach and likes are not read from Instagram yet. The MSW mock API is only used by the frontend tests, or on request with `VITE_USE_MOCKS=true`.
 
 ## Stack
 React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · S3-compatible storage (SeaweedFS locally) · LangGraph + Gemini (behind an `LLMProvider` adapter).
@@ -49,4 +57,4 @@ Upload PDF/DOCX/TXT/MD in Brand Studio → Knowledge. The worker extracts text, 
 Retrieval eval (20 questions over `docs/demo`): `cd backend && uv run python -m app.ai.evals.retrieval_eval` → `docs/eval/retrieval.md`.
 
 ## Decisions
-See [docs/adr](docs/adr): MVP scope, tenancy, simulated publishing, LLM provider + pgvector.
+See [docs/adr](docs/adr): MVP scope, tenancy, publishing, LLM provider + pgvector, onboarding agent, competitor discovery, competitor insights.
