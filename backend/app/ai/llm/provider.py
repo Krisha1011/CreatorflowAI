@@ -3,7 +3,7 @@
 `GeminiLLM` calls the Gemini REST API (`generateContent`) with a separate system
 instruction and JSON-schema structured output. With `web_search=True` the model may
 also search Google first (grounding), and the pages it used come back in `web_sources`.
-`FakeLLM` returns canned output for tests. Agent/feature code depends only on `LLM`, so Claude can be added as another
+`FakeLLM` returns canned output for tests. Agent/feature code depends only on `LLM`, so another provider can be added as an
 adapter without touching callers.
 """
 

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # --- knowledge ingestion ---
     knowledge_max_bytes: int = 10 * 1024 * 1024
 
-    # --- generation LLM (ADR 0004): Gemini now, Claude later behind the same interface ---
+    # --- generation LLM (ADR 0004): Gemini, other providers can be added behind the same interface ---
     llm_provider: Literal["gemini", "fake"] = "gemini"
     gemini_model: str = "gemini-3.8-flash"
     llm_timeout_s: int = 45

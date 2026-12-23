@@ -518,7 +518,7 @@ function seed() {
           payload: c.current,
           edited_by_user: false,
           author: 'Content Creation Agent',
-          model: 'claude-sonnet-5-5',
+          model: 'gemini-3.8-flash',
           prompt_version: 'content_create/v1',
           guideline_version: 3,
           created_at: c.created_at,

@@ -5,7 +5,7 @@ An AI content command center for creators and brands. A multi-agent LangGraph wo
 > Status: **Phase 6 done — campaigns, review, calendar, simulated publishing.** Every screen uses the real backend and your own data; there are no demo accounts (sign up to start). Overview and AI Analytics show real counts from your workspace; reach and engagement wait for real social accounts (publishing is simulated). The MSW mock API is only used by the frontend tests, or on request with `VITE_USE_MOCKS=true`.
 
 ## Stack
-React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · S3-compatible storage (SeaweedFS locally) · LangGraph + Claude (behind an `LLMProvider` adapter).
+React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy 2 (async) + Alembic · PostgreSQL 16 + pgvector · Redis + ARQ worker · S3-compatible storage (SeaweedFS locally) · LangGraph + Gemini (behind an `LLMProvider` adapter).
 
 ## Layout
 ```

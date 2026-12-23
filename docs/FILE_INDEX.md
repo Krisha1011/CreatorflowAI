@@ -20,7 +20,6 @@ mark a folder as a Python package.
 | `creatorflow_workflow_map.html` | Visual map of the workflow. |
 | `creatorflow_market_comparison.html` | Comparison with competing products. |
 | `onboarding_agent_prompt.md` | Design notes and prompt for the onboarding agent. |
-| `.claude/launch.json` | Dev-server definitions for previewing the app inside Claude. |
 
 ---
 
