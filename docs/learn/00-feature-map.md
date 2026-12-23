@@ -261,3 +261,5 @@ CompetitorsPage.tsx
 10. `10-everything-else.md`
 
 Also: `functions-reference.md` — the 80 main functions with their code, inputs, output and step-by-step explanation (⭐ = learn first).
+
+Also: `tech-stack.md` — every tool the project uses (Docker, Postgres, Redis, ngrok, Web Push, Gemini, ffmpeg…): what it is in general, what it does here, and why it was picked.
