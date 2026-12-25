@@ -30,6 +30,13 @@ GOOD = {
     "sources_used": [1],
     "assumptions": [],
 }
+# One reply fits both Instagram formats: captions drop the slides, carousels keep them.
+GOOD_ANY = {
+    **GOOD,
+    "slides": [
+        {"heading": f"Tip {i}", "text": "Trim the wick.", "visual_note": "x"} for i in range(5)
+    ],
+}
 BAD = {**GOOD, "body": "Guaranteed results, every single evening."}  # alice's claims_to_avoid
 
 
@@ -225,11 +232,12 @@ async def test_carousel_keeps_slides(client: AsyncClient, alice: Account) -> Non
 async def test_rejects_unavailable_formats_and_mismatches(
     client: AsyncClient, alice: Account
 ) -> None:
-    assert (await start(client, alice, format="video_script")).json()["error"]["code"] == (
+    assert (await start(client, alice, format="reel")).json()["error"]["code"] == (
         "format_unavailable"
     )
-    res = await start(client, alice, format="linkedin_post", platform="instagram")
-    assert res.status_code == 422
+    # Instagram only: other platforms and formats are refused.
+    assert (await start(client, alice, format="linkedin_post")).status_code == 422
+    assert (await start(client, alice, platform="linkedin")).status_code == 422
     assert (await start(client, alice, brief="short")).status_code == 422
 
 

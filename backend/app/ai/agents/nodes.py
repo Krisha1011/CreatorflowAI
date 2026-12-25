@@ -59,11 +59,9 @@ def _ids(state: WorkflowState) -> tuple[uuid.UUID, uuid.UUID]:
     return uuid.UUID(state["workspace_id"]), uuid.UUID(state["brand_id"])
 
 
-# Instagram alternates captions and carousels; LinkedIn gets LinkedIn posts.
+# Instagram alternates captions and carousels.
 FORMATS_FOR = {
     "instagram": ["social_caption", "carousel_outline"],
-    "linkedin": ["linkedin_post"],
-    "facebook": ["social_caption"],
 }
 
 

@@ -34,6 +34,7 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { STAGE_LABEL, isDue, stageOf, stagesFor, useApproveNow, useSolo } from '@/lib/flow'
 import { can, canSee } from '@/lib/permissions'
+import { DeletePostDialog } from './DeletePostButton'
 import { PostImages, downloadImages } from './PostImages'
 import { PostOnPhone } from './PostOnPhone'
 import { PostToInstagram } from './PostToInstagram'
@@ -46,7 +47,6 @@ import {
   useCampaign,
   useContent,
   useContentAction,
-  useDeleteContent,
   useEditContent,
   useInstagramAccount,
   type ContentAction,
@@ -317,7 +317,6 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
   const setTab = (t: DrawerTab) => setTabState({ id: contentId, from: initialTab, tab: t })
   const [changesOpen, setChangesOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const del = useDeleteContent()
   const [comment, setComment] = useState('')
   // "Post it now instead": the phone hand-off before (or instead of) the scheduled time.
   const [postNow, setPostNow] = useState<string | null>(null)
@@ -682,28 +681,14 @@ export function ContentDrawer({ contentId, onClose, initialTab = 'edit' }: Conte
         </>
       )}
 
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title="Delete this post?"
-        description={
-          item?.status === 'scheduled'
-            ? "It is taken off the calendar and won't go out. This can't be undone."
-            : "The post, its images and its versions are deleted. This can't be undone."
-        }
-        confirmLabel="Delete post"
-        destructive
-        onConfirm={async () => {
-          if (!item) return
-          try {
-            await del.mutateAsync(item.id)
-            toast.success('Post deleted')
-            onClose()
-          } catch (e) {
-            toast.error(e instanceof ApiError ? e.message : 'Could not delete the post')
-          }
-        }}
-      />
+      {item && (
+        <DeletePostDialog
+          item={item}
+          open={deleting}
+          onOpenChange={setDeleting}
+          onDeleted={onClose}
+        />
+      )}
       <ConfirmDialog
         open={changesOpen}
         onOpenChange={setChangesOpen}

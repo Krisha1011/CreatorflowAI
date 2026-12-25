@@ -4,7 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
-Platform = Literal["instagram", "linkedin", "youtube", "facebook"]
+# CreatorFlow is for Instagram only.
+Platform = Literal["instagram"]
 HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 LogoPosition = Literal["top-left", "top-right", "bottom-left", "bottom-right"]
 

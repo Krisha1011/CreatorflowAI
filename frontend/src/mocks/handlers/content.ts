@@ -55,7 +55,7 @@ export function validate(brandId: string, p: DraftPayload, platform: string): Va
       errors.push({ code: 'risky_claim', message: `Risky claim: "${risky}".`, field: 'body' })
     }
   }
-  const limit = platform === 'linkedin' ? 3000 : 2200
+  const limit = 2200
   const len = `${p.hook}\n\n${p.body}\n\n${p.cta}`.length
   if (len > limit) {
     errors.push({
@@ -185,6 +185,20 @@ export const contentHandlers = [
   ),
 
   /** Manual edit: creates a new version marked edited_by_user; approved/scheduled go back to review. */
+  http.delete(
+    `${API}/content/:id`,
+    guarded<IdParams>(({ params, ctx }) => {
+      if (ctx.role === 'reviewer') return apiError(403, 'forbidden', 'You cannot delete posts')
+      const item = db.content.find((c) => c.id === params.id && ctx.brandIds.has(c.brand_id))
+      if (!item) return notFound('Content')
+      if (item.status === 'published') {
+        return apiError(409, 'already_published', 'A published post cannot be deleted')
+      }
+      db.content = db.content.filter((c) => c !== item)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+
   http.patch(
     `${API}/content/:id`,
     guarded<IdParams>(async ({ request, params, ctx }) => {

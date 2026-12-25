@@ -1,8 +1,7 @@
 """Overview, analytics and usage: real counts from this workspace's own data.
 
-No engagement numbers (reach, likes, saves) exist yet: publishing is simulated, so
-nothing is measured on Instagram or LinkedIn. These schemas carry only what the app
-itself knows.
+No engagement numbers (reach, likes, saves) are read from Instagram yet. These schemas
+carry only what the app itself knows.
 """
 
 from datetime import date

@@ -25,14 +25,12 @@ describe('CampaignsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New campaign' }))
     const dialog = await screen.findByRole('dialog')
 
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Instagram' }))
     const end = within(dialog).getByLabelText('End date')
     await userEvent.clear(end)
     await userEvent.type(end, '2020-01-01')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
 
     expect(await within(dialog).findByText('Give the campaign a name')).toBeInTheDocument()
-    expect(within(dialog).getByText('Pick at least one channel')).toBeInTheDocument()
     expect(
       within(dialog).getByText('End date must be on or after the start date'),
     ).toBeInTheDocument()
@@ -46,7 +44,6 @@ describe('CampaignsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New campaign' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByLabelText('Campaign name'), 'Holiday gift guide')
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'LinkedIn' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }))
 
     await userEvent.click(

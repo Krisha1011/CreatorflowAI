@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 APPROVED_OR_LATER = ("approved", "scheduled", "published")
-AGENT_CHANNELS = ("instagram", "linkedin", "facebook")  # what the drafting agents support
+AGENT_CHANNELS = ("instagram",)  # what the drafting agents support
 GOAL_FOR = {
     "Brand awareness": "Brand awareness",
     "Engagement": "Engagement",

@@ -8,15 +8,14 @@ import {
   Field,
   FormGrid,
   Input,
-  Select,
   StickyActions,
   Textarea,
   toast,
 } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { PLATFORM_LABEL, formatDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { useSaveGuidelines, useUpdateBrand, type GuidelinesInput } from '@/lib/queries'
-import { PLATFORMS, type Brand, type BrandGuidelines } from '@/lib/types'
+import { type Brand, type BrandGuidelines } from '@/lib/types'
 import { VOICE_OPTIONS, brandSchema as schema, toFormValues, type BrandFormValues } from './helpers'
 import { ChoiceChips, TagInput } from './Pickers'
 
@@ -178,15 +177,6 @@ export function BrandProfileForm({
               </Field>
               <Field label="Call to action">
                 <Input placeholder="e.g. DM to order" {...register('cta_style')} />
-              </Field>
-              <Field label="Main platform">
-                <Select {...register('primary_platform')}>
-                  {PLATFORMS.map((p) => (
-                    <option key={p} value={p}>
-                      {PLATFORM_LABEL[p]}
-                    </option>
-                  ))}
-                </Select>
               </Field>
             </FormGrid>
             <Field label="Anything else the AI should know" error={errors.notes?.message}>

@@ -1,6 +1,6 @@
 """Publisher interface. SimulatedPublisher is the default (ADR 0003): no real posts.
 
-A real LinkedIn/Meta publisher (Stretch) implements the same `publish` and keeps its
+Real Instagram posting goes through `modules/integrations/instagram.py`, which keeps its
 OAuth tokens server-side, encrypted; nothing here ever reaches the frontend or the LLM.
 """
 

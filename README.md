@@ -9,6 +9,7 @@ What it does:
 - **AI reel maker:** turns a topic and product photos into a short reel with a script, voice and pictures. It is switched on with `AI_REEL_ENABLED`.
 - **Competitors:** finds similar Instagram accounts, analyses their best posts and suggests original post ideas for the brand.
 - **Instagram publishing:** posts and reels go out through Meta's official API to a connected Instagram business account. Without one, the team is reminded to post from a phone.
+- **Your data:** delete a post from its row or calendar card, or the whole account in Settings. `/privacy`, `/terms` and `/data-deletion` are public pages.
 
 > Status: every screen uses the real backend and your own data; there are no demo accounts (sign up to start). Overview and AI Analytics show real counts and AI costs from your workspace; reach and likes are not read from Instagram yet. The MSW mock API is only used by the frontend tests, or on request with `VITE_USE_MOCKS=true`.
 

@@ -3,6 +3,10 @@
 - Status: accepted
 - Date: 2026-11-24
 
+> **Update, 2026-12-25:** CreatorFlow is for **Instagram only**: captions, carousels and reels.
+> LinkedIn, Facebook and YouTube, and the formats made for them, were removed from the app and
+> the API (migration 0028).
+
 ## Context
 The build plan gives the MVP 28 days. The prototype offers 6 formats and 5 platforms, and building all of them would not fit.
 

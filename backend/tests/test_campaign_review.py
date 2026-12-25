@@ -17,6 +17,13 @@ from tests.test_publishing import campaign_body
 from tests.test_workflows import STRATEGY
 
 API = "/api/v1"
+# One reply fits both Instagram formats: captions drop the slides, carousels keep them.
+REPLY = {
+    **GOOD,
+    "slides": [
+        {"heading": f"Tip {i}", "text": "Trim the wick.", "visual_note": "x"} for i in range(5)
+    ],
+}
 
 
 async def drafted_campaign(client: AsyncClient, acct: Account) -> dict[str, Any]:
@@ -26,7 +33,7 @@ async def drafted_campaign(client: AsyncClient, acct: Account) -> dict[str, Any]
             f"{API}/campaigns", json=campaign_body(acct, posts=2), headers=acct.headers
         )
     ).json()
-    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    provider.set_llm(SeqLLM(STRATEGY, REPLY))
     assert await run_workflow(uuid.UUID(c["run_id"])) == "awaiting_approval"
     return dict((await client.get(f"{API}/campaigns/{c['id']}", headers=acct.headers)).json())
 
@@ -50,7 +57,7 @@ async def test_a_campaign_can_skip_the_brand_documents(client: AsyncClient, alic
     async with get_sessionmaker()() as s:
         run = await s.get(WorkflowRun, uuid.UUID(c["run_id"]))
         assert run is not None and run.request["use_documents"] is False
-    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    provider.set_llm(SeqLLM(STRATEGY, REPLY))
     assert await run_workflow(uuid.UUID(c["run_id"])) == "awaiting_approval"
     steps = (await client.get(f"{API}/workflows/runs/{c['run_id']}", headers=alice.headers)).json()[
         "steps"

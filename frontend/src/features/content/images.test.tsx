@@ -8,7 +8,7 @@ const file = (name: string) => new File(['png-bytes'], name, { type: 'image/png'
 
 async function openDrawer(title: string) {
   renderRoute('/content')
-  await userEvent.click(await screen.findByRole('button', { name: new RegExp(title) }))
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${title}`) }))
   return within(await screen.findByRole('dialog'))
 }
 
@@ -64,15 +64,6 @@ describe('Post images and preview', () => {
     expect(drawer.getByText('2/3')).toBeInTheDocument()
     await userEvent.click(drawer.getByRole('button', { name: 'Previous slide' }))
     expect(drawer.getByText('1/3')).toBeInTheDocument()
-  })
-
-  it('shows LinkedIn posts in a feed frame', async () => {
-    const c = db.content.find((x) => x.platform === 'linkedin')!
-    signInAsDemo()
-    const drawer = await openDrawer(c.title)
-    await userEvent.click(drawer.getByRole('tab', { name: 'Preview' }))
-    const preview = drawer.getByRole('region', { name: 'LinkedIn preview' })
-    expect(within(preview).getByText('Violet Atelier')).toBeInTheDocument()
   })
 
   it("regenerates the image with the team's notes", async () => {

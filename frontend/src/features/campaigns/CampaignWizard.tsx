@@ -23,9 +23,9 @@ import {
   zonedToUtc,
 } from '@/features/calendar/tz'
 import { ApiError } from '@/lib/api'
-import { DEFAULT_TZ, PLATFORM_LABEL } from '@/lib/format'
+import { DEFAULT_TZ } from '@/lib/format'
 import { useActiveBrand, useCreateCampaign, useKnowledge } from '@/lib/queries'
-import { CAMPAIGN_OBJECTIVES, PLATFORMS, TONES } from '@/lib/types'
+import { CAMPAIGN_OBJECTIVES, TONES } from '@/lib/types'
 import { Arrow, ArrowBack } from '@/components/ui/Arrow'
 
 const base = z.object({
@@ -37,9 +37,6 @@ const base = z.object({
   objective: z.enum(CAMPAIGN_OBJECTIVES),
   start_date: z.string().min(1, 'Pick a start date'),
   end_date: z.string().min(1, 'Pick an end date'),
-  channels: z
-    .array(z.enum(PLATFORMS), 'Pick at least one channel')
-    .min(1, 'Pick at least one channel'),
   audience_message: z
     .string()
     .trim()
@@ -64,7 +61,7 @@ const schema = base.refine((v) => v.end_date >= v.start_date, {
 export type CampaignWizardValues = z.input<typeof schema>
 type Parsed = z.output<typeof schema>
 
-const STEP1 = ['name', 'objective', 'start_date', 'end_date', 'channels'] as const
+const STEP1 = ['name', 'objective', 'start_date', 'end_date'] as const
 
 export function defaultWizardValues(
   tz: string,
@@ -76,7 +73,6 @@ export function defaultWizardValues(
     objective: 'Brand awareness',
     start_date: civilDayToInput(today),
     end_date: civilDayToInput(today + 30 * DAY_MS),
-    channels: ['instagram'],
     audience_message: '',
     generate: true,
     posts: 5,
@@ -141,7 +137,7 @@ function WizardForm({
         audience_message: v.audience_message.trim(),
         start_date: zonedToUtc(civilDayFromInput(v.start_date), 0, 0, tz).toISOString(),
         end_date: zonedToUtc(civilDayFromInput(v.end_date), 23, 59, tz).toISOString(),
-        channels: v.channels,
+        channels: ['instagram'],
         generate: v.generate,
         posts: v.posts,
         tone: v.tone,
@@ -182,30 +178,6 @@ function WizardForm({
             <Input type="date" {...register('end_date')} />
           </Field>
         </FormGrid>
-        <fieldset
-          className="my-3 border-0 p-0"
-          aria-describedby={errors.channels ? 'channels-error' : undefined}
-        >
-          <legend className="mb-1.5 text-[11.5px] font-bold text-ink-soft">Channels</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {PLATFORMS.map((p) => (
-              <label key={p} className="flex items-center gap-1.5 text-[13px]">
-                <input
-                  type="checkbox"
-                  value={p}
-                  className="size-4 accent-primary"
-                  {...register('channels')}
-                />
-                {PLATFORM_LABEL[p]}
-              </label>
-            ))}
-          </div>
-          {errors.channels && (
-            <p id="channels-error" role="alert" className="mt-1 text-[11.5px] text-red-ink">
-              {errors.channels.message}
-            </p>
-          )}
-        </fieldset>
       </div>
 
       <div hidden={step !== 2}>

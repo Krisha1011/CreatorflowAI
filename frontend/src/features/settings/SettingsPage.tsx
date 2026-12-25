@@ -20,6 +20,7 @@ import {
   Tag,
   toast,
 } from '@/components/ui'
+import { LegalLinks } from '@/features/legal/LegalPages'
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLE_TONE, can } from '@/lib/permissions'
@@ -32,6 +33,7 @@ import {
 } from '@/lib/queries'
 import { PasswordCard, WorkspaceCard } from './AccountCards'
 import { ConnectedAccountsCard } from './ConnectedAccountsCard'
+import { DeleteAccountCard } from './DeleteAccountCard'
 import { PhoneNotificationsCard } from './PhoneNotificationsCard'
 import { TeamCard } from './TeamCard'
 
@@ -289,7 +291,11 @@ export function SettingsPage() {
         <PasswordCard />
         <PhoneNotificationsCard />
         {isOwner && <UsageCard />}
+        <div id="delete-account" className="scroll-mt-24">
+          <DeleteAccountCard />
+        </div>
       </div>
+      <LegalLinks className="mt-4" />
     </>
   )
 }

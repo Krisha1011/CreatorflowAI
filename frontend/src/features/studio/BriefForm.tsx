@@ -1,18 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button, DocumentsSwitch, Field, Input, Select, Textarea } from '@/components/ui'
-import { FORMAT_LABEL, PLATFORM_LABEL } from '@/lib/format'
-import {
-  FORMATS,
-  GOALS,
-  MVP_FORMATS,
-  PLATFORMS,
-  TONES,
-  type ContentFormat,
-  type Platform,
-} from '@/lib/types'
+import { FORMAT_LABEL } from '@/lib/format'
+import { FORMATS, GOALS, TONES } from '@/lib/types'
 import { Spark } from '@/components/ui/Arrow'
 
 export const briefSchema = z.object({
@@ -22,7 +14,7 @@ export const briefSchema = z.object({
     .min(10, 'Describe what you want in at least 10 characters')
     .max(2000, 'Keep the brief under 2,000 characters'),
   format: z.enum(FORMATS),
-  platform: z.enum(PLATFORMS),
+  platform: z.literal('instagram'),
   tone: z.string().min(1),
   goal: z.string().min(1),
   // '' = let the app pick the product named in the brief (or the brand's only one).
@@ -82,7 +74,6 @@ export function BriefForm({
     defaultValues: { ...DEFAULT_BRIEF, ...defaultValues },
   })
 
-  const format = watch('format')
   const useDocuments = watch('use_documents')
   const brief = watch('brief')
   // Big catalogs: type to narrow the list; the chosen product always stays in it.
@@ -92,9 +83,6 @@ export function BriefForm({
   const shownProducts = q
     ? products.filter((p) => p.id === chosen || p.name.toLowerCase().includes(q))
     : products
-  useEffect(() => {
-    if (format === 'linkedin_post') setValue('platform', 'linkedin')
-  }, [format, setValue])
 
   return (
     <form onSubmit={handleSubmit((v) => onSubmit(v))} noValidate aria-label="Content brief">
@@ -127,25 +115,9 @@ export function BriefForm({
         <div className="grid grid-cols-1 gap-x-4 @[26rem]:grid-cols-2">
           <Field label="Content format">
             <Select {...register('format')}>
-              {FORMATS.map((f: ContentFormat) => {
-                const mvp = MVP_FORMATS.includes(f)
-                return (
-                  <option key={f} value={f} disabled={!mvp}>
-                    {FORMAT_LABEL[f]}
-                    {mvp ? '' : ' (soon)'}
-                  </option>
-                )
-              })}
-            </Select>
-          </Field>
-          <Field
-            label="Platform"
-            hint={format === 'linkedin_post' ? 'LinkedIn posts publish to LinkedIn' : undefined}
-          >
-            <Select {...register('platform')}>
-              {PLATFORMS.map((p: Platform) => (
-                <option key={p} value={p}>
-                  {PLATFORM_LABEL[p]}
+              {FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {FORMAT_LABEL[f]}
                 </option>
               ))}
             </Select>

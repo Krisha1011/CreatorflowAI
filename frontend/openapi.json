@@ -316,6 +316,46 @@
         ]
       }
     },
+    "/api/v1/me/delete": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete Account",
+        "description": "Delete your account and every workspace only you own, with all their data and files.\nNeeds your password: 400 wrong_password otherwise. This can't be undone.",
+        "operationId": "delete_account_api_v1_me_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/password-reset/request": {
       "post": {
         "tags": [
@@ -4062,12 +4102,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "instagram",
-                    "linkedin",
-                    "youtube",
-                    "facebook"
-                  ],
+                  "const": "instagram",
                   "type": "string"
                 },
                 {
@@ -8191,6 +8226,21 @@
         "title": "AIRevision",
         "description": "The AI rewrote this draft from a reviewer's request; the editor still checks it."
       },
+      "AccountDeleteIn": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AccountDeleteIn"
+      },
       "AccountRead": {
         "properties": {
           "platform": {
@@ -9169,12 +9219,7 @@
           },
           "primary_platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Primary Platform",
             "default": "instagram"
           }
@@ -9229,12 +9274,7 @@
           },
           "primary_platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Primary Platform"
           },
           "visual": {
@@ -9455,12 +9495,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": [
-                  "instagram",
-                  "linkedin",
-                  "youtube",
-                  "facebook"
-                ]
+                "const": "instagram"
               },
               {
                 "type": "null"
@@ -9651,12 +9686,7 @@
           "channels": {
             "items": {
               "type": "string",
-              "enum": [
-                "instagram",
-                "linkedin",
-                "youtube",
-                "facebook"
-              ]
+              "const": "instagram"
             },
             "type": "array",
             "maxItems": 4,
@@ -9788,12 +9818,7 @@
           "channels": {
             "items": {
               "type": "string",
-              "enum": [
-                "instagram",
-                "linkedin",
-                "youtube",
-                "facebook"
-              ]
+              "const": "instagram"
             },
             "type": "array",
             "title": "Channels"
@@ -9979,11 +10004,7 @@
           "channels": {
             "items": {
               "type": "string",
-              "enum": [
-                "instagram",
-                "linkedin",
-                "facebook"
-              ]
+              "const": "instagram"
             },
             "type": "array",
             "maxItems": 3,
@@ -10127,12 +10148,7 @@
               {
                 "items": {
                   "type": "string",
-                  "enum": [
-                    "instagram",
-                    "linkedin",
-                    "youtube",
-                    "facebook"
-                  ]
+                  "const": "instagram"
                 },
                 "type": "array",
                 "maxItems": 4,
@@ -10264,12 +10280,7 @@
         "properties": {
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "in_progress": {
@@ -10835,22 +10846,13 @@
             "enum": [
               "social_caption",
               "carousel_outline",
-              "linkedin_post",
-              "video_script",
-              "blog_outline",
-              "campaign_ideas",
               "reel"
             ],
             "title": "Format"
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "status": {
@@ -11108,22 +11110,13 @@
             "enum": [
               "social_caption",
               "carousel_outline",
-              "linkedin_post",
-              "video_script",
-              "blog_outline",
-              "campaign_ideas",
               "reel"
             ],
             "title": "Format"
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "status": {
@@ -11824,12 +11817,7 @@
           },
           "primary_platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Primary Platform",
             "default": "instagram"
           },
@@ -12002,12 +11990,7 @@
           },
           "primary_platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Primary Platform",
             "default": "instagram"
           },
@@ -12406,22 +12389,13 @@
             "enum": [
               "social_caption",
               "carousel_outline",
-              "linkedin_post",
-              "video_script",
-              "blog_outline",
-              "campaign_ideas",
               "reel"
             ],
             "title": "Format"
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "tone": {
@@ -12516,12 +12490,7 @@
           "platforms": {
             "items": {
               "type": "string",
-              "enum": [
-                "instagram",
-                "linkedin",
-                "youtube",
-                "facebook"
-              ]
+              "const": "instagram"
             },
             "type": "array",
             "title": "Platforms"
@@ -12593,12 +12562,7 @@
           "platforms": {
             "items": {
               "type": "string",
-              "enum": [
-                "instagram",
-                "linkedin",
-                "youtube",
-                "facebook"
-              ]
+              "const": "instagram"
             },
             "type": "array",
             "title": "Platforms"
@@ -14663,12 +14627,7 @@
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "format": {
@@ -14676,10 +14635,6 @@
             "enum": [
               "social_caption",
               "carousel_outline",
-              "linkedin_post",
-              "video_script",
-              "blog_outline",
-              "campaign_ideas",
               "reel"
             ],
             "title": "Format"
@@ -14716,12 +14671,7 @@
         "properties": {
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "created": {
@@ -16711,22 +16661,13 @@
             "enum": [
               "social_caption",
               "carousel_outline",
-              "linkedin_post",
-              "video_script",
-              "blog_outline",
-              "campaign_ideas",
               "reel"
             ],
             "title": "Format"
           },
           "platform": {
             "type": "string",
-            "enum": [
-              "instagram",
-              "linkedin",
-              "youtube",
-              "facebook"
-            ],
+            "const": "instagram",
             "title": "Platform"
           },
           "tone": {

@@ -36,7 +36,7 @@ from app.modules.workspaces.models import CAN_EDIT, CAN_REVIEW, Role
 log = logging.getLogger(__name__)
 NOT_FOUND = AppError(404, "not_found", "Content not found")
 # Image-first platforms: a post can't be scheduled there without its image(s).
-NEEDS_IMAGE = {"instagram": "Instagram", "facebook": "Facebook"}
+NEEDS_IMAGE = {"instagram": "Instagram"}
 MAX_SLIDES = 10
 
 

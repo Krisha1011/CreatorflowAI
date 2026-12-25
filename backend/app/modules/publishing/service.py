@@ -31,12 +31,7 @@ from app.modules.workspaces.models import OWNER_ONLY, Workspace
 log = logging.getLogger(__name__)
 
 BATCH = 25
-PLATFORM_NAME = {
-    "instagram": "Instagram",
-    "facebook": "Facebook",
-    "linkedin": "LinkedIn",
-    "youtube": "YouTube",
-}
+PLATFORM_NAME = {"instagram": "Instagram"}
 
 
 def checklist(item: ContentAsset) -> str | None:

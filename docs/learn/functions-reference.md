@@ -2473,8 +2473,8 @@ def validate_draft(
 | Name | Type | What it is |
 |---|---|---|
 | `payload` | `DraftPayload` | the post: `hook`, `body`, `cta`, `hashtags`, `alt_text`, `slides` (carousels) |
-| `fmt` | `str` | the format, e.g. `"social_caption"`, `"carousel_outline"`, `"linkedin_post"` |
-| `platform` | `str` | e.g. `"instagram"`, `"linkedin"`, `"facebook"`, `"youtube"` |
+| `fmt` | `str` | the format, e.g. `"social_caption"`, `"carousel_outline"`, `"reel"` |
+| `platform` | `str` | always `"instagram"` |
 | `rules` | `BrandRules` | the brand's `words_to_avoid`, `claims_to_avoid` and `hashtag_policy` text |
 | `originals` | `Originals \| None` | optional: stored competitor captions and names to compare against |
 
@@ -2485,7 +2485,7 @@ def validate_draft(
 2. (lines 114–126) Required parts: empty hook = error `missing_hook`; empty body = error `missing_body` (not for carousels); no CTA (call to action) = warning `missing_cta`.
 3. (lines 128–148) Brand rules: each word and claim the brand avoids is searched with `find_term` (exact match, or a close spelling like "guarenteed"). A hit = error `banned_word` or `banned_claim`.
 4. (lines 150–160) Generic risky wording from `RISKY_PATTERNS` ("guaranteed", "100%", "cures", "risk-free", "clinically proven"...) = error `risky_claim`, unless the same words were already reported in step 3.
-5. (lines 162–181) Platform limits: caption longer than the platform allows (Instagram 2,200 characters, LinkedIn 3,000...) = error `too_long`; more hashtags than allowed (30, or 15 on YouTube) = error `hashtag_limit`.
+5. (lines 162–181) Platform limits: caption longer than the platform allows (Instagram 2,200 characters) = error `too_long`; more hashtags than allowed (30) = error `hashtag_limit`.
 6. (lines 182–193) Brand hashtag policy: reads text like "3-5 hashtags" or "max 5" with `_hashtag_range`; outside that range = warning `hashtag_policy`.
 7. (lines 195–217) Carousels: no slides = error, more than 20 = error, not 3–10 = warning.
 8. (lines 218–223) Instagram post without alt text (a picture description for blind users) = warning `missing_alt_text`.
@@ -3180,7 +3180,7 @@ async def calendar(state: WorkflowState) -> Out:
 1. (lines 650–655) Imports what it needs and collects this run's post ids.
 2. (lines 656–665) Loads only the posts of this workspace that are really `"approved"`.
 3. (lines 666–676) Makes a short item per approved post, in the drafts' order.
-4. (lines 677–679) Calls the `propose_slots` tool: one post per day from tomorrow (or the campaign's start day if later), at the platform's best local time (e.g. Instagram 18:30, LinkedIn 09:30) in the workspace's time zone.
+4. (lines 677–679) Calls the `propose_slots` tool: one post per day from tomorrow (or the campaign's start day if later), at the platform's best local time (Instagram 18:30) in the workspace's time zone.
 5. (lines 680–684) Saves the proposal on the run's `result`.
 6. (lines 685–687) Returns the proposal and a summary.
 
@@ -3538,7 +3538,7 @@ Side effects: a status-history row (via `set_status`), notifications, an audit r
 4. (lines 276–289) campaign rules: a campaign post cannot be submitted or approved alone (409). A reviewer may send back one campaign post, but must write a comment (422).
 5. (lines 290–295) the post's current status must be in the allowed "from" list.
 6. (lines 296–303) `submit` and `schedule` are blocked while `asset.validation` has errors.
-7. (lines 304–312) extra checks for `schedule`: `media_problem` (image for Instagram/Facebook, every carousel slide's image, video for a reel), a chosen date (`scheduled_at`), and a date in the future.
+7. (lines 304–312) extra checks for `schedule`: `media_problem` (an image for a post, every carousel slide's image, video for a reel), a chosen date (`scheduled_at`), and a date in the future.
 8. (lines 313–318) `schedule` resets `publish_attempts` to 0, so the hand-off reminder will be sent again for the new time. `retry` clears the old error and, if the time has passed, sets it to now so the publisher picks it up within a minute.
 9. (lines 319–326) remembers the old status. The reviewer's comment is saved only for `request-changes`; every other action clears it. A new change request also removes the old `ai_revision` mark from `asset.brief`.
 10. (line 327) `set_status` changes the status and writes a `content_status_history` row.
@@ -4185,7 +4185,7 @@ It opens its own database session.
 **Step by step**
 1. (lines 219–234) in one session, finds up to 25 posts that are `scheduled`, due, not deleted, not reminded yet (`publish_attempts == 0`) and not auto-posted (`~_auto_clause()` means "NOT the Instagram-auto posts", which `publish_due` handles). Locks them with `FOR UPDATE SKIP LOCKED`, oldest first.
 2. (line 236) sets `publish_attempts = 1`, which marks "reminder sent". Scheduling the post again (`transition` "schedule") resets it to 0.
-3. (lines 237–238) gets the workspace owners and the platform's display name (for example "LinkedIn").
+3. (lines 237–238) gets the workspace owners and the platform's display name ("Instagram").
 4. (lines 239–247) notifies only the owners, because only owners post to the brand's accounts. The link opens the post.
 5. (lines 248–257) writes an audit row (`post_due`) and counts the post.
 6. (lines 258–261) commits all of them at once, logs the count and returns it.

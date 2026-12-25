@@ -15,7 +15,7 @@ import {
   SkeletonCard,
   Textarea,
 } from '@/components/ui'
-import { useActiveBrand, useCampaigns } from '@/lib/queries'
+import { useCampaigns } from '@/lib/queries'
 import { CAMPAIGN_OBJECTIVES, type Campaign } from '@/lib/types'
 import { CreateTabs } from '@/features/studio/CreateTabs'
 import { CampaignWizard, type CampaignWizardValues } from './CampaignWizard'
@@ -52,7 +52,6 @@ function CampaignCard({ c }: { c: Campaign }) {
 
 /** The prototype's "Campaign brief builder": a quick start that opens the wizard prefilled. */
 function BriefBuilder({ onStart }: { onStart: (prefill: Partial<CampaignWizardValues>) => void }) {
-  const { brand } = useActiveBrand()
   const [name, setName] = useState('')
   const [objective, setObjective] = useState<CampaignWizardValues['objective']>('Brand awareness')
   const [audience, setAudience] = useState('')
@@ -70,7 +69,6 @@ function BriefBuilder({ onStart }: { onStart: (prefill: Partial<CampaignWizardVa
             name,
             objective,
             audience_message: audience,
-            channels: brand ? [brand.primary_platform] : ['instagram'],
           })
         }}
       >

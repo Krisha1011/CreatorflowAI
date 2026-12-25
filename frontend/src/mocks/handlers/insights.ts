@@ -17,7 +17,7 @@ function withLiveDrafts(r: WorkflowRunDetail): WorkflowRunDetail {
   return { ...r, drafts: r.drafts.map((d) => db.content.find((c) => c.id === d.id) ?? d) }
 }
 
-const CHANNELS = ['instagram', 'linkedin', 'facebook', 'youtube'] as const
+const CHANNELS = ['instagram'] as const
 const STATUSES = ['draft', 'in_review', 'approved', 'scheduled', 'published', 'failed'] as const
 
 function channelsOf(items: ContentItem[]): ChannelActivity[] {

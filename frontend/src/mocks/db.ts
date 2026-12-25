@@ -237,7 +237,7 @@ function seed() {
       words_to_use: ['thoughtful design', 'creative process', 'practical ideas'],
       words_to_avoid: ['guaranteed results', 'best in the world'],
       claims_to_avoid: ['misleading claims', '100% success'],
-      platforms: ['instagram', 'linkedin'],
+      platforms: ['instagram'],
       cta_style: 'Soft, invitational ("Save this", "Tell us")',
       emoji_policy: 'light',
       hashtag_policy: '3–5 relevant hashtags, no banned or generic spam tags',
@@ -300,7 +300,7 @@ function seed() {
       audience_message: 'Small business owners — we make thoughtful design approachable.',
       start_date: ist(1, 0),
       end_date: ist(30, 23),
-      channels: ['instagram', 'linkedin'],
+      channels: ['instagram'],
       status: 'active',
       planned_count: 8,
       approved_count: 6,
@@ -323,7 +323,7 @@ function seed() {
       audience_message: 'Build interest before the brand-kit template release.',
       start_date: ist(20, 0),
       end_date: ist(40, 23), // Dec 10 (Date.UTC rolls over)
-      channels: ['instagram', 'youtube'],
+      channels: ['instagram'],
       status: 'needs_review',
       planned_count: 5,
       approved_count: 2,
@@ -347,7 +347,7 @@ function seed() {
       audience_message: 'Share practical tips and build community.',
       start_date: ist(28, 0),
       end_date: ist(61, 23), // Dec 31
-      channels: ['instagram', 'linkedin', 'youtube'],
+      channels: ['instagram'],
       status: 'planning',
       planned_count: 6,
       approved_count: 1,
@@ -374,8 +374,8 @@ function seed() {
     item({
       id: 'c2',
       title: 'Weekly idea',
-      format: 'linkedin_post',
-      platform: 'linkedin',
+      format: 'social_caption',
+      platform: 'instagram',
       status: 'published',
       scheduled_at: ist(23, 9),
       published_url: 'https://sim.creatorflow.ai/li/c2',
@@ -413,8 +413,8 @@ function seed() {
     item({
       id: 'c5',
       title: 'Short tutorial',
-      format: 'video_script',
-      platform: 'youtube',
+      format: 'social_caption',
+      platform: 'instagram',
       status: 'scheduled',
       scheduled_at: ist(25, 17),
       campaign_id: 'cp_launch',
@@ -422,8 +422,8 @@ function seed() {
     item({
       id: 'c6',
       title: 'Case study',
-      format: 'linkedin_post',
-      platform: 'linkedin',
+      format: 'social_caption',
+      platform: 'instagram',
       status: 'scheduled',
       scheduled_at: ist(25, 9, 30),
       campaign_id: 'cp_awareness',
@@ -440,8 +440,8 @@ function seed() {
     item({
       id: 'c8',
       title: 'Our creative process explained',
-      format: 'linkedin_post',
-      platform: 'linkedin',
+      format: 'social_caption',
+      platform: 'instagram',
       status: 'draft',
       scheduled_at: ist(27, 9),
     }),
@@ -465,8 +465,8 @@ function seed() {
     item({
       id: 'c11',
       title: 'Client spotlight',
-      format: 'linkedin_post',
-      platform: 'linkedin',
+      format: 'social_caption',
+      platform: 'instagram',
       status: 'approved',
       scheduled_at: ist(26, 9),
       campaign_id: 'cp_awareness',
@@ -570,7 +570,7 @@ function seed() {
   runs[1]!.approval_status = 'pending'
   runs[1]!.request = {
     objective: 'Launch the spring collection',
-    channels: ['instagram', 'linkedin'],
+    channels: ['instagram'],
     posts: 2,
   }
   runs[1]!.drafts = content.filter((c) => c.id === 'c7' || c.id === 'c13')

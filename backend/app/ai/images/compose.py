@@ -14,8 +14,8 @@ SIZES: dict[str, tuple[int, int]] = {
     "9:16": (1080, 1920),
     "16:9": (1920, 1080),
 }
-# Instagram feed is portrait 4:5; LinkedIn and Facebook are square (the brand default).
-PLATFORM_ASPECT = {"instagram": "4:5", "linkedin": "1:1", "facebook": "1:1", "youtube": "16:9"}
+# The Instagram feed is portrait 4:5.
+PLATFORM_ASPECT = {"instagram": "4:5"}
 ALLOWED_UPLOADS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 MAX_PIXELS = 40_000_000  # refuse decompression bombs
 THUMB = 480

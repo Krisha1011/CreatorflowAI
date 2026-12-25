@@ -25,15 +25,9 @@ AUTHOR = "Content Creation Agent"
 FORMAT_LABEL = {
     "social_caption": "social media caption",
     "carousel_outline": "carousel post",
-    "linkedin_post": "LinkedIn post",
     "reel": "Reel caption",
 }
-PLATFORM_LABEL = {
-    "instagram": "Instagram",
-    "linkedin": "LinkedIn",
-    "facebook": "Facebook",
-    "youtube": "YouTube",
-}
+PLATFORM_LABEL = {"instagram": "Instagram"}
 FORMAT_RULES = {
     "social_caption": (
         "- hook: the opening line, under 125 characters, that stops the scroll.\n"
@@ -57,16 +51,6 @@ FORMAT_RULES = {
         " concretely (what it is, shape, materials, colours), then setting, light and the"
         " overall look of the carousel.\n"
         "- alt_text: one sentence describing the cover."
-    ),
-    "linkedin_post": (
-        "- hook: the first 1-2 lines, written to earn the 'see more' click.\n"
-        "- body: 120-250 words, short paragraphs, professional but human; a story or insight.\n"
-        "- cta: end with a question or invitation that starts a conversation.\n"
-        "- hashtags: 3 relevant hashtags at most.\n"
-        "- visual_brief: an image that fits this exact brief, with its main subject described"
-        " concretely (what it is, shape, materials, colours) and the setting.\n"
-        "- alt_text: one sentence describing that image.\n"
-        "- slides: empty list."
     ),
     "reel": (
         "- hook: the caption's opening line, under 125 characters.\n"

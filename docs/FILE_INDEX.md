@@ -393,7 +393,7 @@ mark a folder as a Python package.
 | `ProgressBar.tsx` | Progress bar. |
 | `Skeleton.tsx` | Loading placeholders. |
 | `IconTile.tsx` | Coloured square holding an icon. |
-| `PlatformIcon.tsx`, `FormatIcon.tsx` | Icons for platforms (Instagram, LinkedIn…) and formats (caption, carousel…). |
+| `PlatformIcon.tsx`, `FormatIcon.tsx` | Icons for the platform (Instagram) and formats (caption, carousel…). |
 | `Arrow.tsx` | Arrow and spark icons for links. |
 | `Brand.tsx` | CreatorFlow logo and background. |
 | `misc.tsx` | `PageHeader`, `EmptyState`, `ErrorState`, `RowItem`, `Note`, `AIHighlight`. |
@@ -466,6 +466,7 @@ mark a folder as a Python package.
 **content** (post details, used by library/approvals)
 | File | What it does |
 |---|---|
+| `DeletePostButton.tsx` | The bin on post rows and calendar cards, and its "Delete this post?" question. |
 | `ContentDrawer.tsx` | Side panel for one post: edit fields, validation, sources, versions, actions (submit/approve/schedule…). |
 | `PostPreview.tsx` | How the post looks on its platform (image, carousel, or what's happening). |
 | `PostImages.tsx` | Image thumbnails, download all images. |
@@ -525,7 +526,9 @@ mark a folder as a Python package.
 **settings** (`/settings`)
 | File | What it does |
 |---|---|
-| `SettingsPage.tsx` | Profile, team, connected accounts, notifications, usage/image limit. |
+| `SettingsPage.tsx` | Profile, team, connected accounts, notifications, usage/image limit, delete account. |
+| `DeleteAccountCard.tsx` | Deletes the account and the workspaces only it owns, after the password. |
+| `features/legal/LegalPages.tsx` | The public pages `/privacy`, `/terms` and `/data-deletion`. |
 | `TeamCard.tsx` | Invite members, resend/revoke, change roles, remove. |
 | `ConnectedAccountsCard.tsx` | Connect/disconnect Instagram; handles the return from Meta login. |
 | `PhoneNotificationsCard.tsx` | Turn push notifications on/off for this device; send a test. |

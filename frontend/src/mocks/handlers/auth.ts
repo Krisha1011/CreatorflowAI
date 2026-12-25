@@ -110,6 +110,30 @@ export const authHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
 
+  http.post(
+    `${API}/me/delete`,
+    guarded(async ({ request, ctx }) => {
+      const { password } = (await request.json()) as { password: string }
+      if (password !== ctx.user.password) {
+        return apiError(400, 'wrong_password', "Your password isn't right")
+      }
+      const id = ctx.user.id
+      const gone = new Set(
+        db.workspaces
+          .filter((w) => {
+            const owners = w.members.filter((m) => m.role === 'owner')
+            return owners.length === 1 && owners[0]!.user_id === id
+          })
+          .map((w) => w.id),
+      )
+      db.workspaces = db.workspaces.filter((w) => !gone.has(w.id))
+      for (const w of db.workspaces) w.members = w.members.filter((m) => m.user_id !== id)
+      db.brands = db.brands.filter((b) => !gone.has(b.workspace_id))
+      db.users = db.users.filter((u) => u.id !== id)
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+
   http.get(
     `${API}/me`,
     guarded(({ ctx }) => {

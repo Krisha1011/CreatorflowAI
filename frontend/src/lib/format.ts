@@ -4,25 +4,11 @@ export const DEFAULT_TZ = 'Asia/Kolkata'
 
 export const PLATFORM_LABEL: Record<Platform, string> = {
   instagram: 'Instagram',
-  linkedin: 'LinkedIn',
-  youtube: 'YouTube',
-  facebook: 'Facebook',
-}
-
-export const PLATFORM_SHORT: Record<Platform, string> = {
-  instagram: 'IG',
-  linkedin: 'LI',
-  youtube: 'YT',
-  facebook: 'FB',
 }
 
 export const FORMAT_LABEL: Record<ContentFormat, string> = {
   social_caption: 'Social media caption',
   carousel_outline: 'Carousel outline',
-  linkedin_post: 'LinkedIn post',
-  video_script: 'Short-form video script',
-  blog_outline: 'Blog article outline',
-  campaign_ideas: 'Content campaign ideas',
   reel: 'Reel',
 }
 
