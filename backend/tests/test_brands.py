@@ -63,7 +63,7 @@ async def test_brand_lists_only_show_own_workspace(
 async def test_create_update_and_refresh_persists(client: AsyncClient, alice: Account) -> None:
     created = await client.post(
         f"{API}/brands",
-        json={"name": "  Second Brand ", "primary_platform": "linkedin", "website": ""},
+        json={"name": "  Second Brand ", "primary_platform": "instagram", "website": ""},
         headers=alice.headers,
     )
     assert created.status_code == 201
@@ -80,7 +80,14 @@ async def test_create_update_and_refresh_persists(client: AsyncClient, alice: Ac
     again = (await client.get(f"{API}/brands/{brand['id']}", headers=alice.headers)).json()
     assert again["description"] == "Now with a description"
     assert again["website"].startswith("https://example.com")
-    assert again["primary_platform"] == "linkedin"  # untouched by partial update
+    assert again["primary_platform"] == "instagram"  # untouched by partial update
+    # CreatorFlow is for Instagram only.
+    other = await client.post(
+        f"{API}/brands",
+        json={"name": "Elsewhere", "primary_platform": "linkedin"},
+        headers=alice.headers,
+    )
+    assert other.status_code == 422
 
 
 async def test_validation_errors_use_the_error_shape(client: AsyncClient, alice: Account) -> None:

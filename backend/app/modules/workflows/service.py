@@ -27,7 +27,6 @@ from app.modules.workflows.schemas import (
 FORMAT_TITLE = {
     "social_caption": "Caption",
     "carousel_outline": "Carousel",
-    "linkedin_post": "LinkedIn post",
 }
 
 
@@ -58,10 +57,8 @@ async def create_run(
             raise AppError(
                 422,
                 "format_unavailable",
-                "This format isn't available yet. Use a caption, carousel or LinkedIn post.",
+                "This format isn't available. Use a caption or a carousel.",
             )
-        if data.format == "linkedin_post" and data.platform != "linkedin":
-            raise AppError(422, "validation_error", "LinkedIn posts must target LinkedIn.")
     await get_brand(session, workspace_id, data.brand_id)  # 404 for another workspace's brand
     new_campaign = None
     if isinstance(data, CampaignRunIn):

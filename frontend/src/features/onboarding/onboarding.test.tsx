@@ -32,7 +32,7 @@ describe('Onboarding wizard', () => {
     signInAsDemo()
     const { router } = renderRoute('/onboarding')
     // No Meta app keys on this server: straight to the questions.
-    // Topics are picked like on LinkedIn: suggestions, or your own.
+    // Topics are picked: suggestions, or your own.
     const topics = await screen.findByRole('group', { name: 'What do you post about?' })
     expect(topics).toHaveTextContent('0/5 picked')
     await userEvent.click(screen.getByRole('checkbox', { name: 'Handmade & crafts' }))

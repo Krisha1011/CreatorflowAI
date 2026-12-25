@@ -180,6 +180,15 @@ async def instagram_check_job(_ctx: dict[str, Any]) -> dict[str, int]:
         return {"needs_reconnect": await check_all(s)}
 
 
+async def clean_workspace_job(
+    _ctx: dict[str, Any], workspace_id: str, brand_ids: list[str], run_ids: list[str]
+) -> dict[str, int]:
+    """After an account is deleted: its workspace's stored files and saved agent runs."""
+    from app.modules.auth.deletion import clean_workspace
+
+    return {"deleted": await clean_workspace(workspace_id, brand_ids, run_ids)}
+
+
 async def purge_competitor_posts_job(_ctx: dict[str, Any]) -> dict[str, int]:
     """Daily: delete competitor captions older than 30 days (insights evidence and the
     originality check only use recent ones)."""
@@ -246,6 +255,7 @@ class WorkerSettings:
         reel_subtitles_job,
         reel_add_clips_job,
         ai_reel_script_job,
+        clean_workspace_job,
         func(ai_reel_build_job, timeout=1800, max_tries=1),
         # Waiting for another reel to finish counts toward the timeout, so it is long.
         func(reel_render_job, timeout=3600, max_tries=1),

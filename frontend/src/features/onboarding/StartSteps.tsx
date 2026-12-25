@@ -23,7 +23,7 @@ const GOALS: { value: Goal; label: string }[] = [
   { value: 'visit', label: 'Visit my website' },
 ]
 
-/** Topics to pick from, like LinkedIn's "topics you post about". */
+/** Topics to pick from. */
 const TOPICS = [
   'Fashion',
   'Beauty & skincare',

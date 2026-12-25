@@ -118,6 +118,10 @@ class PasswordResetConfirmIn(BaseModel):
     password: NewPassword
 
 
+class AccountDeleteIn(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: NewPassword

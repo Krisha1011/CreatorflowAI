@@ -17,20 +17,14 @@ import {
   toast,
 } from '@/components/ui'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { DeletePostButton } from '@/features/content/DeletePostButton'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { can } from '@/lib/permissions'
-import {
-  DEFAULT_TZ,
-  FORMAT_LABEL,
-  PLATFORM_LABEL,
-  PLATFORM_SHORT,
-  STATUS_LABEL,
-} from '@/lib/format'
+import { DEFAULT_TZ, FORMAT_LABEL, PLATFORM_LABEL, STATUS_LABEL } from '@/lib/format'
 import { useCalendar, useCampaigns, useReschedule } from '@/lib/queries'
-import { PLATFORMS, type ContentItem } from '@/lib/types'
+import type { ContentItem } from '@/lib/types'
 import { AddContentModal } from './AddContentModal'
-import { CHANNEL_STYLE, CHANNEL_TAG } from './channels'
 import { MoveModal } from './MoveModal'
 import {
   DAY_MS,
@@ -76,7 +70,7 @@ function EventChip({
       }}
       className={cn(
         'group mt-[7px] rounded-[5px] p-[5px] text-[11.5px] leading-tight',
-        CHANNEL_STYLE[item.platform],
+        'bg-primary-soft text-primary-ink',
         item.status === 'failed' && 'ring-1 ring-red-ink',
         draggable && 'cursor-grab active:cursor-grabbing',
       )}
@@ -93,23 +87,24 @@ function EventChip({
             title={STATUS_LABEL[item.status]}
             className={cn('size-1.5 shrink-0 rounded-full', DOT[STATUS_TONE[item.status]])}
           />
-          <span className="font-semibold break-words">
-            {PLATFORM_SHORT[item.platform]} · {item.title}
-          </span>
+          <span className="font-semibold break-words">{item.title}</span>
         </span>
         <span className="mt-0.5 block opacity-80">
           {timeLabel(item.scheduled_at!, tz)} · {STATUS_LABEL[item.status]}
         </span>
       </button>
       {draggable && (
-        <button
-          type="button"
-          onClick={onMove}
-          className="mt-1 text-[10.5px] font-bold underline opacity-70 hover:opacity-100 focus:opacity-100"
-          aria-label={`Move ${item.title}`}
-        >
-          Move…
-        </button>
+        <div className="mt-1 flex items-center justify-between gap-1">
+          <button
+            type="button"
+            onClick={onMove}
+            className="text-[10.5px] font-bold underline opacity-70 hover:opacity-100 focus:opacity-100"
+            aria-label={`Move ${item.title}`}
+          >
+            Move…
+          </button>
+          <DeletePostButton item={item} small className="text-primary-ink" />
+        </div>
       )}
     </div>
   )
@@ -119,7 +114,6 @@ export function CalendarPage() {
   const ws = useActiveWorkspace()
   const tz = ws?.timezone ?? DEFAULT_TZ
   const [monday, setMonday] = useState(() => weekStartOf(Date.now(), tz))
-  const [platform, setPlatform] = useState('')
   const [campaignId, setCampaignId] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   const [moving, setMoving] = useState<ContentItem | null>(null)
@@ -136,7 +130,6 @@ export function CalendarPage() {
   const bounds = weekBounds(monday, tz)
   const calendar = useCalendar({
     ...bounds,
-    platform: platform || undefined,
     campaign_id: campaignId || undefined,
   })
   const campaigns = useCampaigns()
@@ -242,16 +235,6 @@ export function CalendarPage() {
         </div>
 
         <div className="mb-3 grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:max-w-xl">
-          <Field label="Channel" className="my-0">
-            <Select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              <option value="">All channels</option>
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {PLATFORM_LABEL[p]}
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Field label="Campaign" className="my-0">
             <Select value={campaignId} onChange={(e) => setCampaignId(e.target.value)}>
               <option value="">All campaigns</option>
@@ -331,11 +314,9 @@ export function CalendarPage() {
         )}
 
         <div className="mt-[18px] flex flex-wrap gap-1">
-          {PLATFORMS.map((p) => (
-            <Tag key={p} tone={CHANNEL_TAG[p]} dot>
-              {PLATFORM_LABEL[p]}
-            </Tag>
-          ))}
+          <Tag tone="primary" dot>
+            Instagram
+          </Tag>
           <Tag tone="red" dot>
             Failed to publish
           </Tag>

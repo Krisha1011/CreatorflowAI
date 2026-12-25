@@ -11,14 +11,10 @@ from app.modules.media.schemas import PostImage
 ContentFormat = Literal[
     "social_caption",
     "carousel_outline",
-    "linkedin_post",
-    "video_script",
-    "blog_outline",
-    "campaign_ideas",
     "reel",
 ]
-# ADR 0001: the MVP generates these three; the rest are Stretch.
-MVP_FORMATS: tuple[str, ...] = ("social_caption", "carousel_outline", "linkedin_post")
+# Written from a brief; reels are made in the reel editors.
+MVP_FORMATS: tuple[str, ...] = ("social_caption", "carousel_outline")
 ContentStatus = Literal["draft", "in_review", "approved", "scheduled", "published", "failed"]
 
 _REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)

@@ -11,7 +11,7 @@ from app.ai.llm import provider
 from app.modules.workspaces.models import Role
 from tests.conftest import Account, FakePool
 from tests.test_brands import add_member, as_member
-from tests.test_content import BAD, GOOD, SeqLLM, generate
+from tests.test_content import BAD, GOOD, GOOD_ANY, SeqLLM, generate
 from tests.test_workflows import STRATEGY, start_campaign
 
 API = "/api/v1"
@@ -137,7 +137,7 @@ async def test_a_new_change_request_replaces_the_old_ai_revision(
 async def test_campaign_drafts_sent_back_can_be_revised(
     client: AsyncClient, alice: Account, fakes: FakePool
 ) -> None:
-    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    provider.set_llm(SeqLLM(STRATEGY, GOOD_ANY))
     run = await start_campaign(client, alice)
     await run_workflow(uuid.UUID(run["id"]))
     run = (await client.get(f"{API}/workflows/runs/{run['id']}", headers=alice.headers)).json()

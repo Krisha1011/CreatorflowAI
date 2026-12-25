@@ -54,6 +54,8 @@ interface AuthContextValue {
   /** Signed-in user accepts an invite link; switches to the joined workspace. */
   acceptInvite: (token: string) => Promise<WorkspaceSummary>
   logout: () => Promise<void>
+  /** Deletes the account and the workspaces only it owns, then signs out. */
+  deleteAccount: (password: string) => Promise<void>
   reloadMe: () => Promise<void>
 }
 
@@ -179,6 +181,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       logout: async () => {
         await api.post('/auth/logout', { refresh_token: readRefresh() }).catch(() => undefined)
+        useWorkspaceStore.getState().clear()
+        signOutLocal()
+      },
+      deleteAccount: async (password) => {
+        await api.post('/me/delete', { password })
         useWorkspaceStore.getState().clear()
         signOutLocal()
       },

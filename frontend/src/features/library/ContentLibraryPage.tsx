@@ -8,7 +8,6 @@ import {
   buttonClass,
   ErrorState,
   PageHeader,
-  Select,
   SkeletonCard,
   StatusBadge,
   Tag,
@@ -16,13 +15,14 @@ import {
 import { ReviewQueue } from '@/features/approvals/ApprovalsPage'
 import { ChangesList } from '@/features/changes/ChangesRequestedPage'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { DeletePostButton } from '@/features/content/DeletePostButton'
 import { PostThumb } from '@/features/content/PostImages'
 import { cn } from '@/lib/cn'
 import { isDue, useSolo } from '@/lib/flow'
-import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { FORMAT_LABEL, formatDateTime } from '@/lib/format'
 import { can } from '@/lib/permissions'
 import { useCampaigns, useContentList } from '@/lib/queries'
-import { PLATFORMS, type ContentItem, type Platform } from '@/lib/types'
+import type { ContentItem } from '@/lib/types'
 import { Spark } from '@/components/ui/Arrow'
 
 type TabKey =
@@ -98,40 +98,50 @@ function tabsFor(opts: {
 
 /** One grid for the header and every row, so the columns line up. */
 const ROW_GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 @3xl:grid-cols-[minmax(0,1fr)_10rem_6.5rem_10rem_7.5rem]'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 @3xl:grid-cols-[minmax(0,1fr)_10rem_10rem_7.5rem]'
 
-function RowHeader() {
+function RowHeader({ canDelete }: { canDelete: boolean }) {
   return (
     <li
       aria-hidden
       className={cn(
         ROW_GRID,
         'hidden border-b border-line px-1 pb-1.5 text-[11px] font-semibold tracking-wider text-muted uppercase @3xl:grid',
+        canDelete && 'pr-11',
       )}
     >
       <span className="pl-12">Post</span>
       <span>Format</span>
-      <span>Channel</span>
       <span>When</span>
       <span className="text-right">Status</span>
     </li>
   )
 }
 
-function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () => void }) {
+function Row({
+  item,
+  tz,
+  onOpen,
+  canDelete,
+}: {
+  item: ContentItem
+  tz?: string
+  onOpen: () => void
+  canDelete: boolean
+}) {
   const errors = item.validation.errors.length
   const due = isDue(item)
   const when =
     item.scheduled_at && item.status !== 'published' ? formatDateTime(item.scheduled_at, tz) : ''
 
   return (
-    <li className="border-b border-line last:border-0">
+    <li className="flex items-center gap-1 border-b border-line last:border-0">
       <button
         type="button"
         onClick={onOpen}
         className={cn(
           ROW_GRID,
-          'w-full rounded-[10px] bg-transparent px-1 py-2 text-left transition-colors hover:bg-subtle/60',
+          'min-w-0 flex-1 rounded-[10px] bg-transparent px-1 py-2 text-left transition-colors hover:bg-subtle/60',
         )}
       >
         <span className="flex min-w-0 items-center gap-3">
@@ -141,16 +151,13 @@ function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () 
             <b className="line-clamp-2 block text-[13.5px] text-ink @3xl:truncate">{item.title}</b>
             {/* Narrow: one line under the title. Wide: the same facts get their own columns. */}
             <span className="mt-0.5 block truncate text-[12px] text-muted @3xl:hidden">
-              {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]}
+              {FORMAT_LABEL[item.format]}
               {when ? ` · ${when}` : ''}
             </span>
           </span>
         </span>
         <span className="hidden truncate text-[12.5px] text-ink-soft @3xl:block">
           {FORMAT_LABEL[item.format]}
-        </span>
-        <span className="hidden truncate text-[12.5px] text-ink-soft @3xl:block">
-          {PLATFORM_LABEL[item.platform]}
         </span>
         <span className="hidden truncate text-[12.5px] text-ink-soft tabular-nums @3xl:block">
           {when || '—'}
@@ -164,6 +171,12 @@ function Row({ item, tz, onOpen }: { item: ContentItem; tz?: string; onOpen: () 
           {due ? <Tag tone="amber">Due</Tag> : <StatusBadge status={item.status} />}
         </span>
       </button>
+      {/* The slot stays for posted items, so the status column lines up. */}
+      {canDelete && (
+        <span className="w-9 shrink-0">
+          <DeletePostButton item={item} />
+        </span>
+      )}
     </li>
   )
 }
@@ -183,7 +196,6 @@ export function ContentLibraryPage() {
   const asked = params.get('tab') === 'in_review' && canReview ? 'review' : params.get('tab')
   const [picked, setPicked] = useState<TabKey | null>(null)
   const tab = (tabs.find((t) => t.key === (picked ?? asked)) ?? tabs[0]!).key
-  const [platform, setPlatform] = useState<Platform | ''>('')
   // ?open=<id> (from a "time to post" notification) opens that post straight away.
   const [openId, setOpenId] = useState<string | null>(params.get('open'))
 
@@ -192,7 +204,7 @@ export function ContentLibraryPage() {
   const count = (t: TabDef) =>
     all.filter(t.match).length +
     (t.key === 'review' ? campaigns.filter((c) => c.review_state === 'in_review').length : 0)
-  const items = all.filter(def.match).filter((i) => !platform || i.platform === platform)
+  const items = all.filter(def.match)
 
   return (
     <>
@@ -233,21 +245,6 @@ export function ContentLibraryPage() {
               )
             })}
           </div>
-          {tab !== 'review' && tab !== 'changes' && (
-            <Select
-              aria-label="Platform"
-              value={platform}
-              onChange={(e) => setPlatform(e.target.value as Platform | '')}
-              className="w-full sm:w-40"
-            >
-              <option value="">All platforms</option>
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {PLATFORM_LABEL[p]}
-                </option>
-              ))}
-            </Select>
-          )}
         </div>
 
         <div className="mt-3">
@@ -280,13 +277,14 @@ export function ContentLibraryPage() {
               )}
               {items.length > 0 && (
                 <ul aria-label="Posts" className="@container m-0 list-none p-0">
-                  <RowHeader />
+                  <RowHeader canDelete={canCreate} />
                   {items.map((item) => (
                     <Row
                       key={item.id}
                       item={item}
                       tz={ws?.timezone}
                       onOpen={() => setOpenId(item.id)}
+                      canDelete={canCreate}
                     />
                   ))}
                 </ul>

@@ -33,7 +33,7 @@ from app.modules.insights.schemas import (
 from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import Workspace
 
-CHANNELS = ("instagram", "linkedin", "facebook")  # what the app drafts and publishes for
+CHANNELS = ("instagram",)  # what the app drafts and publishes for
 IN_PROGRESS = ("draft", "in_review", "approved")
 STATUS_ORDER = ("draft", "in_review", "approved", "scheduled", "published", "failed")
 

@@ -150,6 +150,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Account
+         * @description Delete your account and every workspace only you own, with all their data and files.
+         *     Needs your password: 400 wrong_password otherwise. This can't be undone.
+         */
+        post: operations["delete_account_api_v1_me_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password-reset/request": {
         parameters: {
             query?: never;
@@ -2031,6 +2052,11 @@ export interface components {
              */
             at: string;
         };
+        /** AccountDeleteIn */
+        AccountDeleteIn: {
+            /** Password */
+            password: string;
+        };
         /** AccountRead */
         AccountRead: {
             /** Platform */
@@ -2401,9 +2427,9 @@ export interface components {
             /**
              * Primary Platform
              * @default instagram
-             * @enum {string}
+             * @constant
              */
-            primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            primary_platform: "instagram";
         };
         /** BrandRead */
         BrandRead: {
@@ -2427,9 +2453,9 @@ export interface components {
             website: string | null;
             /**
              * Primary Platform
-             * @enum {string}
+             * @constant
              */
-            primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            primary_platform: "instagram";
             visual: components["schemas"]["BrandVisual-Output"];
             /**
              * Created At
@@ -2495,7 +2521,7 @@ export interface components {
             /** Website */
             website?: string | null;
             /** Primary Platform */
-            primary_platform?: ("instagram" | "linkedin" | "youtube" | "facebook") | null;
+            primary_platform?: "instagram" | null;
             visual?: components["schemas"]["BrandVisual-Input"] | null;
         };
         /**
@@ -2594,7 +2620,7 @@ export interface components {
              */
             end_date: string;
             /** Channels */
-            channels: ("instagram" | "linkedin" | "youtube" | "facebook")[];
+            channels: "instagram"[];
             /**
              * Generate
              * @default true
@@ -2660,7 +2686,7 @@ export interface components {
              */
             end_date: string;
             /** Channels */
-            channels: ("instagram" | "linkedin" | "youtube" | "facebook")[];
+            channels: "instagram"[];
             /**
              * Status
              * @enum {string}
@@ -2717,7 +2743,7 @@ export interface components {
             /** Objective */
             objective: string;
             /** Channels */
-            channels: ("instagram" | "linkedin" | "facebook")[];
+            channels: "instagram"[];
             /**
              * Posts
              * @default 3
@@ -2766,7 +2792,7 @@ export interface components {
             /** End Date */
             end_date?: string | null;
             /** Channels */
-            channels?: ("instagram" | "linkedin" | "youtube" | "facebook")[] | null;
+            channels?: "instagram"[] | null;
             /** Status */
             status?: ("planning" | "active" | "completed" | "archived") | null;
         };
@@ -2818,9 +2844,9 @@ export interface components {
         ChannelActivity: {
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /** In Progress */
             in_progress: number;
             /** Scheduled */
@@ -3032,12 +3058,12 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
+            format: "social_caption" | "carousel_outline" | "reel";
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /**
              * Status
              * @enum {string}
@@ -3114,12 +3140,12 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
+            format: "social_caption" | "carousel_outline" | "reel";
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /**
              * Status
              * @enum {string}
@@ -3395,9 +3421,9 @@ export interface components {
             /**
              * Primary Platform
              * @default instagram
-             * @enum {string}
+             * @constant
              */
-            primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            primary_platform: "instagram";
             /** Colors */
             colors?: string[];
             /**
@@ -3465,9 +3491,9 @@ export interface components {
             /**
              * Primary Platform
              * @default instagram
-             * @enum {string}
+             * @constant
              */
-            primary_platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            primary_platform: "instagram";
             /** Colors */
             colors: string[];
             /**
@@ -3611,12 +3637,12 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
+            format: "social_caption" | "carousel_outline" | "reel";
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /**
              * Tone
              * @default Friendly and engaging
@@ -3659,7 +3685,7 @@ export interface components {
             /** Claims To Avoid */
             claims_to_avoid?: string[];
             /** Platforms */
-            platforms?: ("instagram" | "linkedin" | "youtube" | "facebook")[];
+            platforms?: "instagram"[];
             /**
              * Cta Style
              * @default
@@ -3693,7 +3719,7 @@ export interface components {
             /** Claims To Avoid */
             claims_to_avoid: string[];
             /** Platforms */
-            platforms: ("instagram" | "linkedin" | "youtube" | "facebook")[];
+            platforms: "instagram"[];
             /**
              * Cta Style
              * @default
@@ -4584,14 +4610,14 @@ export interface components {
             title: string;
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /**
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
+            format: "social_caption" | "carousel_outline" | "reel";
             /**
              * Scheduled At
              * Format: date-time
@@ -4604,9 +4630,9 @@ export interface components {
         PlatformActivity: {
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /** Created */
             created: number;
             /** Published */
@@ -5363,12 +5389,12 @@ export interface components {
              * Format
              * @enum {string}
              */
-            format: "social_caption" | "carousel_outline" | "linkedin_post" | "video_script" | "blog_outline" | "campaign_ideas" | "reel";
+            format: "social_caption" | "carousel_outline" | "reel";
             /**
              * Platform
-             * @enum {string}
+             * @constant
              */
-            platform: "instagram" | "linkedin" | "youtube" | "facebook";
+            platform: "instagram";
             /**
              * Tone
              * @default Friendly and engaging
@@ -6102,6 +6128,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PasswordChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_account_api_v1_me_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeleteIn"];
             };
         };
         responses: {
@@ -8001,7 +8058,7 @@ export interface operations {
             query?: {
                 from?: string | null;
                 to?: string | null;
-                platform?: ("instagram" | "linkedin" | "youtube" | "facebook") | null;
+                platform?: "instagram" | null;
                 campaign_id?: string | null;
             };
             header?: {

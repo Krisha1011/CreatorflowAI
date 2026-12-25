@@ -19,7 +19,7 @@ Intent = Literal[
     "competitor_discovery",
     "competitor_insights",
 ]
-Channel = Literal["instagram", "linkedin", "facebook"]
+Channel = Literal["instagram"]
 
 _REQUIRED = ConfigDict(json_schema_serialization_defaults_required=True)
 

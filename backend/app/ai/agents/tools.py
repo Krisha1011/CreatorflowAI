@@ -292,13 +292,10 @@ async def set_review_status(
         return [a.id for a in rows]
 
 
-# Local posting times that tend to work per platform (simple heuristics until Phase 8
-# analytics can learn them from real performance).
+# A local posting time that tends to work on Instagram (a simple heuristic until
+# analytics can learn it from real performance).
 BEST_TIME = {
     "instagram": time(18, 30),
-    "linkedin": time(9, 30),
-    "facebook": time(13, 0),
-    "youtube": time(17, 0),
 }
 
 

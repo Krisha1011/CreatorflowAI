@@ -1,7 +1,7 @@
 import type { ContentFormat, DraftPayload } from './types'
 
 /**
- * The text you paste into Instagram / LinkedIn: hook, body, call to action and
+ * The text you paste into Instagram: hook, body, call to action and
  * hashtags. Carousels also list their slides (for the designer) after the caption.
  */
 export function postText(p: DraftPayload, format?: ContentFormat): string {

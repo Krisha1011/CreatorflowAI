@@ -195,7 +195,6 @@ describe('Competitor insights', () => {
     expect(brief.value).toMatch(/^5 ways to care for a crochet toy\. A carousel with five/)
     expect(brief.value).toContain('Keep your plushie soft for years')
     expect(screen.getByLabelText('Content format')).toHaveValue('carousel_outline')
-    expect(screen.getByLabelText('Platform')).toHaveValue('instagram')
 
     await userEvent.click(screen.getByRole('button', { name: /Generate content/ }))
     await waitFor(() => expect(db.lastIdeaUpdate?.status).toBe('used'))

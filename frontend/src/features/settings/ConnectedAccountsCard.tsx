@@ -137,7 +137,7 @@ export function ConnectedAccountsCard() {
       {ig && !broken && (
         <Note>
           {account
-            ? 'Scheduled Instagram posts go out by themselves at their time. Other platforms: you get a reminder to post from your phone.'
+            ? 'Scheduled Instagram posts go out by themselves at their time.'
             : ig.available
               ? owner
                 ? 'Connect your Instagram professional (Business or Creator) account and scheduled posts go out by themselves.'

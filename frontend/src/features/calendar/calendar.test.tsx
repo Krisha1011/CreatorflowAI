@@ -62,8 +62,8 @@ describe('CalendarPage', () => {
     renderRoute('/calendar')
     expect(await screen.findByText('12 items planned')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'November 23 – 29, 2026' })).toBeInTheDocument()
-    expect(screen.getByText(/IG · Studio story/)).toBeInTheDocument()
-    expect(screen.getByText(/IG · Community Q&A/)).toBeInTheDocument()
+    expect(screen.getByText(/^Studio story/)).toBeInTheDocument()
+    expect(screen.getByText(/^Community Q&A/)).toBeInTheDocument()
     const tue = screen.getByRole('listitem', { name: 'TUE 24' })
     expect(within(tue).getByText(/Behind the scenes: Studio day/)).toBeInTheDocument()
   })
@@ -79,12 +79,17 @@ describe('CalendarPage', () => {
     expect(await screen.findByText('0 items planned')).toBeInTheDocument()
   })
 
-  it('filters by channel', async () => {
+  it('deletes a planned post from its card, after asking', async () => {
     signInAsDemo()
     renderRoute('/calendar')
     await screen.findByText('12 items planned')
-    await userEvent.selectOptions(screen.getByLabelText('Channel'), 'linkedin')
-    expect(await screen.findByText('4 items planned')).toBeInTheDocument()
+    // Published posts stay as the record of what went out.
+    expect(screen.queryByRole('button', { name: 'Delete Studio story' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Short tutorial' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this post?' })
+    expect(within(dialog).getByText(/taken off the calendar/)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete post' }))
+    expect(await screen.findByText('11 items planned')).toBeInTheDocument()
   })
 
   it('validates and adds a content item', async () => {

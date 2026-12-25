@@ -16,7 +16,6 @@ export function CampaignStatusTag({ status }: { status: CampaignStatus }) {
 }
 
 export function channelsLabel(channels: Platform[]): string {
-  if (channels.length >= 3) return 'Multi-platform'
   return channels.map((c) => PLATFORM_LABEL[c]).join(' + ')
 }
 

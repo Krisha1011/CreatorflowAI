@@ -2,8 +2,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response
 
 from app.api.deps import CurrentUser, SessionDep
 from app.core.ratelimit import auth_rate_limit, refresh_rate_limit
-from app.modules.auth import service
+from app.modules.auth import deletion, service
 from app.modules.auth.schemas import (
+    AccountDeleteIn,
     LoginIn,
     LoginOut,
     LogoutIn,
@@ -62,6 +63,14 @@ async def change_password(
 ) -> Response:
     """Change your password; the current one is required. 400 wrong_password otherwise."""
     await service.change_password(session, user, data.current_password, data.new_password)
+    return Response(status_code=204)
+
+
+@router.post("/me/delete", status_code=204, dependencies=limited)
+async def delete_account(data: AccountDeleteIn, session: SessionDep, user: CurrentUser) -> Response:
+    """Delete your account and every workspace only you own, with all their data and files.
+    Needs your password: 400 wrong_password otherwise. This can't be undone."""
+    await deletion.delete_account(session, user, data.password)
     return Response(status_code=204)
 
 

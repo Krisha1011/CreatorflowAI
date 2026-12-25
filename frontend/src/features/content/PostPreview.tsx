@@ -2,18 +2,13 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  Globe,
   Heart,
   MessageCircle,
   MoreHorizontal,
   Play,
-  Repeat2,
   Send,
-  Share2,
-  ThumbsUp,
   Volume2,
   VolumeX,
-  type LucideIcon,
 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
@@ -271,93 +266,19 @@ export function InstagramFrame({
   )
 }
 
-function Feed({
-  item,
-  who,
-  actions,
-  meta,
-}: {
-  item: ContentItem
-  who: Identity
-  actions: { icon: LucideIcon; label: string }[]
-  meta: string
-}) {
-  return (
-    <div className="overflow-hidden rounded-[14px] border border-line bg-white text-[13px] text-[#111] shadow-card">
-      <div className="flex items-center gap-2 px-3 pt-3">
-        <Avatar who={who} size={40} />
-        <div className="min-w-0">
-          <b className="block truncate">{who.name}</b>
-          <span className="flex items-center gap-1 text-[11.5px] text-[#65676b]">
-            {meta} · <Globe aria-hidden className="size-3" />
-          </span>
-        </div>
-      </div>
-      <p className="m-0 px-3 py-2 leading-snug">
-        <Caption text={captionOf(item)} limit={210} more="see more" />
-      </p>
-      <Media item={item} ratio="1 / 1" />
-      <div
-        aria-hidden
-        className="flex justify-around border-t border-[#e4e6eb] px-2 py-2 text-[12.5px] font-semibold text-[#65676b]"
-      >
-        {actions.map(({ icon: Icon, label }) => (
-          <span key={label} className="flex items-center gap-1.5">
-            <Icon className="size-4" strokeWidth={1.8} />
-            {label}
-          </span>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const LABEL: Record<string, string> = {
-  instagram: 'Instagram',
-  linkedin: 'LinkedIn',
-  facebook: 'Facebook',
-}
-
 export function PostPreview({ item, className }: { item: ContentItem; className?: string }) {
-  const who = useIdentity(item.brand_id)
-  const platform = LABEL[item.platform] ?? item.platform
   return (
     <section
-      aria-label={`${platform} preview`}
+      aria-label="Instagram preview"
       className={cn('mx-auto w-full max-w-[380px]', className)}
     >
-      {item.platform === 'linkedin' ? (
-        <Feed
-          item={item}
-          who={who}
-          meta="Now"
-          actions={[
-            { icon: ThumbsUp, label: 'Like' },
-            { icon: MessageCircle, label: 'Comment' },
-            { icon: Repeat2, label: 'Repost' },
-            { icon: Send, label: 'Send' },
-          ]}
-        />
-      ) : item.platform === 'facebook' ? (
-        <Feed
-          item={item}
-          who={who}
-          meta="Just now"
-          actions={[
-            { icon: ThumbsUp, label: 'Like' },
-            { icon: MessageCircle, label: 'Comment' },
-            { icon: Share2, label: 'Share' },
-          ]}
-        />
-      ) : (
-        <InstagramFrame
-          brandId={item.brand_id}
-          media={<Media item={item} ratio="4 / 5" />}
-          caption={captionOf(item)}
-        />
-      )}
+      <InstagramFrame
+        brandId={item.brand_id}
+        media={<Media item={item} ratio="4 / 5" />}
+        caption={captionOf(item)}
+      />
       <p className="mt-2 mb-0 text-center text-[11.5px] text-muted">
-        A preview of how it will look on {platform}; the real app may differ slightly.
+        A preview of how it will look on Instagram; the real app may differ slightly.
       </p>
     </section>
   )

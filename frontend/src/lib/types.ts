@@ -25,8 +25,8 @@ export type InvitationPreview = Schemas['InvitationPreview']
 export type InviteRole = Schemas['InvitationCreate']['role']
 
 // ---------- brands (generated) & knowledge ----------
-export const PLATFORMS = ['instagram', 'linkedin', 'youtube', 'facebook'] as const
-export type Platform = (typeof PLATFORMS)[number]
+/** CreatorFlow is for Instagram only. */
+export type Platform = Schemas['BrandRead']['primary_platform']
 
 export type Brand = Schemas['BrandRead']
 export type BrandGuidelines = Schemas['GuidelinesRead']
@@ -51,18 +51,10 @@ export const CONTENT_STATUSES = [
 ] as const
 export type ContentStatus = (typeof CONTENT_STATUSES)[number]
 
-/** MVP formats (ADR 0001); the others are Stretch and shown disabled. */
-export const FORMATS = [
-  'social_caption',
-  'carousel_outline',
-  'linkedin_post',
-  'video_script',
-  'blog_outline',
-  'campaign_ideas',
-] as const
+/** Formats written from a brief. */
+export const FORMATS = ['social_caption', 'carousel_outline'] as const
 /** Reels are made in the Reel editor, not from a written brief, so they aren't in FORMATS. */
 export type ContentFormat = (typeof FORMATS)[number] | 'reel'
-export const MVP_FORMATS: ContentFormat[] = ['social_caption', 'carousel_outline', 'linkedin_post']
 
 export const TONES = [
   'Friendly and engaging',

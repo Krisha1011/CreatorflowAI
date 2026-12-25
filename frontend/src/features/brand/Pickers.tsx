@@ -133,7 +133,7 @@ export function ChoiceChips<T extends string>({
   )
 }
 
-/** Several topics as tappable chips, like LinkedIn's "topics you post about": pick from
+/** Several topics as tappable chips: pick from
  * suggestions or add your own. A checkbox group underneath. */
 export function TopicChips({
   label,

@@ -19,7 +19,7 @@ from app.modules.workflows.models import WorkflowRun
 from app.modules.workspaces.models import Role
 from tests.conftest import Account, FakePool
 from tests.test_brands import add_member, as_member
-from tests.test_content import GOOD, SeqLLM
+from tests.test_content import GOOD_ANY, SeqLLM
 
 API = "/api/v1"
 STRATEGY = {
@@ -33,7 +33,7 @@ STRATEGY = {
 CAMPAIGN = {
     "intent": "campaign",
     "objective": "Launch the Monsoon Petrichor candle for the rainy season",
-    "channels": ["instagram", "linkedin"],
+    "channels": ["instagram"],
     "posts": 2,
     "tone": "Storytelling",
     "goal": "Product promotion",
@@ -59,7 +59,7 @@ async def get_run(client: AsyncClient, acct: Account, run_id: str) -> dict[str, 
 
 
 async def paused_campaign(client: AsyncClient, acct: Account) -> dict[str, Any]:
-    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    provider.set_llm(SeqLLM(STRATEGY, GOOD_ANY))
     run = await start_campaign(client, acct)
     assert await run_workflow(uuid.UUID(run["id"])) == "awaiting_approval"
     return await get_run(client, acct, run["id"])
@@ -92,10 +92,11 @@ async def test_campaign_runs_every_agent_and_pauses_for_approval(
         ("human_approval", "running"),
     ]
     assert run["strategy"]["theme"] == "Monsoon evenings at home"
-    # One post per channel; the drafts wait for the editor to send the campaign.
+    # Instagram alternates captions and carousels; the drafts wait for the editor to send
+    # the campaign.
     assert [(d["platform"], d["format"], d["status"]) for d in run["drafts"]] == [
         ("instagram", "social_caption", "draft"),
-        ("linkedin", "linkedin_post", "draft"),
+        ("instagram", "carousel_outline", "draft"),
     ]
     # A run started from the AI Agents page gets its own campaign.
     assert run["campaign_id"] and all(d["campaign_id"] == run["campaign_id"] for d in run["drafts"])
@@ -151,7 +152,7 @@ async def test_approval_resumes_the_graph_to_a_schedule_proposal(
     first, second = (datetime.fromisoformat(p["slot"]) for p in slots)
     assert (second.date() - first.date()).days == 1  # one post per day
     # Best local time per platform, in the workspace time zone (Asia/Kolkata).
-    assert (first.hour, first.minute, second.hour, second.minute) == (18, 30, 9, 30)
+    assert (first.hour, first.minute, second.hour, second.minute) == (18, 30, 18, 30)
     assert first.utcoffset() is not None and first.utcoffset().total_seconds() == 19800
     assert done["duration_ms"] is not None
 
@@ -217,7 +218,7 @@ async def test_a_crashed_run_resumes_from_its_checkpoint(
         "content_strategy",
     ]
 
-    llm = SeqLLM(GOOD)
+    llm = SeqLLM(GOOD_ANY)
     provider.set_llm(llm)
     assert await run_workflow(uuid.UUID(run["id"])) == "awaiting_approval"
     assert len(llm.calls) == 2  # only the two drafts: strategy came from the checkpoint
@@ -227,7 +228,7 @@ async def test_a_crashed_run_resumes_from_its_checkpoint(
 
 
 async def test_runs_are_bounded_by_an_llm_call_budget(client: AsyncClient, alice: Account) -> None:
-    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    provider.set_llm(SeqLLM(STRATEGY, GOOD_ANY))
     run = await start_campaign(client, alice)
     async with get_sessionmaker()() as s:
         row = await s.get(WorkflowRun, uuid.UUID(run["id"]))
@@ -293,7 +294,7 @@ class _Counting(SeqLLM):
 
 
 async def test_strategy_angles_reach_the_writers(client: AsyncClient, alice: Account) -> None:
-    llm = _Counting(STRATEGY, GOOD)
+    llm = _Counting(STRATEGY, GOOD_ANY)
     provider.set_llm(llm)
     run = await start_campaign(client, alice)
     await run_workflow(uuid.UUID(run["id"]))

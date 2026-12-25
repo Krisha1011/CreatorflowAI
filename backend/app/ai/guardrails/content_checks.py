@@ -15,14 +15,9 @@ from difflib import SequenceMatcher
 from app.ai.guardrails.originality import Originals, copied, named
 from app.modules.content.schemas import DraftPayload, ValidationIssue, ValidationReport
 
-# Caption/post character limits per platform.
-PLATFORM_LIMITS: dict[str, int] = {
-    "instagram": 2200,
-    "linkedin": 3000,
-    "facebook": 63_206,
-    "youtube": 5000,
-}
-MAX_HASHTAGS = {"instagram": 30, "linkedin": 30, "facebook": 30, "youtube": 15}
+# Instagram caption limits.
+PLATFORM_LIMITS: dict[str, int] = {"instagram": 2200}
+MAX_HASHTAGS = {"instagram": 30}
 FUZZY_THRESHOLD = 0.86
 
 # Generic health / financial / absolute promises (plan: "guaranteed", "best in the world",

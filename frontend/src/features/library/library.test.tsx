@@ -33,13 +33,27 @@ describe('Content', () => {
     )
   })
 
-  it('filters by platform', async () => {
+  it('deletes a post from its row, after asking', async () => {
     renderRoute('/content')
-    await screen.findByRole('list', { name: 'Posts' })
-    await userEvent.selectOptions(screen.getByLabelText('Platform'), 'linkedin')
-    const list = screen.getByRole('list', { name: 'Posts' })
-    expect(within(list).queryByText('Studio story')).not.toBeInTheDocument() // instagram
-    expect(within(list).getByText('Weekly idea')).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: 'Posts' })
+    // Published posts stay as the record of what went out.
+    expect(
+      within(list).queryByRole('button', { name: 'Delete Studio story' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(within(list).getByRole('button', { name: 'Delete Client spotlight' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Delete this post?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(within(list).getByText('Client spotlight')).toBeInTheDocument()
+
+    await userEvent.click(within(list).getByRole('button', { name: 'Delete Client spotlight' }))
+    dialog = await screen.findByRole('dialog', { name: 'Delete this post?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete post' }))
+    expect(await screen.findByText('Post deleted')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(within(list).queryByText('Client spotlight')).not.toBeInTheDocument(),
+    )
+    expect(db.content.some((c) => c.id === 'c11')).toBe(false)
   })
 
   it('copies a post as ready-to-paste text from the More menu', async () => {
@@ -59,7 +73,7 @@ describe('Content', () => {
     c11.campaign_id = null // no campaign date limits for this check
     renderRoute('/content')
     const list = await screen.findByRole('list', { name: 'Posts' })
-    await userEvent.click(within(list).getByRole('button', { name: /Client spotlight/ }))
+    await userEvent.click(within(list).getByRole('button', { name: /^Client spotlight/ }))
     const panel = await screen.findByRole('region', { name: 'Schedule' })
     const date = within(panel).getByLabelText('Date')
     await userEvent.clear(date)
@@ -74,7 +88,7 @@ describe('Content', () => {
   it('opens a post showing where it is and only its next step', async () => {
     renderRoute('/content')
     const list = await screen.findByRole('list', { name: 'Posts' })
-    await userEvent.click(within(list).getByRole('button', { name: /Client spotlight/ }))
+    await userEvent.click(within(list).getByRole('button', { name: /^Client spotlight/ }))
     const drawer = within(await screen.findByRole('dialog'))
     const strip = await drawer.findByRole('list', { name: 'Where this post is' })
     expect(within(strip).getByText('Approved').closest('li')).toHaveAttribute(
@@ -109,7 +123,7 @@ describe('Content', () => {
     )
     expect(screen.queryByRole('tab', { name: /Changes requested/ })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: new RegExp(c.title) }))
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${c.title}`) }))
     const drawer = within(await screen.findByRole('dialog'))
     const strip = await drawer.findByRole('list', { name: 'Where this post is' })
     expect(within(strip).queryByText('Review')).not.toBeInTheDocument()

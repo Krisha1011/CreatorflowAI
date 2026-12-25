@@ -23,7 +23,7 @@ from app.modules.publishing.service import publish_due
 from app.modules.workspaces.models import Role
 from tests.conftest import Account, FakePool
 from tests.test_brands import add_member, as_member
-from tests.test_content import GOOD, SeqLLM, generate
+from tests.test_content import GOOD, GOOD_ANY, SeqLLM, generate
 from tests.test_workflows import STRATEGY
 
 API = "/api/v1"
@@ -44,7 +44,7 @@ def campaign_body(acct: Account, **over: Any) -> dict[str, Any]:
         "audience_message": "Candle lovers who want cosy rainy evenings at home.",
         "start_date": iso(NOW - timedelta(days=1)),
         "end_date": iso(NOW + timedelta(days=30)),
-        "channels": ["instagram", "linkedin"],
+        "channels": ["instagram"],
         **over,
     }
 
@@ -297,7 +297,7 @@ async def test_calendar_lists_plans_and_respects_campaign_dates(
     items = (await client.get(f"{API}/calendar?{q}", headers=alice.headers)).json()["items"]
     assert [i["id"] for i in items] == [planned["id"]]
     other = await client.get(f"{API}/calendar?{q}&platform=linkedin", headers=alice.headers)
-    assert other.json()["items"] == []
+    assert other.status_code == 422  # Instagram only
     assert (await client.get(f"{API}/calendar?{q}", headers=bob.headers)).json()["items"] == []
     # Drag outside the campaign -> 422; another workspace -> 404.
     res = await slot(client, alice, planned["id"], NOW + timedelta(days=8))
@@ -356,7 +356,7 @@ async def test_exit_checklist_campaign_to_published(
     slides = [
         {"heading": f"Tip {i}", "text": "Trim the wick.", "visual_note": "x"} for i in range(5)
     ]
-    # One reply fits every format: captions/LinkedIn drop the slides, carousels keep them.
+    # One reply fits every format: captions drop the slides, carousels keep them.
     provider.set_llm(SeqLLM(five, {**GOOD, "slides": slides}))
     assert await run_workflow(uuid.UUID(c["run_id"])) == "awaiting_approval"
     c = (await client.get(f"{API}/campaigns/{c['id']}", headers=alice.headers)).json()
@@ -404,7 +404,7 @@ async def test_accepting_the_agents_schedule(
             f"{API}/campaigns", json=campaign_body(alice, posts=2), headers=alice.headers
         )
     ).json()
-    provider.set_llm(SeqLLM(STRATEGY, GOOD))
+    provider.set_llm(SeqLLM(STRATEGY, GOOD_ANY))
     await run_workflow(uuid.UUID(c["run_id"]))
     await client.post(f"{API}/campaigns/{c['id']}/submit", headers=alice.headers)
     await client.post(f"{API}/campaigns/{c['id']}/approve", headers=alice.headers)

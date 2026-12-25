@@ -78,6 +78,17 @@ export function SignupPage() {
         <Button type="submit" className="mt-1 w-full" loading={isSubmitting}>
           Create account
         </Button>
+        <p className="mt-3 mb-0 text-center text-[12.5px] text-muted">
+          By creating an account you agree to the{' '}
+          <Link to="/terms" className="font-semibold text-primary-ink">
+            terms
+          </Link>{' '}
+          and{' '}
+          <Link to="/privacy" className="font-semibold text-primary-ink">
+            privacy policy
+          </Link>
+          .
+        </p>
       </form>
       <p className="mt-4 text-center text-[13px] text-muted">
         Already have an account?{' '}

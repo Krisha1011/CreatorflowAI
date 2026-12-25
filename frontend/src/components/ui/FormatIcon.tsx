@@ -1,22 +1,9 @@
-import {
-  Camera,
-  Clapperboard,
-  FileText,
-  Film,
-  GalleryHorizontal,
-  Lightbulb,
-  PenLine,
-  type LucideIcon,
-} from 'lucide-react'
+import { Camera, FileText, Film, GalleryHorizontal, type LucideIcon } from 'lucide-react'
 import type { ContentFormat } from '@/lib/types'
 
 const ICON: Record<ContentFormat, LucideIcon> = {
   social_caption: Camera,
   carousel_outline: GalleryHorizontal,
-  linkedin_post: PenLine,
-  video_script: Clapperboard,
-  blog_outline: FileText,
-  campaign_ideas: Lightbulb,
   reel: Film,
 }
 

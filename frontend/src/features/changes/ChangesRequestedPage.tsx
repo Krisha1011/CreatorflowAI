@@ -4,8 +4,9 @@ import { useActiveWorkspace } from '@/app/auth'
 import { Button, EmptyState, ErrorState, SkeletonCard, Tag } from '@/components/ui'
 import { SendCampaignButton } from '@/features/campaigns/CampaignReview'
 import { ContentDrawer } from '@/features/content/ContentDrawer'
+import { DeletePostButton } from '@/features/content/DeletePostButton'
 import { ReviseWithAI } from '@/features/content/ReviseWithAI'
-import { FORMAT_LABEL, PLATFORM_LABEL, formatDateTime } from '@/lib/format'
+import { FORMAT_LABEL, formatDateTime } from '@/lib/format'
 import { useCampaigns, useContentList } from '@/lib/queries'
 import type { Campaign, ContentItem } from '@/lib/types'
 import { FormatIcon } from '@/components/ui/FormatIcon'
@@ -42,8 +43,7 @@ function ChangeRequestRow({
         </span>
         <b className="min-w-0 flex-1 truncate text-[13px] text-ink">{item.title}</b>
         <span className="text-[11.5px] text-muted">
-          {FORMAT_LABEL[item.format]} · {PLATFORM_LABEL[item.platform]} · sent back{' '}
-          {formatDateTime(item.updated_at, tz)}
+          {FORMAT_LABEL[item.format]} · sent back {formatDateTime(item.updated_at, tz)}
         </span>
       </button>
       {!hideComment && (
@@ -66,6 +66,7 @@ function ChangeRequestRow({
           <Button size="sm" onClick={onOpen}>
             {inCampaign ? 'Check' : 'Check & send'}
           </Button>
+          <DeletePostButton item={item} className="ml-auto" />
         </div>
       ) : (
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -73,6 +74,7 @@ function ChangeRequestRow({
           <Button size="sm" variant="ghost" onClick={onOpen}>
             Open draft
           </Button>
+          <DeletePostButton item={item} className="ml-auto" />
         </div>
       )}
     </li>

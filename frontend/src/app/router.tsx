@@ -17,6 +17,7 @@ import { CampaignDetailPage } from '@/features/campaigns/CampaignDetailPage'
 import { CampaignsPage } from '@/features/campaigns/CampaignsPage'
 import { ComparePage } from '@/features/competitors/ComparePage'
 import { CompetitorsPage } from '@/features/competitors/CompetitorsPage'
+import { DataDeletionPage, PrivacyPage, TermsPage } from '@/features/legal/LegalPages'
 import { OnboardingPage } from '@/features/onboarding/OnboardingPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -109,6 +110,10 @@ export const routes = [
   { path: '/reset-password', element: <ResetPasswordPage /> },
   // Works signed in or out: shows the invite, then sign up / log in / accept.
   { path: '/invite/:token', element: <InvitePage /> },
+  // Public: anyone (and Meta's app review) can read these without an account.
+  { path: '/privacy', element: <PrivacyPage /> },
+  { path: '/terms', element: <TermsPage /> },
+  { path: '/data-deletion', element: <DataDeletionPage /> },
   {
     path: '/',
     element: <AppLayout />,

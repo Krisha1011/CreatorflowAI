@@ -14,8 +14,7 @@ import {
 } from '@/components/ui'
 import { VOICE_OPTIONS } from '@/features/brand/helpers'
 import { ChoiceChips, TagInput } from '@/features/brand/Pickers'
-import { PLATFORM_LABEL } from '@/lib/format'
-import { PLATFORMS, type DraftProfile, type Onboarding, type ProductPick } from '@/lib/types'
+import type { DraftProfile, Onboarding, ProductPick } from '@/lib/types'
 import { PhotoPicker, toPicks } from './FollowUpStep'
 
 const EMOJI = [
@@ -153,21 +152,6 @@ export function DraftStep({
               disabled={busy}
               onChange={(e) => set('website', e.target.value || null)}
             />
-          </Field>
-          <Field label="Main platform">
-            <Select
-              value={d.primary_platform}
-              disabled={busy}
-              onChange={(e) =>
-                set('primary_platform', e.target.value as DraftProfile['primary_platform'])
-              }
-            >
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {PLATFORM_LABEL[p]}
-                </option>
-              ))}
-            </Select>
           </Field>
         </FormGrid>
         {d.colors.length > 0 && (

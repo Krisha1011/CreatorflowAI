@@ -224,19 +224,6 @@ async def test_a_carousel_gets_one_image_per_slide(client: AsyncClient, alice: A
     assert all("text will be placed" in c["prompt"] for c in m.calls if not c["reference"])
 
 
-async def test_linkedin_posts_are_square(client: AsyncClient, alice: Account) -> None:
-    m = model()
-    item = await generate(
-        client,
-        alice,
-        SeqLLM({**GOOD, "body": "x " * 80}),
-        format="linkedin_post",
-        platform="linkedin",
-    )
-    assert m.calls[0]["aspect"] == "1:1"
-    assert (item["images"][0]["width"], item["images"][0]["height"]) == (1080, 1080)
-
-
 async def test_problems_never_break_the_post(client: AsyncClient, alice: Account) -> None:
     set_image_model(FakeImageModel(error="The image model returned no image (reason: SAFETY)"))
     item = await generate(client, alice, SeqLLM(GOOD))

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PLATFORMS, type Brand, type BrandGuidelines } from '@/lib/types'
+import type { Brand, BrandGuidelines } from '@/lib/types'
 
 export const VOICE_OPTIONS = [
   'Friendly, confident and creative',
@@ -14,7 +14,7 @@ export const brandSchema = z.object({
   name: z.string().trim().min(1, 'Brand name is required').max(120),
   description: z.string().max(1000, 'Keep it under 1,000 characters'),
   audience: terms,
-  primary_platform: z.enum(PLATFORMS),
+  primary_platform: z.literal('instagram'),
   voice: z.string().min(1, 'Pick a voice'),
   words_to_use: terms,
   words_to_avoid: terms,

@@ -60,11 +60,6 @@ def test_platform_length_and_hashtag_limits() -> None:
     long = draft(body="word " * 600)  # ~3000 chars
     errors, _ = codes(validate_draft(long, fmt="social_caption", platform="instagram", rules=RULES))
     assert "too_long" in errors
-    ok_on_linkedin = draft(body="word " * 500)
-    errors, _ = codes(
-        validate_draft(ok_on_linkedin, fmt="linkedin_post", platform="linkedin", rules=RULES)
-    )
-    assert "too_long" not in errors
     tags = draft(hashtags=[f"#t{i}" for i in range(31)])
     errors, warnings = codes(
         validate_draft(tags, fmt="social_caption", platform="instagram", rules=RULES)

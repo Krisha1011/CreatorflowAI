@@ -4,15 +4,14 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button, Field, FormGrid, Input, Modal, Select, toast } from '@/components/ui'
 import { ApiError } from '@/lib/api'
-import { FORMAT_LABEL, PLATFORM_LABEL } from '@/lib/format'
+import { FORMAT_LABEL } from '@/lib/format'
 import { useActiveBrand, useAddCalendarItem, useCampaigns } from '@/lib/queries'
-import { MVP_FORMATS, PLATFORMS, type ContentFormat, type Platform } from '@/lib/types'
+import { FORMATS } from '@/lib/types'
 import { DAY_MS, civilDayOf, civilDayToInput, inputsToUtcIso } from './tz'
 
 const schema = z.object({
   title: z.string().trim().min(1, 'Enter a title').max(120, 'Keep the title under 120 characters'),
-  platform: z.enum(PLATFORMS),
-  format: z.enum(MVP_FORMATS as [ContentFormat, ...ContentFormat[]]),
+  format: z.enum(FORMATS),
   date: z.string().min(1, 'Pick a date'),
   time: z.string().min(1, 'Pick a time'),
   campaign_id: z.string(),
@@ -43,7 +42,6 @@ export function AddContentModal({ open, onOpenChange, tz, day }: AddContentModal
     resolver: zodResolver(schema),
     defaultValues: {
       title: '',
-      platform: (brand?.primary_platform ?? 'instagram') as Platform,
       format: 'social_caption',
       date: tomorrow,
       time: '10:00',
@@ -67,7 +65,7 @@ export function AddContentModal({ open, onOpenChange, tz, day }: AddContentModal
       await add.mutateAsync({
         brand_id: brand.id,
         title: v.title.trim(),
-        platform: v.platform,
+        platform: 'instagram',
         format: v.format,
         scheduled_at,
         campaign_id: v.campaign_id || null,
@@ -92,18 +90,9 @@ export function AddContentModal({ open, onOpenChange, tz, day }: AddContentModal
           <Input placeholder="e.g. Behind the scenes: packing orders" {...register('title')} />
         </Field>
         <FormGrid>
-          <Field label="Platform" error={errors.platform?.message}>
-            <Select {...register('platform')}>
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>
-                  {PLATFORM_LABEL[p]}
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Field label="Format" error={errors.format?.message}>
             <Select {...register('format')}>
-              {MVP_FORMATS.map((f) => (
+              {FORMATS.map((f) => (
                 <option key={f} value={f}>
                   {FORMAT_LABEL[f]}
                 </option>

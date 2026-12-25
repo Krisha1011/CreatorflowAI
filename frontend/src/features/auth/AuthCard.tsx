@@ -1,6 +1,7 @@
 import { CalendarCheck, Radar, ShieldCheck, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { AmbientBackground, LogoMark } from '@/components/ui'
+import { LegalLinks } from '@/features/legal/LegalPages'
 
 const POINTS = [
   { icon: Sparkles, text: 'Drafts and images in your brand voice, from one brief' },
@@ -65,6 +66,7 @@ export function AuthCard({
           <h1 className="m-0 text-[26px] leading-tight font-semibold">{title}</h1>
           <p className="mt-1.5 mb-3 text-[14px] text-muted">{subtitle}</p>
           {children}
+          <LegalLinks className="mt-5 border-t border-line pt-4" />
         </div>
       </div>
     </div>

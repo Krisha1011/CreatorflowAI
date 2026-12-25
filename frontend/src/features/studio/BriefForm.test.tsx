@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { typeBrief } from '@/test/utils'
@@ -51,25 +51,11 @@ describe('BriefForm', () => {
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ use_documents: false })
   })
 
-  it('disables formats outside the MVP', () => {
+  it('offers Instagram formats only', () => {
     render(<BriefForm onSubmit={vi.fn()} />)
-    expect(screen.getByRole('option', { name: 'Short-form video script (soon)' })).toBeDisabled()
-    expect(screen.getByRole('option', { name: 'Blog article outline (soon)' })).toBeDisabled()
-    expect(screen.getByRole('option', { name: 'Carousel outline' })).toBeEnabled()
-  })
-
-  it('switches the platform to LinkedIn for a LinkedIn post', async () => {
-    const onSubmit = vi.fn()
-    render(<BriefForm onSubmit={onSubmit} />)
-    await typeBrief()
-    await userEvent.selectOptions(screen.getByLabelText('Content format'), 'linkedin_post')
-    expect(screen.getByLabelText('Platform')).toHaveValue('linkedin')
-    await userEvent.click(screen.getByRole('button', { name: /Generate content/ }))
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
-    expect(onSubmit.mock.calls[0]![0]).toMatchObject({
-      format: 'linkedin_post',
-      platform: 'linkedin',
-    })
+    const options = within(screen.getByLabelText('Content format')).getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['Social media caption', 'Carousel outline'])
+    expect(screen.queryByLabelText('Platform')).not.toBeInTheDocument()
   })
 })
 
