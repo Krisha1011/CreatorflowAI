@@ -33,7 +33,7 @@ A few words you will see often:
 
 These are the main functions, not every function in the code. The line-by-line chapters (`01-…`, `02-…`) cover each feature's smaller helpers too.
 
-The code here was copied on 2026-12-22. If a file changes later, trust the file.
+The code here was copied on 2026-12-22 and checked against the app again on 2026-12-27. If a file changes later, trust the file.
 
 ## Contents
 
@@ -2335,7 +2335,7 @@ def find_injection(text: str) -> str | None:
 
 **Used by:** `run_ingestion` in `backend/app/modules/knowledge/service.py` (marks a document `flagged_injection`; `retrieve_knowledge` then skips flagged documents), `_flag` and `unsupported` in `onboarding.py`, `brand_update` in `brand_update.py`, `verify_accounts` in `competitors.py`, and `read_posts` in `insights.py`.
 
-### ⭐ `validate_draft`  ·  [backend/app/ai/guardrails/content_checks.py:102](backend/app/ai/guardrails/content_checks.py:102)  (lines 102–227)
+### ⭐ `validate_draft`  ·  [backend/app/ai/guardrails/content_checks.py:97](backend/app/ai/guardrails/content_checks.py:97)  (lines 97–222)
 
 ```python
 def validate_draft(
@@ -2481,15 +2481,15 @@ def validate_draft(
 **Output:** `ValidationReport` — `errors` and `warnings` (each a `ValidationIssue` with `code`, `message`, optional `field`), and `voice_score=None`. No errors raised, no side effects.
 
 **Step by step**
-1. (lines 110–112) Starts two empty lists and joins all visible text (hook, body, CTA, hashtags, slide text) with `full_text`.
-2. (lines 114–126) Required parts: empty hook = error `missing_hook`; empty body = error `missing_body` (not for carousels); no CTA (call to action) = warning `missing_cta`.
-3. (lines 128–148) Brand rules: each word and claim the brand avoids is searched with `find_term` (exact match, or a close spelling like "guarenteed"). A hit = error `banned_word` or `banned_claim`.
-4. (lines 150–160) Generic risky wording from `RISKY_PATTERNS` ("guaranteed", "100%", "cures", "risk-free", "clinically proven"...) = error `risky_claim`, unless the same words were already reported in step 3.
-5. (lines 162–181) Platform limits: caption longer than the platform allows (Instagram 2,200 characters) = error `too_long`; more hashtags than allowed (30) = error `hashtag_limit`.
-6. (lines 182–193) Brand hashtag policy: reads text like "3-5 hashtags" or "max 5" with `_hashtag_range`; outside that range = warning `hashtag_policy`.
-7. (lines 195–217) Carousels: no slides = error, more than 20 = error, not 3–10 = warning.
-8. (lines 218–223) Instagram post without alt text (a picture description for blind users) = warning `missing_alt_text`.
-9. (lines 225–227) If competitor texts were given, `_check_originality` adds error `copies_competitor` (uses `copied`) or warning `names_competitor`. Returns the report.
+1. (lines 105–107) Starts two empty lists and joins all visible text (hook, body, CTA, hashtags, slide text) with `full_text`.
+2. (lines 109–121) Required parts: empty hook = error `missing_hook`; empty body = error `missing_body` (not for carousels); no CTA (call to action) = warning `missing_cta`.
+3. (lines 123–143) Brand rules: each word and claim the brand avoids is searched with `find_term` (exact match, or a close spelling like "guarenteed"). A hit = error `banned_word` or `banned_claim`.
+4. (lines 145–155) Generic risky wording from `RISKY_PATTERNS` ("guaranteed", "100%", "cures", "risk-free", "clinically proven"...) = error `risky_claim`, unless the same words were already reported in step 3.
+5. (lines 157–176) Platform limits: caption longer than the platform allows (Instagram 2,200 characters) = error `too_long`; more hashtags than allowed (30) = error `hashtag_limit`.
+6. (lines 177–188) Brand hashtag policy: reads text like "3-5 hashtags" or "max 5" with `_hashtag_range`; outside that range = warning `hashtag_policy`.
+7. (lines 190–212) Carousels: no slides = error, more than 20 = error, not 3–10 = warning.
+8. (lines 213–218) Instagram post without alt text (a picture description for blind users) = warning `missing_alt_text`.
+9. (lines 220–222) If competitor texts were given, `_check_originality` adds error `copies_competitor` (uses `copied`) or warning `names_competitor`. Returns the report.
 
 **Used by:** `validation` node in `nodes.py`; `edit` in `backend/app/modules/content/service.py` (when a person edits a post); `add_planned` in `backend/app/modules/content/calendar.py`; `_checked_text` in `backend/app/modules/reels/jobs.py`.
 
@@ -2586,7 +2586,7 @@ def build_graph(checkpointer: BaseCheckpointSaver[Any]) -> CompiledStateGraph[An
 
 **Used by:** `get_graph("content")` in `graph.py`, through the `BUILDERS` table (which `run_workflow` calls).
 
-### `supervisor`  ·  [backend/app/ai/agents/nodes.py:158](backend/app/ai/agents/nodes.py:158)  (lines 158–176)
+### `supervisor`  ·  [backend/app/ai/agents/nodes.py:156](backend/app/ai/agents/nodes.py:156)  (lines 156–174)
 
 ```python
 async def supervisor(state: WorkflowState) -> Out:
@@ -2621,14 +2621,14 @@ async def supervisor(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `slots`, `constraints` (channels, formats, tone, goal, post count) and `revision_count = 0`. For a revision it also writes `drafts` (the saved post), `feedback` and `feedback_done = False`. Summary example: "Campaign: 6 posts across Instagram, LinkedIn". Next node is always `brand_intelligence`.
 
 **Step by step**
-1. (lines 159–161) If the intent is `"revise"`, hands over to `_revision_intake`: it loads the saved post with the `load_content` tool (`AppError` 404 if it is gone) and makes one slot and one draft from it.
-2. (line 162) Otherwise `plan_slots` makes the slots: one for a single post; for a campaign it spreads the posts over the chosen channels in turn, and on Instagram alternates captions and carousels.
-3. (lines 163–168) Writes a short summary for the Activity log.
-4. (lines 169–176) Builds `constraints` and returns the update.
+1. (lines 157–159) If the intent is `"revise"`, hands over to `_revision_intake`: it loads the saved post with the `load_content` tool (`AppError` 404 if it is gone) and makes one slot and one draft from it.
+2. (line 160) Otherwise `plan_slots` makes the slots: one for a single post; for a campaign it spreads the posts over the chosen channels in turn, and on Instagram alternates captions and carousels.
+3. (lines 161–166) Writes a short summary for the Activity log.
+4. (lines 167–174) Builds `constraints` and returns the update.
 
 **Used by:** `build_graph` in `graph.py` (first node after START).
 
-### `brand_intelligence`  ·  [backend/app/ai/agents/nodes.py:200](backend/app/ai/agents/nodes.py:200)  (lines 200–235)
+### `brand_intelligence`  ·  [backend/app/ai/agents/nodes.py:198](backend/app/ai/agents/nodes.py:198)  (lines 198–233)
 
 ```python
 async def brand_intelligence(state: WorkflowState) -> Out:
@@ -2680,15 +2680,15 @@ async def brand_intelligence(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `brand_context = {"guideline_version": ..., "passages": [...]}`; each passage has chunk id, document id, filename, type, section, page, score and text. Summary says how many sources were found, or that documents were off or missing. Next: `content_strategy` for campaigns, `content_creation` otherwise (`route_after_brand`).
 
 **Step by step**
-1. (lines 201–202) Gets the brand and its latest guidelines with the `get_brand_profile` tool (only the guideline version is used here).
-2. (lines 203–206) Builds a search question from the topic, the format names and the goal.
-3. (lines 208–213) If documents are not switched off for this post, calls `retrieve_knowledge` for the 6 best passages (documents flagged for injection are skipped); otherwise uses none.
-4. (lines 214–226) Turns each passage into a plain dict (the state must be JSON so it can be saved in a checkpoint).
-5. (lines 227–235) Writes the summary and returns.
+1. (lines 199–200) Gets the brand and its latest guidelines with the `get_brand_profile` tool (only the guideline version is used here).
+2. (lines 201–204) Builds a search question from the topic, the format names and the goal.
+3. (lines 206–211) If documents are not switched off for this post, calls `retrieve_knowledge` for the 6 best passages (documents flagged for injection are skipped); otherwise uses none.
+4. (lines 212–224) Turns each passage into a plain dict (the state must be JSON so it can be saved in a checkpoint).
+5. (lines 225–233) Writes the summary and returns.
 
 **Used by:** `build_graph` in `graph.py` (after `supervisor`).
 
-### `content_strategy`  ·  [backend/app/ai/agents/nodes.py:259](backend/app/ai/agents/nodes.py:259)  (lines 259–325)
+### `content_strategy`  ·  [backend/app/ai/agents/nodes.py:257](backend/app/ai/agents/nodes.py:257)  (lines 257–323)
 
 ```python
 async def content_strategy(state: WorkflowState) -> Out:
@@ -2771,18 +2771,18 @@ async def content_strategy(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `slots` (the same slots, now with `angle` and a richer `brief`) and `strategy` (`theme`, up to 4 `pillars`, and each post's angle). Side effect: if the run belongs to a campaign, saves the theme, pillars and content mix on the `Campaign` row. Can raise `RunFailed` or `LLMError` from `call_llm`. Next node: `content_creation`.
 
 **Step by step**
-1. (lines 260–262) Gets the brand and guidelines with `get_brand_profile`, and the slots.
-2. (lines 263–274) Fills the strategy prompt template (`content_strategy_v1.md`) with the brand name, description, voice, audience, claims to avoid and post count; lists the slots as "1. Carousel for Instagram"...
-3. (lines 275–282) Writes the user message (objective, tone, goal, slots) and puts the brand passages in front of it if there are any.
-4. (lines 283–292) Calls the AI with `call_llm` and `STRATEGY_SCHEMA` (answer must be JSON with `theme`, `pillars`, `posts`).
-5. (lines 293–303) Reads the answer safely (bad or missing parts become empty) and gives each slot its angle (max 120 characters) and a brief = objective + angle + detail (max 2,000 characters).
-6. (lines 304–309) Builds the `strategy` dict and the summary.
-7. (lines 310–324) If there is a campaign in this workspace, counts posts per format and saves the strategy on the `Campaign` row.
-8. (line 325) Returns the update.
+1. (lines 258–260) Gets the brand and guidelines with `get_brand_profile`, and the slots.
+2. (lines 261–272) Fills the strategy prompt template (`content_strategy_v1.md`) with the brand name, description, voice, audience, claims to avoid and post count; lists the slots as "1. Carousel for Instagram"...
+3. (lines 273–280) Writes the user message (objective, tone, goal, slots) and puts the brand passages in front of it if there are any.
+4. (lines 281–290) Calls the AI with `call_llm` and `STRATEGY_SCHEMA` (answer must be JSON with `theme`, `pillars`, `posts`).
+5. (lines 291–301) Reads the answer safely (bad or missing parts become empty) and gives each slot its angle (max 120 characters) and a brief = objective + angle + detail (max 2,000 characters).
+6. (lines 302–307) Builds the `strategy` dict and the summary.
+7. (lines 308–322) If there is a campaign in this workspace, counts posts per format and saves the strategy on the `Campaign` row.
+8. (line 323) Returns the update.
 
 **Used by:** `build_graph` in `graph.py` (only when `route_after_brand` sees a campaign).
 
-### `content_creation`  ·  [backend/app/ai/agents/nodes.py:403](backend/app/ai/agents/nodes.py:403)  (lines 403–437)
+### `content_creation`  ·  [backend/app/ai/agents/nodes.py:401](backend/app/ai/agents/nodes.py:401)  (lines 401–435)
 
 ```python
 async def content_creation(state: WorkflowState) -> Out:
@@ -2833,16 +2833,16 @@ async def content_creation(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `drafts` (each with an empty validation report, ready to be checked) and either `revision_count` or, in feedback mode, `feedback_done = True`. Sends "progress" events. Can raise `RunFailed` or `LLMError`. Next node: always `validation`.
 
 **Step by step**
-1. (lines 404–409) Gets the brand and guidelines, the run context (to send events), the existing drafts by key, the slots by key, and the feedback.
-2. (lines 410–418) Feedback mode (revise intent, first pass only): rewrites each saved draft with the reviewer's words via `_write_one(..., feedback)`, returns `feedback_done = True`.
-3. (lines 419–422) No drafts yet: plans to write every slot from scratch; `revision_count` stays the same.
-4. (lines 423–429) Drafts exist (we came back from validation): plans to rewrite only drafts that have errors, adds 1 to `revision_count`, and tells the page how many issues it is fixing.
-5. (line 430) Runs `_write_one` for all planned posts at once with `asyncio.gather`. `_write_one` builds the prompts and calls `write_draft`, which calls `call_llm`.
-6. (lines 431–437) Puts the new drafts in place of the old ones, keeps the slot order, and returns with a "Wrote N drafts" or "Revised N drafts" summary.
+1. (lines 402–407) Gets the brand and guidelines, the run context (to send events), the existing drafts by key, the slots by key, and the feedback.
+2. (lines 408–416) Feedback mode (revise intent, first pass only): rewrites each saved draft with the reviewer's words via `_write_one(..., feedback)`, returns `feedback_done = True`.
+3. (lines 417–420) No drafts yet: plans to write every slot from scratch; `revision_count` stays the same.
+4. (lines 421–427) Drafts exist (we came back from validation): plans to rewrite only drafts that have errors, adds 1 to `revision_count`, and tells the page how many issues it is fixing.
+5. (line 428) Runs `_write_one` for all planned posts at once with `asyncio.gather`. `_write_one` builds the prompts and calls `write_draft`, which calls `call_llm`.
+6. (lines 429–435) Puts the new drafts in place of the old ones, keeps the slot order, and returns with a "Wrote N drafts" or "Revised N drafts" summary.
 
 **Used by:** `build_graph` in `graph.py` (after `brand_intelligence` or `content_strategy`, and again after `validation` when errors remain).
 
-### `validation`  ·  [backend/app/ai/agents/nodes.py:441](backend/app/ai/agents/nodes.py:441)  (lines 441–460)
+### `validation`  ·  [backend/app/ai/agents/nodes.py:439](backend/app/ai/agents/nodes.py:439)  (lines 439–458)
 
 ```python
 async def validation(state: WorkflowState) -> Out:
@@ -2878,14 +2878,14 @@ async def validation(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `drafts` (each with its `validation` report filled in) and `validation = {"errors": N, "warnings": M}` (totals). Summary example: "Validation: 1 error · 2 warnings". Next: `route_after_validation` sends it back to `content_creation` if any draft has errors and fewer than 2 revisions were made; otherwise to `save_drafts` (drafts may still have errors then; they are saved anyway and the errors block "Send for review").
 
 **Step by step**
-1. (lines 442–444) Gets the guidelines and builds `BrandRules` (words to avoid, claims to avoid, hashtag policy).
-2. (line 445) Gets stored competitor captions and names with the `competitor_texts` tool (for the copying check).
-3. (lines 446–458) For each draft runs `validate_draft`, adds up errors and warnings, and saves the report on a copy of the draft.
-4. (lines 459–460) Writes the summary and returns.
+1. (lines 440–442) Gets the guidelines and builds `BrandRules` (words to avoid, claims to avoid, hashtag policy).
+2. (line 443) Gets stored competitor captions and names with the `competitor_texts` tool (for the copying check).
+3. (lines 444–456) For each draft runs `validate_draft`, adds up errors and warnings, and saves the report on a copy of the draft.
+4. (lines 457–458) Writes the summary and returns.
 
 **Used by:** `build_graph` in `graph.py` (always after `content_creation`).
 
-### `save_drafts`  ·  [backend/app/ai/agents/nodes.py:471](backend/app/ai/agents/nodes.py:471)  (lines 471–552)
+### `save_drafts`  ·  [backend/app/ai/agents/nodes.py:469](backend/app/ai/agents/nodes.py:469)  (lines 469–550)
 
 ```python
 async def save_drafts(state: WorkflowState) -> Out:
@@ -2983,17 +2983,17 @@ async def save_drafts(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `drafts` (each now has its `content_id`). Side effects: new `ContentAsset` + version 1 + status history rows (via `save_draft`), or a new `ContentVersion` (via `save_revision`); `content_ids` (and `strategy`) saved in the run's `result`; an audit log row per post (`"generate"` or `"ai_revise"`). `save_revision` can raise `AppError` 404 (post gone) or 409 `invalid_transition` (the post is no longer a draft). Next node: always `creative_asset`.
 
 **Step by step**
-1. (lines 472–474) Reads the workspace, brand, run and user ids from the state.
-2. (lines 475–489) Revise intent: for each draft, `save_revision` saves it as the next version of the same post (it stays a draft for the editor to check). It is safe to repeat: the same run never saves twice.
-3. (lines 490–504) Still revise: adds the post id to the run's `result`, writes an `"ai_revise"` audit row, commits, and returns "Saved as version N...".
-4. (lines 505–511) New posts: every post is saved with status `"draft"` (campaign drafts stay with the editor, who sends the whole campaign for review). It counts drafts without errors as "ready".
-5. (lines 512–525) Calls `save_draft` for each draft (also safe to repeat: one post per run and slot) and stores the new `content_id` on the draft.
-6. (lines 526–548) Saves the post ids and the strategy on the run's `result`, and writes a `"generate"` audit row per post.
-7. (lines 549–552) Summary "Saved N drafts" (campaigns add "· M ready for the editor to send for review") and returns.
+1. (lines 470–472) Reads the workspace, brand, run and user ids from the state.
+2. (lines 473–487) Revise intent: for each draft, `save_revision` saves it as the next version of the same post (it stays a draft for the editor to check). It is safe to repeat: the same run never saves twice.
+3. (lines 488–502) Still revise: adds the post id to the run's `result`, writes an `"ai_revise"` audit row, commits, and returns "Saved as version N...".
+4. (lines 503–509) New posts: every post is saved with status `"draft"` (campaign drafts stay with the editor, who sends the whole campaign for review). It counts drafts without errors as "ready".
+5. (lines 510–523) Calls `save_draft` for each draft (also safe to repeat: one post per run and slot) and stores the new `content_id` on the draft.
+6. (lines 524–546) Saves the post ids and the strategy on the run's `result`, and writes a `"generate"` audit row per post.
+7. (lines 547–550) Summary "Saved N drafts" (campaigns add "· M ready for the editor to send for review") and returns.
 
 **Used by:** `build_graph` in `graph.py` (after `validation`).
 
-### `creative_asset`  ·  [backend/app/ai/agents/nodes.py:556](backend/app/ai/agents/nodes.py:556)  (lines 556–585)
+### `creative_asset`  ·  [backend/app/ai/agents/nodes.py:554](backend/app/ai/agents/nodes.py:554)  (lines 554–583)
 
 ```python
 async def creative_asset(state: WorkflowState) -> Out:
@@ -3039,16 +3039,16 @@ async def creative_asset(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). The update is always empty `{}` (the pictures are saved on the posts by the image code, not in the state). Side effect: adds the image cost (count × `image_price_usd`) to the run's cost. Summary example: "Made 4 images for 2 posts", plus the first problem if any. Next: `human_approval` for campaigns, END for everything else (`route_after_images`). Time limit 420 seconds instead of 180.
 
 **Step by step**
-1. (lines 560–564) Revise intent and the comment is not about the picture (`wants_new_image` looks for picture words): keeps the old picture and stops.
-2. (lines 565–568) Collects the saved post ids; none = nothing to do.
-3. (line 570) For a revision, the reviewer's comment (max 300 characters) guides the new picture.
-4. (lines 571–577) Calls the `generate_post_images` tool, which runs `illustrate` for each post, two posts at a time.
-5. (lines 578–581) Counts the pictures made, collects error texts, and adds the picture cost to the run's cost.
-6. (lines 582–585) Writes the summary and returns.
+1. (lines 558–562) Revise intent and the comment is not about the picture (`wants_new_image` looks for picture words): keeps the old picture and stops.
+2. (lines 563–566) Collects the saved post ids; none = nothing to do.
+3. (line 568) For a revision, the reviewer's comment (max 300 characters) guides the new picture.
+4. (lines 569–575) Calls the `generate_post_images` tool, which runs `illustrate` for each post, two posts at a time.
+5. (lines 576–579) Counts the pictures made, collects error texts, and adds the picture cost to the run's cost.
+6. (lines 580–583) Writes the summary and returns.
 
 **Used by:** `build_graph` in `graph.py` (after `save_drafts`).
 
-### `human_approval`  ·  [backend/app/ai/agents/nodes.py:593](backend/app/ai/agents/nodes.py:593)  (lines 593–641)
+### `human_approval`  ·  [backend/app/ai/agents/nodes.py:591](backend/app/ai/agents/nodes.py:591)  (lines 591–639)
 
 ```python
 async def human_approval(state: WorkflowState) -> Out:
@@ -3114,15 +3114,15 @@ async def human_approval(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `approval_status` (`"approved"` or `"changes_requested"`) and `review_comment`. Side effects: moves posts that are still `in_review` with `set_review_status` and writes an audit row per moved post. The first time it runs it does not return at all: `interrupt()` pauses the graph (`recorded` keeps the step "waiting" and `run_workflow` marks the run `awaiting_approval`). Next: `calendar` if approved, else END (`route_after_approval`).
 
 **Step by step**
-1. (lines 596–598) `interrupt(...)` is the first line on purpose: the first time, the graph pauses and saves itself here, with the post ids. On resume LangGraph runs the node again from the top, and this time `interrupt` returns the reviewer's decision.
-2. (lines 599–602) Reads the post ids, who decided (`actor`), and the comment (empty becomes `None`).
-3. (lines 603–615) Approve: moves posts from `in_review` to `approved`. The campaign decision usually moved them already, so it counts this run's drafts if nothing moved.
-4. (lines 616–628) Otherwise: moves posts from `in_review` back to `draft` with the reviewer's comment.
-5. (lines 629–641) Writes an audit row for each post it moved, and returns the new approval status and comment.
+1. (lines 594–596) `interrupt(...)` is the first line on purpose: the first time, the graph pauses and saves itself here, with the post ids. On resume LangGraph runs the node again from the top, and this time `interrupt` returns the reviewer's decision.
+2. (lines 597–600) Reads the post ids, who decided (`actor`), and the comment (empty becomes `None`).
+3. (lines 601–613) Approve: moves posts from `in_review` to `approved`. The campaign decision usually moved them already, so it counts this run's drafts if nothing moved.
+4. (lines 614–626) Otherwise: moves posts from `in_review` back to `draft` with the reviewer's comment.
+5. (lines 627–639) Writes an audit row for each post it moved, and returns the new approval status and comment.
 
 **Used by:** `build_graph` in `graph.py` (after `creative_asset`, campaigns only). It is resumed when `resume` in `backend/app/modules/workflows/service.py` queues `run_workflow_job` with the decision (called from `decide` there and from `decide` in `backend/app/modules/campaigns/service.py`).
 
-### `calendar`  ·  [backend/app/ai/agents/nodes.py:649](backend/app/ai/agents/nodes.py:649)  (lines 649–687)
+### `calendar`  ·  [backend/app/ai/agents/nodes.py:647](backend/app/ai/agents/nodes.py:647)  (lines 647–685)
 
 ```python
 async def calendar(state: WorkflowState) -> Out:
@@ -3177,12 +3177,12 @@ async def calendar(state: WorkflowState) -> Out:
 **Output:** `(update_dict, summary)` (wrapped by `recorded`). Writes `schedule_proposal`: a list of `{content_id, title, platform, format, slot}` where `slot` is a local date-time text. Side effect: saves the proposal in the run's `result`. Summary "Proposed N slots", or "Nothing approved, so nothing to schedule". Next: END.
 
 **Step by step**
-1. (lines 650–655) Imports what it needs and collects this run's post ids.
-2. (lines 656–665) Loads only the posts of this workspace that are really `"approved"`.
-3. (lines 666–676) Makes a short item per approved post, in the drafts' order.
-4. (lines 677–679) Calls the `propose_slots` tool: one post per day from tomorrow (or the campaign's start day if later), at the platform's best local time (Instagram 18:30) in the workspace's time zone.
-5. (lines 680–684) Saves the proposal on the run's `result`.
-6. (lines 685–687) Returns the proposal and a summary.
+1. (lines 648–653) Imports what it needs and collects this run's post ids.
+2. (lines 654–663) Loads only the posts of this workspace that are really `"approved"`.
+3. (lines 664–674) Makes a short item per approved post, in the drafts' order.
+4. (lines 675–677) Calls the `propose_slots` tool: one post per day from tomorrow (or the campaign's start day if later), at the platform's best local time (Instagram 18:30) in the workspace's time zone.
+5. (lines 678–682) Saves the proposal on the run's `result`.
+6. (lines 683–685) Returns the proposal and a summary.
 
 **Used by:** `build_graph` in `graph.py` (after `human_approval` when approved).
 
@@ -3907,7 +3907,7 @@ async def decide(
 
 **Used by:** `approve_campaign` and `request_campaign_changes` in `backend/app/modules/campaigns/router.py` (`POST /campaigns/{id}/approve` and `/request-changes`, owners and reviewers), and `decide` in `backend/app/modules/workflows/service.py` (line 340), used by the workflow run approve / request-changes endpoints.
 
-### ⭐ `publish_due`  ·  [backend/app/modules/publishing/service.py:64](backend/app/modules/publishing/service.py:64)  (lines 64–151)
+### ⭐ `publish_due`  ·  [backend/app/modules/publishing/service.py:59](backend/app/modules/publishing/service.py:59)  (lines 59–146)
 
 ```python
 async def publish_due(now: datetime | None = None) -> dict[str, int]:
@@ -4013,22 +4013,22 @@ It opens its own database sessions; it does not get one from a request.
 **Output:** `dict[str, int]` — counts for the log: `{"published": n, "failed": n}`, plus `"reminded"` in hand-off mode. It raises no errors for a single bad post: a failure is saved on that post instead. Side effects for each post: status becomes `published` or `failed`, `publish_attempts` goes up by 1, `external_id`/`published_url` or `publish_error` are saved, a history row, notifications and an audit row.
 
 **Step by step**
-1. (lines 70–73) picks the time and the publisher (`get_publisher`, chosen by the `publish_mode` setting) and checks whether it is hand-off mode.
-2. (lines 74–78) builds the query: posts with status `scheduled`, `scheduled_at` not later than now, not deleted.
-3. (lines 79–80) in hand-off mode, only posts that go out by themselves are taken here (`_auto_clause`, lines 51–61: Instagram posts in a workspace with a connected Instagram account, when Meta login is configured). The rest are left for `remind_due`.
-4. (lines 83–89) handles up to 25 posts (`BATCH`), one per transaction. Each time it opens a new session and locks the oldest due post with `FOR UPDATE SKIP LOCKED` (a database lock; a second worker skips locked rows instead of waiting, so two workers never grab the same post). It stops when no post is left.
-5. (lines 90–93) adds 1 to `publish_attempts`, asks `integrations.auto_publisher` for the connected Instagram account (or `None`), and runs `checklist` (lines 42–48: no validation errors, text not empty, image/video present).
-6. (lines 94–101) if the checks pass and the post has no `external_id` yet, posts it with the Instagram account (`publish_with`) or the publisher (`publish`, using the post id as the "idempotency key", a key that makes a repeat give the same result). Saves the platform's id and link. A post that already has an `external_id` was posted before a crash, so it is not posted again.
-7. (lines 102–106) `PublishError` (the platform said no) becomes the error text. Any other crash is logged and becomes "The publisher failed unexpectedly".
-8. (line 107) gets the workspace owners.
-9. (lines 108–123) success: sets `published_at`, clears the error, status `published` (source `publisher`), notifies the post's creator, and also the owners when it went to real Instagram.
-10. (lines 124–135) failure: saves the error (first 500 characters), status `failed`, notifies the creator and the owners.
-11. (lines 136–145) writes an audit row (`publish` or `publish_failed`) and commits this one post.
-12. (lines 146–151) logs the counts. In hand-off mode it then calls `remind_due` and adds its counts to the result.
+1. (lines 65–68) picks the time and the publisher (`get_publisher`, chosen by the `publish_mode` setting) and checks whether it is hand-off mode.
+2. (lines 69–73) builds the query: posts with status `scheduled`, `scheduled_at` not later than now, not deleted.
+3. (lines 74–75) in hand-off mode, only posts that go out by themselves are taken here (`_auto_clause`, lines 46–56: Instagram posts in a workspace with a connected Instagram account, when Meta login is configured). The rest are left for `remind_due`.
+4. (lines 78–84) handles up to 25 posts (`BATCH`), one per transaction. Each time it opens a new session and locks the oldest due post with `FOR UPDATE SKIP LOCKED` (a database lock; a second worker skips locked rows instead of waiting, so two workers never grab the same post). It stops when no post is left.
+5. (lines 85–88) adds 1 to `publish_attempts`, asks `integrations.auto_publisher` for the connected Instagram account (or `None`), and runs `checklist` (lines 37–43: no validation errors, text not empty, image/video present).
+6. (lines 89–96) if the checks pass and the post has no `external_id` yet, posts it with the Instagram account (`publish_with`) or the publisher (`publish`, using the post id as the "idempotency key", a key that makes a repeat give the same result). Saves the platform's id and link. A post that already has an `external_id` was posted before a crash, so it is not posted again.
+7. (lines 97–101) `PublishError` (the platform said no) becomes the error text. Any other crash is logged and becomes "The publisher failed unexpectedly".
+8. (line 102) gets the workspace owners.
+9. (lines 103–118) success: sets `published_at`, clears the error, status `published` (source `publisher`), notifies the post's creator, and also the owners when it went to real Instagram.
+10. (lines 119–130) failure: saves the error (first 500 characters), status `failed`, notifies the creator and the owners.
+11. (lines 131–140) writes an audit row (`publish` or `publish_failed`) and commits this one post.
+12. (lines 141–146) logs the counts. In hand-off mode it then calls `remind_due` and adds its counts to the result.
 
 **Used by:** `publish_due_job` in `backend/app/workers/worker.py`, an ARQ cron job that runs every minute (`second=0`) and at worker start.
 
-### `publish_now`  ·  [backend/app/modules/publishing/service.py:154](backend/app/modules/publishing/service.py:154)  (lines 154–212)
+### `publish_now`  ·  [backend/app/modules/publishing/service.py:149](backend/app/modules/publishing/service.py:149)  (lines 149–207)
 
 ```python
 async def publish_now(
@@ -4106,19 +4106,19 @@ async def publish_now(
 **Output:** `ContentAsset` — the post, now `published` with its Instagram id and link. Errors: `AppError 404 "not_found"`, `AppError 409 "publishing"` (someone else has the post locked right now), `AppError 409 "invalid_transition"` (status is not `approved`, `scheduled` or `failed`), `AppError 409 "not_connected"` (no Instagram account, or the post is not for Instagram), `AppError 422 "not_ready"` (checklist problem), `AppError 502 "publish_failed"` (Instagram refused). Side effects: status change with history row, audit row; on a refused login, the account is marked "needs reconnecting".
 
 **Step by step**
-1. (line 161) loads the post (404 if missing).
-2. (lines 162–174) locks the same row with `FOR UPDATE SKIP LOCKED`, reloading fresh values (`populate_existing`). If the row is already locked, it stops with 409 instead of waiting.
-3. (lines 175–176) if it is already `published` (the tick posted it a moment ago), returns it without posting again.
-4. (lines 177–178) the status must be in `POSTABLE` (`approved`, `scheduled`, `failed`). So a post does not need to be scheduled first.
-5. (lines 179–181) gets the connected Instagram account through `auto_publisher`; none means 409.
-6. (lines 182–184) runs `checklist`; a problem means 422.
-7. (lines 185–192) if not posted before, calls `integrations.publish_with`. On `PublishError`, it saves the account's "reconnect" mark if one was set, then raises 502. On success it saves the Instagram id and link.
-8. (lines 193–196) sets `published_at`, clears any old error, and sets status `published` with source `instagram`.
-9. (lines 197–212) writes an audit row, commits, reloads and returns the post.
+1. (line 156) loads the post (404 if missing).
+2. (lines 157–169) locks the same row with `FOR UPDATE SKIP LOCKED`, reloading fresh values (`populate_existing`). If the row is already locked, it stops with 409 instead of waiting.
+3. (lines 170–171) if it is already `published` (the tick posted it a moment ago), returns it without posting again.
+4. (lines 172–173) the status must be in `POSTABLE` (`approved`, `scheduled`, `failed`). So a post does not need to be scheduled first.
+5. (lines 174–176) gets the connected Instagram account through `auto_publisher`; none means 409.
+6. (lines 177–179) runs `checklist`; a problem means 422.
+7. (lines 180–187) if not posted before, calls `integrations.publish_with`. On `PublishError`, it saves the account's "reconnect" mark if one was set, then raises 502. On success it saves the Instagram id and link.
+8. (lines 188–191) sets `published_at`, clears any old error, and sets status `published` with source `instagram`.
+9. (lines 192–207) writes an audit row, commits, reloads and returns the post.
 
 **Used by:** `post_now` in `backend/app/modules/integrations/router.py` (`POST /integrations/instagram/posts/{content_id}`, owners only).
 
-### `remind_due`  ·  [backend/app/modules/publishing/service.py:215](backend/app/modules/publishing/service.py:215)  (lines 215–261)
+### `remind_due`  ·  [backend/app/modules/publishing/service.py:210](backend/app/modules/publishing/service.py:210)  (lines 210–256)
 
 ```python
 async def remind_due(now: datetime) -> dict[str, int]:
@@ -4183,14 +4183,14 @@ It opens its own database session.
 **Output:** `dict[str, int]` — `{"published": 0, "failed": 0, "reminded": n}`. No errors are raised on purpose. Side effects: `publish_attempts` set to 1 on each reminded post, one `post_due` notification per owner, an audit row per post.
 
 **Step by step**
-1. (lines 219–234) in one session, finds up to 25 posts that are `scheduled`, due, not deleted, not reminded yet (`publish_attempts == 0`) and not auto-posted (`~_auto_clause()` means "NOT the Instagram-auto posts", which `publish_due` handles). Locks them with `FOR UPDATE SKIP LOCKED`, oldest first.
-2. (line 236) sets `publish_attempts = 1`, which marks "reminder sent". Scheduling the post again (`transition` "schedule") resets it to 0.
-3. (lines 237–238) gets the workspace owners and the platform's display name ("Instagram").
-4. (lines 239–247) notifies only the owners, because only owners post to the brand's accounts. The link opens the post.
-5. (lines 248–257) writes an audit row (`post_due`) and counts the post.
-6. (lines 258–261) commits all of them at once, logs the count and returns it.
+1. (lines 214–229) in one session, finds up to 25 posts that are `scheduled`, due, not deleted, not reminded yet (`publish_attempts == 0`) and not auto-posted (`~_auto_clause()` means "NOT the Instagram-auto posts", which `publish_due` handles). Locks them with `FOR UPDATE SKIP LOCKED`, oldest first.
+2. (line 231) sets `publish_attempts = 1`, which marks "reminder sent". Scheduling the post again (`transition` "schedule") resets it to 0.
+3. (lines 232–233) gets the workspace owners and the platform's display name ("Instagram").
+4. (lines 234–242) notifies only the owners, because only owners post to the brand's accounts. The link opens the post.
+5. (lines 243–252) writes an audit row (`post_due`) and counts the post.
+6. (lines 253–256) commits all of them at once, logs the count and returns it.
 
-**Used by:** `publish_due` in `backend/app/modules/publishing/service.py` (line 149), only in hand-off mode.
+**Used by:** `publish_due` in `backend/app/modules/publishing/service.py` (line 144), only in hand-off mode.
 
 ### `notify`  ·  [backend/app/modules/notifications/service.py:25](backend/app/modules/notifications/service.py:25)  (lines 25–45)
 
@@ -5552,7 +5552,7 @@ async def add(
 
 ## J. The worker (background jobs)
 
-### `startup`  ·  [backend/app/workers/worker.py:192](backend/app/workers/worker.py:192)  (lines 192–235)
+### `startup`  ·  [backend/app/workers/worker.py:201](backend/app/workers/worker.py:201)  (lines 201–244)
 
 ```python
 async def startup(ctx: dict[str, Any]) -> None:
@@ -5612,18 +5612,18 @@ async def startup(ctx: dict[str, Any]) -> None:
 **Output:** `None`. Side effects: reel projects whose render, AI edit or subtitles were cut off are marked "failed" in the database; AI reel scripts and builds that were cut off are marked "failed"; and jobs are queued again: `reel_prepare_job`, `reel_add_clips_job` and `run_workflow_job` (with or without a reviewer's decision).
 
 **Step by step**
-1. (line 199) Sets up logging at the level from the settings.
-2. (lines 200-205) Loads every `WorkflowRun` (an AI run) whose status is still "queued" or "running": these were not finished.
-3. (lines 206-207) Imports the reel helpers `ai_jobs`, `adding` and `recover` (inside the function, not at the top of the file).
-4. (line 209) `recover()` in `modules/reels/jobs.py` marks reel renders, AI edits and subtitle jobs that were cut off as "failed", and returns the ids of projects still "preparing".
-5. (line 210) `ai_jobs.recover()` in `modules/reels/ai_jobs.py` marks AI reel scripts ("writing") and builds ("building") as "failed".
-6. (lines 211-213) Gets the Redis connection; if there is none (for example in a test), stops here.
-7. (lines 214-217) Queues `reel_prepare_job` again for each project that was still preparing.
-8. (lines 218-221) `adding()` finds open reels with clips that have no preview yet; queues `reel_add_clips_job` again for each.
-9. (lines 222-233) For each unfinished AI run where a reviewer had already approved or asked for changes, queues `run_workflow_job` with that decision (`action`, `comment`, `user_id`) as `resume`, so the run continues past the approval step.
-10. (lines 234-235) Every other unfinished run is queued again with the same job id it had first (`run:<id>`). ARQ skips a job id it already knows, so a run that ARQ is already retrying is not queued twice.
+1. (line 208) Sets up logging at the level from the settings.
+2. (lines 209-214) Loads every `WorkflowRun` (an AI run) whose status is still "queued" or "running": these were not finished.
+3. (lines 215-216) Imports the reel helpers `ai_jobs`, `adding` and `recover` (inside the function, not at the top of the file).
+4. (line 218) `recover()` in `modules/reels/jobs.py` marks reel renders, AI edits and subtitle jobs that were cut off as "failed", and returns the ids of projects still "preparing".
+5. (line 219) `ai_jobs.recover()` in `modules/reels/ai_jobs.py` marks AI reel scripts ("writing") and builds ("building") as "failed".
+6. (lines 220-222) Gets the Redis connection; if there is none (for example in a test), stops here.
+7. (lines 223-226) Queues `reel_prepare_job` again for each project that was still preparing.
+8. (lines 227-230) `adding()` finds open reels with clips that have no preview yet; queues `reel_add_clips_job` again for each.
+9. (lines 231-242) For each unfinished AI run where a reviewer had already approved or asked for changes, queues `run_workflow_job` with that decision (`action`, `comment`, `user_id`) as `resume`, so the run continues past the approval step.
+10. (lines 243-244) Every other unfinished run is queued again with the same job id it had first (`run:<id>`). ARQ skips a job id it already knows, so a run that ARQ is already retrying is not queued twice.
 
-**Used by:** ARQ itself: `WorkerSettings.on_startup = startup` in `workers/worker.py` (line 260).
+**Used by:** ARQ itself: `WorkerSettings.on_startup = startup` in `workers/worker.py` (line 270).
 
 ---
 

@@ -52,7 +52,8 @@ Steps in `[ ]` are skipped when they don't apply.
 **Worker jobs** (`workers/worker.py`):
 `run_workflow_job` (runs any graph above), `ingest_document_job`, `illustrate_job`,
 `reel_prepare_job`, `reel_ai_job`, `reel_add_clips_job`, `reel_subtitles_job`,
-`reel_render_job`, `ai_reel_script_job`, `ai_reel_build_job`, `ping_job`.
+`reel_render_job`, `ai_reel_script_job`, `ai_reel_build_job`, `clean_workspace_job` (files left
+after an account is deleted), `ping_job`.
 **Timed (cron) jobs:** `publish_due_job` (every minute), `instagram_check_job` (05:00 and
 at start), `weekly_competitor_check_job` (04:00), `purge_competitor_posts_job` (03:30),
 `purge_reel_uploads_job` (03:45).
@@ -143,7 +144,7 @@ Search / ask: POST /brands/{id}/knowledge/search|ask → ai/rag/retrieval.py →
 Later the content agent reads these chunks: ai/agents/tools.retrieve_knowledge
 ```
 
-## 5. Create one post (Studio)
+## 5. Create one post (Studio)  → chapter `05-create-one-post.md`
 
 ```
 StudioPage.tsx → CreateTabs.tsx → BriefForm.tsx → useGenerate → POST /content/generate
@@ -244,6 +245,8 @@ CompetitorsPage.tsx
 | Notifications + phone push | `TopBar.tsx`, `PhoneNotificationsCard.tsx`, `public/sw.js` | `modules/notifications/*` |
 | Overview, analytics, AI cost | `features/overview/*`, `features/analytics/*`, `AiCostCard.tsx` | `modules/insights/*` |
 | Agent activity log | `features/agents/*` | `modules/workflows/router.py` |
+| Delete account | `features/settings/DeleteAccountCard.tsx` | `modules/auth/deletion.py`, `clean_workspace_job` |
+| Privacy, terms, data deletion pages | `/privacy`, `/terms`, `/data-deletion` in `app/router.tsx` | none: plain pages |
 
 ---
 
@@ -253,7 +256,7 @@ CompetitorsPage.tsx
 2. `02-onboarding.md` ✅
 3. `03-brand-profile.md`
 4. `04-brand-documents.md`
-5. `05-create-one-post.md`
+5. `05-create-one-post.md` ✅
 6. `06-campaigns.md`
 7. `07-reel-editor.md`
 8. `08-ai-reels.md`
@@ -261,5 +264,7 @@ CompetitorsPage.tsx
 10. `10-everything-else.md`
 
 Also: `functions-reference.md` — the 80 main functions with their code, inputs, output and step-by-step explanation (⭐ = learn first).
+
+Also: `ai-prompts.md` — every AI prompt in the app: what starts it, its inputs, settings, output, and what the code does with the answer.
 
 Also: `tech-stack.md` — every tool the project uses (Docker, Postgres, Redis, ngrok, Web Push, Gemini, ffmpeg…): what it is in general, what it does here, and why it was picked.
