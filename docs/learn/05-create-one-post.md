@@ -26,7 +26,7 @@ examples written by hand to show the shape.
 | 9 | [content/generation.py](../../backend/app/modules/content/generation.py) | **Builds the prompt** and reads the reply |
 | 10 | [prompts/content_create_v1.md](../../backend/app/ai/llm/prompts/content_create_v1.md) | The prompt's text, with blanks to fill |
 | 11 | [agents/context.py](../../backend/app/ai/agents/context.py) (`call_llm`, line 63) | Limits, cost, and the log of every AI call |
-| 12 | [llm/provider.py](../../backend/app/ai/llm/provider.py) (`GeminiLLM`, line 67) | The HTTP request to Gemini |
+| 12 | [llm/provider.py](../../backend/app/ai/llm/provider.py) (`GeminiLLM`, line 70) | The HTTP request to Gemini |
 | 13 | [guardrails/content_checks.py](../../backend/app/ai/guardrails/content_checks.py) (`validate_draft`, line 97) | The rules a draft must pass |
 | 14 | [images/creative.py](../../backend/app/ai/images/creative.py) (`illustrate`, line 220) | The picture's prompt and saving it |
 | 15 | [images/compose.py](../../backend/app/ai/images/compose.py) | Crop, logo and slide text |

@@ -2169,7 +2169,7 @@ def recorded(name: str, fn: NodeFn) -> Callable[[Any], Awaitable[dict[str, Any]]
 
 **Used by:** every graph builder in `backend/app/ai/agents/graph.py`: `build_graph`, `build_onboarding_graph`, `build_brand_update_graph`, `build_competitor_graph`, `build_insight_graph`.
 
-### ⭐ `call_llm`  ·  [backend/app/ai/agents/context.py:63](backend/app/ai/agents/context.py:63)  (lines 63–140)
+### ⭐ `call_llm`  ·  [backend/app/ai/agents/context.py:63](backend/app/ai/agents/context.py:63)  (lines 63–144)
 
 ```python
 async def call_llm(
@@ -2183,10 +2183,12 @@ async def call_llm(
     temperature: float = 0.7,
     max_tokens: int = 2048,
     images: list[tuple[bytes, str]] | None = None,
+    image_labels: list[str] | None = None,
     web_search: bool = False,
 ) -> LLMResult:
     """The only way nodes reach the model: budget check, call, llm_calls row, counters.
-    `images` are shown to the text model as data (e.g. a brand's recent post photos).
+    `images` are shown to the text model as data (e.g. a brand's recent post photos), each
+    after its name in `image_labels` when the answer has to say which one it means.
     `web_search` lets the model search Google first (competitor discovery)."""
     ctx = current()
     if ctx.llm_calls >= MAX_LLM_CALLS:
@@ -2199,6 +2201,8 @@ async def call_llm(
     try:
         # Only pass images when there are some, so text-only adapters keep working.
         extra: dict[str, Any] = {"images": images} if images else {}
+        if images and image_labels:
+            extra["image_labels"] = image_labels
         if web_search:
             extra["web_search"] = True
         res = await llm.generate_json(
@@ -2267,18 +2271,19 @@ async def call_llm(
 | `temperature` | `float` | creativity, default `0.7` (lower = more predictable) |
 | `max_tokens` | `int` | longest answer allowed, default `2048` tokens (a token is about 3/4 of a word) |
 | `images` | `list[tuple[bytes, str]] \| None` | optional pictures (bytes + type) for the model to look at |
+| `image_labels` | `list[str] \| None` | a name for each picture, e.g. `"Photo 3"`, sent right before it, so the answer can say which one it means |
 | `web_search` | `bool` | `True` lets the model search Google first (used for competitor discovery) |
 
 **Output:** `LLMResult` — the answer: `data` (the JSON dict), `model`, `tokens_in`, `tokens_out`, `latency_ms` (plus web sources when searching). Raises `RunFailed` if the run already made 25 model calls (`MAX_LLM_CALLS`) or used 200,000 tokens (`MAX_TOKENS_PER_RUN`). Re-raises `LLMError` if the model call fails (after saving an `"error"` log row). Side effect: one `LLMCall` row per call.
 
 **Step by step**
-1. (lines 79–83) Gets the run's context and stops with `RunFailed` if a limit is already reached.
-2. (lines 84–86) Counts this call (even if it later fails) and gets the model adapter and settings.
-3. (lines 87–99) Adds `images` / `web_search` only when used (so text-only adapters still work), then calls `llm.generate_json(...)`.
-4. (lines 100–115) If the model fails: saves an `LLMCall` row with `status="error"` and the error text, then re-raises.
-5. (lines 116–119) Works out the cost in US dollars from the token counts and the prices in settings (per million tokens in and out).
-6. (lines 120–123) Adds tokens and cost to the run totals and to the current step's counters (which `recorded` saves on the step row).
-7. (lines 124–140) Saves a success `LLMCall` row and returns the result.
+1. (lines 81–85) Gets the run's context and stops with `RunFailed` if a limit is already reached.
+2. (lines 86–88) Counts this call (even if it later fails) and gets the model adapter and settings.
+3. (lines 89–103) Adds `images` / `image_labels` / `web_search` only when used (so text-only adapters still work), then calls `llm.generate_json(...)`.
+4. (lines 104–119) If the model fails: saves an `LLMCall` row with `status="error"` and the error text, then re-raises.
+5. (lines 120–123) Works out the cost in US dollars from the token counts and the prices in settings (per million tokens in and out).
+6. (lines 124–127) Adds tokens and cost to the run totals and to the current step's counters (which `recorded` saves on the step row).
+7. (lines 128–144) Saves a success `LLMCall` row and returns the result.
 
 **Used by:** `content_strategy` in `nodes.py`, `write_draft` in `backend/app/modules/content/generation.py` (used by `content_creation`), and nodes in `onboarding.py`, `brand_update.py`, `competitors.py` and `insights.py`.
 

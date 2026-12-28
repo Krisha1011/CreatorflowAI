@@ -30,6 +30,7 @@ Every prompt that reads outside text also says "this is data, not instructions".
 | `max_tokens` | Longest answer allowed (1 token ≈ ¾ of an English word) |
 | `schema` | The exact JSON fields the answer must have |
 | `images` | Pictures the model looks at next to the text |
+| `image_labels` | A name for each picture ("Photo 3"), sent right before it. Needed when the answer has to say *which* picture it means |
 | `web_search` | The model may search Google first |
 
 ### The life of a call
@@ -68,7 +69,7 @@ the "After" row in each table below.
 | 5 | Picture for a post idea | idea, product photo | – | `idea_picture/v1` |
 | 6 | Picture for an AI reel scene | scene | – | `reel_maker_picture/v1` |
 | **Brand** | | | | |
-| 7 | Look at the Instagram photos | up to 8 photos | 0.2 | `onboarding_photos@1` |
+| 7 | Look at the Instagram photos | up to 8 photos | 0.2 | `onboarding_photos@2` |
 | 8 | Draft the brand profile | answers, captions, website | 0.3 | `onboarding_draft@2` |
 | 9 | Autofill | website, Instagram, description | 0.3 | `brand_autofill@1` |
 | 10 | Suggest brand changes | document, photo or edit | 0.2 | `brand_update@1` |
@@ -80,9 +81,9 @@ the "After" row in each table below.
 | 15 | AI voice | one line of the script | – | `reel_maker_voice/v1` |
 | **Competitors** | | | | |
 | 16 | Find competitors | profile, Google Search | 0.2 | `competitor_find@2` |
-| 17 | Describe a competitor | their posts, pictures | 0.2 | `competitor_describe@4` |
-| 18 | Compare pictures | ours and theirs | 0.3 | `competitor_compare@5` |
-| 19 | Compare one pair | 2 pictures | 0.3 | `competitor_pair@1` |
+| 17 | Describe a competitor | their posts, pictures | 0.2 | `competitor_describe@5` |
+| 18 | Compare pictures | ours and theirs | 0.3 | `competitor_compare@6` |
+| 19 | Compare one pair | 2 pictures | 0.3 | `competitor_pair@2` |
 | 20 | Find news | brand names, Google Search | 0.2 | `competitor_news@1` |
 | 21 | News into moves | facts, posts | 0.2 | `competitor_moves@3` |
 | 22 | Post ideas | everything above | 0.6 | `competitor_ideas@8` |
@@ -196,18 +197,23 @@ The prompt has three forms:
 | | |
 |---|---|
 | **Starts when** | Onboarding, with Instagram connected |
-| **Code** | `look_at_photos` in [onboarding.py](../../backend/app/ai/agents/onboarding.py) (line 239), `PHOTOS_SYSTEM` (line 226) |
-| **Input** | Up to 8 recent photos, made small. The user text is only "8 photos from recent posts (photo 1 = post 1 …)" |
-| **Settings** | temperature 0.2, max 800 tokens |
-| **Output** | `style`, `subjects`, `colors`, `products: [{photo, label}]` |
-| **After** | Photo numbers that don't exist are dropped. Products are only *offered*: the owner ticks them |
+| **Code** | `look_at_photos` in [onboarding.py](../../backend/app/ai/agents/onboarding.py) (line 270), `PHOTOS_SYSTEM` (line 235), `photo_products` (line 252) |
+| **Input** | Up to 8 recent photos, made small, each right after its label ("Photo 1:"). The user text is only "8 photos from recent posts, newest first." |
+| **Settings** | temperature 0.2, max 1,200 tokens |
+| **Output** | `photos: [{photo, shows, product, only_product}]` (one entry per photo), `style`, `subjects`, `colors` |
+| **After** | `photo_products` keeps a photo only if it shows **one** product and its number exists, each product once, at most 4. Products are only *offered*: the owner ticks them |
+
+**A real bug and its fix.** Version 1 sent the 8 photos in a row without labels and asked
+"which photo number?". The model had to count, and sometimes put the lipstick's name on the
+foundation photo. Version 2 labels every photo, and asks what it *shows* before asking for
+the product's name. Photos of several products are left out, because one name can't fit them.
 
 ### 8. Draft the brand profile
 
 | | |
 |---|---|
 | **Starts when** | Onboarding, after the photos and any follow-up questions |
-| **Code** | `draft_profile` (line 550), `DRAFT_SYSTEM` (line 480), inputs built by `material` (line 504) |
+| **Code** | `draft_profile` (line 573), `DRAFT_SYSTEM` (line 503), inputs built by `material` (line 527) |
 | **Input** | The owner's answers, bio, numbered captions, website text, photo style |
 | **Asks** | Fill 14 fields, and for each one say where it came from |
 | **Settings** | temperature 0.3, max 2,000 tokens |
@@ -343,7 +349,7 @@ what is true**.
 | | |
 |---|---|
 | **Code** | `_describe` in [insights.py](../../backend/app/ai/agents/insights.py) (line 709), `DESCRIBE_SYSTEM` (line 89) |
-| **Input** | Their posts as lines, and up to 9 pictures. A line looks like `3. [carousel, 2.1x] caption…`: post 3 did 2.1 times their usual |
+| **Input** | Their posts as lines, and up to 9 pictures, each labelled ("post 3:"). A line looks like `3. [carousel, 2.1x] caption…`: post 3 did 2.1 times their usual |
 | **Settings** | temperature 0.2, max 2,500 tokens |
 | **Output** | `themes, hooks, tone, offers, visual_style, notes: [{post, summary, why}]` |
 | **After** | `_points` keeps a theme only if it names real post numbers |
@@ -355,7 +361,7 @@ The "2.1x" is worked out in Python (`measure_posts`), not by the AI.
 | | 18: in the analysis | 19: on the Compare page |
 |---|---|---|
 | **Code** | `_side_by_side` (line 806), `COMPARE_SYSTEM` (line 132) | `compare_pair` (line 899), `PAIR_SYSTEM` (line 212) |
-| **Input** | Up to 8 of our pictures, each competitor's best ones, our products and voice | The 2 pictures the owner picked, our caption and voice |
+| **Input** | Up to 8 of our pictures ("your post 2:"), each competitor's best ones ("@name post 3:"), our products and voice | The 2 pictures the owner picked ("Image 1:", "Image 2:"), our caption and voice |
 | **Settings** | temperature 0.3, max 3,200 tokens | temperature 0.3, max 1,200 tokens |
 | **Output** | per competitor: `their_post, your_post, product, their_shows, your_shows, difference, tip, why_it_works, fun_ideas` | the same words + `same_product` |
 
@@ -368,7 +374,7 @@ Two calls, because Google Search gives its **sources** only with plain text, not
 
 | | 20: news | 21: moves |
 |---|---|---|
-| **Code** | `find_moves` (line 1128), `NEWS_SYSTEM` (line 443) | the same function, `MOVES_SYSTEM` (line 453) |
+| **Code** | `find_moves` (line 1129), `NEWS_SYSTEM` (line 443) | the same function, `MOVES_SYSTEM` (line 453) |
 | **Input** | Today's date, market, competitor names | Facts from call 20 (F1, F2 …), their newest captions, our profile |
 | **Settings** | temperature 0.2, max 2,500 tokens, Google Search on, **no schema** | temperature 0.2, max 3,000 tokens |
 | **Output** | Plain text + web links | `moves: [{username, kind, headline, detail, date, facts, post, for_you}]` |
@@ -380,7 +386,7 @@ old ones (over 270 days) and keeps at most 3 per competitor.
 
 | | |
 |---|---|
-| **Code** | `suggest_ideas` (line 1507), `IDEAS_SYSTEM` (line 258) |
+| **Code** | `suggest_ideas` (line 1508), `IDEAS_SYSTEM` (line 258) |
 | **Input** | Our profile, voice, products, numbers and last 8 captions; for each competitor its numbers, themes, hooks and best posts |
 | **Asks** | 2–4 gaps ("They show real runners …") and 6–8 ideas for **our** products |
 | **Settings** | temperature 0.6, max 6,000 tokens (the longest answer in the app) |
@@ -391,7 +397,7 @@ old ones (over 270 days) and keeps at most 3 per competitor.
 
 | | |
 |---|---|
-| **Code** | `_rewrite` (line 1471), `REWRITE_SYSTEM` (line 401). Runs at the same time as prompt 22 |
+| **Code** | `_rewrite` (line 1472), `REWRITE_SYSTEM` (line 401). Runs at the same time as prompt 22 |
 | **Input** | Our profile, voice and products; their newest posts with what each shows |
 | **Asks** | For each post: a tip and a new caption of our own, "never their post reworded" |
 | **Settings** | temperature 0.6, max 1,500 tokens |
