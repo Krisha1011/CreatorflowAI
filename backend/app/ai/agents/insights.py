@@ -45,8 +45,8 @@ from app.modules.content.models import LLMCall
 
 log = logging.getLogger(__name__)
 Out = tuple[dict[str, Any], str]
-DESCRIBE_VERSION = "competitor_describe@4"
-COMPARE_VERSION = "competitor_compare@5"
+DESCRIBE_VERSION = "competitor_describe@5"
+COMPARE_VERSION = "competitor_compare@6"
 OWN_PICTURES = 8  # of our best and newest posts, for the model to find the same kind of product
 IDEAS_VERSION = "competitor_ideas@8"
 REWRITE_VERSION = "competitor_rewrite@2"
@@ -208,7 +208,7 @@ COMPARE_SCHEMA: dict[str, Any] = {
 
 # A pair the owner picked on the Compare page: one of their photos or carousels next to one
 # of ours, compared on its own (not in a run), with the same rules as the pair above.
-PAIR_VERSION = "competitor_pair@1"
+PAIR_VERSION = "competitor_pair@2"
 PAIR_SYSTEM = (
     "You compare two Instagram pictures for a small business owner who has never done social "
     "media marketing. Image 1 is the owner's own post; image 2 is a competitor's post the "
@@ -737,7 +737,6 @@ async def _describe(
             best += 1
     stills.sort(key=lambda x: -x[0]["relative"])
     seen = {p["n"]: small for p, small in stills[:PAIR_POSTS]}
-    order = ", ".join(f"image {i} = post {n}" for i, n in enumerate(shown, 1))
     asks = (f"Sum up: posts {', '.join(map(str, sum_up))}\n" if sum_up else "") + (
         f"Explain: posts {', '.join(map(str, sorted(explain)))}\n" if explain else ""
     )
@@ -747,11 +746,12 @@ async def _describe(
         prompt_version=DESCRIBE_VERSION,
         system=DESCRIBE_SYSTEM,
         user=f"Account: @{c['username']} ({c['name']})\nPosts, newest first:\n"
-        f"{_post_lines(acc)}\n" + (f"Images: {order}\n" if order else "") + asks,
+        f"{_post_lines(acc)}\n" + asks,
         schema=DESCRIBE_SCHEMA,
         temperature=0.2,
         max_tokens=2500,
         images=images or None,
+        image_labels=[f"post {n}" for n in shown],
     )
     valid = {p["n"] for p in measure.numbered(acc)}
     d = res.data
@@ -837,8 +837,7 @@ async def _side_by_side(
         }
     if not pairs:
         return
-    labels = [f"image {i} = your post {p['n']}" for i, (p, _) in enumerate(ours, 1)]
-    labels += [f"image {len(ours) + i} = @{u} post {n}" for i, (u, n, _) in enumerate(pairs, 1)]
+    labels = [f"your post {p['n']}" for p, _ in ours] + [f"@{u} post {n}" for u, n, _ in pairs]
     captions = "\n".join(
         f"your post {p['n']} [{p['format']}]: " + " ".join((p.get("caption") or "").split())[:160]
         for p, _ in ours
@@ -850,7 +849,7 @@ async def _side_by_side(
             purpose="competitor_compare",
             prompt_version=COMPARE_VERSION,
             system=COMPARE_SYSTEM,
-            user=f"Images: {'; '.join(labels)}\nThe owner sells: {sells}\n"
+            user=f"The owner sells: {sells}\n"
             f"The owner's brand:\n{state.get('brand_voice') or '-'}\n"
             f"The owner's captions:\n{captions or '(no pictures of the owner posts)'}\n"
             "Competitors, with their posts best first:\n"
@@ -860,6 +859,7 @@ async def _side_by_side(
             max_tokens=3200,
             images=[(small, "image/jpeg") for _, small in ours]
             + [(jpeg, "image/jpeg") for _, _, jpeg in pairs],
+            image_labels=labels,
         )
     except Exception as exc:  # extra: their post still shows, without the words
         log.info("competitor post comparison failed: %s", exc)
@@ -924,6 +924,7 @@ async def compare_pair(
         temperature=0.3,
         max_tokens=1200,
         images=[(your_jpeg, "image/jpeg"), (their_jpeg, "image/jpeg")],
+        image_labels=["Image 1", "Image 2"],
     )
     s = get_settings()
     async with get_sessionmaker()() as session:

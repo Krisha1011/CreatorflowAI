@@ -459,10 +459,17 @@ class InsightLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        image_labels: list[str] | None = None,
         web_search: bool = False,
     ) -> LLMResult:
         self.calls.append(
-            {"system": system, "user": user, "images": len(images or []), "web": web_search}
+            {
+                "system": system,
+                "user": user,
+                "images": len(images or []),
+                "labels": image_labels,
+                "web": web_search,
+            }
         )
         if system == agent.NEWS_SYSTEM:  # plain text, with Google's sources
             return LLMResult(
@@ -789,6 +796,13 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     own_stats = data["own"]["stats"]
     ours = {p["n"] for p in own_stats["top"] + own_stats["recent"] if p["image_url"]}
     assert len(ours) > 4 and compare[0]["images"] == len(ours) + 6
+    # Every picture comes with whose post it is, so the model can't mix them up.
+    labels = compare[0]["labels"]
+    assert {x for x in labels if x.startswith("your post ")} == {f"your post {n}" for n in ours}
+    assert {x for x in labels if x.startswith("@")} == {
+        *(f"@rival.one post {n}" for n in (3, 5, 6)),
+        *(f"@rival.two post {n}" for n in (1, 2, 5)),
+    }
     assert "@rival.one: posts 3, 5, 6\n@rival.two: posts 1, 2, 5" in compare[0]["user"]
     assert "The owner sells: Trail Runner X1" in compare[0]["user"]
     # Their best three photos and carousels are kept, to sit next to ours.
@@ -869,6 +883,8 @@ async def test_analysis_measures_describes_and_suggests_backed_ideas(
     describe = [c for c in llm.calls if c["system"] == agent.DESCRIBE_SYSTEM]
     assert len(describe) == 2
     assert [c["images"] for c in describe] == [4, 4]  # 3 best each (reels too) + 1 more
+    assert all(len(set(c["labels"])) == 4 for c in describe)
+    assert all(x.startswith("post ") for c in describe for x in c["labels"])
     assert "Sum up: posts 1, 2, 3\nExplain: posts 1, 3" in describe[0]["user"]
 
     # Moves: kept only when a Google result or one of their posts backs them.
@@ -1149,6 +1165,7 @@ async def test_a_picked_pair_is_compared_once_and_saved(
     }
     call = llm.calls[-1]
     assert call["system"] == agent.PAIR_SYSTEM and call["images"] == 2
+    assert call["labels"] == ["Image 1", "Image 2"]
     assert call["user"].startswith("Image 1 = your post 2: ")
     assert "Image 2 = @rival.one post 3\n" in call["user"]
     their_three = next(p for p in one["stats"]["top"] if p["n"] == 3)

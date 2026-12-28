@@ -69,6 +69,24 @@ async def test_request_shape_and_parsing(mock_http: Callable[..., list[httpx.Req
     assert cfg["thinkingConfig"] == {"thinkingBudget": 0}
 
 
+async def test_each_image_follows_its_label(mock_http: Callable[..., list[httpx.Request]]) -> None:
+    seen = mock_http(lambda _r: httpx.Response(200, json=gemini_reply({"answer": "ok"})))
+    llm = GeminiLLM("k", "m", 5)
+    images = [(b"one", "image/jpeg"), (b"two", "image/png")]
+    ask: dict[str, Any] = {"system": "s", "user": "Q", "schema": SCHEMA, "images": images}
+    await llm.generate_json(**ask, image_labels=["Photo 1", "Photo 2"])
+    await llm.generate_json(**ask)
+
+    def shape(req: httpx.Request) -> list[str]:
+        parts = json.loads(req.content)["contents"][0]["parts"]
+        return [p.get("text") or p["inline_data"]["mime_type"] for p in parts]
+
+    assert shape(seen[0]) == ["Photo 1:", "image/jpeg", "Photo 2:", "image/png", "Q"]
+    assert shape(seen[1]) == ["image/jpeg", "image/png", "Q"]
+    with pytest.raises(ValueError, match="1 labels for 2 images"):
+        await llm.generate_json(**ask, image_labels=["Photo 1"])
+
+
 async def test_retries_rate_limits_then_succeeds(
     mock_http: Callable[..., list[httpx.Request]],
 ) -> None:
