@@ -46,6 +46,8 @@ class LLMResult:
 
 class LLM(Protocol):
     """`images` (bytes, mime type) go to the model next to the text, as data to look at.
+    `image_labels` names each one ("Photo 3"), written right before it: a model that has to
+    count unlabelled pictures mixes them up. Needed whenever the answer points at one.
     `schema=None` asks for plain text, returned as `data={"text": ...}`: Gemini only
     returns Google Search grounding for answers that aren't forced into JSON."""
 
@@ -60,6 +62,7 @@ class LLM(Protocol):
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        image_labels: list[str] | None = None,
         web_search: bool = False,
     ) -> LLMResult: ...
 
@@ -81,6 +84,7 @@ class GeminiLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        image_labels: list[str] | None = None,
         web_search: bool = False,
     ) -> LLMResult:
         cfg: dict[str, Any] = {
@@ -95,7 +99,9 @@ class GeminiLLM:
             # The system instruction is separate from user content: retrieved text
             # never lands in it.
             "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [*_image_parts(images), {"text": user}]}],
+            "contents": [
+                {"role": "user", "parts": [*_image_parts(images, image_labels), {"text": user}]}
+            ],
             "generationConfig": cfg,
         }
         if web_search:
@@ -214,12 +220,20 @@ def parse_json(text: str) -> dict[str, Any]:
     return out
 
 
-def _image_parts(images: list[tuple[bytes, str]] | None) -> list[dict[str, Any]]:
-    """Images as inline_data parts (the same way the image model gets a reference)."""
-    return [
-        {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}
-        for data, mime in images or []
-    ]
+def _image_parts(
+    images: list[tuple[bytes, str]] | None, labels: list[str] | None = None
+) -> list[dict[str, Any]]:
+    """Images as inline_data parts (the same way the image model gets a reference), each
+    after its label when there are labels."""
+    images = images or []
+    if labels is not None and len(labels) != len(images):
+        raise ValueError(f"{len(labels)} labels for {len(images)} images")
+    parts: list[dict[str, Any]] = []
+    for i, (data, mime) in enumerate(images):
+        if labels:
+            parts.append({"text": f"{labels[i]}:"})
+        parts.append({"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}})
+    return parts
 
 
 class FakeLLM:
@@ -240,6 +254,7 @@ class FakeLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        image_labels: list[str] | None = None,
         web_search: bool = False,
     ) -> LLMResult:
         self.calls.append(
@@ -248,6 +263,7 @@ class FakeLLM:
                 "user": user,
                 "schema": schema,
                 "images": len(images or []),
+                "image_labels": image_labels,
                 "web_search": web_search,
             }
         )

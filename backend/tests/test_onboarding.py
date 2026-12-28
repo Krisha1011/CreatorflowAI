@@ -64,7 +64,11 @@ PHOTOS = {
     "style": "Soft daylight, pastel yarn on wood",
     "subjects": ["crochet bunnies", "yarn"],
     "colors": ["#f4c2c2", "nope"],
-    "products": [{"photo": 1, "label": "Crochet bunny"}, {"photo": 99, "label": "ghost"}],
+    "photos": [
+        {"photo": 1, "shows": "A bunny", "product": "Crochet bunny", "only_product": True},
+        {"photo": 2, "shows": "Yarn", "product": "", "only_product": False},
+        {"photo": 99, "shows": "?", "product": "ghost", "only_product": True},
+    ],
 }
 
 
@@ -90,9 +94,17 @@ class AgentLLM:
         temperature: float = 0.2,
         max_tokens: int = 1024,
         images: list[tuple[bytes, str]] | None = None,
+        image_labels: list[str] | None = None,
         web_search: bool = False,
     ) -> LLMResult:
-        self.calls.append({"system": system, "user": user, "images": len(images or [])})
+        self.calls.append(
+            {
+                "system": system,
+                "user": user,
+                "images": len(images or []),
+                "labels": image_labels,
+            }
+        )
         return LLMResult(
             data=self.replies.get(system, GOOD),
             model=self.model_name,
@@ -318,6 +330,7 @@ async def test_instagram_with_more_than_5_posts_asks_nothing(
     assert ob["status"] == "draft_ready" and ob["questions"] == []
     photo_call = llm.to(onboarding.PHOTOS_SYSTEM)[0]
     assert photo_call["images"] == 6  # the text model looked at the photos
+    assert photo_call["labels"] == [f"Photo {i}" for i in range(1, 7)]  # each one numbered
     assert ob["draft"]["handle"] == "@loopy.knots"
     assert ob["draft"]["website"] == "https://loopyknots.example"
     assert ob["draft"]["colors"][0].startswith("#")
@@ -375,6 +388,37 @@ async def test_an_account_connected_earlier_gets_its_post_count_once(
     assert (await get(client, alice))["instagram"]["posts"] == 9
     async with get_sessionmaker()() as s:
         assert (await s.scalar(select(SocialAccount.media_count))) == 9  # kept
+
+
+def test_a_products_name_stays_with_its_own_photo() -> None:
+    """The names follow the photo each was given for, by post number (post 3's photo
+    couldn't be opened, so photo 3 is post 4)."""
+
+    def seen(photo: Any, product: str, only: Any = True) -> dict[str, Any]:
+        return {"photo": photo, "shows": "x", "product": product, "only_product": only}
+
+    used = [1, 2, 4, 5, 6, 7]
+    assert onboarding.photo_products(
+        [
+            seen(1, "", False),  # a landscape
+            seen(2, "makeup set", False),  # several products together: no one name fits
+            seen(3, "kajal pencil"),
+            seen(4, "blush compact"),
+            seen(4, "lipstick"),  # one name per photo
+            seen(5, "Blush  Compact"),  # the same product again
+            seen(6, "lipstick"),
+            seen(0, "ghost"),
+            seen(7, "ghost"),
+            seen("2", "ghost"),
+            "junk",
+        ],
+        used,
+    ) == [
+        {"n": 4, "label": "kajal pencil"},
+        {"n": 5, "label": "blush compact"},
+        {"n": 7, "label": "lipstick"},
+    ]
+    assert onboarding.photo_products(None, used) == []
 
 
 async def test_five_posts_or_fewer_still_ask(
